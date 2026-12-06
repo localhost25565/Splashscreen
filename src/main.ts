@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import * as THREE from "three";
-import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, randomSeed, variantName } from "./config";
+import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, variantName } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { CameraRig, BOOST } from "./controls/player";
 import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -11,6 +11,7 @@ import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
 import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
 import { $, Hud, fmtMoney, type GaugeLevel } from "./ui/hud";
+import { PetStore } from "./store/petStore";
 import { Panels } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
@@ -89,35 +90,37 @@ function unusedName() {
   return free.length ? free[Math.floor(Math.random() * free.length)] : "Fishy " + (fish.length + 1);
 }
 
+/** a fish bought in the pet store moves into your tank */
+function addFish(species: SpeciesId, variant: string, seed: number, price: number): string | null {
+  const def = SPECIES[species];
+  if (fish.length >= MAX_FISH) return "Tank full";
+  if (state.cents < price) return "Not enough";
+  state.cents -= price;
+  const s: FishSave = {
+    id: state.nextId++,
+    species,
+    variant: normalizeVariant(species, variant),
+    seed,
+    name: unusedName(),
+    hunger: 70,
+    happiness: 70,
+    health: 100,
+    x: (Math.random() - 0.5) * 2,
+    y: TANK.h - 0.6,
+    z: TANK.d / 2 - 0.8,
+  };
+  state.fish.push(s);
+  const f = spawnFish(s);
+  hud.toast(`Welcome home, ${f.name} the ${species === "betta" ? variantName(species, f.variant) + " " : ""}${def.name}! 🎉`);
+  const ratio = env.crowd(envInputs());
+  if (ratio > 1) hud.toast("⚠️ The tank is overcrowded! Add plants or a better filter.");
+  save();
+  return null;
+}
+
 const panels = new Panels({
   state,
   renderer,
-  buyFish(species: SpeciesId, variant?: string, seed?: number) {
-    const def = SPECIES[species];
-    if (fish.length >= MAX_FISH) return "Tank full";
-    if (state.cents < def.price) return "Not enough";
-    state.cents -= def.price;
-    const s: FishSave = {
-      id: state.nextId++,
-      species,
-      variant: normalizeVariant(species, variant),
-      seed: seed ?? randomSeed(),
-      name: unusedName(),
-      hunger: 70,
-      happiness: 70,
-      health: 100,
-      x: (Math.random() - 0.5) * 2,
-      y: TANK.h - 0.6,
-      z: TANK.d / 2 - 0.8,
-    };
-    state.fish.push(s);
-    const f = spawnFish(s);
-    hud.toast(`Welcome home, ${f.name} the ${species === "betta" ? variantName(species, f.variant) + " " : ""}${def.name}! 🎉`);
-    const ratio = env.crowd(envInputs());
-    if (ratio > 1) hud.toast("⚠️ The tank is overcrowded! Add plants or a better filter.");
-    save();
-    return null;
-  },
   buyItem(id: string) {
     const c = catalogById(id);
     if (state.cents < c.price) return "Not enough";
@@ -161,6 +164,28 @@ const panels = new Panels({
     location.reload();
   },
   onChange: () => save(),
+});
+
+// ------------------------------------------------------------------ pet store
+const store = new PetStore(
+  {
+    state,
+    buyFish: addFish,
+    fishCount: () => fish.length,
+    openSupplies: () => panels.openShop(),
+    onClose: () => refreshHud(),
+    save: () => save(),
+  },
+  renderer,
+);
+function openStore() {
+  if (rig.inPov) return;
+  panels.close();
+  store.open();
+}
+$("supToStore").addEventListener("click", () => {
+  panels.close();
+  openStore();
 });
 
 // ------------------------------------------------------------------ simulation helpers
@@ -340,7 +365,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((b) =>
     document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((x) => x.classList.toggle("active", x === b));
   }),
 );
-$("btnShop").addEventListener("click", () => panels.openShop());
+$("btnShop").addEventListener("click", () => openStore());
 $("btnTank").addEventListener("click", () => panels.openTank());
 function updateFoodChips() {
   $("flakeCount").textContent = String(state.food.flake);
@@ -476,10 +501,11 @@ view.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // keyboard shortcuts in 2D
 window.addEventListener("keydown", (e) => {
+  if (store.isOpen) return;
   if (rig.inPov || (e.target as HTMLElement)?.tagName === "INPUT") return;
   const map: Record<string, Tool> = { Digit1: "look", Digit2: "feed", Digit3: "clean", Digit4: "move" };
   if (map[e.code]) setTool(map[e.code]);
-  if (e.code === "KeyB") panels.openShop();
+  if (e.code === "KeyB") openStore();
   if (e.code === "KeyT") panels.openTank();
   if (e.code === "Escape") panels.close();
 });
@@ -583,6 +609,7 @@ function updateWater() {
 // ------------------------------------------------------------------ resize & adaptive resolution
 function onResize() {
   stage.resize();
+  store.resize();
 }
 window.addEventListener("resize", onResize);
 onResize();
@@ -672,7 +699,10 @@ function frame(now: number) {
     save();
   }
 
-  renderer.render(scene, camera);
+  if (store.isOpen) {
+    store.update(dt);
+    renderer.render(store.scene, store.camera);
+  } else renderer.render(scene, camera);
 }
 
 // debug hook for automated checks

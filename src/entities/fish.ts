@@ -1,7 +1,7 @@
 // A pet fish: model + stats + autonomous steering AI. Player control lives in controls/player.ts.
 import * as THREE from "three";
 import { SPECIES, TANK, type SpeciesDef, type SpeciesId, normalizeVariant } from "../config";
-import { buildFish, type FishModel } from "../models/fish";
+import { buildFish, releaseFish, type FishModel } from "../models/fish";
 import type { FishSave } from "../save";
 
 export interface Obstacle {
@@ -276,6 +276,6 @@ export class Fish {
 
   dispose() {
     this.model.root.removeFromParent();
-    this.model.material.dispose();
+    releaseFish(this.model);
   }
 }

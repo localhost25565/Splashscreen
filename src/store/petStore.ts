@@ -1,0 +1,501 @@
+// The pet store: a row of real fish tanks you browse like in a shop.
+// Swipe (or use the arrows / ← →) to move between tanks, tap a fish to look closer,
+// then Buy it or go Back. Stock is limited, random, and sometimes sold out (see stock.ts).
+import * as THREE from "three";
+import { SPECIES, MAX_FISH, BETTA_PATTERNS, BETTA_TAILS, parseBetta, stockPrice, variantName, type SpeciesId } from "../config";
+import { buildFish, releaseFish, type FishModel } from "../models/fish";
+import { decorGeometry, plantGeometry } from "../models/items";
+import { decorMat, plantMat } from "../scene/materials";
+import type { GameState, StockFish } from "../save";
+import { $, fmtMoney } from "../ui/hud";
+import { refreshStock, takeFromStock } from "./stock";
+
+/** store tank interior (world units) */
+const W = 4.4, H = 2.7, D = 2.0;
+const GRAVEL = 0.22;
+/** distance between neighbouring tanks */
+const SPACING = 5.6;
+/** store fish are shown a little smaller than at home so they fit the shop tanks */
+const FISH_SCALE = 0.8;
+
+export interface StoreHost {
+  state: GameState;
+  /** add a fish to the player's tank; returns an error message or null */
+  buyFish(species: SpeciesId, variant: string, seed: number, price: number): string | null;
+  /** fish currently in the player's tank */
+  fishCount(): number;
+  openSupplies(): void;
+  onClose(): void;
+  save(): void;
+}
+
+const _v = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _up = new THREE.Vector3(0, 1, 0);
+const _o = new THREE.Vector3();
+const SIDE_Q = new THREE.Quaternion().setFromAxisAngle(_up, Math.PI / 2); // profile view, nose → +x
+
+class StoreFish {
+  readonly model: FishModel;
+  readonly pos = new THREE.Vector3();
+  readonly vel = new THREE.Vector3();
+  readonly target = new THREE.Vector3();
+  timer = 0;
+  phase = Math.random() * 10;
+  speed: number;
+  /** keep-out margins from the glass, gravel and surface */
+  mx: number; mz: number; lo: number; hi: number;
+
+  constructor(readonly species: SpeciesId, readonly stock: StockFish, parent: THREE.Object3D) {
+    this.model = buildFish(species, stock.variant, stock.seed);
+    this.model.root.scale.multiplyScalar(FISH_SCALE);
+    const k = FISH_SCALE;
+    this.mx = Math.min(W / 2 - 0.3, this.model.radius * k + 0.05);
+    this.mz = Math.min(D / 2 - 0.15, this.model.radius * k * 0.75);
+    this.lo = GRAVEL + this.model.down * k + 0.08;
+    this.hi = Math.max(this.lo + 0.2, H - this.model.up * k - 0.12);
+    this.speed = SPECIES[species].speed * 0.55;
+    this.pos.set(THREE.MathUtils.randFloatSpread(W - 2 * this.mx), THREE.MathUtils.randFloat(this.lo, this.hi), THREE.MathUtils.randFloatSpread(D - 2 * this.mz));
+    this.target.copy(this.pos);
+    this.model.root.position.copy(this.pos);
+    this.model.root.rotation.y = Math.random() * Math.PI * 2;
+    parent.add(this.model.root);
+  }
+
+  private wander(back: boolean) {
+    const zr = D / 2 - this.mz;
+    // mostly level swimming: small depth changes, like real fish cruising a tank
+    const y = THREE.MathUtils.clamp(this.pos.y + THREE.MathUtils.randFloatSpread(0.9), this.lo, this.hi);
+    this.target.set(THREE.MathUtils.randFloatSpread(W - 2 * this.mx), y, back ? THREE.MathUtils.randFloat(-zr, -zr * 0.2) : THREE.MathUtils.randFloat(-zr, zr));
+    this.timer = 2 + Math.random() * 4;
+  }
+
+  /** `back`: another fish is being looked at, so keep out of its way */
+  update(dt: number, selected: boolean, back: boolean) {
+    if (selected) {
+      // swim up to the front glass, in the middle, and turn side-on for a good look
+      this.target.set(0, THREE.MathUtils.clamp(H * 0.55, this.lo, this.hi), D / 2 - this.mz);
+    } else if ((this.timer -= dt) <= 0 || this.pos.distanceToSquared(this.target) < 0.05 || (back && this.target.z > 0)) this.wander(back);
+    _v.subVectors(this.target, this.pos);
+    const dist = _v.length();
+    const want = selected ? Math.min(this.speed * 1.6, dist * 1.5) : this.speed * (0.6 + 0.4 * Math.min(1, dist));
+    _v.setLength(want || 0);
+    this.vel.lerp(_v, Math.min(1, dt * (selected ? 3 : 1.5)));
+    this.pos.addScaledVector(this.vel, dt);
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -W / 2 + this.mx, W / 2 - this.mx);
+    this.pos.y = THREE.MathUtils.clamp(this.pos.y, this.lo, this.hi);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -D / 2 + this.mz, D / 2 - this.mz);
+    const r = this.model.root;
+    r.position.copy(this.pos);
+    const sp = this.vel.length();
+    if (selected && dist < 0.25) {
+      r.quaternion.slerp(SIDE_Q, Math.min(1, dt * 3));
+    } else if (sp > 0.02) {
+      _v.copy(this.vel);
+      _v.y = THREE.MathUtils.clamp(_v.y, -sp * 0.25, sp * 0.25);
+      _m.lookAt(_v, _o, _up);
+      _q.setFromRotationMatrix(_m);
+      r.quaternion.slerp(_q, Math.min(1, dt * 4));
+    }
+    const u = this.model.uniforms;
+    this.phase += dt * ((this.species === "tetra" || this.species === "guppy" ? 8 : 4.5) + sp * 6);
+    u.uPhase.value = this.phase;
+    u.uAmp.value += (0.06 + Math.min(sp, 2) * 0.06 - u.uAmp.value) * Math.min(1, dt * 4);
+    u.uPec.value = 1 - Math.min(1, sp * 0.5);
+  }
+
+  dispose() {
+    this.model.root.removeFromParent();
+    releaseFish(this.model);
+  }
+}
+
+interface StoreTank {
+  species: SpeciesId;
+  group: THREE.Group;
+  fish: StoreFish[];
+}
+
+export class PetStore {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+  isOpen = false;
+  private tanks: StoreTank[] = [];
+  private index = 0;
+  private camX = 0;
+  private drag = 0;
+  private selected: StoreFish | null = null;
+  private clock = 0;
+  private uiTimer = 0;
+  private dist = 10;
+  private lookY = 1.2;
+  private el = $("store");
+  private card = $("storeCard");
+  private marker = $("storeMarker");
+
+  constructor(private host: StoreHost, private renderer: THREE.WebGLRenderer) {
+    this.buildRoom();
+    this.bindInput();
+  }
+
+  // ------------------------------------------------------------ scene
+  private buildRoom() {
+    const s = this.scene;
+    s.background = new THREE.Color(0x2c4f58);
+    s.add(new THREE.HemisphereLight(0xfff6e8, 0x4a6a70, 1.9));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+    sun.position.set(2, 6, 6);
+    s.add(sun);
+    const n = Object.keys(SPECIES).length;
+    const len = (n - 1) * SPACING + W + 6;
+    // shop wall with a soft stripe, and a long wooden shelf the tanks sit on
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(len + 30, 14), new THREE.MeshStandardMaterial({ color: 0x3b6670, roughness: 1 }));
+    wall.position.set((n - 1) * SPACING * 0.5, 2, -D / 2 - 0.6);
+    s.add(wall);
+    const stripe = new THREE.Mesh(new THREE.PlaneGeometry(len + 30, 0.5), new THREE.MeshStandardMaterial({ color: 0x47767f, roughness: 1 }));
+    stripe.position.set(wall.position.x, H + 1.0, -D / 2 - 0.59);
+    s.add(stripe);
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(len + 30, 0.35, D + 1.2), new THREE.MeshStandardMaterial({ color: 0x9a6a3e, roughness: 0.8 }));
+    shelf.position.set(wall.position.x, -0.28, 0.1);
+    s.add(shelf);
+    const cabinet = new THREE.Mesh(new THREE.BoxGeometry(len + 30, 3, D + 1.0), new THREE.MeshStandardMaterial({ color: 0x7c5230, roughness: 0.9 }));
+    cabinet.position.set(wall.position.x, -1.95, 0.05);
+    s.add(cabinet);
+  }
+
+  private buildTank(species: SpeciesId, i: number): StoreTank {
+    const g = new THREE.Group();
+    g.position.x = i * SPACING;
+    // water: a tinted back panel + light volume
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(W, H),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0x8fd3e3).offsetHSL((i % 2) * 0.02, 0, 0) }),
+    );
+    water.position.set(0, H / 2, -D / 2);
+    g.add(water);
+    const sideMat = new THREE.MeshBasicMaterial({ color: 0x6fbfd2 });
+    for (const sx of [-1, 1]) {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(D, H), sideMat);
+      side.rotation.y = -sx * Math.PI / 2;
+      side.position.set(sx * W / 2, H / 2, 0);
+      g.add(side);
+    }
+    const gravel = new THREE.Mesh(new THREE.BoxGeometry(W, GRAVEL, D), new THREE.MeshStandardMaterial({ color: 0xd8c294, roughness: 1 }));
+    gravel.position.y = GRAVEL / 2;
+    g.add(gravel);
+    // a plant and a few pebbles, from the same models as the home tank
+    const plant = new THREE.Mesh(plantGeometry(i % 2 ? "fern" : "grass"), plantMat);
+    plant.scale.setScalar(0.55);
+    plant.position.set(i % 2 ? W / 2 - 0.5 : -W / 2 + 0.5, GRAVEL, -D / 2 + 0.4);
+    g.add(plant);
+    const rocks = new THREE.Mesh(decorGeometry("rocks"), decorMat);
+    rocks.scale.setScalar(0.5);
+    rocks.position.set(i % 2 ? -W / 2 + 0.6 : W / 2 - 0.6, GRAVEL, -D / 2 + 0.45);
+    g.add(rocks);
+    // frame: dark rims top & bottom, a lit hood
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x1f2a2e, roughness: 0.6 });
+    for (const y of [0.02, H + 0.04]) {
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, 0.1, D + 0.16), rimMat);
+      rim.position.y = y;
+      g.add(rim);
+    }
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.22, D + 0.2), rimMat);
+    hood.position.y = H + 0.2;
+    g.add(hood);
+    const lamp = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff7d6 }));
+    lamp.position.set(0, H + 0.2, D / 2 + 0.105);
+    g.add(lamp);
+    // front glass: faint sheen
+    const glass = new THREE.Mesh(
+      new THREE.PlaneGeometry(W, H),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, depthWrite: false }),
+    );
+    glass.position.set(0, H / 2, D / 2);
+    glass.renderOrder = 5;
+    g.add(glass);
+    this.scene.add(g);
+    return { species, group: g, fish: [] };
+  }
+
+  /** match the 3D tanks to the saved stock (keeps fish that are still there) */
+  private sync() {
+    const stock = this.host.state.store ?? [];
+    stock.forEach((t, i) => {
+      let tank = this.tanks[i];
+      if (!tank) tank = this.tanks[i] = this.buildTank(t.species, i);
+      const keep = new Set(t.fish.map((f) => f.seed));
+      tank.fish = tank.fish.filter((f) => {
+        if (keep.has(f.stock.seed)) return true;
+        if (this.selected === f) this.selected = null;
+        f.dispose();
+        return false;
+      });
+      for (const s of t.fish) if (!tank.fish.some((f) => f.stock.seed === s.seed)) tank.fish.push(new StoreFish(t.species, s, tank.group));
+    });
+  }
+
+  // ------------------------------------------------------------ open / close
+  open() {
+    if (this.isOpen) return;
+    this.isOpen = true;
+    if (refreshStock(this.host.state)) this.host.save();
+    this.sync();
+    this.camX = this.index * SPACING;
+    this.el.classList.remove("hidden");
+    $("app").classList.add("in-store");
+    this.select(null);
+    this.resize();
+    this.renderUi();
+  }
+
+  close() {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.select(null);
+    this.el.classList.add("hidden");
+    $("app").classList.remove("in-store");
+    // free the store fish (one-of-a-kind looks release their geometry)
+    for (const t of this.tanks) {
+      for (const f of t.fish) f.dispose();
+      t.fish = [];
+    }
+    this.host.onClose();
+  }
+
+  go(delta: number) {
+    const n = this.tanks.length;
+    const next = THREE.MathUtils.clamp(this.index + delta, 0, n - 1);
+    if (next !== this.index) {
+      this.index = next;
+      this.select(null);
+      this.renderUi();
+    }
+  }
+
+  // ------------------------------------------------------------ camera
+  resize() {
+    const size = this.renderer.getSize(new THREE.Vector2());
+    const aspect = size.x / Math.max(1, size.y);
+    this.camera.aspect = aspect;
+    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    // portrait: the tank fills the width; landscape: neighbours peek in at the sides
+    const wantW = aspect < 1 ? W + 0.5 : W + 2.6;
+    const wantH = H + (aspect < 1 ? 3.6 : 2.4); // room for the header and the info card
+    this.dist = Math.max(wantH / (2 * t), wantW / (2 * t * aspect));
+    this.lookY = H / 2 - (aspect < 1 ? 0.9 : 0.45);
+    this.camera.updateProjectionMatrix();
+  }
+
+  update(dt: number) {
+    this.clock += dt;
+    const targetX = this.index * SPACING + this.drag;
+    this.camX += (targetX - this.camX) * Math.min(1, dt * (this.drag ? 20 : 7));
+    const zoom = this.selected ? 0.82 : 1;
+    this.camera.position.set(this.camX, this.lookY + 0.35, this.dist * zoom + D / 2);
+    this.camera.lookAt(this.camX, this.lookY, 0);
+    for (const t of this.tanks) for (const f of t.fish) f.update(dt, f === this.selected, !!this.selected && f !== this.selected);
+    this.placeMarker();
+    // deliveries can arrive while you browse
+    if ((this.uiTimer -= dt) <= 0) {
+      this.uiTimer = 1;
+      if (refreshStock(this.host.state)) {
+        this.sync();
+        this.host.save();
+      }
+      this.renderUi();
+    }
+  }
+
+  private placeMarker() {
+    const f = this.selected;
+    if (!f) return;
+    _v.copy(f.pos).add(f.model.root.parent!.position);
+    _v.y += f.model.up * FISH_SCALE + 0.15;
+    _v.project(this.camera);
+    const size = this.renderer.getSize(new THREE.Vector2());
+    this.marker.style.transform = `translate(${(_v.x * 0.5 + 0.5) * size.x}px, ${(-_v.y * 0.5 + 0.5) * size.y}px)`;
+  }
+
+  // ------------------------------------------------------------ input: swipe between tanks, tap a fish
+  private bindInput() {
+    const touch = $("storeTouch");
+    let id = -1, x0 = 0, y0 = 0, t0 = 0, dragging = false;
+    const worldPerPx = () => {
+      const size = this.renderer.getSize(new THREE.Vector2());
+      const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      return (2 * t * this.dist * this.camera.aspect) / size.x;
+    };
+    touch.addEventListener("pointerdown", (e) => {
+      if (id !== -1) return;
+      id = e.pointerId;
+      x0 = e.clientX; y0 = e.clientY; t0 = performance.now();
+      dragging = false;
+      touch.setPointerCapture(id);
+    });
+    touch.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== id) return;
+      const dx = e.clientX - x0, dy = e.clientY - y0;
+      if (!dragging && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) dragging = true;
+      if (dragging) {
+        // rubber-band at the first / last tank
+        const atEdge = (dx > 0 && this.index === 0) || (dx < 0 && this.index === this.tanks.length - 1);
+        this.drag = -dx * worldPerPx() * (atEdge ? 0.3 : 1);
+      }
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      id = -1;
+      const dx = e.clientX - x0;
+      const fast = Math.abs(dx) / Math.max(1, performance.now() - t0) > 0.5;
+      if (dragging) {
+        if (Math.abs(dx) > 60 || (fast && Math.abs(dx) > 25)) this.go(dx < 0 ? 1 : -1);
+        this.drag = 0;
+      } else if (e.type === "pointerup") {
+        this.tap(e.clientX, e.clientY);
+      }
+      dragging = false;
+    };
+    touch.addEventListener("pointerup", end);
+    touch.addEventListener("pointercancel", end);
+    $("storePrev").addEventListener("click", () => this.go(-1));
+    $("storeNext").addEventListener("click", () => this.go(1));
+    $("storeClose").addEventListener("click", () => this.close());
+    $("storeSupplies").addEventListener("click", () => this.host.openSupplies());
+    window.addEventListener("keydown", (e) => {
+      if (!this.isOpen || !document.getElementById("shop")!.classList.contains("hidden")) return;
+      if (e.code === "ArrowLeft") this.go(-1);
+      if (e.code === "ArrowRight") this.go(1);
+      if (e.code === "Escape") {
+        if (this.selected) this.select(null);
+        else this.close();
+      }
+    });
+  }
+
+  /** pick the fish nearest the tap (generous radius: fish are small on phones) */
+  private tap(cx: number, cy: number) {
+    const tank = this.tanks[this.index];
+    const size = this.renderer.getSize(new THREE.Vector2());
+    let best: StoreFish | null = null, bestD = 70 * 70;
+    for (const f of tank?.fish ?? []) {
+      _v.copy(f.pos).add(tank.group.position).project(this.camera);
+      const sx = (_v.x * 0.5 + 0.5) * size.x, sy = (-_v.y * 0.5 + 0.5) * size.y;
+      const d = (sx - cx) ** 2 + (sy - cy) ** 2;
+      if (d < bestD) { bestD = d; best = f; }
+    }
+    this.select(best);
+  }
+
+  private select(f: StoreFish | null) {
+    this.selected = f;
+    this.marker.classList.toggle("hidden", !f);
+    this.renderUi();
+  }
+
+  private buy() {
+    const f = this.selected;
+    if (!f) return;
+    const price = stockPrice(f.species, f.stock.variant);
+    const err = this.host.buyFish(f.species, f.stock.variant, f.stock.seed, price);
+    if (err) return;
+    takeFromStock(this.host.state, f.species, f.stock.seed);
+    this.select(null);
+    this.sync();
+    this.host.save();
+  }
+
+  // ------------------------------------------------------------ overlay UI
+  private renderUi() {
+    if (!this.isOpen) return;
+    const s = this.host.state;
+    $("storeMoney").textContent = fmtMoney(s.cents);
+    $("storePrev").classList.toggle("off", this.index === 0);
+    $("storeNext").classList.toggle("off", this.index >= this.tanks.length - 1);
+    const dots = $("storeDots");
+    if (dots.childElementCount !== this.tanks.length) {
+      dots.replaceChildren(...this.tanks.map((_, i) => {
+        const d = document.createElement("i");
+        d.addEventListener("click", () => this.go(i - this.index));
+        return d;
+      }));
+    }
+    [...dots.children].forEach((d, i) => d.classList.toggle("on", i === this.index));
+
+    const tank = this.tanks[this.index];
+    const saved = s.store?.find((t) => t.species === tank?.species);
+    if (!tank || !saved) return;
+    const sp = SPECIES[tank.species];
+    const sign = $("storeSign");
+    const f = this.selected;
+    if (f) {
+      sign.classList.add("hidden");
+      this.renderFishCard(f);
+      return;
+    }
+    // tank label
+    const left = saved.fish.length;
+    const mins = Math.max(0, Math.ceil((saved.restockAt - Date.now()) / 1000));
+    const clock = `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}`;
+    sign.classList.toggle("hidden", left > 0);
+    sign.innerHTML = `<b>OUT OF STOCK</b><span></span>`;
+    sign.querySelector("span")!.textContent = `New fish arrive in ${clock}`;
+    const prices = saved.fish.map((x) => stockPrice(tank.species, x.variant));
+    const from = prices.length ? Math.min(...prices) : sp.price;
+    const varied = prices.some((p) => p !== from);
+    this.card.className = "store-card";
+    this.card.innerHTML = `
+      <div class="sc-head"><div><h3></h3><i class="sci"></i></div><span class="sc-price"></span></div>
+      <p class="sc-blurb"></p>
+      <div class="sc-meta"><span class="sc-stock"></span><span class="sc-temp"></span></div>
+      <div class="sc-hint"></div>`;
+    this.card.querySelector("h3")!.textContent = sp.name;
+    this.card.querySelector(".sci")!.textContent = sp.scientific;
+    this.card.querySelector(".sc-price")!.textContent = (varied ? "from $" : "$") + fmtMoney(from);
+    this.card.querySelector(".sc-blurb")!.textContent = sp.blurb;
+    const stock = this.card.querySelector<HTMLElement>(".sc-stock")!;
+    stock.textContent = left ? `${left} in stock` : "Out of stock";
+    stock.classList.toggle("none", !left);
+    this.card.querySelector(".sc-temp")!.textContent = `Likes ${sp.tempMin}–${sp.tempMax}°C · size ${sp.bioload}`;
+    this.card.querySelector(".sc-hint")!.textContent = left
+      ? `Tap a fish to look closer · restock in ${clock}`
+      : "Check the other tanks, or come back soon!";
+  }
+
+  private renderFishCard(f: StoreFish) {
+    const s = this.host.state;
+    const sp = SPECIES[f.species];
+    const price = stockPrice(f.species, f.stock.variant);
+    const full = this.host.fishCount() >= MAX_FISH;
+    const short = s.cents < price;
+    const title = f.species === "betta" ? `${variantName("betta", f.stock.variant)} ${sp.name}` : sp.name;
+    // a few facts about this individual
+    const facts: string[] = [];
+    if (f.species === "betta") {
+      const l = parseBetta(f.stock.variant);
+      facts.push(`${BETTA_TAILS.find((t) => t.id === l.tail)!.name}: ${BETTA_TAILS.find((t) => t.id === l.tail)!.note}`);
+      const pat = BETTA_PATTERNS.find((p) => p.id === l.pattern)!;
+      facts.push(`${pat.name}: ${pat.note}`);
+    } else facts.push(sp.blurb);
+    facts.push(`Likes ${sp.tempMin}–${sp.tempMax}°C`);
+    this.card.className = "store-card picked";
+    this.card.innerHTML = `
+      <div class="sc-head"><div><h3></h3><i class="sci"></i></div><span class="sc-price"></span></div>
+      <ul class="sc-facts"></ul>
+      <div class="sc-actions"><button class="btn sc-back">← Back</button><button class="buy sc-buy"></button></div>`;
+    this.card.querySelector("h3")!.textContent = title;
+    this.card.querySelector(".sci")!.textContent = sp.scientific;
+    this.card.querySelector(".sc-price")!.textContent = "$" + fmtMoney(price);
+    const ul = this.card.querySelector("ul")!;
+    for (const t of facts) {
+      const li = document.createElement("li");
+      li.textContent = t;
+      ul.appendChild(li);
+    }
+    const buy = this.card.querySelector<HTMLButtonElement>(".sc-buy")!;
+    buy.textContent = full ? "Your tank is full" : short ? `Need $${fmtMoney(price - s.cents)} more` : `Buy $${fmtMoney(price)}`;
+    buy.disabled = full || short;
+    buy.addEventListener("click", () => this.buy());
+    this.card.querySelector(".sc-back")!.addEventListener("click", () => this.select(null));
+  }
+}

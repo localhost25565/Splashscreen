@@ -46,6 +46,20 @@ export interface GameState {
   time: number; // play seconds
   savedAt: number; // epoch ms
   stats: { earned: number; fed: number; scrubbed: number };
+  /** pet store tanks (generated on first visit) */
+  store?: StoreTankSave[];
+}
+
+/** One fish waiting in a store tank. */
+export interface StockFish {
+  variant: string;
+  seed: number;
+}
+export interface StoreTankSave {
+  species: SpeciesId;
+  fish: StockFish[];
+  /** epoch ms of the next delivery */
+  restockAt: number;
 }
 
 const KEY = "splashscreen.save.v1";

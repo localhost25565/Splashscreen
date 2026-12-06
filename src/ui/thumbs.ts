@@ -1,7 +1,7 @@
 // Shop/fish-list thumbnails rendered from the real procedural models (no image files).
 import * as THREE from "three";
 import { SPECIES, catalogById, type SpeciesId } from "../config";
-import { buildFish } from "../models/fish";
+import { buildFish, releaseFish } from "../models/fish";
 import { meshFor } from "../systems/items";
 
 const cache = new Map<string, string>();
@@ -63,7 +63,7 @@ export function fishThumb(renderer: THREE.WebGLRenderer, species: SpeciesId, var
     m.uniforms.uPhase.value = 1.2;
     m.uniforms.uAmp.value = 0.04;
     url = snap(renderer, m.root, true, big ? 2 : 1);
-    m.material.dispose();
+    releaseFish(m);
     cache.set(key, url);
   }
   return url;

@@ -50,6 +50,8 @@ interface Built {
   box: THREE.Box3;
   /** has see-through parts (clear fin band) */
   seeThrough: boolean;
+  /** how many live models use this geometry (one-of-a-kind looks are freed at 0) */
+  refs: number;
 }
 const geoCache = new Map<string, Built>();
 
@@ -159,7 +161,7 @@ function buildGeometry(d: FishDesign): Built {
   const alpha = geo.getAttribute("aAlpha");
   let seeThrough = false;
   for (let i = 0; i < alpha.count && !seeThrough; i++) seeThrough = alpha.getX(i) < 0.99;
-  const built = { seeThrough, geo, len: half - tailEnd, z0: half * 0.35 + dz, z1: tailEnd + dz, nose: half + dz, box: geo.boundingBox!.clone() };
+  const built = { refs: 0, seeThrough, geo, len: half - tailEnd, z0: half * 0.35 + dz, z1: tailEnd + dz, nose: half + dz, box: geo.boundingBox!.clone() };
   geoCache.set(key, built);
   return built;
 }
@@ -181,6 +183,7 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
     uZ1: { value: b.z1 },
   };
   const material = swimMaterial(uniforms, b.seeThrough);
+  b.refs++;
   const root = new THREE.Group();
   const body = new THREE.Mesh(b.geo, material);
   // the wave displaces vertices a little beyond the static bounds
@@ -201,4 +204,21 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
     up: bx.max.y * s,
     down: -bx.min.y * s,
   };
+}
+
+/**
+ * Release a model made by buildFish. Shared looks stay cached; one-of-a-kind looks
+ * (seeded Koi / Marble, e.g. store fish nobody bought) free their geometry when unused.
+ */
+export function releaseFish(m: FishModel) {
+  m.material.dispose();
+  for (const [key, b] of geoCache) {
+    if (b.geo !== m.body.geometry) continue;
+    b.refs = Math.max(0, b.refs - 1);
+    if (b.refs === 0 && key.includes("#")) {
+      b.geo.dispose();
+      geoCache.delete(key);
+    }
+    break;
+  }
 }

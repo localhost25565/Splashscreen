@@ -1,6 +1,6 @@
 // Betta color patterns: Solid · Marble · Butterfly · Koi.
 // Each pattern paints the body (per vertex) and the fins (per vertex, with fin-ray stripes).
-// Patches use a fixed-seed noise, so a given look is always painted the same way.
+// Marble, Koi and Butterfly are one of a kind: a per-fish seed picks patches / band shape.
 import * as THREE from "three";
 import { BETTA_BANDS, BETTA_COLORS, type BettaBand, type BettaColorDef, type BettaLook, type MarbleMix } from "../../config";
 import type { BodySpot, FinShade } from "./kit";
@@ -83,19 +83,25 @@ function solid(def: BettaColorDef): BettaPaint {
  * The band is white, pale yellow, or clear (see-through, via per-vertex opacity).
  * Two-tone colors (finHex) paint the inner fins differently from the body.
  */
-function butterfly(def: BettaColorDef, bandId: BettaBand): BettaPaint {
+function butterfly(def: BettaColorDef, bandId: BettaBand, seed: number): BettaPaint {
   const body = solid(def);
   const inner = def.finHex !== undefined ? solid({ ...def, hex: def.finHex }) : body;
   const clear = bandId === "clear";
   const band = new THREE.Color(BETTA_BANDS.find((b) => b.id === bandId)!.hex);
   const bandRay = band.clone().offsetHSL(0, 0, -0.08);
+  // every butterfly is a little different: where the band starts, how crisp it is, how wavy its edge
+  const start = 0.5 + hash(1, 2, 3, seed) * 0.16;
+  const width = 0.04 + hash(4, 5, 6, seed) * 0.08;
+  const wobble = 0.03 + hash(7, 8, 9, seed) * 0.07;
+  const sw = 31 + seed * 17;
   return {
     main: def.hex,
     body: body.body,
     fin: withRings((y, z, u, ang, o) => {
       inner.fin(y, z, u, ang, o);
-      // the band starts sharply about 60% of the way out on every fin
-      const w = ss(u, 0.6, 0.68);
+      // the band starts roughly halfway out, along a wavy edge unique to this fish
+      const edge = start + (seed ? (patch(0, y, z, 3.2, sw) - 0.5) * 2 * wobble : 0);
+      const w = ss(u, edge, edge + width);
       o.lerp(tmp.copy(band).lerp(bandRay, rays(u, ang) * 0.4), w);
       // clear edges fade to mostly see-through, keeping faint rays visible
       if (!clear) return 1;
@@ -170,7 +176,7 @@ export function bettaPaint(look: BettaLook, seed = 0): BettaPaint {
     case "marble":
       return marble(def, seed);
     case "butterfly":
-      return butterfly(def, look.band ?? "white");
+      return butterfly(def, look.band ?? "white", seed);
     case "koi":
       return koi(seed);
     default:

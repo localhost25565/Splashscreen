@@ -107,6 +107,25 @@
         <div class="hint pov-hint">Drag to look · WASD/Arrows · E/Q up/down · Space boost</div>
       </div>
 
+      <!-- ===== pet store: browse the shop's tanks ===== -->
+      <div id="store" class="layer hidden">
+        <div id="storeTouch"></div>
+        <header class="store-top">
+          <button id="storeClose" class="round" aria-label="Leave the store">✕</button>
+          <div class="store-title"><b>Pet Store</b><small>Swipe ← → for more tanks</small></div>
+          <span class="pill small-money">$<b id="storeMoney">0.00</b></span>
+          <button id="storeSupplies" class="btn">🌿 Supplies</button>
+        </header>
+        <div id="storeSign" class="store-sign hidden"></div>
+        <div id="storeMarker" class="store-marker hidden"></div>
+        <button id="storePrev" class="round store-arrow left" aria-label="Previous tank">‹</button>
+        <button id="storeNext" class="round store-arrow right" aria-label="Next tank">›</button>
+        <div class="store-bottom">
+          <div id="storeDots" class="store-dots"></div>
+          <div id="storeCard" class="store-card"></div>
+        </div>
+      </div>
+
       <!-- ===== panels ===== -->
       <div id="tankPanel" class="sheet hidden">
         <div class="sheet-head"><h2>Tank Controls</h2><button class="close" data-close="tankPanel">✕</button></div>
@@ -114,7 +133,7 @@
       </div>
 
       <div id="shop" class="sheet tall hidden">
-        <div class="sheet-head"><h2>Pet Shop</h2><span class="pill small-money">$<b id="shopMoney">0.00</b></span><button class="close" data-close="shop">✕</button></div>
+        <div class="sheet-head"><h2>Supplies</h2><button id="supToStore" class="btn">🐠 Fish tanks</button><span class="pill small-money">$<b id="shopMoney">0.00</b></span><button class="close" data-close="shop">✕</button></div>
         <div id="shopTabs" class="tabs"></div>
         <div class="sheet-body" id="shopGrid"></div>
       </div>

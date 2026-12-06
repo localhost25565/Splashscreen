@@ -1,20 +1,12 @@
-// Shop modal + Tank Controls sheet.
+// Supplies sheet (plants, decor, gear, food) + Tank Controls sheet.
+// Fish are bought by browsing the pet store tanks (store/petStore.ts).
 import type * as THREE from "three";
 import {
-  BETTA_BANDS,
-  BETTA_PATTERNS,
-  BETTA_TAILS,
   CATALOG,
-  MAX_FISH,
   MAX_ITEMS,
   SPECIES,
-  bettaVariant,
   catalogById,
-  colorsFor,
-  parseBetta,
-  randomSeed,
   variantName,
-  type BettaLook,
   type CatalogItem,
   type SpeciesId,
 } from "../config";
@@ -25,7 +17,6 @@ import { fishThumb, itemThumb } from "./thumbs";
 export interface PanelHost {
   state: GameState;
   renderer: THREE.WebGLRenderer;
-  buyFish(species: SpeciesId, variant?: string, seed?: number): string | null; // returns error text or null
   buyItem(id: string): string | null;
   fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean }[];
   swimAs(id: number): void;
@@ -35,9 +26,8 @@ export interface PanelHost {
   onChange(): void;
 }
 
-type Tab = "fish" | "plant" | "decor" | "gear" | "food";
+type Tab = "plant" | "decor" | "gear" | "food";
 const TABS: [Tab, string][] = [
-  ["fish", "🐠 Fish"],
   ["plant", "🌿 Plants"],
   ["decor", "🏰 Decor"],
   ["gear", "🔧 Gear"],
@@ -45,11 +35,7 @@ const TABS: [Tab, string][] = [
 ];
 
 export class Panels {
-  private tab: Tab = "fish";
-  /** current choice in the betta designer */
-  private betta: BettaLook = { tail: "halfmoon", pattern: "solid", color: "red" };
-  /** random seed of the koi shown in the designer; the one you buy is exactly this one */
-  private bettaSeed = randomSeed();
+  private tab: Tab = "plant";
   constructor(private host: PanelHost) {
     document.querySelectorAll<HTMLButtonElement>("[data-close]").forEach((b) =>
       b.addEventListener("click", () => this.close(b.dataset.close!)),
@@ -77,6 +63,7 @@ export class Panels {
     if (!id || id === "tankPanel") $("tankPanel").classList.add("hidden");
   }
 
+  /** the Supplies sheet (plants, decor, gear, food); fish are bought in the pet store */
   openShop() {
     this.close("tankPanel");
     $("shop").classList.remove("hidden");
@@ -95,121 +82,13 @@ export class Panels {
     document.querySelectorAll<HTMLElement>(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === this.tab));
     const grid = document.createElement("div");
     grid.className = "grid";
-    if (this.tab === "fish") {
-      grid.appendChild(this.bettaDesigner());
-      for (const sp of Object.values(SPECIES)) {
-        if (sp.id === "betta") continue;
-        const full = s.fish.length >= MAX_FISH;
-        const c = this.card(
-          fishThumb(this.host.renderer, sp.id),
-          sp.name,
-          sp.blurb,
-          `Likes ${sp.tempMin}–${sp.tempMax}°C · size ${sp.bioload}`,
-          sp.price,
-          full ? "Tank full" : null,
-          () => this.host.buyFish(sp.id),
-        );
-        c.querySelector("h3")!.after(sciLabel(sp.scientific));
-        grid.appendChild(c);
-      }
-    } else {
+    {
       for (const c of CATALOG.filter((x) => x.kind === this.tab)) {
         grid.appendChild(this.itemCard(c));
       }
     }
     const body = $("shopGrid");
     body.replaceChildren(grid);
-  }
-
-  /** Betta card with tail-type / pattern / color pickers and a live preview. */
-  private bettaDesigner() {
-    const sp = SPECIES.betta;
-    const look = this.betta;
-    const variant = bettaVariant(look);
-    const full = this.host.state.fish.length >= MAX_FISH;
-    const el = this.card(
-      // preview with the seed the fish will get, so a koi looks exactly like the one you'll buy
-      fishThumb(this.host.renderer, "betta", variant, true, this.bettaSeed),
-      `${variantName("betta", variant)} Betta`,
-      sp.blurb,
-      `Likes ${sp.tempMin}–${sp.tempMax}°C · size ${sp.bioload}`,
-      sp.price,
-      full ? "Tank full" : null,
-      () => {
-        const err = this.host.buyFish("betta", variant, this.bettaSeed);
-        if (!err) this.bettaSeed = randomSeed(); // next koi gets a new pattern
-        return err;
-      },
-    );
-    el.classList.add("designer");
-    el.querySelector("h3")!.after(sciLabel(sp.scientific));
-
-    const opts = document.createElement("div");
-    opts.className = "designer-opts";
-    const group = <T extends string>(title: string, items: { id: T; name: string; note?: string; hex?: number; group?: string; swatch?: number[]; css?: string }[], current: T, set: (v: T) => void, swatches = false) => {
-      const g = document.createElement("div");
-      g.className = "pick-group";
-      const h = document.createElement("div");
-      h.className = "pick-title";
-      const cur = items.find((i) => i.id === current)!;
-      h.innerHTML = `<b></b> <span></span>`;
-      h.querySelector("b")!.textContent = title;
-      h.querySelector("span")!.textContent = cur.note ? `${cur.name} · ${cur.note}` : cur.name;
-      const row = document.createElement("div");
-      row.className = "pick-row";
-      let lastGroup = "";
-      for (const it of items) {
-        if (it.group && it.group !== lastGroup) {
-          lastGroup = it.group;
-          const gl = document.createElement("span");
-          gl.className = "swatch-group";
-          gl.textContent = it.group;
-          row.appendChild(gl);
-        }
-        const b = document.createElement("button");
-        b.className = swatches ? "swatch" : "pick";
-        b.classList.toggle("on", it.id === current);
-        b.title = it.name;
-        b.setAttribute("aria-label", it.name);
-        if (swatches) b.style.background = it.css ?? swatchCss(it.swatch ?? [it.hex!]);
-        else b.textContent = it.name;
-        b.addEventListener("click", () => {
-          set(it.id);
-          // keep the combination valid (most colors are Solid-only)
-          this.betta = parseBetta(bettaVariant(this.betta));
-          this.renderShop();
-        });
-        row.appendChild(b);
-      }
-      g.append(h, row);
-      opts.appendChild(g);
-    };
-    group("Tail", BETTA_TAILS, look.tail, (v) => (look.tail = v));
-    group("Pattern", BETTA_PATTERNS, look.pattern, (v) => (look.pattern = v));
-    if (BETTA_PATTERNS.find((p) => p.id === look.pattern)!.colored) {
-      // Solid: every color line (grouped) · Butterfly: classic & fancy bodies · Marble: color combinations
-      const colors = colorsFor(look.pattern).map((c) => ({ ...c, group: look.pattern === "solid" ? c.group : look.pattern === "butterfly" ? c.bfGroup : undefined }));
-      if (look.pattern === "butterfly") colors.sort((a, b) => (a.group === b.group ? 0 : a.group === "Classic" ? -1 : 1)); // Classic, then Fancy
-      group(look.pattern === "butterfly" ? "Body" : "Color", colors, look.color, (v) => (look.color = v), true);
-      if (look.pattern === "butterfly") {
-        // clear band shown as a checkerboard (see-through)
-        const bands = BETTA_BANDS.map((b) => (b.id === "clear" ? { ...b, css: "repeating-conic-gradient(#cfe3e8 0 25%, #ffffff 0 50%) 0 0 / 10px 10px" } : b));
-        group("Band", bands, look.band ?? "white", (v) => (look.band = v), true);
-      }
-    }
-    if (look.pattern === "koi" || look.pattern === "marble") {
-      // every koi is one of a kind: reroll until you like the patches
-      const reroll = document.createElement("button");
-      reroll.className = "pick reroll";
-      reroll.textContent = "🎲 New patches";
-      reroll.addEventListener("click", () => {
-        this.bettaSeed = randomSeed();
-        this.renderShop();
-      });
-      opts.appendChild(reroll);
-    }
-    el.querySelector(".meta")!.after(opts);
-    return el;
   }
 
   private itemCard(c: CatalogItem) {
@@ -341,12 +220,4 @@ function sciLabel(name: string) {
   e.className = "sci";
   e.textContent = name;
   return e;
-}
-
-/** swatch fill: one color, or several split into diagonal bands (for color combinations) */
-function swatchCss(colors: number[]) {
-  const hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
-  if (colors.length === 1) return hex(colors[0]);
-  const step = 100 / colors.length;
-  return `linear-gradient(135deg, ${colors.map((c, i) => `${hex(c)} ${i * step}% ${(i + 1) * step}%`).join(", ")})`;
 }

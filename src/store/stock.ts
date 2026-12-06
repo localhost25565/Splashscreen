@@ -1,0 +1,53 @@
+// Pet store stock: which fish are waiting in each store tank, deliveries, and sell-outs.
+// Every store fish is an individual (bettas get a random tail / pattern / color / band
+// and their own pattern seed), so what you see in the tank is exactly what you buy.
+import { SPECIES, STORE, randomBettaVariant, randomSeed, type SpeciesId } from "../config";
+import type { GameState, StockFish, StoreTankSave } from "../save";
+
+const MIN = 60_000;
+const SPECIES_ORDER = Object.keys(SPECIES) as SpeciesId[];
+
+function delivery(species: SpeciesId, allowEmpty: boolean): StockFish[] {
+  if (allowEmpty && Math.random() < STORE.outOfStockChance) return []; // the truck didn't bring any
+  const [lo, hi] = STORE.stock[species];
+  const n = lo + Math.floor(Math.random() * (hi - lo + 1));
+  const out: StockFish[] = [];
+  for (let i = 0; i < n; i++) {
+    out.push({ variant: species === "betta" ? randomBettaVariant() : SPECIES[species].variants[0].id, seed: randomSeed() });
+  }
+  return out;
+}
+
+function restock(t: StoreTankSave, now: number, allowEmpty = true) {
+  t.fish = delivery(t.species, allowEmpty);
+  t.restockAt = now + (t.fish.length ? STORE.restockMinutes : STORE.emptyRestockMinutes) * MIN;
+}
+
+/** Make sure every species has a store tank and deliveries are up to date. Returns true if anything changed. */
+export function refreshStock(state: GameState, now = Date.now()): boolean {
+  let changed = false;
+  state.store ??= [];
+  for (const sp of SPECIES_ORDER) {
+    let t = state.store.find((x) => x.species === sp);
+    const first = !t;
+    if (!t) {
+      t = { species: sp, fish: [], restockAt: 0 };
+      state.store.push(t);
+    }
+    if (now >= t.restockAt) {
+      // first visit: the betta tank (the star of the shop) is always stocked
+      restock(t, now, !(first && sp === "betta"));
+      changed = true;
+    }
+  }
+  state.store.sort((a, b) => SPECIES_ORDER.indexOf(a.species) - SPECIES_ORDER.indexOf(b.species));
+  return changed;
+}
+
+/** Remove a bought fish; a sold-out tank gets its next delivery sooner. */
+export function takeFromStock(state: GameState, species: SpeciesId, seed: number, now = Date.now()) {
+  const t = state.store?.find((x) => x.species === species);
+  if (!t) return;
+  t.fish = t.fish.filter((f) => f.seed !== seed);
+  if (t.fish.length === 0) t.restockAt = Math.min(t.restockAt, now + STORE.emptyRestockMinutes * MIN);
+}

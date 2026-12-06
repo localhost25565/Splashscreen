@@ -5,8 +5,8 @@ A mobile-friendly pet fish care game built with **Bun + Three.js only**. Every v
 geometry and vertex colors. There are **no image or texture files** in the project.
 
 You're a kid looking after a fish tank. Feed your fish, scrub the glass, and keep the water
-healthy. Your parents pay allowance for good care. Spend it in the Pet Shop on new fish,
-plants, decor, gear and food.
+healthy. Your parents pay allowance for good care. Spend it at the Pet Store: browse its fish
+tanks for new fish, or pick up plants, decor, gear and food from Supplies.
 
 ## Quick start
 
@@ -51,23 +51,36 @@ colors, eye and every fin outline. To add a species, copy one of those files, re
 
 | Fish | Scientific name | Price | Likes | Notes |
 | --- | --- | --- | --- | --- |
-| Betta | *Betta splendens* | $12 | 24–29 °C | Slow, huge flowing fins, likes the top. Design your own in the shop |
+| Betta | *Betta splendens* | $12 | 24–29 °C | Slow, huge flowing fins, likes the top. Every store betta is a random look |
 | Fancy Guppy | *Poecilia reticulata* | $6 | 22–28 °C | Small & zippy, big delta tail |
 | Neon Tetra | *Paracheirodon innesi* | $4 | 21–27 °C | Schools with other tetras |
 | Fancy Goldfish | *Carassius auratus* | $15 | 18–24 °C | Round, double tail, big eater, prefers **cool** water |
 
-### Betta designer
+### Pet Store
 
-The shop's betta card lets you pick a tail type and a color pattern (with a color for Solid and
-Butterfly) and shows a live preview. Every combination is a fixed design, so the same choice
-always looks the same.
+The 🛒 Shop button opens the Pet Store: a row of real tanks, one per species, like in a shop.
+
+- **Browse**: swipe left/right on a phone (or use the ‹ › arrows / ← → keys) to move between tanks.
+- **Pick**: tap a fish. It swims up to the front glass and turns side-on, and a card shows its
+  look, scientific name and price, with **Buy** or **Back**. What you see is exactly what you buy.
+- **Limited, random stock**: each tank holds a few fish. Bettas arrive with a random tail,
+  pattern, color and band. Rarer looks cost a bit more (Koi, Marble, Crowntail, clear band,
+  Mustard Gas).
+- **Out of stock**: new fish arrive every 8 minutes, but sometimes a delivery brings none.
+  An empty tank shows *Out of stock* and a countdown (3 minutes) to the next delivery.
+- **🌿 Supplies**: plants, decor, gear and food, as cards.
+
+Stock is saved, so the same fish are still there when you come back before the next delivery.
+
+### Bettas
 
 - **Tails** (`bettaTails.ts`): Halfmoon (180° spread) · Crowntail (fringed rays) ·
   Plakat (short-finned) · Veiltail (long & flowing) · Delta (broad fan)
-- **Patterns** (`bettaPatterns.ts`): Solid · Marble (irregular splotches, unique to each fish) · Butterfly (contrasting
-  band on the outer fins) · Koi (orange, black & white patches, a unique layout for every koi:
-  each Koi and Marble fish gets a random pattern seed when you buy it, saved with the fish; "🎲 New patches"
-  rerolls the one in the preview)
+- **Patterns** (`bettaPatterns.ts`): Solid · Marble (irregular splotches) · Butterfly (contrasting
+  band on the outer fins) · Koi (orange, black & white patches). Patterned fish are never fixed:
+  each fish has its own random seed (saved with it) that picks where Marble and Koi patches fall
+  and where a Butterfly's band starts, how wide it is and how wavy its edge is. Seeds are not
+  tracked, so a similar fish can turn up again. Solid fish of one color look the same.
 - **Solid colors** (15, grouped like real betta lines):
   - Reds: bright red, wine red, copper
   - Blues & greens: royal blue, steel blue, turquoise, green (copper and the steel/turquoise/green
@@ -92,7 +105,7 @@ always looks the same.
 - 🧽 **Clean**: drag to scrub algae off the glass and vacuum poop off the gravel ($ per spot).
 - ✋ **Move**: drag plants/decor left/right. Drag up/down to push them back or bring them forward.
 - ⚙️ **Tank**: target temperature, heater/chiller/bubbler toggles, filter info, fish list.
-- 🛒 **Shop**: fish, plants, decor, gear, food.
+- 🛒 **Shop**: the Pet Store. Swipe through its fish tanks, plus Supplies (plants, decor, gear, food).
 - Keyboard: `1`–`4` tools, `B` shop, `T` tank controls.
 
 **3D fish cam**
@@ -151,7 +164,7 @@ src/
   models/fish/           one file per fish model
     betta.ts             Betta: shared body; combines a tail type + a pattern
     bettaTails.ts        Halfmoon, Crowntail, Plakat, Veiltail, Delta fins
-    bettaPatterns.ts     Solid, Marble, Butterfly, Koi coloring (fixed-seed noise)
+    bettaPatterns.ts     Solid, Marble, Butterfly, Koi coloring (per-fish seeded noise)
     guppy.ts             Fancy Guppy: red delta
     neonTetra.ts         Neon Tetra
     fancyGoldfish.ts     Fancy Goldfish: orange fantail
@@ -170,7 +183,9 @@ src/
   systems/cleaning.ts    algae + waste, scrubbing
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move
   ui/hud.ts              gauges, money, toasts, floating +$
-  ui/panels.ts           shop + tank controls
+  store/petStore.ts      Pet Store: 3D shop tanks, swipe between them, tap a fish, Buy / Back
+  store/stock.ts         random limited stock, deliveries, out of stock
+  ui/panels.ts           Supplies + tank controls
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models
   ui/noZoom.ts           blocks double-tap / pinch zoom on phones

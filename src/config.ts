@@ -143,7 +143,7 @@ export const BETTA_TAILS: { id: BettaTail; name: string; note: string }[] = [
 export const BETTA_PATTERNS: { id: BettaPattern; name: string; note: string; colored: boolean }[] = [
   { id: "solid", name: "Solid", note: "One color on body and fins", colored: true },
   { id: "marble", name: "Marble", note: "Irregular splotches, unique to each fish", colored: true },
-  { id: "butterfly", name: "Butterfly", note: "Contrasting band on the outer fins", colored: true },
+  { id: "butterfly", name: "Butterfly", note: "Contrasting band on the outer fins, unique to each fish", colored: true },
   { id: "koi", name: "Koi", note: "Orange, black & white patches, unique to each fish", colored: false },
 ];
 export interface BettaColorDef {
@@ -294,6 +294,48 @@ export function variantName(species: SpeciesId, variant: string | undefined) {
 
 /** A fresh random pattern seed for a new fish (1..999999). */
 export const randomSeed = () => 1 + Math.floor(Math.random() * 999999);
+
+// ------------------------------------------------------------------ pet store
+/** How the store's fish tanks are stocked. Times are real minutes. */
+export const STORE = {
+  /** tanks get a fresh batch of fish this often */
+  restockMinutes: 8,
+  /** chance a tank is out of stock after a delivery… */
+  outOfStockChance: 0.2,
+  /** …and how soon an empty / sold-out tank gets its next delivery */
+  emptyRestockMinutes: 3,
+  /** fish per tank [min, max] */
+  stock: { betta: [2, 4], guppy: [2, 5], tetra: [3, 6], goldfish: [1, 3] } as Record<SpeciesId, [number, number]>,
+};
+
+const pickWeighted = <T,>(items: [T, number][]): T => {
+  let r = Math.random() * items.reduce((s, [, w]) => s + w, 0);
+  for (const [v, w] of items) if ((r -= w) <= 0) return v;
+  return items[items.length - 1][0];
+};
+
+/** A random betta look for the store (rarer patterns turn up less often). */
+export function randomBettaVariant(): string {
+  const tail = BETTA_TAILS[Math.floor(Math.random() * BETTA_TAILS.length)].id;
+  const pattern = pickWeighted<BettaPattern>([["solid", 40], ["butterfly", 25], ["marble", 20], ["koi", 15]]);
+  const colors = colorsFor(pattern);
+  const color = (colors.length ? colors[Math.floor(Math.random() * colors.length)].id : "red") as BettaColor;
+  const band = pickWeighted<BettaBand>([["white", 50], ["yellow", 25], ["clear", 25]]);
+  return bettaVariant({ tail, pattern, color, band });
+}
+
+/** Store price of one fish: species price plus a little extra for rare betta looks. */
+export function stockPrice(species: SpeciesId, variant: string) {
+  let p = SPECIES[species].price;
+  if (species !== "betta") return p;
+  const l = parseBetta(variant);
+  if (l.pattern === "koi") p += 300;
+  if (l.pattern === "marble") p += 200;
+  if (l.tail === "crowntail") p += 200;
+  if (l.band === "clear") p += 200;
+  if (l.color === "mustardgas") p += 200;
+  return p;
+}
 
 export type ItemKind = "plant" | "decor" | "gear" | "food";
 
