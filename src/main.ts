@@ -54,7 +54,7 @@ function applyOffline() {
   const away = Math.min(3600, Math.max(0, (Date.now() - state.savedAt) / 1000));
   if (away < 60) return;
   const e = state.env;
-  e.cleanliness = Math.max(30, e.cleanliness - away * 0.02);
+  e.cleanliness = Math.max(45, e.cleanliness - away * 0.008);
   for (const f of state.fish) f.hunger = Math.max(15, f.hunger - away * 0.05);
   e.temp += (22 - e.temp) * Math.min(1, away / 1800);
   setTimeout(() => hud.toast(`Welcome back! You were away ${Math.round(away / 60)} min. The fish missed you 🐟`), 600);
@@ -398,7 +398,7 @@ function scrubAt(x: number, y: number) {
   const r = cleaning.scrub(x, y, BRUSH_R, camera, window.innerWidth, window.innerHeight);
   if (!r.algae && !r.waste) return;
   const e = state.env;
-  e.cleanliness = Math.min(100, e.cleanliness + r.algae * (100 / (cleaning.maxAlgae * 0.9)) + r.waste * 1.2);
+  e.cleanliness = Math.min(100, e.cleanliness + r.algae * cleaning.cleanPerAlgae + r.waste * 1.2);
   state.stats.scrubbed += r.algae + r.waste;
   scrubAcc += r.algae * PAY.algae + r.waste * PAY.waste;
   if (scrubAcc >= 5) {

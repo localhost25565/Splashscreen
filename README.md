@@ -83,7 +83,8 @@ fish are fed and happy, and **not overcrowded**.
 
 - **Cleanliness**: drains from fish waste (bioload), poop on the gravel and rotting food,
   and drains faster when overcrowded. The filter slows it. Algae spots on the glass and a green
-  water tint follow it visually. Scrubbing restores it.
+  water tint follow it visually (algae only starts below 90%; a starter tank takes about an hour
+  to get really dirty). Scrubbing restores it.
 - **Oxygen**: used by fish (more when hot or crowded). Comes back from surface exchange
   (better with a stronger filter), live plants and the air bubbler. When it's low, fish gasp at
   the surface and move sluggishly.
@@ -127,7 +128,7 @@ src/
     neonTetra.ts         Neon Tetra
     fancyGoldfish.ts     Fancy Goldfish: orange fantail
     kit.ts               shared fish parts (body loft, spline fins, eyes, pectorals)
-    swimMaterial.ts      swim-wave vertex shader material
+    swimMaterial.ts      swim shader: travelling body wave, head counter-swing, trailing fin ripple
     index.ts             registry + assembles a design into one swimming mesh
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts (+ kit.ts leaf builders)
   models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts (+ kit.ts rocks)

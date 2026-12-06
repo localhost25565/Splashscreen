@@ -29,16 +29,23 @@ export function swimMaterial(u: FishUniforms) {
         "#include <common>",
         `#include <common>
         uniform float uPhase; uniform float uAmp; uniform float uPec; uniform float uZ0; uniform float uZ1;
-        attribute float aPec;`,
+        attribute float aPec; attribute float aFin;
+        // travelling body wave: k = wave number along the body, envelope a*s + b*s^2
+        const float K = 3.6; const float EA = 0.2; const float EB = 0.8;`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-        // body wave: 0 at the head, growing smoothly toward the tail tip
+        // body wave: travels from just behind the head to the tail tip, growing as it goes
         float sw = clamp((uZ0 - position.z) / (uZ0 - uZ1), 0.0, 1.0);
-        float sw2 = sw * sw;
-        transformed.x += sin(uPhase - sw * 2.4) * uAmp * sw2;
-        // pectoral flutter
+        transformed.x += sin(uPhase - sw * K) * uAmp * (EA * sw + EB * sw * sw);
+        // the head swings gently against the tail (real fish don't keep the nose rigid)
+        transformed.x -= sin(uPhase + 0.4) * uAmp * 0.55 * max(0.0, position.z - uZ0);
+        // fin tissue lags behind the body and ripples like cloth
+        float lag = aFin * aFin;
+        transformed.x += sin(uPhase - sw * K - 1.3 - aFin * 2.2) * uAmp * 0.9 * lag;
+        transformed.y += sin(uPhase * 1.15 - aFin * 4.0 + position.z * 5.0) * (uAmp * 0.45 + 0.008) * lag;
+        // pectoral flutter (sculling while hovering)
         transformed.x += aPec * uPec * (0.5 + 0.5 * sin(uPhase * 0.8)) * 0.05;`,
       )
       .replace(
@@ -47,7 +54,10 @@ export function swimMaterial(u: FishUniforms) {
         {
           float nw = clamp((uZ0 - position.z) / (uZ0 - uZ1), 0.0, 1.0);
           // tilt normals with the local slope of the wave so shading follows the bend
-          float slope = (cos(uPhase - nw * 2.4) * -2.4 * nw * nw + sin(uPhase - nw * 2.4) * 2.0 * nw) * uAmp / (uZ1 - uZ0);
+          float env = 0.2 * nw + 0.8 * nw * nw;
+          float denv = 0.2 + 1.6 * nw;
+          float slope = (cos(uPhase - nw * 3.6) * -3.6 * env + sin(uPhase - nw * 3.6) * denv) * uAmp / (uZ1 - uZ0);
+          slope -= sin(uPhase + 0.4) * uAmp * 0.55 * step(uZ0, position.z);
           objectNormal.z -= slope * objectNormal.x;
         }`,
       );

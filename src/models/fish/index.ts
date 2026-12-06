@@ -127,6 +127,21 @@ function buildGeometry(d: FishDesign): Built {
     for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color") g.deleteAttribute(k);
     g.setAttribute("aPec", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
   }
+  // aFin: how far a vertex sticks out past the body outline (0 on the body → 1 at long fin tips).
+  // The shader lets fin tissue trail and ripple behind the body for a soft, flowing look.
+  for (const g of [...parts, ...pecParts]) {
+    const pos = g.getAttribute("position");
+    const fa = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const t = THREE.MathUtils.clamp((z + half) / p.len, 0, 1);
+      const dy = Math.max(0, Math.abs(y - yAt(t)) - sample(p.h, p.t, t));
+      const dx = Math.max(0, Math.abs(x) - sample(p.w, p.t, t));
+      const dz = Math.max(0, -half - z);
+      fa[i] = THREE.MathUtils.clamp(Math.hypot(dx, dy, dz) / (p.len * 0.55), 0, 1);
+    }
+    g.setAttribute("aFin", new THREE.BufferAttribute(fa, 1));
+  }
   const geo = mergeGeometries([...parts, ...pecParts], false)!;
   // center the model on its full length (nose → tail fin tip) so it turns around its middle
   geo.computeBoundingBox();

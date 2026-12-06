@@ -71,9 +71,10 @@ export class Environment {
     e.oxygen = Math.max(0, Math.min(100, e.oxygen));
 
     // ---- cleanliness ----
-    const drain = 0.045 + inp.bioload * 0.045 * over + inp.wasteCount * 0.012 + inp.rottingFood * 0.02;
-    const filter = this.filterLevel * 0.03;
-    e.cleanliness -= Math.max(0.01, drain - filter) * dt;
+    // tuned so a starter tank stays spotless ~6 min and takes about an hour to get really dirty
+    const drain = 0.012 + inp.bioload * 0.014 * over + inp.wasteCount * 0.004 + inp.rottingFood * 0.008;
+    const filter = this.filterLevel * 0.008;
+    e.cleanliness -= Math.max(0.004, drain - filter) * dt;
     e.cleanliness = Math.max(0, Math.min(100, e.cleanliness));
   }
 

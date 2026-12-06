@@ -47,6 +47,10 @@ export class Fish {
   playerControlled = false;
   wanderTimer = 0;
   phase = Math.random() * 10;
+  private lastYaw = 0;
+  private bank = 0;
+  private beatT = 0;
+  private seed = Math.random();
   /** pending digestion timers (seconds until waste drops) */
   digest: number[] = [];
   /** current fraction of cruising speed due to environment */
@@ -220,17 +224,29 @@ export class Fish {
       this.model.root.quaternion.slerp(_q, Math.min(1, dt * 5));
     }
 
-    // swim animation: one smooth body wave (vertex shader) + pectoral flutter
-    const freq = (this.def.id === "tetra" || this.def.id === "guppy" ? 9 : 5) + sp * 7;
+    // bank into turns (roll toward the inside of the curve), like real fish
+    const yaw = Math.atan2(this.vel.x, this.vel.z);
+    let dyaw = yaw - this.lastYaw;
+    if (dyaw > Math.PI) dyaw -= Math.PI * 2;
+    else if (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    this.lastYaw = yaw;
+    const turn = sp > 0.05 && dt > 0 ? dyaw / dt : 0;
+    this.bank += (THREE.MathUtils.clamp(-turn * 0.12, -0.4, 0.4) - this.bank) * Math.min(1, dt * 3);
+
+    // swim animation: one smooth body wave (vertex shader) + fin ripple + pectoral flutter.
+    // Beat rate drifts slowly so fish alternate between cruising and gliding instead of ticking like metronomes.
+    this.beatT += dt;
+    const glide = 0.8 + 0.35 * Math.sin(this.beatT * 0.6 + this.seed * 7) + 0.1 * Math.sin(this.beatT * 1.7 + this.seed * 3);
+    const freq = ((this.def.id === "tetra" || this.def.id === "guppy" ? 8 : 4.5) + sp * 6) * glide;
     this.phase += dt * freq;
     const u = this.model.uniforms;
     u.uPhase.value = this.phase;
-    const target = 0.05 + Math.min(sp, 2.2) * 0.055;
+    const target = (0.06 + Math.min(sp, 2.2) * 0.06) * (0.75 + 0.25 * glide) + Math.abs(this.bank) * 0.08;
     u.uAmp.value += (target - u.uAmp.value) * Math.min(1, dt * 4);
     u.uPec.value = 1 - Math.min(1, sp * 0.5);
     // sick fish list to one side
     const m = this.model;
-    m.body.rotation.z = THREE.MathUtils.lerp(m.body.rotation.z, this.sick ? 0.7 : 0, dt * 2);
+    m.body.rotation.z = THREE.MathUtils.lerp(m.body.rotation.z, this.sick ? 0.7 : this.bank, Math.min(1, dt * 4));
   }
 
   clampToTank(w?: FishWorld) {
@@ -240,9 +256,10 @@ export class Fish {
     p.z = THREE.MathUtils.clamp(p.z, -TANK.d / 2 + m, TANK.d / 2 - m);
     // keep fins out of the gravel and below the water surface (tilting raises the nose/tail)
     _tmp.set(0, 0, 1).applyQuaternion(this.model.root.quaternion);
-    const tilt = Math.abs(_tmp.y) * this.model.radius;
-    const floor = (w ? w.floorAt(p.x, p.z) : TANK.sand) + Math.max(0.2, this.model.down * 0.85, tilt * 0.9);
-    const top = TANK.h - Math.max(0.15, this.model.up * 1.1 + 0.05, tilt + 0.05);
+    // banking rolls the fins sideways-up, and the fin ripple lifts tips a little
+    const tilt = Math.abs(_tmp.y) * this.model.radius + Math.abs(this.bank) * this.model.radius * 0.45;
+    const floor = (w ? w.floorAt(p.x, p.z) : TANK.sand) + Math.max(0.2, this.model.down * 0.85 + tilt * 0.5, tilt * 0.9);
+    const top = TANK.h - Math.max(0.15, this.model.up * 1.05 + tilt * 0.7 + 0.05, tilt + 0.05);
     p.y = THREE.MathUtils.clamp(p.y, Math.min(floor, top), top);
   }
 

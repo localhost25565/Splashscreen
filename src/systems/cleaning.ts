@@ -58,9 +58,15 @@ export class CleaningSystem {
     for (let i = 0; i < this.maxAlgae; i++) this.algaeMesh.setColorAt(i, _c.setHex(ALGAE_COLORS[i % ALGAE_COLORS.length]));
   }
 
-  /** Algae spots the current cleanliness implies (100 clean → 0 spots). */
+  /** cleanliness above this shows no algae at all */
+  readonly algaeStart = 90;
+  /** cleanliness one algae spot stands for (scrubbing it gives this back) */
+  get cleanPerAlgae() {
+    return this.algaeStart / (this.maxAlgae * 0.9);
+  }
+  /** Algae spots the current cleanliness implies (≥90 → none, 0 → 90% of the pool). */
   targetAlgae(cleanliness: number) {
-    return Math.round(((100 - cleanliness) / 100) * this.maxAlgae * 0.9);
+    return Math.round((Math.max(0, this.algaeStart - cleanliness) / this.algaeStart) * this.maxAlgae * 0.9);
   }
 
   private spawnAlgae(grown = false) {
@@ -127,11 +133,11 @@ export class CleaningSystem {
     const target = this.targetAlgae(cleanliness);
     if (this.algae < target && this.spawnCooldown <= 0) {
       this.spawnAlgae();
-      this.spawnCooldown = 0.4;
+      this.spawnCooldown = 2;
     }
     for (let i = 0; i < this.algae; i++) {
       if (this.ag[i] < 1) {
-        this.ag[i] = Math.min(1, this.ag[i] + dt * 0.15);
+        this.ag[i] = Math.min(1, this.ag[i] + dt * 0.04);
         this.dirty = true;
       }
     }
