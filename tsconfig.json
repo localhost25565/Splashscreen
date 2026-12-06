@@ -13,5 +13,5 @@
     "noUnusedLocals": false,
     "types": ["bun"]
   },
-  "include": ["src", "server.ts"]
+  "include": ["src", "scripts", "server.ts"]
 }

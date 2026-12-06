@@ -13,11 +13,13 @@ import { clearState, defaultState, loadState, writeState, type FishSave } from "
 import { $, Hud, fmtMoney, type GaugeLevel } from "./ui/hud";
 import { Panels } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
+import { preventZoom } from "./ui/noZoom";
 
 // ------------------------------------------------------------------ state & world
 /** startup progress markers, shown by the on-screen error reporter in index.html */
 const bootStep = (name: string) => (window as unknown as { __bootSteps?: string[] }).__bootSteps?.push(name);
 bootStep("script");
+preventZoom();
 let state = loadState();
 bootStep("save");
 const stage = createStage($("view"));

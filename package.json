@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --hot ./index.html",
-    "build": "bun build ./index.html --outdir=dist --minify --sourcemap=linked",
+    "build": "bun run scripts/build.ts",
     "preview": "bun ./server.ts",
     "typecheck": "bunx tsc --noEmit"
   },

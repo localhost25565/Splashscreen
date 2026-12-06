@@ -29,6 +29,19 @@ One-time setup: **Settings → Pages → Build and deployment → Source: GitHub
 re-run the "Deploy to GitHub Pages" workflow (Actions tab) or push a commit. The game will be
 at `https://<owner>.github.io/<repo>/`.
 
+## Install as an app (PWA)
+
+The built game is a Progressive Web App: it runs full screen, works offline after the first
+visit, and has a home-screen icon (drawn in code by `scripts/icon.ts`, so there are still no image files in the repo).
+
+- **iPhone / iPad:** open the game in Safari → **Share** → **Add to Home Screen**.
+  (iOS 16.4+ also offers this from Chrome's share menu.)
+- **Android (Chrome):** **⋮** → **Add to Home screen** / **Install app**.
+- **Desktop Chrome / Edge:** the install icon in the address bar.
+
+Updates install themselves: the service worker is versioned by the build's contents.
+Double-tap and pinch zoom are disabled so fast taps always go to the game.
+
 ## Fish
 
 Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients,
@@ -99,6 +112,8 @@ fish are fed and happy, and **not overcrowded**.
 ```
 index.html               app shell + HUD markup
 server.ts                static server for ./dist (bun run preview)
+scripts/build.ts         production build + PWA manifest, icons and service worker
+scripts/icon.ts          procedural app icon → PNG
 src/
   main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving
   config.ts              tank size, species, shop catalog, payouts
@@ -129,4 +144,5 @@ src/
   ui/panels.ts           shop + tank controls
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models
+  ui/noZoom.ts           blocks double-tap / pinch zoom on phones
 ```
