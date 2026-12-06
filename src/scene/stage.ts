@@ -32,11 +32,20 @@ export function floorHeight(x: number, z: number) {
 
 export function createStage(container: HTMLElement): Stage {
   const maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true, // MSAA keeps thin fin edges smooth (cheap on tile-based mobile GPUs)
-    powerPreference: "high-performance",
-    stencil: false,
-  });
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      antialias: true, // MSAA keeps thin fin edges smooth (cheap on tile-based mobile GPUs)
+      powerPreference: "high-performance",
+      stencil: false,
+    });
+  } catch (err) {
+    throw new Error(
+      "This browser couldn't start 3D graphics (WebGL 2). On iPhone, check that Lockdown Mode is off " +
+        "and that Settings → Apps → Safari → Advanced → Feature Flags has WebGL 2.0 turned on. " +
+        "(" + (err as Error).message + ")",
+    );
+  }
   renderer.setPixelRatio(maxPixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(0x1d3b42);

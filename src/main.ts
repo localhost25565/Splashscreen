@@ -668,5 +668,11 @@ function frame(now: number) {
 
 requestAnimationFrame((t) => {
   last = t;
-  frame(t);
+  try {
+    frame(t);
+  } catch (err) {
+    (window as unknown as { __bootError?: (m: string) => void }).__bootError?.("first frame: " + ((err as Error).stack || err));
+    throw err;
+  }
+  (window as unknown as { __booted: boolean }).__booted = true;
 });
