@@ -174,7 +174,7 @@ export class Panels {
         else b.textContent = it.name;
         b.addEventListener("click", () => {
           set(it.id);
-          // keep the combination valid (e.g. Opaque White is Solid-only)
+          // keep the combination valid (most colors are Solid-only)
           this.betta = parseBetta(bettaVariant(this.betta));
           this.renderShop();
         });
@@ -186,7 +186,8 @@ export class Panels {
     group("Tail", BETTA_TAILS, look.tail, (v) => (look.tail = v));
     group("Pattern", BETTA_PATTERNS, look.pattern, (v) => (look.pattern = v));
     if (BETTA_PATTERNS.find((p) => p.id === look.pattern)!.colored) {
-      const colors = BETTA_COLORS.filter((c) => look.pattern === "solid" || !c.solidOnly);
+      // Solid offers every color line (grouped); Butterfly just red, blue, purple and pink
+      const colors = look.pattern === "solid" ? BETTA_COLORS.filter((c) => !c.butterflyOnly) : BETTA_COLORS.filter((c) => c.butterfly).map((c) => ({ ...c, group: undefined }));
       group("Color", colors, look.color, (v) => (look.color = v), true);
     }
     if (look.pattern === "koi") {

@@ -128,7 +128,8 @@ export type BettaColor =
   | "red" | "wine" | "copper"
   | "blue" | "steel" | "turquoise" | "green"
   | "black" | "white" | "pink"
-  | "mustard" | "yellow" | "orange" | "purple" | "lavender";
+  | "mustard" | "yellow" | "orange" | "purple" | "lavender"
+  | "rose";
 
 export const BETTA_TAILS: { id: BettaTail; name: string; note: string }[] = [
   { id: "halfmoon", name: "Halfmoon", note: "180° spread" },
@@ -150,25 +151,29 @@ export interface BettaColorDef {
   group: string;
   /** iridescent sheen color that shimmers along the back */
   sheen?: number;
-  /** Butterfly needs contrast with its white band, so very pale colors are Solid-only */
-  solidOnly?: boolean;
+  /** also offered for the Butterfly pattern (the full list is for Solid only) */
+  butterfly?: boolean;
+  /** only offered for Butterfly (not part of the Solid list) */
+  butterflyOnly?: boolean;
 }
 export const BETTA_COLORS: BettaColorDef[] = [
-  { id: "red", name: "Bright Red", hex: 0xd01e2a, group: "Reds" },
+  { id: "red", name: "Bright Red", hex: 0xd01e2a, group: "Reds", butterfly: true },
   { id: "wine", name: "Wine Red", hex: 0x6e1424, group: "Reds" },
   { id: "copper", name: "Copper", hex: 0xb4562a, group: "Reds", sheen: 0xf0b25a },
-  { id: "blue", name: "Royal Blue", hex: 0x2a55d0, group: "Blues & greens" },
+  { id: "blue", name: "Royal Blue", hex: 0x2a55d0, group: "Blues & greens", butterfly: true },
   { id: "steel", name: "Steel Blue", hex: 0x5a80aa, group: "Blues & greens", sheen: 0xcfe2f2 },
   { id: "turquoise", name: "Turquoise", hex: 0x1fa8a8, group: "Blues & greens", sheen: 0x8ff0d8 },
   { id: "green", name: "Green", hex: 0x2c8c5e, group: "Blues & greens", sheen: 0x6fd6c8 },
   { id: "black", name: "Black (Melano)", hex: 0x16161c, group: "Neutrals & lights" },
-  { id: "white", name: "Opaque White", hex: 0xf2f1ec, group: "Neutrals & lights", solidOnly: true },
+  { id: "white", name: "Opaque White", hex: 0xf2f1ec, group: "Neutrals & lights" },
   { id: "pink", name: "Pastel", hex: 0xf4b6cf, group: "Neutrals & lights" },
   { id: "mustard", name: "Mustard", hex: 0xc99a1e, group: "Warm & rare" },
   { id: "yellow", name: "Super Yellow", hex: 0xf3d23a, group: "Warm & rare" },
   { id: "orange", name: "Orange", hex: 0xf0741e, group: "Warm & rare" },
-  { id: "purple", name: "Purple", hex: 0x7a3cae, group: "Warm & rare" },
+  { id: "purple", name: "Purple", hex: 0x7a3cae, group: "Warm & rare", butterfly: true },
   { id: "lavender", name: "Lavender", hex: 0xb39be0, group: "Warm & rare" },
+  // brighter pink so it stands out against the Butterfly's white band
+  { id: "rose", name: "Pink", hex: 0xff6fb5, group: "", butterfly: true, butterflyOnly: true },
 ];
 
 export interface BettaLook {
@@ -191,7 +196,8 @@ export function parseBetta(variant: string | undefined): BettaLook {
   return {
     tail: BETTA_TAILS.some((x) => x.id === t) ? (t as BettaTail) : "halfmoon",
     pattern,
-    color: col && !(col.solidOnly && pattern !== "solid") ? col.id : "red",
+    // the full color list is Solid-only; Butterfly comes in red, blue, purple and pink
+    color: col && (pattern === "solid" ? !col.butterflyOnly : col.butterfly) ? col.id : "red",
   };
 }
 

@@ -68,12 +68,13 @@ always looks the same.
   band on the fins) · Koi (orange, black & white patches, a unique layout for every koi:
   each fish gets a random pattern seed when you buy it, saved with the fish; "🎲 New patches"
   rerolls the one in the preview)
-- **Colors** for Solid / Butterfly (15, grouped like real betta lines):
+- **Solid colors** (15, grouped like real betta lines):
   - Reds: bright red, wine red, copper
   - Blues & greens: royal blue, steel blue, turquoise, green (copper and the steel/turquoise/green
     shades have an iridescent sheen)
-  - Neutrals & lights: black (melano), opaque white (Solid only), pastel
+  - Neutrals & lights: black (melano), opaque white, pastel
   - Warm & rare: mustard, super yellow, orange, purple, lavender
+- **Butterfly colors**: red, blue, purple, pink
 
 ## How to play
 
