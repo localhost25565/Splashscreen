@@ -20,6 +20,15 @@ bun run typecheck    # TypeScript check
 
 To scaffold a project like this from scratch: `bun init`, then `bun add three` and `bun add -d @types/three @types/bun typescript`.
 
+## Hosting (GitHub Pages)
+
+The game is static files, so GitHub Pages hosts it for free. `.github/workflows/deploy.yml`
+builds with Bun and publishes `dist/` on every push to `main`.
+
+One-time setup: **Settings → Pages → Build and deployment → Source: GitHub Actions**, then
+re-run the "Deploy to GitHub Pages" workflow (Actions tab) or push a commit. The game will be
+at `https://<owner>.github.io/<repo>/`.
+
 ## Fish
 
 Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients,
