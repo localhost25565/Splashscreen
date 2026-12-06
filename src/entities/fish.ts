@@ -70,8 +70,14 @@ export class Fish {
     this.pickWander();
   }
 
+  /** body radius used for decor collisions */
   get radius() {
     return this.model.length * 0.5;
+  }
+
+  /** how far the fish center must stay from the side glass so fins never poke through */
+  get wallMargin() {
+    return Math.min(Math.max(TANK.margin, this.model.radius * 0.95), TANK.d / 2 - 0.25);
   }
 
   toSave(): FishSave {
@@ -91,9 +97,9 @@ export class Fish {
 
   pickWander() {
     const [lo, hi] = this.def.depth;
-    const m = TANK.margin + 0.3;
-    const floor = TANK.sand + 0.3;
-    const top = TANK.h - 0.35;
+    const m = this.wallMargin + 0.2;
+    const floor = TANK.sand + this.model.down + 0.2;
+    const top = TANK.h - this.model.up - 0.15;
     const band = (v: number) => floor + (top - floor) * v;
     this.target.set(
       THREE.MathUtils.randFloat(-TANK.w / 2 + m, TANK.w / 2 - m),
@@ -163,16 +169,16 @@ export class Fish {
   }
 
   avoid(w: FishWorld, desired: THREE.Vector3, speed: number) {
-    const m = TANK.margin + 0.4;
+    const m = this.wallMargin + 0.4;
     const p = this.pos;
     const hw = TANK.w / 2, hd = TANK.d / 2;
     if (p.x > hw - m) desired.x -= ((p.x - (hw - m)) / m) * speed * 2;
     if (p.x < -hw + m) desired.x += ((-hw + m - p.x) / m) * speed * 2;
     if (p.z > hd - m) desired.z -= ((p.z - (hd - m)) / m) * speed * 2;
     if (p.z < -hd + m) desired.z += ((-hd + m - p.z) / m) * speed * 2;
-    const floor = w.floorAt(p.x, p.z) + 0.35;
+    const floor = w.floorAt(p.x, p.z) + this.model.down;
     if (p.y < floor + 0.3) desired.y += speed;
-    if (p.y > TANK.h - 0.3) desired.y -= speed;
+    if (p.y > TANK.h - this.model.up - 0.15) desired.y -= speed;
     for (const o of w.obstacles) {
       const dx = p.x - o.x, dz = p.z - o.z;
       const rr = o.r + this.radius + 0.15;
@@ -214,27 +220,30 @@ export class Fish {
       this.model.root.quaternion.slerp(_q, Math.min(1, dt * 5));
     }
 
-    // swim animation
-    const freq = 5 + sp * 9;
+    // swim animation: one smooth body wave (vertex shader) + pectoral flutter
+    const freq = (this.def.id === "tetra" || this.def.id === "guppy" ? 9 : 5) + sp * 7;
     this.phase += dt * freq;
-    const amp = 0.25 + Math.min(sp, 2) * 0.25;
-    const m = this.model;
-    m.tail.rotation.y = Math.sin(this.phase) * amp;
-    m.body.rotation.y = Math.sin(this.phase - 1.2) * amp * 0.12;
-    const flap = 0.35 + Math.sin(this.phase * 0.7) * 0.35;
-    m.finR.rotation.y = flap;
-    m.finL.rotation.y = -flap;
+    const u = this.model.uniforms;
+    u.uPhase.value = this.phase;
+    const target = 0.05 + Math.min(sp, 2.2) * 0.055;
+    u.uAmp.value += (target - u.uAmp.value) * Math.min(1, dt * 4);
+    u.uPec.value = 1 - Math.min(1, sp * 0.5);
     // sick fish list to one side
+    const m = this.model;
     m.body.rotation.z = THREE.MathUtils.lerp(m.body.rotation.z, this.sick ? 0.7 : 0, dt * 2);
   }
 
   clampToTank(w?: FishWorld) {
-    const m = TANK.margin;
+    const m = this.wallMargin;
     const p = this.pos;
     p.x = THREE.MathUtils.clamp(p.x, -TANK.w / 2 + m, TANK.w / 2 - m);
     p.z = THREE.MathUtils.clamp(p.z, -TANK.d / 2 + m, TANK.d / 2 - m);
-    const floor = (w ? w.floorAt(p.x, p.z) : TANK.sand) + 0.25;
-    p.y = THREE.MathUtils.clamp(p.y, floor, TANK.h - 0.22);
+    // keep fins out of the gravel and below the water surface (tilting raises the nose/tail)
+    _tmp.set(0, 0, 1).applyQuaternion(this.model.root.quaternion);
+    const tilt = Math.abs(_tmp.y) * this.model.radius;
+    const floor = (w ? w.floorAt(p.x, p.z) : TANK.sand) + Math.max(0.2, this.model.down * 0.85, tilt * 0.9);
+    const top = TANK.h - Math.max(0.15, this.model.up * 1.1 + 0.05, tilt + 0.05);
+    p.y = THREE.MathUtils.clamp(p.y, Math.min(floor, top), top);
   }
 
   /** Visual tint for health: sick fish look pale. */

@@ -58,7 +58,8 @@ export function fishThumb(renderer: THREE.WebGLRenderer, species: SpeciesId) {
   if (!url) {
     const m = buildFish(species, SPECIES[species].variants[0].id);
     m.root.rotation.y = Math.PI / 2;
-    m.tail.rotation.y = 0.15;
+    m.uniforms.uPhase.value = 1.2;
+    m.uniforms.uAmp.value = 0.04;
     url = snap(renderer, m.root, true);
     m.material.dispose();
     cache.set(key, url);

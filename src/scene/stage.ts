@@ -33,7 +33,7 @@ export function floorHeight(x: number, z: number) {
 export function createStage(container: HTMLElement): Stage {
   const maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   const renderer = new THREE.WebGLRenderer({
-    antialias: maxPixelRatio < 1.5,
+    antialias: true, // MSAA keeps thin fin edges smooth (cheap on tile-based mobile GPUs)
     powerPreference: "high-performance",
     stencil: false,
   });

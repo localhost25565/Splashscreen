@@ -62,7 +62,7 @@ export class CameraRig {
   private povPose(pos: THREE.Vector3, look: THREE.Vector3) {
     const f = this.fish!;
     _fwd.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
-    const back = 0.9 + f.model.length * 1.6;
+    const back = 0.8 + f.model.total * 1.3;
     pos.copy(f.pos).addScaledVector(_fwd, -back);
     pos.y += 0.32 + f.model.length * 0.3;
     // keep the camera inside the water
@@ -107,7 +107,7 @@ export class CameraRig {
 
     if (boosting) {
       // trail from the tail, pushed slightly below the camera's line of sight
-      _a.copy(f.pos).addScaledVector(_fwd, -f.model.length * 0.9);
+      _a.copy(f.pos).addScaledVector(_fwd, -f.model.total * 0.7);
       _a.y -= 0.12;
       emitBubble(_a.x, _a.y, _a.z);
     }

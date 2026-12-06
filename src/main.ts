@@ -208,7 +208,7 @@ function updateFish(dt: number) {
     // eating
     if (f.hunger < 97) {
       _fwd.set(0, 0, 1).applyQuaternion(f.model.root.quaternion);
-      _mouth.copy(f.pos).addScaledVector(_fwd, f.model.length * 0.45);
+      _mouth.copy(f.pos).addScaledVector(_fwd, f.model.noseZ * 0.92);
       const ate = food.eatAt(_mouth, Math.max(0.2, f.model.length * 0.35));
       if (ate) onEat(f, ate);
     }
@@ -239,6 +239,29 @@ function updateFish(dt: number) {
     // idle bubbles
     if (Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
   }
+}
+
+/** Gently push overlapping fish apart so bodies don't pass through each other. */
+function separateFish() {
+  const n = fish.length;
+  for (let i = 0; i < n; i++) {
+    const a = fish[i];
+    for (let j = i + 1; j < n; j++) {
+      const b = fish[j];
+      const min = (a.model.radius + b.model.radius) * 0.5;
+      const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
+      const d2 = dx * dx + dy * dy * 2 + dz * dz;
+      if (d2 >= min * min || d2 < 1e-8) continue;
+      const d = Math.sqrt(d2);
+      const push = ((min - d) / d) * 0.45;
+      // the player's fish doesn't get shoved around; others yield to it
+      const wa = a.playerControlled ? 0 : b.playerControlled ? 2 : 1;
+      const wb = b.playerControlled ? 0 : a.playerControlled ? 2 : 1;
+      a.pos.x -= dx * push * wa; a.pos.y -= dy * push * wa; a.pos.z -= dz * push * wa;
+      b.pos.x += dx * push * wb; b.pos.y += dy * push * wb; b.pos.z += dz * push * wb;
+    }
+  }
+  for (const f of fish) f.clampToTank(world);
 }
 
 function onEat(f: Fish, type: FoodType) {
@@ -594,6 +617,7 @@ function frame(now: number) {
   pov.poll();
   if (!rig.inPov || rig.mode === "toFront") pov.input.boost = false;
   updateFish(dt);
+  separateFish();
 
   // bubbler + filter outflow bubbles
   const bp = items.bubblerPos();
@@ -640,7 +664,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning };
+(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, THREE, floorHeight };
 
 requestAnimationFrame((t) => {
   last = t;
