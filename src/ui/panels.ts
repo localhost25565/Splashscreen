@@ -1,7 +1,6 @@
 // Shop modal + Tank Controls sheet.
 import type * as THREE from "three";
 import {
-  BETTA_COLORS,
   BETTA_PATTERNS,
   BETTA_TAILS,
   CATALOG,
@@ -10,6 +9,7 @@ import {
   SPECIES,
   bettaVariant,
   catalogById,
+  colorsFor,
   parseBetta,
   randomSeed,
   variantName,
@@ -145,7 +145,7 @@ export class Panels {
 
     const opts = document.createElement("div");
     opts.className = "designer-opts";
-    const group = <T extends string>(title: string, items: { id: T; name: string; note?: string; hex?: number; group?: string }[], current: T, set: (v: T) => void, swatches = false) => {
+    const group = <T extends string>(title: string, items: { id: T; name: string; note?: string; hex?: number; group?: string; swatch?: number[] }[], current: T, set: (v: T) => void, swatches = false) => {
       const g = document.createElement("div");
       g.className = "pick-group";
       const h = document.createElement("div");
@@ -170,7 +170,7 @@ export class Panels {
         b.classList.toggle("on", it.id === current);
         b.title = it.name;
         b.setAttribute("aria-label", it.name);
-        if (swatches) b.style.background = "#" + it.hex!.toString(16).padStart(6, "0");
+        if (swatches) b.style.background = swatchCss(it.swatch ?? [it.hex!]);
         else b.textContent = it.name;
         b.addEventListener("click", () => {
           set(it.id);
@@ -186,11 +186,11 @@ export class Panels {
     group("Tail", BETTA_TAILS, look.tail, (v) => (look.tail = v));
     group("Pattern", BETTA_PATTERNS, look.pattern, (v) => (look.pattern = v));
     if (BETTA_PATTERNS.find((p) => p.id === look.pattern)!.colored) {
-      // Solid offers every color line (grouped); Butterfly just red, blue, purple and pink
-      const colors = look.pattern === "solid" ? BETTA_COLORS.filter((c) => !c.butterflyOnly) : BETTA_COLORS.filter((c) => c.butterfly).map((c) => ({ ...c, group: undefined }));
+      // Solid offers every color line (grouped); Butterfly 4 colors; Marble its color combinations
+      const colors = colorsFor(look.pattern).map((c) => (look.pattern === "solid" ? c : { ...c, group: undefined }));
       group("Color", colors, look.color, (v) => (look.color = v), true);
     }
-    if (look.pattern === "koi") {
+    if (look.pattern === "koi" || look.pattern === "marble") {
       // every koi is one of a kind: reroll until you like the patches
       const reroll = document.createElement("button");
       reroll.className = "pick reroll";
@@ -334,4 +334,12 @@ function sciLabel(name: string) {
   e.className = "sci";
   e.textContent = name;
   return e;
+}
+
+/** swatch fill: one color, or several split into diagonal bands (for color combinations) */
+function swatchCss(colors: number[]) {
+  const hex = (c: number) => "#" + c.toString(16).padStart(6, "0");
+  if (colors.length === 1) return hex(colors[0]);
+  const step = 100 / colors.length;
+  return `linear-gradient(135deg, ${colors.map((c, i) => `${hex(c)} ${i * step}% ${(i + 1) * step}%`).join(", ")})`;
 }

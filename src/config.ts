@@ -129,7 +129,9 @@ export type BettaColor =
   | "blue" | "steel" | "turquoise" | "green"
   | "black" | "white" | "pink"
   | "mustard" | "yellow" | "orange" | "purple" | "lavender"
-  | "rose";
+  | "rose"
+  // Marble color combinations
+  | "bluewhite" | "redblack" | "panda" | "iridescent";
 
 export const BETTA_TAILS: { id: BettaTail; name: string; note: string }[] = [
   { id: "halfmoon", name: "Halfmoon", note: "180° spread" },
@@ -140,7 +142,7 @@ export const BETTA_TAILS: { id: BettaTail; name: string; note: string }[] = [
 ];
 export const BETTA_PATTERNS: { id: BettaPattern; name: string; note: string; colored: boolean }[] = [
   { id: "solid", name: "Solid", note: "One color on body and fins", colored: true },
-  { id: "marble", name: "Marble", note: "Splotchy blue and white", colored: false },
+  { id: "marble", name: "Marble", note: "Irregular splotches, unique to each fish", colored: true },
   { id: "butterfly", name: "Butterfly", note: "White band on the fins", colored: true },
   { id: "koi", name: "Koi", note: "Orange, black & white patches, unique to each fish", colored: false },
 ];
@@ -155,6 +157,29 @@ export interface BettaColorDef {
   butterfly?: boolean;
   /** only offered for Butterfly (not part of the Solid list) */
   butterflyOnly?: boolean;
+  /** a Marble color combination: base color plus layered patches */
+  marble?: MarbleMix;
+  /** short name used in the fish's title, e.g. "Panda" → "Panda Marble Halfmoon" */
+  short?: string;
+  /** colors drawn in the swatch (split diagonally) */
+  swatch?: number[];
+}
+
+/** One layer of Marble patches: noise above `lo`..`hi` blends toward `hex`. */
+export interface MarbleLayer {
+  hex: number;
+  freq: number;
+  lo: number;
+  hi: number;
+  /** which noise field (layers with the same field nest inside each other) */
+  field: number;
+  /** extra coverage on the fins */
+  finBias?: number;
+}
+export interface MarbleMix {
+  base: number;
+  layers: MarbleLayer[];
+  sheen?: number;
 }
 export const BETTA_COLORS: BettaColorDef[] = [
   { id: "red", name: "Bright Red", hex: 0xd01e2a, group: "Reds", butterfly: true },
@@ -174,7 +199,34 @@ export const BETTA_COLORS: BettaColorDef[] = [
   { id: "lavender", name: "Lavender", hex: 0xb39be0, group: "Warm & rare" },
   // brighter pink so it stands out against the Butterfly's white band
   { id: "rose", name: "Pink", hex: 0xff6fb5, group: "", butterfly: true, butterflyOnly: true },
+
+  // ---- Marble combinations (patches are random per fish)
+  {
+    id: "bluewhite", name: "Blue & White", short: "Blue", hex: 0x1d3a7a, group: "", swatch: [0xf0f3f9, 0x86a6e0, 0x1d3a7a],
+    // pale blue halos around deep blue cores, like a marble that is still coloring in
+    marble: { base: 0xf0f3f9, layers: [{ hex: 0x86a6e0, freq: 6.5, lo: 0.36, hi: 0.5, field: 0 }, { hex: 0x1d3a7a, freq: 6.5, lo: 0.52, hi: 0.66, field: 0 }] },
+  },
+  {
+    id: "redblack", name: "Red, White & Black", short: "Red", hex: 0xc41e2a, group: "", swatch: [0xf6efe8, 0xc41e2a, 0x16161c],
+    marble: { base: 0xf6efe8, layers: [{ hex: 0xc41e2a, freq: 5.5, lo: 0.42, hi: 0.56, field: 0, finBias: 0.06 }, { hex: 0x16161c, freq: 7, lo: 0.62, hi: 0.71, field: 1 }] },
+  },
+  {
+    id: "panda", name: "Black & White (Panda)", short: "Panda", hex: 0x18181e, group: "", swatch: [0xf2f1ec, 0x18181e],
+    marble: { base: 0xf2f1ec, layers: [{ hex: 0x18181e, freq: 6, lo: 0.45, hi: 0.55, field: 0, finBias: 0.1 }] },
+  },
+  {
+    id: "iridescent", name: "Iridescent Mix", short: "Iridescent", hex: 0x1f9aa0, group: "", swatch: [0x1f9aa0, 0x2c8c5e, 0xb4562a],
+    marble: { base: 0x1f9aa0, sheen: 0x9ff0e0, layers: [{ hex: 0x2c8c5e, freq: 5.5, lo: 0.4, hi: 0.55, field: 0 }, { hex: 0xb4562a, freq: 7, lo: 0.6, hi: 0.7, field: 1 }] },
+  },
 ];
+
+/** Colors offered for a pattern: Solid gets the 15 lines, Butterfly 4, Marble its combinations. */
+export function colorsFor(pattern: BettaPattern): BettaColorDef[] {
+  if (pattern === "marble") return BETTA_COLORS.filter((c) => c.marble);
+  if (pattern === "butterfly") return BETTA_COLORS.filter((c) => c.butterfly);
+  if (pattern === "solid") return BETTA_COLORS.filter((c) => !c.butterflyOnly && !c.marble);
+  return [];
+}
 
 export interface BettaLook {
   tail: BettaTail;
@@ -192,12 +244,13 @@ export function parseBetta(variant: string | undefined): BettaLook {
   if (variant === "blossom") return { tail: "halfmoon", pattern: "solid", color: "pink" }; // pre-designer saves
   const [t, p, c] = (variant ?? "").split("-");
   const pattern = BETTA_PATTERNS.some((x) => x.id === p) ? (p as BettaPattern) : "solid";
-  const col = BETTA_COLORS.find((x) => x.id === c);
+  // each pattern has its own colors; an unknown or mismatched color falls back to the first
+  const offered = colorsFor(pattern);
+  const col = offered.find((x) => x.id === c) ?? offered[0];
   return {
     tail: BETTA_TAILS.some((x) => x.id === t) ? (t as BettaTail) : "halfmoon",
     pattern,
-    // the full color list is Solid-only; Butterfly comes in red, blue, purple and pink
-    color: col && (pattern === "solid" ? !col.butterflyOnly : col.butterfly) ? col.id : "red",
+    color: col ? col.id : "red",
   };
 }
 
@@ -212,7 +265,8 @@ export function variantName(species: SpeciesId, variant: string | undefined) {
   const l = parseBetta(variant);
   const tail = BETTA_TAILS.find((x) => x.id === l.tail)!.name;
   const pat = BETTA_PATTERNS.find((x) => x.id === l.pattern)!;
-  const col = BETTA_COLORS.find((x) => x.id === l.color)!.name.replace(/ \(.*\)/, "");
+  const cd = BETTA_COLORS.find((x) => x.id === l.color)!;
+  const col = cd.short ?? cd.name.replace(/ \(.*\)/, "");
   if (l.pattern === "solid") return `${col} ${tail}`;
   if (pat.colored) return `${col} ${pat.name} ${tail}`;
   return `${pat.name} ${tail}`;

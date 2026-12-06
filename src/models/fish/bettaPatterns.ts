@@ -2,7 +2,7 @@
 // Each pattern paints the body (per vertex) and the fins (per vertex, with fin-ray stripes).
 // Patches use a fixed-seed noise, so a given look is always painted the same way.
 import * as THREE from "three";
-import { BETTA_COLORS, type BettaColorDef, type BettaLook } from "../../config";
+import { BETTA_COLORS, type BettaColorDef, type BettaLook, type MarbleMix } from "../../config";
 import type { BodySpot, FinShade } from "./kit";
 
 export interface BettaPaint {
@@ -93,21 +93,37 @@ function butterfly(def: BettaColorDef): BettaPaint {
   };
 }
 
-function marble(): BettaPaint {
-  const white = new THREE.Color(0xf0f3f9);
-  const navy = new THREE.Color(0x1d3a7a);
-  // fins use a softer edge: their mesh is coarser than the body's
-  const blot = (x: number, y: number, z: number, soft = 0) => ss(patch(x, y, z, 6.5, 3), 0.4 - soft, 0.6 + soft);
+/**
+ * Marble: irregular splotches over a base color, in one of several color combinations.
+ * Like Koi, every marble fish is one of a kind: `seed` picks where the splotches fall.
+ */
+function marble(def: BettaColorDef, seed: number): BettaPaint {
+  const mix: MarbleMix = def.marble!;
+  const base = new THREE.Color(mix.base);
+  const layers = mix.layers.map((l) => ({ ...l, color: new THREE.Color(l.hex), s: 3 + l.field * 101 + seed * 41 }));
+  const sheen = mix.sheen !== undefined ? new THREE.Color(mix.sheen) : null;
+  const light = base.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6;
+  // fins use a softer edge (their mesh is coarser than the body's) and can carry extra color
+  const paint = (x: number, y: number, z: number, o: THREE.Color, fin: boolean) => {
+    o.copy(base);
+    for (const l of layers) {
+      const soft = fin ? 0.06 : 0;
+      const n = patch(x, y, z, l.freq, l.s) + (fin ? l.finBias ?? 0 : 0);
+      o.lerp(l.color, ss(n, l.lo - soft, l.hi + soft));
+    }
+  };
   return {
-    main: 0x1d3a7a,
+    main: def.hex,
     body({ x, y, z, vy }, o) {
-      o.copy(white).lerp(navy, blot(x * 0.6, y, z));
+      paint(x * 0.6, y, z, o, false);
       o.offsetHSL(0, 0, -0.05 * vy);
+      if (sheen) o.lerp(sheen, ss(vy, -0.1, 0.6) * (1 - ss(vy, 0.75, 1)) * 0.35);
     },
     fin: withRings((y, z, u, ang, o) => {
-      o.copy(white).lerp(navy, blot(0, y, z, 0.06));
-      // pale rays streak through the blotches
-      o.lerp(white, rays(u, ang) * 0.3);
+      paint(0, y, z, o, true);
+      if (sheen) o.lerp(sheen, (1 - u) * 0.15);
+      // rays streak through the splotches (pale on light bases, darker on dark ones)
+      o.lerp(tmp.copy(o).offsetHSL(0, 0, light ? 0.1 : -0.12), rays(u, ang) * 0.4);
     }, 16),
   };
 }
@@ -140,7 +156,7 @@ export function bettaPaint(look: BettaLook, seed = 0): BettaPaint {
   const def = BETTA_COLORS.find((c) => c.id === look.color)!;
   switch (look.pattern) {
     case "marble":
-      return marble();
+      return marble(def, seed);
     case "butterfly":
       return butterfly(def);
     case "koi":

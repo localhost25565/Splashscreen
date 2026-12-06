@@ -9,12 +9,13 @@ const cache = new Map<string, FishDesign>();
 
 /**
  * The design for a betta look, e.g. "crowntail-koi" or "halfmoon-solid-red".
- * Koi bettas are one of a kind: `seed` (the fish id) picks their patch layout.
+ * Koi and Marble bettas are one of a kind: `seed` (random per fish) picks their patch layout.
  * Every other look is the same for every fish.
  */
 export function bettaDesign(variant?: string, seed = 0): FishDesign {
   const look = parseBetta(variant);
-  if (look.pattern !== "koi") seed = 0;
+  // Koi and Marble are one of a kind per fish; every other look is shared
+  if (look.pattern !== "koi" && look.pattern !== "marble") seed = 0;
   const key = bettaVariant(look) + (seed ? "#" + seed : "");
   const hit = cache.get(key);
   if (hit) return hit;
