@@ -15,8 +15,13 @@ import { Panels } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
 
 // ------------------------------------------------------------------ state & world
+/** startup progress markers, shown by the on-screen error reporter in index.html */
+const bootStep = (name: string) => (window as unknown as { __bootSteps?: string[] }).__bootSteps?.push(name);
+bootStep("script");
 let state = loadState();
+bootStep("save");
 const stage = createStage($("view"));
+bootStep("webgl");
 const { scene, camera, renderer } = stage;
 
 const env = new Environment(state);
@@ -34,7 +39,9 @@ function spawnFish(s: FishSave) {
   return f;
 }
 
+bootStep("tank");
 const hud = new Hud();
+bootStep("hud");
 const rig = new CameraRig(stage);
 const pov = new PovControls($("view"));
 
@@ -59,6 +66,7 @@ function loadWorld() {
   cleaning.syncAlgae(state.env.cleanliness);
 }
 loadWorld();
+bootStep("fish");
 
 // cached plant stats (recomputed when items change)
 let plantStats = env.plantO2(state.items);
@@ -666,8 +674,10 @@ function frame(now: number) {
 // debug hook for automated checks
 (window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, THREE, floorHeight };
 
+bootStep("loop");
 requestAnimationFrame((t) => {
   last = t;
+  bootStep("frame");
   try {
     frame(t);
   } catch (err) {

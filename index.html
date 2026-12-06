@@ -32,8 +32,25 @@
         window.addEventListener("unhandledrejection", function (e) {
           if (!window.__booted) show("promise: " + (e.reason && (e.reason.stack || e.reason.message) || e.reason));
         });
+        window.__bootSteps = [];
         setTimeout(function () {
-          if (!window.__booted && !document.getElementById("bootError")) show("The game script did not start after 12 seconds (it may have failed to download).");
+          if (window.__booted || document.getElementById("bootError")) return;
+          var steps = window.__bootSteps.length ? window.__bootSteps.join(" → ") : "none";
+          show("The game did not start after 12 seconds.\nStartup steps reached: " + steps);
+          // Diagnose: can the script be downloaded, and does it load when imported directly?
+          var tag = document.querySelector('script[type="module"][src]');
+          if (!tag) return show("No game script tag found.");
+          var src = tag.src;
+          fetch(src, { cache: "no-store" })
+            .then(function (r) {
+              return r.text().then(function (t) {
+                show("Script download: HTTP " + r.status + ", " + t.length + " chars, type " + r.headers.get("content-type"));
+              });
+            })
+            .catch(function (e) { show("Script download failed: " + e); })
+            .then(function () { return import(src + "?retry=" + Date.now()); })
+            .then(function () { show("Direct import worked. Steps now: " + window.__bootSteps.join(" → ")); })
+            .catch(function (e) { show("Direct import error: " + (e && e.name) + ": " + (e && e.message) + (e && e.line ? " line " + e.line + ":" + e.column : "")); });
         }, 12000);
       })();
     </script>
