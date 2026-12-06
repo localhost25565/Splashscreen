@@ -1,4 +1,4 @@
-# Fin Friends 🐠: Pet Fish Tank
+# Splashscreen 🐠: Pet Fish Tank
 
 A mobile-friendly pet fish care game built with **Bun + Three.js only**. Every visual
 (fish, plants, rocks, castle, bubbles, food, algae, gravel, water) is generated in code from

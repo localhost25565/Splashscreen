@@ -1,4 +1,4 @@
-// Fin Friends: pet fish tank. Game bootstrap + main loop.
+// Splashscreen: pet fish tank game. Bootstrap + main loop.
 import * as THREE from "three";
 import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";

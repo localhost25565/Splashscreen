@@ -46,7 +46,9 @@ export interface GameState {
   stats: { earned: number; fed: number; scrubbed: number };
 }
 
-const KEY = "fishtank.save.v1";
+const KEY = "splashscreen.save.v1";
+/** save key from before the rename to Splashscreen: still read so nobody loses their tank */
+const OLD_KEY = "fishtank.save.v1";
 
 export function defaultState(): GameState {
   return {
@@ -83,7 +85,7 @@ export function defaultState(): GameState {
 
 export function loadState(): GameState {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
     if (!raw) return defaultState();
     const s = JSON.parse(raw) as GameState;
     if (!s || s.version !== 1) return defaultState();
@@ -106,4 +108,5 @@ export function writeState(s: GameState) {
 
 export function clearState() {
   localStorage.removeItem(KEY);
+  localStorage.removeItem(OLD_KEY);
 }

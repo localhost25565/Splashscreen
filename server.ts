@@ -11,4 +11,4 @@ Bun.serve({
     return new Response(Bun.file(root + "index.html"));
   },
 });
-console.log(`Fin Friends preview → http://localhost:${port}`);
+console.log(`Splashscreen preview → http://localhost:${port}`);
