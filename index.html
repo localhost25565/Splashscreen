@@ -41,6 +41,9 @@
           var tag = document.querySelector('script[type="module"][src]');
           if (!tag) return show("No game script tag found.");
           var src = tag.src;
+          if (/\.ts(\?|$)/.test(src)) {
+            return show("This is the unbuilt source page, so there's nothing a browser can run.\nIf you're on GitHub Pages: Settings → Pages → Build and deployment → Source → choose \"GitHub Actions\", then re-run the \"Deploy to GitHub Pages\" workflow.");
+          }
           fetch(src, { cache: "no-store" })
             .then(function (r) {
               return r.text().then(function (t) {
