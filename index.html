@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d3b42" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Fin Friends: Pet Fish Tank</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="view"></div>
+
+      <!-- ===== 2D HUD ===== -->
+      <div id="hud2d" class="layer">
+        <header id="topbar">
+          <div id="money" class="pill" title="Allowance">
+            <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="ring-bg" /><circle cx="18" cy="18" r="15" class="ring-fg" id="checkinRing" /></svg>
+            <span class="coin">$</span><b id="moneyVal">0.00</b>
+          </div>
+          <div id="gauges"></div>
+        </header>
+        <div id="hint" class="hint"></div>
+        <div id="feedChooser" class="chooser hidden">
+          <button data-food="flake" class="chip active">🟠 Flakes <b id="flakeCount">0</b></button>
+          <button data-food="pellet" class="chip">🟤 Treats <b id="pelletCount">0</b></button>
+        </div>
+        <nav id="toolbar">
+          <button data-tool="look" class="tool active"><i>👀</i><span>Look</span></button>
+          <button data-tool="feed" class="tool"><i>🍤</i><span>Feed</span></button>
+          <button data-tool="clean" class="tool"><i>🧽</i><span>Clean</span></button>
+          <button data-tool="move" class="tool"><i>✋</i><span>Move</span></button>
+          <button id="btnTank" class="tool"><i>⚙️</i><span>Tank</span></button>
+          <button id="btnShop" class="tool shop"><i>🛒</i><span>Shop</span></button>
+        </nav>
+        <div id="brush" class="hidden"></div>
+      </div>
+
+      <!-- ===== 3D POV HUD ===== -->
+      <div id="hud3d" class="layer hidden">
+        <div id="fishCard" class="pill">
+          <b id="fcName">Fish</b><small id="fcSpecies"></small>
+          <div class="mini"><span>🍤</span><div class="bar"><i id="fcHunger"></i></div></div>
+          <div class="mini"><span>💖</span><div class="bar"><i id="fcHappy"></i></div></div>
+        </div>
+        <button id="btnExit" class="round" aria-label="Exit 3D">✕</button>
+        <div id="joy"><div id="joyKnob"></div></div>
+        <div id="rightPad">
+          <button id="btnUp" class="round small" aria-label="Swim up">▲</button>
+          <button id="btnBoost" class="round big" aria-label="Boost">
+            <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" class="ring-bg" /><circle cx="18" cy="18" r="16" class="ring-fg" id="boostRing" /></svg>
+            <span>💨</span>
+          </button>
+          <button id="btnDown" class="round small" aria-label="Swim down">▼</button>
+        </div>
+        <div class="hint pov-hint">Drag to look · WASD/Arrows · E/Q up/down · Space boost</div>
+      </div>
+
+      <!-- ===== panels ===== -->
+      <div id="tankPanel" class="sheet hidden">
+        <div class="sheet-head"><h2>Tank Controls</h2><button class="close" data-close="tankPanel">✕</button></div>
+        <div class="sheet-body" id="tankBody"></div>
+      </div>
+
+      <div id="shop" class="sheet tall hidden">
+        <div class="sheet-head"><h2>Pet Shop</h2><span class="pill small-money">$<b id="shopMoney">0.00</b></span><button class="close" data-close="shop">✕</button></div>
+        <div id="shopTabs" class="tabs"></div>
+        <div class="sheet-body" id="shopGrid"></div>
+      </div>
+
+      <div id="floaters" class="layer passthrough"></div>
+      <div id="toasts"></div>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,200 @@
+// Algae spots on the glass + fish waste on the gravel. Both are scrubbable from the 2D view.
+import * as THREE from "three";
+import { TANK } from "../config";
+import { SHARED } from "../models/items";
+import { floorHeight } from "../scene/stage";
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _s = new THREE.Vector3();
+const _p = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const _c = new THREE.Color();
+
+const WALL_Q = [
+  new THREE.Quaternion(), // front (faces +z/-z, circle is in XY plane)
+  new THREE.Quaternion(),
+  new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), // left
+  new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), // right
+];
+
+const ALGAE_COLORS = [0x4f8f2f, 0x6aa83a, 0x3f7a35, 0x7fb04a, 0x5b8a3a];
+
+export class CleaningSystem {
+  readonly maxAlgae = 110;
+  readonly algaeMesh: THREE.InstancedMesh;
+  algae = 0;
+  private ax = new Float32Array(this.maxAlgae);
+  private ay = new Float32Array(this.maxAlgae);
+  private az = new Float32Array(this.maxAlgae);
+  private aw = new Uint8Array(this.maxAlgae);
+  private as = new Float32Array(this.maxAlgae); // target size
+  private ag = new Float32Array(this.maxAlgae); // growth 0..1
+
+  readonly maxWaste = 70;
+  readonly wasteMesh: THREE.InstancedMesh;
+  waste = 0;
+  private wx = new Float32Array(this.maxWaste);
+  private wy = new Float32Array(this.maxWaste);
+  private wz = new Float32Array(this.maxWaste);
+  private wvy = new Float32Array(this.maxWaste);
+  private wset = new Uint8Array(this.maxWaste);
+  private dirty = true;
+  private spawnCooldown = 0;
+
+  constructor() {
+    this.algaeMesh = new THREE.InstancedMesh(
+      SHARED.algae,
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide }),
+      this.maxAlgae,
+    );
+    this.algaeMesh.count = 0;
+    this.algaeMesh.frustumCulled = false;
+    this.algaeMesh.renderOrder = 4;
+    this.wasteMesh = new THREE.InstancedMesh(SHARED.waste, new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), this.maxWaste);
+    this.wasteMesh.count = 0;
+    this.wasteMesh.frustumCulled = false;
+    // init instance colors
+    for (let i = 0; i < this.maxAlgae; i++) this.algaeMesh.setColorAt(i, _c.setHex(ALGAE_COLORS[i % ALGAE_COLORS.length]));
+  }
+
+  /** Algae spots the current cleanliness implies (100 clean → 0 spots). */
+  targetAlgae(cleanliness: number) {
+    return Math.round(((100 - cleanliness) / 100) * this.maxAlgae * 0.9);
+  }
+
+  private spawnAlgae(grown = false) {
+    if (this.algae >= this.maxAlgae) return;
+    const i = this.algae++;
+    // walls: 0 front, 1 back, 2 left, 3 right. Front is weighted (most visible).
+    const r = Math.random();
+    const w = r < 0.5 ? 0 : r < 0.75 ? 1 : r < 0.875 ? 2 : 3;
+    const y = TANK.sand + 0.25 + Math.pow(Math.random(), 0.7) * (TANK.h - TANK.sand - 0.4);
+    const hw = TANK.w / 2, hd = TANK.d / 2;
+    const e = 0.02;
+    if (w < 2) {
+      this.ax[i] = (Math.random() - 0.5) * (TANK.w - 0.4);
+      this.az[i] = w === 0 ? hd - e : -hd + e;
+    } else {
+      this.ax[i] = w === 2 ? -hw + e : hw - e;
+      this.az[i] = (Math.random() - 0.5) * (TANK.d - 0.4);
+    }
+    this.ay[i] = TANK.h - y + TANK.sand; // more algae near the bottom & sides
+    this.aw[i] = w;
+    this.as[i] = 0.07 + Math.random() * 0.16;
+    this.ag[i] = grown ? 1 : 0;
+    this.dirty = true;
+  }
+
+  private removeAlgae(i: number) {
+    const j = --this.algae;
+    this.ax[i] = this.ax[j]; this.ay[i] = this.ay[j]; this.az[i] = this.az[j];
+    this.aw[i] = this.aw[j]; this.as[i] = this.as[j]; this.ag[i] = this.ag[j];
+    this.dirty = true;
+  }
+
+  /** Instantly set algae to match cleanliness (on load). */
+  syncAlgae(cleanliness: number) {
+    const t = this.targetAlgae(cleanliness);
+    while (this.algae < t) this.spawnAlgae(true);
+  }
+
+  addWaste(x: number, y: number, z: number) {
+    if (this.waste >= this.maxWaste) return;
+    const i = this.waste++;
+    this.wx[i] = x; this.wy[i] = y; this.wz[i] = z;
+    this.wvy[i] = 0;
+    this.wset[i] = 0;
+    this.dirty = true;
+  }
+
+  private removeWaste(i: number) {
+    const j = --this.waste;
+    this.wx[i] = this.wx[j]; this.wy[i] = this.wy[j]; this.wz[i] = this.wz[j];
+    this.wvy[i] = this.wvy[j]; this.wset[i] = this.wset[j];
+    this.dirty = true;
+  }
+
+  wastePositions(): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < this.waste; i++) out.push(+this.wx[i].toFixed(2), +this.wz[i].toFixed(2));
+    return out;
+  }
+
+  update(dt: number, cleanliness: number) {
+    // grow toward the algae count implied by cleanliness
+    this.spawnCooldown -= dt;
+    const target = this.targetAlgae(cleanliness);
+    if (this.algae < target && this.spawnCooldown <= 0) {
+      this.spawnAlgae();
+      this.spawnCooldown = 0.4;
+    }
+    for (let i = 0; i < this.algae; i++) {
+      if (this.ag[i] < 1) {
+        this.ag[i] = Math.min(1, this.ag[i] + dt * 0.15);
+        this.dirty = true;
+      }
+    }
+    // sinking waste
+    for (let i = 0; i < this.waste; i++) {
+      if (this.wset[i]) continue;
+      this.wvy[i] = Math.min(this.wvy[i] + dt * 0.5, 0.35);
+      this.wy[i] -= this.wvy[i] * dt;
+      const fy = floorHeight(this.wx[i], this.wz[i]) + 0.025;
+      if (this.wy[i] <= fy) {
+        this.wy[i] = fy;
+        this.wset[i] = 1;
+      }
+      this.dirty = true;
+    }
+    if (!this.dirty) return;
+    this.dirty = false;
+    for (let i = 0; i < this.algae; i++) {
+      const g = this.ag[i];
+      _s.set(1, 1, 1).multiplyScalar(this.as[i] * (0.25 + 0.75 * g));
+      _s.z = 1;
+      _p.set(this.ax[i], this.ay[i], this.az[i]);
+      this.algaeMesh.setMatrixAt(i, _m.compose(_p, WALL_Q[this.aw[i]], _s));
+      this.algaeMesh.setColorAt(i, _c.setHex(ALGAE_COLORS[(i * 7 + this.aw[i]) % ALGAE_COLORS.length]));
+    }
+    this.algaeMesh.count = this.algae;
+    this.algaeMesh.instanceMatrix.needsUpdate = true;
+    if (this.algaeMesh.instanceColor) this.algaeMesh.instanceColor.needsUpdate = true;
+    _q.identity();
+    for (let i = 0; i < this.waste; i++) {
+      _p.set(this.wx[i], this.wy[i], this.wz[i]);
+      _s.set(0.06, 0.03, 0.045);
+      this.wasteMesh.setMatrixAt(i, _m.compose(_p, _q, _s));
+    }
+    this.wasteMesh.count = this.waste;
+    this.wasteMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * Scrub at a screen point. Removes algae & settled waste whose projections fall
+   * inside the brush. Returns counts removed.
+   */
+  scrub(px: number, py: number, radius: number, camera: THREE.Camera, w: number, h: number) {
+    let algae = 0, waste = 0;
+    const r2 = radius * radius;
+    for (let i = this.algae - 1; i >= 0; i--) {
+      if (this.ag[i] < 0.15) continue;
+      _v.set(this.ax[i], this.ay[i], this.az[i]).project(camera);
+      const sx = (_v.x * 0.5 + 0.5) * w, sy = (-_v.y * 0.5 + 0.5) * h;
+      const rr = radius + this.as[i] * 40;
+      if ((sx - px) ** 2 + (sy - py) ** 2 < rr * rr) {
+        this.removeAlgae(i);
+        algae++;
+      }
+    }
+    for (let i = this.waste - 1; i >= 0; i--) {
+      _v.set(this.wx[i], this.wy[i], this.wz[i]).project(camera);
+      const sx = (_v.x * 0.5 + 0.5) * w, sy = (-_v.y * 0.5 + 0.5) * h;
+      if ((sx - px) ** 2 + (sy - py) ** 2 < r2 * 1.5) {
+        this.removeWaste(i);
+        waste++;
+      }
+    }
+    return { algae, waste };
+  }
+}

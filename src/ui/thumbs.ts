@@ -1,0 +1,99 @@
+// Shop/fish-list thumbnails rendered from the real procedural models (no image files).
+import * as THREE from "three";
+import { SPECIES, catalogById, type SpeciesId } from "../config";
+import { buildFish } from "../models/fishModels";
+import { meshFor } from "../systems/items";
+
+const cache = new Map<string, string>();
+const W = 160, H = 120;
+
+let scene: THREE.Scene | null = null;
+let cam: THREE.PerspectiveCamera;
+let canvas2d: HTMLCanvasElement;
+let ctx: CanvasRenderingContext2D;
+
+function setup() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xa8dceb);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x7a9aa8, 2.3));
+  const d = new THREE.DirectionalLight(0xffffff, 0.9);
+  d.position.set(2, 4, 5);
+  scene.add(d);
+  cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 50);
+  canvas2d = document.createElement("canvas");
+  canvas2d.width = W;
+  canvas2d.height = H;
+  ctx = canvas2d.getContext("2d")!;
+}
+
+function snap(renderer: THREE.WebGLRenderer, obj: THREE.Object3D, side: boolean) {
+  if (!scene) setup();
+  scene!.add(obj);
+  const box = new THREE.Box3().setFromObject(obj);
+  const sphere = box.getBoundingSphere(new THREE.Sphere());
+  const dist = sphere.radius / Math.sin(THREE.MathUtils.degToRad(15)) * 0.95;
+  if (side) cam.position.set(sphere.center.x + dist * 0.25, sphere.center.y + dist * 0.12, sphere.center.z + dist);
+  else cam.position.set(sphere.center.x + dist * 0.35, sphere.center.y + dist * 0.35, sphere.center.z + dist * 0.9);
+  cam.lookAt(sphere.center);
+  const pr = renderer.getPixelRatio();
+  const size = renderer.getSize(new THREE.Vector2());
+  const fog = scene!.fog;
+  renderer.setScissorTest(true);
+  renderer.setScissor(0, 0, W / pr, H / pr);
+  renderer.setViewport(0, 0, W / pr, H / pr);
+  renderer.render(scene!, cam);
+  const glc = renderer.domElement;
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(glc, 0, glc.height - H, W, H, 0, 0, W, H);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, size.x, size.y);
+  scene!.fog = fog;
+  scene!.remove(obj);
+  return canvas2d.toDataURL("image/png");
+}
+
+export function fishThumb(renderer: THREE.WebGLRenderer, species: SpeciesId) {
+  const key = "fish:" + species;
+  let url = cache.get(key);
+  if (!url) {
+    const m = buildFish(species, SPECIES[species].variants[0].id);
+    m.root.rotation.y = Math.PI / 2;
+    m.tail.rotation.y = 0.15;
+    url = snap(renderer, m.root, true);
+    m.material.dispose();
+    cache.set(key, url);
+  }
+  return url;
+}
+
+export function itemThumb(renderer: THREE.WebGLRenderer, id: string) {
+  const key = "item:" + id;
+  let url = cache.get(key);
+  if (!url) {
+    const c = catalogById(id);
+    let obj: THREE.Object3D;
+    if (c.kind === "food") {
+      obj = new THREE.Group();
+      const isFlake = id === "flakes";
+      const geo = isFlake ? new THREE.CircleGeometry(0.12, 6) : new THREE.IcosahedronGeometry(0.1, 1);
+      const mat = new THREE.MeshStandardMaterial({ color: isFlake ? 0xe8873a : 0x9b4d2c, side: THREE.DoubleSide });
+      // a little jar of food
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.9, 18), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 }));
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.18, 18), new THREE.MeshStandardMaterial({ color: isFlake ? 0xff6a9a : 0x3fa9ff }));
+      lid.position.y = 0.54;
+      obj.add(jar, lid);
+      for (let i = 0; i < 26; i++) {
+        const p = new THREE.Mesh(geo, mat);
+        const a = i * 2.4, r = 0.12 + (i % 5) * 0.07;
+        p.position.set(Math.cos(a) * r, -0.35 + (i / 26) * 0.6, Math.sin(a) * r);
+        p.rotation.set(i, i * 2, 0);
+        obj.add(p);
+      }
+    } else {
+      obj = meshFor(id === "filter3" || id === "filter2" ? id : id);
+    }
+    url = snap(renderer, obj, c.kind === "gear");
+    cache.set(key, url);
+  }
+  return url;
+}

@@ -1,0 +1,99 @@
+// Tank water simulation: cleanliness, oxygen, temperature and population pressure.
+import { catalogById } from "../config";
+import type { GameState } from "../save";
+
+export interface EnvInputs {
+  bioload: number; // sum of fish bioload
+  fishCount: number;
+  plantO2: number; // sum of plant O2 production
+  plantCount: number;
+  wasteCount: number; // waste particles on the floor
+  rottingFood: number; // settled food
+}
+
+export class Environment {
+  constructor(private s: GameState) {}
+
+  get e() {
+    return this.s.env;
+  }
+
+  has(gear: string) {
+    return this.s.gear.includes(gear);
+  }
+
+  get filterLevel() {
+    return this.has("filter3") ? 3 : this.has("filter2") ? 2 : 1;
+  }
+
+  /** Healthy bioload this tank supports. */
+  capacity(plantCount: number) {
+    return 4 + (this.filterLevel - 1) * 2.5 + Math.min(plantCount, 8) * 0.5;
+  }
+
+  /** ambient room temperature drifts slowly through the "day" */
+  ambient(t: number) {
+    return 22 + Math.sin(t / 240) * 2.5 + Math.sin(t / 61) * 0.6;
+  }
+
+  heaterActive() {
+    return this.has("heater") && this.e.heaterOn && this.e.temp < this.e.targetTemp - 0.1;
+  }
+  chillerActive() {
+    return this.has("chiller") && this.e.chillerOn && this.e.temp > this.e.targetTemp + 0.1;
+  }
+  bubblerActive() {
+    return this.has("bubbler") && this.e.bubblerOn;
+  }
+
+  /** 1 = at capacity; >1 overpopulated */
+  crowd(inp: EnvInputs) {
+    return inp.bioload / this.capacity(inp.plantCount);
+  }
+
+  update(dt: number, t: number, inp: EnvInputs) {
+    const e = this.e;
+    const ratio = this.crowd(inp);
+    const over = ratio > 1 ? 1 + (ratio - 1) * 2.2 : 1;
+
+    // ---- temperature ----
+    e.temp += (this.ambient(t) - e.temp) * 0.004 * dt;
+    if (this.heaterActive()) e.temp += Math.min(0.06 * dt, e.targetTemp - e.temp);
+    if (this.chillerActive()) e.temp -= Math.min(0.06 * dt, e.temp - e.targetTemp);
+    e.temp = Math.max(14, Math.min(34, e.temp));
+
+    // ---- oxygen ----
+    const hot = 1 + Math.max(0, e.temp - 26) * 0.15;
+    const consume = inp.bioload * 0.11 * hot * over;
+    const surface = (100 - e.oxygen) * (0.006 + this.filterLevel * 0.0015) / (hot * 0.5 + 0.5);
+    const produce = inp.plantO2 + (this.bubblerActive() ? 0.9 : 0);
+    e.oxygen += (produce + surface - consume) * dt;
+    e.oxygen = Math.max(0, Math.min(100, e.oxygen));
+
+    // ---- cleanliness ----
+    const drain = 0.045 + inp.bioload * 0.045 * over + inp.wasteCount * 0.012 + inp.rottingFood * 0.02;
+    const filter = this.filterLevel * 0.03;
+    e.cleanliness -= Math.max(0.01, drain - filter) * dt;
+    e.cleanliness = Math.max(0, Math.min(100, e.cleanliness));
+  }
+
+  /** Quick summary of how good conditions are for a fish with a temp range (0..1). */
+  tempScore(min: number, max: number) {
+    const t = this.e.temp;
+    if (t >= min && t <= max) return 1;
+    const off = t < min ? min - t : t - max;
+    return Math.max(0, 1 - off / 5);
+  }
+
+  plantO2(items: { id: string }[]) {
+    let o = 0, n = 0;
+    for (const it of items) {
+      const c = catalogById(it.id);
+      if (c.kind === "plant") {
+        o += c.o2 ?? 0;
+        n++;
+      }
+    }
+    return { o2: o, count: n };
+  }
+}

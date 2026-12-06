@@ -1,0 +1,109 @@
+# Fin Friends 🐠: Pet Fish Tank
+
+A mobile-friendly pet fish care game built with **Bun + Three.js only**. Every visual
+(fish, plants, rocks, castle, bubbles, food, algae, gravel, water) is generated in code from
+geometry and vertex colors. There are **no image or texture files** in the project.
+
+You're a kid looking after a fish tank. Feed your fish, scrub the glass, and keep the water
+healthy. Your parents pay allowance for good care. Spend it in the Pet Shop on new fish,
+plants, decor, gear and food.
+
+## Quick start
+
+```bash
+bun install          # install three + dev types
+bun run dev          # dev server with hot reload (Bun HTML bundler) → open the printed URL
+bun run build        # production build → ./dist
+bun run preview      # serve ./dist at http://localhost:4173
+bun run typecheck    # TypeScript check
+```
+
+To scaffold a project like this from scratch: `bun init`, then `bun add three` and `bun add -d @types/three @types/bun typescript`.
+
+## Fish
+
+Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients.
+
+| Fish | Price | Likes | Notes |
+| --- | --- | --- | --- |
+| Betta | $12 | 24–29 °C | Slow, huge flowing fins, likes the top |
+| Fancy Guppy | $6 | 22–28 °C | Small & zippy, big delta tail |
+| Neon Tetra | $4 | 21–27 °C | Schools with other tetras |
+| Fancy Goldfish | $15 | 18–24 °C | Round, double tail, big eater, prefers **cool** water |
+
+## How to play
+
+**2D front view (default)**
+- 👀 **Look**: tap a fish to swim as it (3D mode).
+- 🍤 **Feed**: tap the water to sprinkle flakes or drop treat pellets. Fish race to the food.
+  Feeding a *hungry* fish earns allowance. Leftover food sinks, rots and dirties the tank.
+  Hold on a fish to swim as it.
+- 🧽 **Clean**: drag to scrub algae off the glass and vacuum poop off the gravel ($ per spot).
+- ✋ **Move**: drag plants/decor left/right. Drag up/down to push them back or bring them forward.
+- ⚙️ **Tank**: target temperature, heater/chiller/bubbler toggles, filter info, fish list.
+- 🛒 **Shop**: fish, plants, decor, gear, food.
+- Keyboard: `1`–`4` tools, `B` shop, `T` tank controls.
+
+**3D fish cam**
+- Mobile: left joystick to swim/turn, ▲/▼ to rise/sink, 💨 to boost (ring shows cooldown),
+  drag anywhere to look around, ✕ to exit.
+- Desktop: `W/S` or `↑/↓` swim, `A/D` or `←/→` turn, `E/R` up, `Q/F` down, mouse drag to look,
+  `Space`/`Shift` boost, `Esc` exit.
+
+**Allowance**: feeding hungry fish, scrubbing, and a parent check-in every 2 minutes (the ring
+around `$`). The check-in pays more when the tank is clean, oxygenated, the right temperature,
+fish are fed and happy, and **not overcrowded**.
+
+## Simulation
+
+- **Cleanliness**: drains from fish waste (bioload), poop on the gravel and rotting food,
+  and drains faster when overcrowded. The filter slows it. Algae spots on the glass and a green
+  water tint follow it visually. Scrubbing restores it.
+- **Oxygen**: used by fish (more when hot or crowded). Comes back from surface exchange
+  (better with a stronger filter), live plants and the air bubbler. When it's low, fish gasp at
+  the surface and move sluggishly.
+- **Temperature**: drifts with the room's day cycle. The heater and chiller pull it toward your
+  target. Cold makes fish slow. Hot makes them jittery, stressed and uses more oxygen. Each
+  species has its own comfort range (goldfish vs. bettas!).
+- **Population**: total fish bioload vs. capacity (grows with filter level and plants).
+  Overcrowding speeds up dirt, drains oxygen, lowers happiness and cuts allowance.
+- **Fish**: hunger, happiness and health. Neglected fish turn pale, list sideways and get sick
+  (and stop earning) until conditions improve. Fish never die; it's a kid-friendly tank.
+- Everything (money, fish, items, gear, food, water state, poop) saves to `localStorage`. While
+  you're away (capped at 1 hour), the tank gets a bit dirty and the fish get a bit hungry.
+
+## Performance notes
+
+- `devicePixelRatio` capped at 2, MSAA only on low-DPR screens, and the resolution steps down
+  automatically if frames run slow.
+- `InstancedMesh` for bubbles, flakes, pellets, algae and waste. Preallocated typed arrays,
+  swap-remove pools, and reused vectors/quaternions/matrices, so the frame loop doesn't allocate.
+- Merged per-model geometries (one fish ≈ 4 small meshes). Plant sway and floor caustics run in
+  shaders via `onBeforeCompile`.
+- Pointer Events with `touch-action: none` for unified touch and mouse input.
+
+## Project layout
+
+```
+index.html               app shell + HUD markup
+server.ts                static server for ./dist (bun run preview)
+src/
+  main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving
+  config.ts              tank size, species, shop catalog, payouts
+  save.ts                localStorage state
+  scene/stage.ts         renderer, camera fit, lights, room, tank, gravel, water surface, fog
+  scene/materials.ts     shared materials, plant sway + caustic shader patches
+  models/geo.ts          vertex-color painting & merge helpers
+  models/fishModels.ts   the 4 fixed procedural fish models
+  models/items.ts        plants, decor, gear models
+  entities/fish.ts       fish stats + steering AI (wander, food, schooling, begging, gasping)
+  controls/player.ts     2D↔3D camera rig + player swim controller + boost
+  systems/environment.ts water simulation
+  systems/particles.ts   food + bubble instanced pools
+  systems/cleaning.ts    algae + waste, scrubbing
+  systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move
+  ui/hud.ts              gauges, money, toasts, floating +$
+  ui/panels.ts           shop + tank controls
+  ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
+  ui/thumbs.ts           shop thumbnails rendered from the real models
+```
