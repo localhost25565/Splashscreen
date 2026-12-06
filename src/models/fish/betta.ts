@@ -39,7 +39,8 @@ export function bettaDesign(variant?: string, seed = 0): FishDesign {
     bodyColor: (spot, o) => paint.body(spot, o),
     fins: (k) => fins(k, paint.fin),
   };
-  cache.set(key, d);
+  // only shared looks are cached; one-of-a-kind (seeded) designs are cheap to recreate
+  if (!seed) cache.set(key, d);
   return d;
 }
 

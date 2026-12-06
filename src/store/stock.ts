@@ -24,7 +24,7 @@ function restock(t: StoreTankSave, now: number, allowEmpty = true) {
 }
 
 /** Make sure every species has a store tank and deliveries are up to date. Returns true if anything changed. */
-export function refreshStock(state: GameState, now = Date.now()): boolean {
+export function refreshStock(state: GameState, now = Date.now(), hold?: SpeciesId): boolean {
   let changed = false;
   state.store ??= [];
   for (const sp of SPECIES_ORDER) {
@@ -34,7 +34,8 @@ export function refreshStock(state: GameState, now = Date.now()): boolean {
       t = { species: sp, fish: [], restockAt: 0 };
       state.store.push(t);
     }
-    if (now >= t.restockAt) {
+    // `hold`: the player is looking at a fish in this tank, so the delivery waits a moment
+    if (now >= t.restockAt && sp !== hold) {
       // first visit: the betta tank (the star of the shop) is always stocked
       restock(t, now, !(first && sp === "betta"));
       changed = true;
@@ -48,6 +49,7 @@ export function refreshStock(state: GameState, now = Date.now()): boolean {
 export function takeFromStock(state: GameState, species: SpeciesId, seed: number, now = Date.now()) {
   const t = state.store?.find((x) => x.species === species);
   if (!t) return;
-  t.fish = t.fish.filter((f) => f.seed !== seed);
+  const i = t.fish.findIndex((f) => f.seed === seed);
+  if (i >= 0) t.fish.splice(i, 1);
   if (t.fish.length === 0) t.restockAt = Math.min(t.restockAt, now + STORE.emptyRestockMinutes * MIN);
 }

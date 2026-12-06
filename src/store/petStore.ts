@@ -126,8 +126,9 @@ export class PetStore {
   private camX = 0;
   private drag = 0;
   private selected: StoreFish | null = null;
-  private clock = 0;
   private uiTimer = 0;
+  /** what the info card currently shows: it's only rebuilt when this changes */
+  private cardKey = "";
   private dist = 10;
   private lookY = 1.2;
   private el = $("store");
@@ -218,21 +219,39 @@ export class PetStore {
     return { species, group: g, fish: [] };
   }
 
-  /** match the 3D tanks to the saved stock (keeps fish that are still there) */
-  private sync() {
+  /**
+   * Match the 3D tanks to the saved stock: sold / replaced fish leave right away, new ones
+   * are built a few at a time (patterned bettas take a moment to paint), nearest tank first.
+   * `now`: build everything missing in the current tank immediately.
+   */
+  private sync(now = false) {
     const stock = this.host.state.store ?? [];
     stock.forEach((t, i) => {
       let tank = this.tanks[i];
       if (!tank) tank = this.tanks[i] = this.buildTank(t.species, i);
-      const keep = new Set(t.fish.map((f) => f.seed));
       tank.fish = tank.fish.filter((f) => {
-        if (keep.has(f.stock.seed)) return true;
-        if (this.selected === f) this.selected = null;
+        if (t.fish.includes(f.stock)) return true;
+        if (this.selected === f) this.select(null);
         f.dispose();
         return false;
       });
-      for (const s of t.fish) if (!tank.fish.some((f) => f.stock.seed === s.seed)) tank.fish.push(new StoreFish(t.species, s, tank.group));
     });
+    if (now) while (this.buildNext(true));
+  }
+
+  /** build one missing fish in the current tank (or, unless `here`, a neighbouring one) */
+  private buildNext(here = false) {
+    const stock = this.host.state.store ?? [];
+    for (const i of here ? [this.index] : [this.index, this.index + 1, this.index - 1]) {
+      const t = stock[i], tank = this.tanks[i];
+      if (!t || !tank) continue;
+      const s = t.fish.find((x) => !tank.fish.some((f) => f.stock === x));
+      if (s) {
+        tank.fish.push(new StoreFish(t.species, s, tank.group));
+        return true;
+      }
+    }
+    return false;
   }
 
   // ------------------------------------------------------------ open / close
@@ -240,7 +259,7 @@ export class PetStore {
     if (this.isOpen) return;
     this.isOpen = true;
     if (refreshStock(this.host.state)) this.host.save();
-    this.sync();
+    this.sync(true);
     this.camX = this.index * SPACING;
     this.el.classList.remove("hidden");
     $("app").classList.add("in-store");
@@ -255,11 +274,7 @@ export class PetStore {
     this.select(null);
     this.el.classList.add("hidden");
     $("app").classList.remove("in-store");
-    // free the store fish (one-of-a-kind looks release their geometry)
-    for (const t of this.tanks) {
-      for (const f of t.fish) f.dispose();
-      t.fish = [];
-    }
+    // the store fish stay built, so coming back is instant (sync() catches up on sales & deliveries)
     this.host.onClose();
   }
 
@@ -288,18 +303,21 @@ export class PetStore {
   }
 
   update(dt: number) {
-    this.clock += dt;
     const targetX = this.index * SPACING + this.drag;
     this.camX += (targetX - this.camX) * Math.min(1, dt * (this.drag ? 20 : 7));
     const zoom = this.selected ? 0.82 : 1;
     this.camera.position.set(this.camX, this.lookY + 0.35, this.dist * zoom + D / 2);
     this.camera.lookAt(this.camX, this.lookY, 0);
-    for (const t of this.tanks) for (const f of t.fish) f.update(dt, f === this.selected, !!this.selected && f !== this.selected);
+    this.buildNext();
+    this.tanks.forEach((t, i) => {
+      if (Math.abs(i - this.index) > 1) return; // out of view
+      for (const f of t.fish) f.update(dt, f === this.selected, !!this.selected && f !== this.selected);
+    });
     this.placeMarker();
-    // deliveries can arrive while you browse
+    // deliveries can arrive while you browse (but not out from under a fish you're looking at)
     if ((this.uiTimer -= dt) <= 0) {
       this.uiTimer = 1;
-      if (refreshStock(this.host.state)) {
+      if (refreshStock(this.host.state, Date.now(), this.selected?.species)) {
         this.sync();
         this.host.save();
       }
@@ -326,6 +344,13 @@ export class PetStore {
       const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
       return (2 * t * this.dist * this.camera.aspect) / size.x;
     };
+    const sheetOpen = () => !$("shop").classList.contains("hidden");
+    // a tap anywhere in the store outside the Supplies sheet closes it (like the home screen)
+    this.el.addEventListener("pointerdown", (e) => {
+      if (!sheetOpen() || (e.target as HTMLElement).closest("#storeSupplies")) return;
+      $("shop").classList.add("hidden");
+      e.stopPropagation();
+    }, true);
     touch.addEventListener("pointerdown", (e) => {
       if (id !== -1) return;
       id = e.pointerId;
@@ -363,7 +388,11 @@ export class PetStore {
     $("storeClose").addEventListener("click", () => this.close());
     $("storeSupplies").addEventListener("click", () => this.host.openSupplies());
     window.addEventListener("keydown", (e) => {
-      if (!this.isOpen || !document.getElementById("shop")!.classList.contains("hidden")) return;
+      if (!this.isOpen) return;
+      if (sheetOpen()) {
+        if (e.code === "Escape") $("shop").classList.add("hidden");
+        return;
+      }
       if (e.code === "ArrowLeft") this.go(-1);
       if (e.code === "ArrowRight") this.go(1);
       if (e.code === "Escape") {
@@ -388,6 +417,7 @@ export class PetStore {
   }
 
   private select(f: StoreFish | null) {
+    if (f !== this.selected) this.cardKey = "";
     this.selected = f;
     this.marker.classList.toggle("hidden", !f);
     this.renderUi();
@@ -430,16 +460,29 @@ export class PetStore {
     const f = this.selected;
     if (f) {
       sign.classList.add("hidden");
-      this.renderFishCard(f);
+      // rebuild only when something on it changes, so a Buy tap is never lost to a re-render
+      const key = `fish:${f.stock.seed}:${s.cents}:${this.host.fishCount()}`;
+      if (key !== this.cardKey) {
+        this.cardKey = key;
+        this.renderFishCard(f);
+      }
       return;
     }
     // tank label
     const left = saved.fish.length;
-    const mins = Math.max(0, Math.ceil((saved.restockAt - Date.now()) / 1000));
-    const clock = `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, "0")}`;
+    const secs = Math.max(0, Math.ceil((saved.restockAt - Date.now()) / 1000));
+    const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
     sign.classList.toggle("hidden", left > 0);
     sign.innerHTML = `<b>OUT OF STOCK</b><span></span>`;
     sign.querySelector("span")!.textContent = `New fish arrive in ${clock}`;
+    const hint = left ? `Tap a fish to look closer · restock in ${clock}` : "Check the other tanks, or come back soon!";
+    const key = `tank:${this.index}:${saved.fish.map((x) => x.seed).join(",")}`;
+    if (key === this.cardKey) {
+      // just tick the countdown
+      this.card.querySelector(".sc-hint")!.textContent = hint;
+      return;
+    }
+    this.cardKey = key;
     const prices = saved.fish.map((x) => stockPrice(tank.species, x.variant));
     const from = prices.length ? Math.min(...prices) : sp.price;
     const varied = prices.some((p) => p !== from);
@@ -457,9 +500,7 @@ export class PetStore {
     stock.textContent = left ? `${left} in stock` : "Out of stock";
     stock.classList.toggle("none", !left);
     this.card.querySelector(".sc-temp")!.textContent = `Likes ${sp.tempMin}–${sp.tempMax}°C · size ${sp.bioload}`;
-    this.card.querySelector(".sc-hint")!.textContent = left
-      ? `Tap a fish to look closer · restock in ${clock}`
-      : "Check the other tanks, or come back soon!";
+    this.card.querySelector(".sc-hint")!.textContent = hint;
   }
 
   private renderFishCard(f: StoreFish) {

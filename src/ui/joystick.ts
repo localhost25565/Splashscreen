@@ -52,6 +52,9 @@ export class PovControls {
     view.addEventListener("pointerdown", (e) => {
       if (!this.enabled || this.lookId !== -1) return;
       this.lookId = e.pointerId;
+      // capture: a drag that ends over the joystick or boost button must still end here,
+      // or the look would stay stuck (tilt held, new drags ignored)
+      view.setPointerCapture(e.pointerId);
       this.lastX = e.clientX;
       this.lastY = e.clientY;
     });
@@ -65,6 +68,7 @@ export class PovControls {
     const lookEnd = (e: PointerEvent) => { if (e.pointerId === this.lookId) this.lookId = -1; };
     view.addEventListener("pointerup", lookEnd);
     view.addEventListener("pointercancel", lookEnd);
+    view.addEventListener("lostpointercapture", lookEnd);
 
     window.addEventListener("keydown", (e) => {
       if (!this.enabled) return;
