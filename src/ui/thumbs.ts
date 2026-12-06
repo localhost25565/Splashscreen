@@ -5,7 +5,7 @@ import { buildFish } from "../models/fish";
 import { meshFor } from "../systems/items";
 
 const cache = new Map<string, string>();
-const W = 160, H = 120;
+let W = 160, H = 120;
 
 let scene: THREE.Scene | null = null;
 let cam: THREE.PerspectiveCamera;
@@ -21,13 +21,15 @@ function setup() {
   scene.add(d);
   cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 50);
   canvas2d = document.createElement("canvas");
-  canvas2d.width = W;
-  canvas2d.height = H;
   ctx = canvas2d.getContext("2d")!;
 }
 
-function snap(renderer: THREE.WebGLRenderer, obj: THREE.Object3D, side: boolean) {
+function snap(renderer: THREE.WebGLRenderer, obj: THREE.Object3D, side: boolean, scale = 1) {
   if (!scene) setup();
+  W = 160 * scale;
+  H = 120 * scale;
+  canvas2d.width = W;
+  canvas2d.height = H;
   scene!.add(obj);
   const box = new THREE.Box3().setFromObject(obj);
   const sphere = box.getBoundingSphere(new THREE.Sphere());
@@ -52,15 +54,15 @@ function snap(renderer: THREE.WebGLRenderer, obj: THREE.Object3D, side: boolean)
   return canvas2d.toDataURL("image/png");
 }
 
-export function fishThumb(renderer: THREE.WebGLRenderer, species: SpeciesId) {
-  const key = "fish:" + species;
+export function fishThumb(renderer: THREE.WebGLRenderer, species: SpeciesId, variant?: string, big = false) {
+  const key = "fish:" + species + ":" + (variant ?? "") + (big ? ":big" : "");
   let url = cache.get(key);
   if (!url) {
-    const m = buildFish(species);
+    const m = buildFish(species, variant);
     m.root.rotation.y = Math.PI / 2;
     m.uniforms.uPhase.value = 1.2;
     m.uniforms.uAmp.value = 0.04;
-    url = snap(renderer, m.root, true);
+    url = snap(renderer, m.root, true, big ? 2 : 1);
     m.material.dispose();
     cache.set(key, url);
   }

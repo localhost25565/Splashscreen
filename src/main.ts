@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import * as THREE from "three";
-import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId } from "./config";
+import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, variantName } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { CameraRig, BOOST } from "./controls/player";
 import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -92,7 +92,7 @@ function unusedName() {
 const panels = new Panels({
   state,
   renderer,
-  buyFish(species: SpeciesId) {
+  buyFish(species: SpeciesId, variant?: string) {
     const def = SPECIES[species];
     if (fish.length >= MAX_FISH) return "Tank full";
     if (state.cents < def.price) return "Not enough";
@@ -100,7 +100,7 @@ const panels = new Panels({
     const s: FishSave = {
       id: state.nextId++,
       species,
-      variant: def.variants[0].id,
+      variant: normalizeVariant(species, variant),
       name: unusedName(),
       hunger: 70,
       happiness: 70,
@@ -111,7 +111,7 @@ const panels = new Panels({
     };
     state.fish.push(s);
     const f = spawnFish(s);
-    hud.toast(`Welcome home, ${f.name} the ${def.name}! 🎉`);
+    hud.toast(`Welcome home, ${f.name} the ${species === "betta" ? variantName(species, f.variant) + " " : ""}${def.name}! 🎉`);
     const ratio = env.crowd(envInputs());
     if (ratio > 1) hud.toast("⚠️ The tank is overcrowded! Add plants or a better filter.");
     save();
@@ -135,7 +135,7 @@ const panels = new Panels({
     save();
     return null;
   },
-  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, hunger: f.hunger, happiness: f.happiness, sick: f.sick })),
+  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, hunger: f.hunger, happiness: f.happiness, sick: f.sick })),
   swimAs(id) {
     const f = fish.find((x) => x.id === id);
     if (f) enterPov(f);
@@ -492,7 +492,8 @@ function enterPov(f: Fish) {
   rig.enter(f);
   hud.show3D(true);
   $("fcName").textContent = f.name;
-  $("fcSpecies").textContent = f.def.name;
+  $("fcSpecies").textContent = (f.def.id === "betta" ? variantName("betta", f.variant) + " " : "") + f.def.name;
+  $("fcSci").textContent = f.def.scientific;
 }
 function exitPov() {
   if (!rig.inPov || rig.mode === "toFront") return;

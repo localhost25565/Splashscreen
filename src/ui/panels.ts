@@ -1,6 +1,20 @@
 // Shop modal + Tank Controls sheet.
 import type * as THREE from "three";
-import { CATALOG, MAX_FISH, MAX_ITEMS, SPECIES, catalogById, type CatalogItem, type SpeciesId } from "../config";
+import {
+  BETTA_COLORS,
+  BETTA_PATTERNS,
+  BETTA_TAILS,
+  CATALOG,
+  MAX_FISH,
+  MAX_ITEMS,
+  SPECIES,
+  bettaVariant,
+  catalogById,
+  variantName,
+  type BettaLook,
+  type CatalogItem,
+  type SpeciesId,
+} from "../config";
 import type { GameState } from "../save";
 import { $, fmtMoney } from "./hud";
 import { fishThumb, itemThumb } from "./thumbs";
@@ -8,9 +22,9 @@ import { fishThumb, itemThumb } from "./thumbs";
 export interface PanelHost {
   state: GameState;
   renderer: THREE.WebGLRenderer;
-  buyFish(species: SpeciesId): string | null; // returns error text or null
+  buyFish(species: SpeciesId, variant?: string): string | null; // returns error text or null
   buyItem(id: string): string | null;
-  fishList(): { id: number; name: string; species: SpeciesId; hunger: number; happiness: number; sick: boolean }[];
+  fishList(): { id: number; name: string; species: SpeciesId; variant: string; hunger: number; happiness: number; sick: boolean }[];
   swimAs(id: number): void;
   rehome(id: number): void;
   envInfo(): { capacity: number; bioload: number; filter: number; plants: number };
@@ -29,6 +43,8 @@ const TABS: [Tab, string][] = [
 
 export class Panels {
   private tab: Tab = "fish";
+  /** current choice in the betta designer */
+  private betta: BettaLook = { tail: "halfmoon", pattern: "solid", color: "red" };
   constructor(private host: PanelHost) {
     document.querySelectorAll<HTMLButtonElement>("[data-close]").forEach((b) =>
       b.addEventListener("click", () => this.close(b.dataset.close!)),
@@ -75,19 +91,21 @@ export class Panels {
     const grid = document.createElement("div");
     grid.className = "grid";
     if (this.tab === "fish") {
+      grid.appendChild(this.bettaDesigner());
       for (const sp of Object.values(SPECIES)) {
+        if (sp.id === "betta") continue;
         const full = s.fish.length >= MAX_FISH;
-        grid.appendChild(
-          this.card(
-            fishThumb(this.host.renderer, sp.id),
-            sp.name,
-            sp.blurb,
-            `Likes ${sp.tempMin}–${sp.tempMax}°C · size ${sp.bioload}`,
-            sp.price,
-            full ? "Tank full" : null,
-            () => this.host.buyFish(sp.id),
-          ),
+        const c = this.card(
+          fishThumb(this.host.renderer, sp.id),
+          sp.name,
+          sp.blurb,
+          `Likes ${sp.tempMin}–${sp.tempMax}°C · size ${sp.bioload}`,
+          sp.price,
+          full ? "Tank full" : null,
+          () => this.host.buyFish(sp.id),
         );
+        c.querySelector("h3")!.after(sciLabel(sp.scientific));
+        grid.appendChild(c);
       }
     } else {
       for (const c of CATALOG.filter((x) => x.kind === this.tab)) {
@@ -96,6 +114,61 @@ export class Panels {
     }
     const body = $("shopGrid");
     body.replaceChildren(grid);
+  }
+
+  /** Betta card with tail-type / pattern / color pickers and a live preview. */
+  private bettaDesigner() {
+    const sp = SPECIES.betta;
+    const look = this.betta;
+    const variant = bettaVariant(look);
+    const full = this.host.state.fish.length >= MAX_FISH;
+    const el = this.card(
+      fishThumb(this.host.renderer, "betta", variant, true),
+      `${variantName("betta", variant)} Betta`,
+      sp.blurb,
+      `Likes ${sp.tempMin}–${sp.tempMax}°C · size ${sp.bioload}`,
+      sp.price,
+      full ? "Tank full" : null,
+      () => this.host.buyFish("betta", variant),
+    );
+    el.classList.add("designer");
+    el.querySelector("h3")!.after(sciLabel(sp.scientific));
+
+    const opts = document.createElement("div");
+    opts.className = "designer-opts";
+    const group = <T extends string>(title: string, items: { id: T; name: string; note?: string; hex?: number }[], current: T, set: (v: T) => void, swatches = false) => {
+      const g = document.createElement("div");
+      g.className = "pick-group";
+      const h = document.createElement("div");
+      h.className = "pick-title";
+      const cur = items.find((i) => i.id === current)!;
+      h.innerHTML = `<b></b> <span></span>`;
+      h.querySelector("b")!.textContent = title;
+      h.querySelector("span")!.textContent = cur.note ? `${cur.name} · ${cur.note}` : cur.name;
+      const row = document.createElement("div");
+      row.className = "pick-row";
+      for (const it of items) {
+        const b = document.createElement("button");
+        b.className = swatches ? "swatch" : "pick";
+        b.classList.toggle("on", it.id === current);
+        b.title = it.name;
+        b.setAttribute("aria-label", it.name);
+        if (swatches) b.style.background = "#" + it.hex!.toString(16).padStart(6, "0");
+        else b.textContent = it.name;
+        b.addEventListener("click", () => {
+          set(it.id);
+          this.renderShop();
+        });
+        row.appendChild(b);
+      }
+      g.append(h, row);
+      opts.appendChild(g);
+    };
+    group("Tail", BETTA_TAILS, look.tail, (v) => (look.tail = v));
+    group("Pattern", BETTA_PATTERNS, look.pattern, (v) => (look.pattern = v));
+    if (BETTA_PATTERNS.find((p) => p.id === look.pattern)!.colored) group("Color", BETTA_COLORS, look.color, (v) => (look.color = v), true);
+    el.querySelector(".meta")!.after(opts);
+    return el;
   }
 
   private itemCard(c: CatalogItem) {
@@ -192,9 +265,11 @@ export class Panels {
       r.innerHTML = `<img alt=""><div class="grow"><b></b> <small></small>
         <div class="mini"><span>🍤</span><div class="bar"><i style="width:${f.hunger}%"></i></div><span>💖</span><div class="bar"><i style="width:${f.happiness}%"></i></div></div></div>
         <button class="btn primary">Swim</button><button class="btn danger" title="Give to a friend">👋</button>`;
-      (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species);
+      (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant);
       r.querySelector("b")!.textContent = f.name;
-      r.querySelector("small")!.textContent = SPECIES[f.species].name + (f.sick ? " · 🤒 sick" : "");
+      r.querySelector("small")!.textContent =
+        (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name + (f.sick ? " · 🤒 sick" : "");
+      r.querySelector("small")!.after(sciLabel(SPECIES[f.species].scientific));
       const [swim, give] = r.querySelectorAll("button");
       swim.addEventListener("click", () => {
         this.close();
@@ -217,4 +292,12 @@ export class Panels {
     });
     body.appendChild(reset);
   }
+}
+
+/** italic scientific-name label */
+function sciLabel(name: string) {
+  const e = document.createElement("i");
+  e.className = "sci";
+  e.textContent = name;
+  return e;
 }

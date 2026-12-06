@@ -49,12 +49,24 @@ in its own file under `src/models/fish/`. A species file holds its whole look: b
 colors, eye and every fin outline. To add a species, copy one of those files, register it in
 `src/models/fish/index.ts`, and add its gameplay stats to `SPECIES` in `src/config.ts`.
 
-| Fish | Price | Likes | Notes |
-| --- | --- | --- | --- |
-| Betta | $12 | 24–29 °C | Slow, huge flowing fins, likes the top |
-| Fancy Guppy | $6 | 22–28 °C | Small & zippy, big delta tail |
-| Neon Tetra | $4 | 21–27 °C | Schools with other tetras |
-| Fancy Goldfish | $15 | 18–24 °C | Round, double tail, big eater, prefers **cool** water |
+| Fish | Scientific name | Price | Likes | Notes |
+| --- | --- | --- | --- | --- |
+| Betta | *Betta splendens* | $12 | 24–29 °C | Slow, huge flowing fins, likes the top. Design your own in the shop |
+| Fancy Guppy | *Poecilia reticulata* | $6 | 22–28 °C | Small & zippy, big delta tail |
+| Neon Tetra | *Paracheirodon innesi* | $4 | 21–27 °C | Schools with other tetras |
+| Fancy Goldfish | *Carassius auratus* | $15 | 18–24 °C | Round, double tail, big eater, prefers **cool** water |
+
+### Betta designer
+
+The shop's betta card lets you pick a tail type and a color pattern (with a color for Solid and
+Butterfly) and shows a live preview. Every combination is a fixed design, so the same choice
+always looks the same.
+
+- **Tails** (`bettaTails.ts`): Halfmoon (180° spread) · Crowntail (fringed rays) ·
+  Plakat (short-finned) · Veiltail (long & flowing) · Delta (broad fan)
+- **Patterns** (`bettaPatterns.ts`): Solid · Marble (blue/white blotches) · Butterfly (white
+  band on the fins) · Koi (orange, black & white patches)
+- **Colors** for Solid / Butterfly: red, blue, purple, pink
 
 ## How to play
 
@@ -123,7 +135,9 @@ src/
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-color painting & merge helpers
   models/fish/           one file per fish model
-    betta.ts             Betta: pink halfmoon
+    betta.ts             Betta: shared body; combines a tail type + a pattern
+    bettaTails.ts        Halfmoon, Crowntail, Plakat, Veiltail, Delta fins
+    bettaPatterns.ts     Solid, Marble, Butterfly, Koi coloring (fixed-seed noise)
     guppy.ts             Fancy Guppy: red delta
     neonTetra.ts         Neon Tetra
     fancyGoldfish.ts     Fancy Goldfish: orange fantail

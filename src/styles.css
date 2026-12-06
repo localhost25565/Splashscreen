@@ -178,6 +178,27 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .card h3 { margin: 2px 0 0; font-size: 15px; }
 .card p { margin: 0; font-size: 12px; color: var(--muted); min-height: 30px; }
 .card .meta { font-size: 11px; color: var(--muted); }
+.sci { display: block; font-style: italic; font-size: 11px; color: var(--muted); font-weight: 500; }
+#fishCard .sci { font-size: 10px; }
+/* betta designer: preview on the left, pickers on the right (stacked on narrow screens) */
+.card.designer { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 38%) 1fr; column-gap: 12px; align-items: start; }
+.card.designer > .thumb { grid-row: 1 / span 7; align-self: center; }
+.card.designer > :not(.thumb) { grid-column: 2; }
+.card.designer p { min-height: 0; }
+.card.designer .buy { margin-top: 6px; }
+@media (max-width: 520px) {
+  .card.designer { grid-template-columns: 1fr; }
+  .card.designer > .thumb, .card.designer > :not(.thumb) { grid-column: 1; grid-row: auto; }
+  .card.designer > .thumb { max-height: 190px; }
+}
+.designer-opts { display: grid; gap: 8px; margin-top: 4px; }
+.pick-title { font-size: 12px; }
+.pick-title span { color: var(--muted); }
+.pick-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pick { padding: 6px 11px; border-radius: 999px; background: #e6eef0; font-weight: 700; font-size: 12px; }
+.pick.on { background: #ffd6e5; color: #c2255c; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #c9d6d9; }
+.swatch.on { box-shadow: 0 0 0 3px #c2255c; }
 .buy { margin-top: auto; background: #2fc27a; color: #fff; border-radius: 12px; padding: 9px; font-weight: 800; font-size: 15px; }
 .buy:disabled { background: #c9d6d9; color: #7d9298; }
 .buy.owned { background: #e6eef0; color: var(--muted); }

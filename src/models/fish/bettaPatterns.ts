@@ -1,0 +1,139 @@
+// Betta color patterns: Solid · Marble · Butterfly · Koi.
+// Each pattern paints the body (per vertex) and the fins (per vertex, with fin-ray stripes).
+// Patches use a fixed-seed noise, so a given look is always painted the same way.
+import * as THREE from "three";
+import { BETTA_COLORS, type BettaLook } from "../../config";
+import type { BodySpot, FinShade } from "./kit";
+
+export interface BettaPaint {
+  body(spot: BodySpot, out: THREE.Color): void;
+  fin: FinShade;
+  /** main color, used for anything that needs a single swatch */
+  main: number;
+}
+
+// ---------------------------------------------------------------- fixed-seed value noise
+function hash(x: number, y: number, z: number, seed: number) {
+  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 19.19) * 43758.5453;
+  return h - Math.floor(h);
+}
+const fade = (t: number) => t * t * (3 - 2 * t);
+function vnoise(x: number, y: number, z: number, seed: number) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = fade(x - xi), yf = fade(y - yi), zf = fade(z - zi);
+  const L = THREE.MathUtils.lerp;
+  const c = (dx: number, dy: number, dz: number) => hash(xi + dx, yi + dy, zi + dz, seed);
+  return L(
+    L(L(c(0, 0, 0), c(1, 0, 0), xf), L(c(0, 1, 0), c(1, 1, 0), xf), yf),
+    L(L(c(0, 0, 1), c(1, 0, 1), xf), L(c(0, 1, 1), c(1, 1, 1), xf), yf),
+    zf,
+  );
+}
+/** two-octave, domain-warped noise in 0..1: organic blotches with no grid-aligned edges */
+function patch(x: number, y: number, z: number, freq: number, seed: number) {
+  // rotate off the lattice axes
+  let a = (0.62 * x - 0.47 * y + 0.63 * z) * freq;
+  let b = (0.39 * x + 0.88 * y + 0.27 * z) * freq;
+  const c = (-0.68 * x + 0.08 * y + 0.73 * z) * freq;
+  // warp so blob outlines wobble
+  a += (vnoise(b * 0.9, c * 0.9, a * 0.9, seed + 3) - 0.5) * 0.7;
+  b += (vnoise(c * 0.9, a * 0.9, b * 0.9, seed + 5) - 0.5) * 0.7;
+  return vnoise(a, b, c, seed) * 0.8 + vnoise(a * 2.1 + 5.1, b * 2.1, c * 2.1, seed + 7) * 0.2;
+}
+const ss = THREE.MathUtils.smoothstep;
+const tmp = new THREE.Color();
+const tmp2 = new THREE.Color();
+
+/** fin-ray stripes: 0..1, fading in away from the root */
+const rays = (u: number, ang: number) => (0.5 + 0.5 * Math.cos(ang * 26)) * ss(u, 0.08, 0.45);
+
+// ---------------------------------------------------------------- patterns
+const withRings = (f: FinShade, rings: number) => Object.assign(f, { rings });
+
+function solid(hex: number): BettaPaint {
+  const base = new THREE.Color(hex);
+  return {
+    main: hex,
+    body({ vy, t }, o) {
+      o.copy(base);
+      // darker back, a touch lighter belly, slightly deeper toward the tail
+      o.offsetHSL(0, 0, -0.07 * vy - (1 - t) * 0.04);
+    },
+    fin: withRings((_y, _z, u, ang, o) => {
+      o.copy(base).offsetHSL(0, 0.02, 0.05 - u * 0.08);
+      o.lerp(tmp.copy(base).offsetHSL(0, 0, -0.16), rays(u, ang) * 0.55);
+      // soft glow along the edge
+      o.lerp(tmp.copy(base).offsetHSL(0, -0.1, 0.18), ss(u, 0.86, 1) * 0.5);
+    }, 4),
+  };
+}
+
+function butterfly(hex: number): BettaPaint {
+  const s = solid(hex);
+  const band = new THREE.Color(0xf8f6f2);
+  return {
+    main: hex,
+    body: s.body,
+    fin: withRings((y, z, u, ang, o) => {
+      s.fin(y, z, u, ang, o);
+      // crisp white band on the outer part of every fin
+      const w = ss(u, 0.6, 0.68);
+      o.lerp(tmp.copy(band).lerp(tmp2.setHex(0xe4e0da), rays(u, ang) * 0.4), w);
+    }, 10),
+  };
+}
+
+function marble(): BettaPaint {
+  const white = new THREE.Color(0xf0f3f9);
+  const navy = new THREE.Color(0x1d3a7a);
+  // fins use a softer edge: their mesh is coarser than the body's
+  const blot = (x: number, y: number, z: number, soft = 0) => ss(patch(x, y, z, 6.5, 3), 0.4 - soft, 0.6 + soft);
+  return {
+    main: 0x1d3a7a,
+    body({ x, y, z, vy }, o) {
+      o.copy(white).lerp(navy, blot(x * 0.6, y, z));
+      o.offsetHSL(0, 0, -0.05 * vy);
+    },
+    fin: withRings((y, z, u, ang, o) => {
+      o.copy(white).lerp(navy, blot(0, y, z, 0.06));
+      // pale rays streak through the blotches
+      o.lerp(white, rays(u, ang) * 0.3);
+    }, 16),
+  };
+}
+
+function koi(): BettaPaint {
+  const white = new THREE.Color(0xfff3e8);
+  const orange = new THREE.Color(0xff6a1c);
+  const black = new THREE.Color(0x16161c);
+  const paint = (x: number, y: number, z: number, o: THREE.Color, orangeBias: number, soft = 0) => {
+    o.copy(white).lerp(orange, ss(patch(x, y, z, 5.5, 11) + orangeBias, 0.42 - soft, 0.56 + soft));
+    o.lerp(black, ss(patch(x, y, z, 7, 29), 0.6 - soft, 0.71 + soft));
+  };
+  return {
+    main: 0xff6a1c,
+    body({ x, y, z, vy }, o) {
+      paint(x * 0.6, y, z, o, 0);
+      o.offsetHSL(0, 0, -0.04 * vy);
+    },
+    fin: withRings((y, z, u, ang, o) => {
+      // fins lean orange, with black streaks
+      paint(0, y, z, o, 0.12, 0.05);
+      o.lerp(tmp.copy(o).offsetHSL(0, 0, -0.12), rays(u, ang) * 0.5);
+    }, 16),
+  };
+}
+
+export function bettaPaint(look: BettaLook): BettaPaint {
+  const hex = BETTA_COLORS.find((c) => c.id === look.color)!.hex;
+  switch (look.pattern) {
+    case "marble":
+      return marble();
+    case "butterfly":
+      return butterfly(hex);
+    case "koi":
+      return koi();
+    default:
+      return solid(hex);
+  }
+}

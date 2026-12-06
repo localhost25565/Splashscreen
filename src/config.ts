@@ -24,6 +24,8 @@ export interface Variant {
 export interface SpeciesDef {
   id: SpeciesId;
   name: string;
+  /** scientific (Latin) name */
+  scientific: string;
   price: number; // cents
   blurb: string;
   speed: number; // cruising speed (units / s)
@@ -41,6 +43,7 @@ export interface SpeciesDef {
 export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   betta: {
     id: "betta",
+    scientific: "Betta splendens",
     name: "Betta",
     price: 1200,
     blurb: "Flowing fins, slow & dramatic. Likes it warm.",
@@ -54,11 +57,12 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     depth: [0.45, 0.95],
     schooling: false,
     variants: [
-      { id: "blossom", name: "Pink Halfmoon" },
+      { id: "halfmoon-solid-red", name: "Red Halfmoon" },
     ],
   },
   guppy: {
     id: "guppy",
+    scientific: "Poecilia reticulata",
     name: "Fancy Guppy",
     price: 600,
     blurb: "Tiny & zippy with a big painted tail.",
@@ -77,6 +81,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   },
   tetra: {
     id: "tetra",
+    scientific: "Paracheirodon innesi",
     name: "Neon Tetra",
     price: 400,
     blurb: "Glowing stripe. Loves to school with friends!",
@@ -95,6 +100,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   },
   goldfish: {
     id: "goldfish",
+    scientific: "Carassius auratus",
     name: "Fancy Goldfish",
     price: 1500,
     blurb: "Round & wobbly. Prefers cooler water and eats a lot.",
@@ -112,6 +118,72 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     ],
   },
 };
+
+// ------------------------------------------------------------------ betta designer
+// A betta is described by tail type + color pattern (+ color for solid & butterfly).
+// Variant ids look like "crowntail-koi" or "halfmoon-butterfly-blue".
+export type BettaTail = "halfmoon" | "crowntail" | "plakat" | "veiltail" | "delta";
+export type BettaPattern = "solid" | "marble" | "butterfly" | "koi";
+export type BettaColor = "red" | "blue" | "purple" | "pink";
+
+export const BETTA_TAILS: { id: BettaTail; name: string; note: string }[] = [
+  { id: "halfmoon", name: "Halfmoon", note: "180° spread" },
+  { id: "crowntail", name: "Crowntail", note: "Fringed rays" },
+  { id: "plakat", name: "Plakat", note: "Short-finned" },
+  { id: "veiltail", name: "Veiltail", note: "Long & flowing" },
+  { id: "delta", name: "Delta", note: "Broad fan" },
+];
+export const BETTA_PATTERNS: { id: BettaPattern; name: string; note: string; colored: boolean }[] = [
+  { id: "solid", name: "Solid", note: "One color on body and fins", colored: true },
+  { id: "marble", name: "Marble", note: "Splotchy blue and white", colored: false },
+  { id: "butterfly", name: "Butterfly", note: "White band on the fins", colored: true },
+  { id: "koi", name: "Koi", note: "Orange, black & white patches", colored: false },
+];
+export const BETTA_COLORS: { id: BettaColor; name: string; hex: number }[] = [
+  { id: "red", name: "Red", hex: 0xc8202c },
+  { id: "blue", name: "Blue", hex: 0x2f6bd6 },
+  { id: "purple", name: "Purple", hex: 0x8a4cb4 },
+  { id: "pink", name: "Pink", hex: 0xff7fbf },
+];
+
+export interface BettaLook {
+  tail: BettaTail;
+  pattern: BettaPattern;
+  color: BettaColor;
+}
+
+export function bettaVariant(l: BettaLook) {
+  const colored = BETTA_PATTERNS.find((p) => p.id === l.pattern)!.colored;
+  return colored ? `${l.tail}-${l.pattern}-${l.color}` : `${l.tail}-${l.pattern}`;
+}
+
+/** Parse a betta variant id (unknown or old ids fall back to a sensible look). */
+export function parseBetta(variant: string | undefined): BettaLook {
+  if (variant === "blossom") return { tail: "halfmoon", pattern: "solid", color: "pink" }; // pre-designer saves
+  const [t, p, c] = (variant ?? "").split("-");
+  return {
+    tail: BETTA_TAILS.some((x) => x.id === t) ? (t as BettaTail) : "halfmoon",
+    pattern: BETTA_PATTERNS.some((x) => x.id === p) ? (p as BettaPattern) : "solid",
+    color: BETTA_COLORS.some((x) => x.id === c) ? (c as BettaColor) : "red",
+  };
+}
+
+/** Normalize a saved variant id for a species. */
+export function normalizeVariant(species: SpeciesId, variant: string | undefined) {
+  return species === "betta" ? bettaVariant(parseBetta(variant)) : SPECIES[species].variants[0].id;
+}
+
+/** Display name of a fish look, e.g. "Blue Butterfly Delta" or "Neon". */
+export function variantName(species: SpeciesId, variant: string | undefined) {
+  if (species !== "betta") return SPECIES[species].variants[0].name;
+  const l = parseBetta(variant);
+  const tail = BETTA_TAILS.find((x) => x.id === l.tail)!.name;
+  const pat = BETTA_PATTERNS.find((x) => x.id === l.pattern)!;
+  const col = BETTA_COLORS.find((x) => x.id === l.color)!.name;
+  if (l.pattern === "solid") return `${col} ${tail}`;
+  if (pat.colored) return `${col} ${pat.name} ${tail}`;
+  return `${pat.name} ${tail}`;
+}
 
 export type ItemKind = "plant" | "decor" | "gear" | "food";
 
