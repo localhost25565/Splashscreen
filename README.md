@@ -64,8 +64,8 @@ always looks the same.
 
 - **Tails** (`bettaTails.ts`): Halfmoon (180° spread) · Crowntail (fringed rays) ·
   Plakat (short-finned) · Veiltail (long & flowing) · Delta (broad fan)
-- **Patterns** (`bettaPatterns.ts`): Solid · Marble (irregular splotches, unique to each fish) · Butterfly (white
-  band on the fins) · Koi (orange, black & white patches, a unique layout for every koi:
+- **Patterns** (`bettaPatterns.ts`): Solid · Marble (irregular splotches, unique to each fish) · Butterfly (contrasting
+  band on the outer fins) · Koi (orange, black & white patches, a unique layout for every koi:
   each Koi and Marble fish gets a random pattern seed when you buy it, saved with the fish; "🎲 New patches"
   rerolls the one in the preview)
 - **Solid colors** (15, grouped like real betta lines):
@@ -74,7 +74,11 @@ always looks the same.
     shades have an iridescent sheen)
   - Neutrals & lights: black (melano), opaque white, pastel
   - Warm & rare: mustard, super yellow, orange, purple, lavender
-- **Butterfly colors**: red, blue, purple, pink
+- **Butterfly**: a body / inner-fin color plus an outer fin band
+  - Classic bodies: bright red, royal blue, steel blue, black · Fancy: turquoise, orange,
+    purple, pink, and two-tone Mustard Gas (blue body, mustard fins)
+  - Band: white, pale yellow, or clear (truly see-through: per-vertex opacity; only fish with a
+    clear band use a transparent material)
 - **Marble combinations**: blue & white (pale halos around deep blue), red, white & black,
   black & white (panda), iridescent mix (turquoise with green and copper, metallic sheen)
 

@@ -20,22 +20,31 @@ const baseMaterial = new THREE.MeshStandardMaterial({
 });
 
 /** A per-fish material sharing one compiled program; uniforms are per fish. */
-export function swimMaterial(u: FishUniforms) {
+export function swimMaterial(u: FishUniforms, seeThrough = false) {
   const m = baseMaterial.clone();
+  // fish with see-through fin edges render in the transparent pass (still writing depth);
+  // every other fish stays opaque, exactly as before
+  m.transparent = seeThrough;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vAlpha;")
+      // per-vertex opacity (clear Butterfly fin edges); only matters when the material is transparent
+      .replace("#include <alphatest_fragment>", "#include <alphatest_fragment>\ndiffuseColor.a *= vAlpha;");
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
         uniform float uPhase; uniform float uAmp; uniform float uPec; uniform float uZ0; uniform float uZ1;
-        attribute float aPec; attribute float aFin;
+        attribute float aPec; attribute float aFin; attribute float aAlpha;
+        varying float vAlpha;
         // travelling body wave: k = wave number along the body, envelope a*s + b*s^2
         const float K = 3.6; const float EA = 0.2; const float EB = 0.8;`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
+        vAlpha = aAlpha;
         // body wave: travels from just behind the head to the tail tip, growing as it goes
         float sw = clamp((uZ0 - position.z) / (uZ0 - uZ1), 0.0, 1.0);
         transformed.x += sin(uPhase - sw * K) * uAmp * (EA * sw + EB * sw * sw);

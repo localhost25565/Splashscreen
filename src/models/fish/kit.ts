@@ -40,7 +40,7 @@ export interface BodySpot {
  * Per-vertex fin color: (y, z) position in the side plane, u 0 (root) .. 1 (edge),
  * ang = direction from the root (radians), used for fin-ray stripes.
  */
-export type FinShade = ((y: number, z: number, u: number, ang: number, out: THREE.Color) => void) & {
+export type FinShade = ((y: number, z: number, u: number, ang: number, out: THREE.Color) => number | void) & {
   /** radial subdivisions a fin needs for this paint (patches need more) */
   rings?: number;
 };
@@ -141,12 +141,16 @@ export function fin(root: P2, outline: P2[], c0: number, c1: number, segs = 40, 
   for (const q of pts) maxD = Math.max(maxD, Math.hypot(q.x - root[1], q.y - root[0]));
   const pos: number[] = [];
   const col: number[] = [];
+  const alpha: number[] = [];
   const c = new THREE.Color();
   const push = (y: number, z: number, u: number, ang: number) => {
     pos.push(0, y, z);
-    if (shade) shade(y, z, u, ang, c);
+    // a shade may return an opacity (clear fin edges); default fully opaque
+    let a: number | void = 1;
+    if (shade) a = shade(y, z, u, ang, c);
     else lerpHex(c0, c1, Math.pow(u, gamma), c);
     col.push(c.r, c.g, c.b);
+    alpha.push(typeof a === "number" ? a : 1);
   };
   const angOf = (q: THREE.Vector2) => Math.atan2(q.y - root[0], root[1] - q.x);
   // a point a fraction f of the way from the root out to edge point q
@@ -167,14 +171,16 @@ export function fin(root: P2, outline: P2[], c0: number, c1: number, segs = 40, 
       at(a, f0, aa); at(b, f1, ab); at(b, f0, ab);
     }
   }
-  return membrane(pos, col);
+  return membrane(pos, col, alpha);
 }
 
-function membrane(pos: number[], col: number[]) {
+function membrane(pos: number[], col: number[], alpha: number[]) {
   const n0 = pos.length;
   for (let i = 0; i < n0; i += 9) {
     pos.push(pos[i], pos[i + 1], pos[i + 2], pos[i + 6], pos[i + 7], pos[i + 8], pos[i + 3], pos[i + 4], pos[i + 5]);
     col.push(col[i], col[i + 1], col[i + 2], col[i + 6], col[i + 7], col[i + 8], col[i + 3], col[i + 4], col[i + 5]);
+    const k = i / 3;
+    alpha.push(alpha[k], alpha[k + 2], alpha[k + 1]);
   }
   const nrm = new Float32Array(pos.length);
   for (let i = 0; i < nrm.length; i += 3) {
@@ -185,6 +191,7 @@ function membrane(pos: number[], col: number[]) {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+  g.setAttribute("aAlpha", new THREE.Float32BufferAttribute(alpha, 1));
   return g;
 }
 

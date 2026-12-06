@@ -2,7 +2,7 @@
 // Each pattern paints the body (per vertex) and the fins (per vertex, with fin-ray stripes).
 // Patches use a fixed-seed noise, so a given look is always painted the same way.
 import * as THREE from "three";
-import { BETTA_COLORS, type BettaColorDef, type BettaLook, type MarbleMix } from "../../config";
+import { BETTA_BANDS, BETTA_COLORS, type BettaBand, type BettaColorDef, type BettaLook, type MarbleMix } from "../../config";
 import type { BodySpot, FinShade } from "./kit";
 
 export interface BettaPaint {
@@ -78,17 +78,29 @@ function solid(def: BettaColorDef): BettaPaint {
   };
 }
 
-function butterfly(def: BettaColorDef): BettaPaint {
-  const s = solid(def);
-  const band = new THREE.Color(0xf8f6f2);
+/**
+ * Butterfly: body / inner-fin color with a crisp contrasting band on the outer fins.
+ * The band is white, pale yellow, or clear (see-through, via per-vertex opacity).
+ * Two-tone colors (finHex) paint the inner fins differently from the body.
+ */
+function butterfly(def: BettaColorDef, bandId: BettaBand): BettaPaint {
+  const body = solid(def);
+  const inner = def.finHex !== undefined ? solid({ ...def, hex: def.finHex }) : body;
+  const clear = bandId === "clear";
+  const band = new THREE.Color(BETTA_BANDS.find((b) => b.id === bandId)!.hex);
+  const bandRay = band.clone().offsetHSL(0, 0, -0.08);
   return {
     main: def.hex,
-    body: s.body,
+    body: body.body,
     fin: withRings((y, z, u, ang, o) => {
-      s.fin(y, z, u, ang, o);
-      // crisp white band on the outer part of every fin
+      inner.fin(y, z, u, ang, o);
+      // the band starts sharply about 60% of the way out on every fin
       const w = ss(u, 0.6, 0.68);
-      o.lerp(tmp.copy(band).lerp(tmp2.setHex(0xe4e0da), rays(u, ang) * 0.4), w);
+      o.lerp(tmp.copy(band).lerp(bandRay, rays(u, ang) * 0.4), w);
+      // clear edges fade to mostly see-through, keeping faint rays visible
+      if (!clear) return 1;
+      // see-through membrane: faint rays, and a slightly firmer rim so the fin outline still reads
+      return 1 - w * (0.62 - rays(u, ang) * 0.18) + ss(u, 0.93, 1) * 0.22;
     }, 10),
   };
 }
@@ -158,7 +170,7 @@ export function bettaPaint(look: BettaLook, seed = 0): BettaPaint {
     case "marble":
       return marble(def, seed);
     case "butterfly":
-      return butterfly(def);
+      return butterfly(def, look.band ?? "white");
     case "koi":
       return koi(seed);
     default:

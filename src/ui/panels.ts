@@ -1,6 +1,7 @@
 // Shop modal + Tank Controls sheet.
 import type * as THREE from "three";
 import {
+  BETTA_BANDS,
   BETTA_PATTERNS,
   BETTA_TAILS,
   CATALOG,
@@ -145,7 +146,7 @@ export class Panels {
 
     const opts = document.createElement("div");
     opts.className = "designer-opts";
-    const group = <T extends string>(title: string, items: { id: T; name: string; note?: string; hex?: number; group?: string; swatch?: number[] }[], current: T, set: (v: T) => void, swatches = false) => {
+    const group = <T extends string>(title: string, items: { id: T; name: string; note?: string; hex?: number; group?: string; swatch?: number[]; css?: string }[], current: T, set: (v: T) => void, swatches = false) => {
       const g = document.createElement("div");
       g.className = "pick-group";
       const h = document.createElement("div");
@@ -170,7 +171,7 @@ export class Panels {
         b.classList.toggle("on", it.id === current);
         b.title = it.name;
         b.setAttribute("aria-label", it.name);
-        if (swatches) b.style.background = swatchCss(it.swatch ?? [it.hex!]);
+        if (swatches) b.style.background = it.css ?? swatchCss(it.swatch ?? [it.hex!]);
         else b.textContent = it.name;
         b.addEventListener("click", () => {
           set(it.id);
@@ -186,9 +187,15 @@ export class Panels {
     group("Tail", BETTA_TAILS, look.tail, (v) => (look.tail = v));
     group("Pattern", BETTA_PATTERNS, look.pattern, (v) => (look.pattern = v));
     if (BETTA_PATTERNS.find((p) => p.id === look.pattern)!.colored) {
-      // Solid offers every color line (grouped); Butterfly 4 colors; Marble its color combinations
-      const colors = colorsFor(look.pattern).map((c) => (look.pattern === "solid" ? c : { ...c, group: undefined }));
-      group("Color", colors, look.color, (v) => (look.color = v), true);
+      // Solid: every color line (grouped) · Butterfly: classic & fancy bodies · Marble: color combinations
+      const colors = colorsFor(look.pattern).map((c) => ({ ...c, group: look.pattern === "solid" ? c.group : look.pattern === "butterfly" ? c.bfGroup : undefined }));
+      if (look.pattern === "butterfly") colors.sort((a, b) => (a.group === b.group ? 0 : a.group === "Classic" ? -1 : 1)); // Classic, then Fancy
+      group(look.pattern === "butterfly" ? "Body" : "Color", colors, look.color, (v) => (look.color = v), true);
+      if (look.pattern === "butterfly") {
+        // clear band shown as a checkerboard (see-through)
+        const bands = BETTA_BANDS.map((b) => (b.id === "clear" ? { ...b, css: "repeating-conic-gradient(#cfe3e8 0 25%, #ffffff 0 50%) 0 0 / 10px 10px" } : b));
+        group("Band", bands, look.band ?? "white", (v) => (look.band = v), true);
+      }
     }
     if (look.pattern === "koi" || look.pattern === "marble") {
       // every koi is one of a kind: reroll until you like the patches

@@ -48,6 +48,8 @@ interface Built {
   z1: number;
   nose: number;
   box: THREE.Box3;
+  /** has see-through parts (clear fin band) */
+  seeThrough: boolean;
 }
 const geoCache = new Map<string, Built>();
 
@@ -125,8 +127,12 @@ function buildGeometry(d: FishDesign): Built {
 
   // everything except pectorals gets aPec = 0, then merge into one geometry
   for (const g of parts) {
-    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color") g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && k !== "aAlpha") g.deleteAttribute(k);
     g.setAttribute("aPec", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
+  }
+  // aAlpha: per-vertex opacity (clear Butterfly fin edges); everything else is opaque
+  for (const g of [...parts, ...pecParts]) {
+    if (!g.getAttribute("aAlpha")) g.setAttribute("aAlpha", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count).fill(1), 1));
   }
   // aFin: how far a vertex sticks out past the body outline (0 on the body → 1 at long fin tips).
   // The shader lets fin tissue trail and ripple behind the body for a soft, flowing look.
@@ -150,7 +156,10 @@ function buildGeometry(d: FishDesign): Built {
   geo.translate(0, 0, dz);
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
-  const built = { geo, len: half - tailEnd, z0: half * 0.35 + dz, z1: tailEnd + dz, nose: half + dz, box: geo.boundingBox!.clone() };
+  const alpha = geo.getAttribute("aAlpha");
+  let seeThrough = false;
+  for (let i = 0; i < alpha.count && !seeThrough; i++) seeThrough = alpha.getX(i) < 0.99;
+  const built = { seeThrough, geo, len: half - tailEnd, z0: half * 0.35 + dz, z1: tailEnd + dz, nose: half + dz, box: geo.boundingBox!.clone() };
   geoCache.set(key, built);
   return built;
 }
@@ -171,7 +180,7 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
     uZ0: { value: b.z0 },
     uZ1: { value: b.z1 },
   };
-  const material = swimMaterial(uniforms);
+  const material = swimMaterial(uniforms, b.seeThrough);
   const root = new THREE.Group();
   const body = new THREE.Mesh(b.geo, material);
   // the wave displaces vertices a little beyond the static bounds
