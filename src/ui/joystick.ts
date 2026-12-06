@@ -1,13 +1,12 @@
-// Virtual joystick + hold buttons + keyboard + drag-look for 3D POV mode.
+// Virtual joystick + boost button + keyboard + drag-look for 3D POV mode.
+// Swimming up/down: drag the view to tilt, then swim forward (or E/Q on a keyboard).
 import type { PlayerInput } from "../controls/player";
 import { $ } from "./hud";
 
 export class PovControls {
-  readonly input: PlayerInput = { moveX: 0, moveY: 0, vertical: 0, lookX: 0, lookY: 0, boost: false };
+  readonly input: PlayerInput = { moveX: 0, moveY: 0, vertical: 0, lookX: 0, lookY: 0, looking: false, boost: false };
   private joy = { x: 0, y: 0, id: -1 };
   private keys = new Set<string>();
-  private holdUp = false;
-  private holdDown = false;
   private lookId = -1;
   private lastX = 0;
   private lastY = 0;
@@ -46,16 +45,6 @@ export class PovControls {
     base.addEventListener("pointerup", end);
     base.addEventListener("pointercancel", end);
 
-    const hold = (id: string, set: (v: boolean) => void) => {
-      const el = $(id);
-      el.addEventListener("pointerdown", (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); set(true); });
-      const off = () => set(false);
-      el.addEventListener("pointerup", off);
-      el.addEventListener("pointercancel", off);
-      el.addEventListener("lostpointercapture", off);
-    };
-    hold("btnUp", (v) => (this.holdUp = v));
-    hold("btnDown", (v) => (this.holdDown = v));
     $("btnBoost").addEventListener("pointerdown", (e) => { e.preventDefault(); this.input.boost = true; });
     $("btnExit").addEventListener("click", () => this.onExit());
 
@@ -99,14 +88,15 @@ export class PovControls {
     const dz = (v: number) => (Math.abs(v) < 0.12 ? 0 : v);
     this.input.moveX = Math.max(-1, Math.min(1, kx + dz(this.joy.x)));
     this.input.moveY = Math.max(-1, Math.min(1, ky - dz(this.joy.y)));
-    this.input.vertical = Math.max(-1, Math.min(1, kv + (this.holdUp ? 1 : 0) - (this.holdDown ? 1 : 0)));
+    this.input.vertical = kv;
+    this.input.looking = this.lookId !== -1;
   }
 
   reset() {
     this.keys.clear();
     this.joy = { x: 0, y: 0, id: -1 };
     $("joyKnob").style.transform = "";
-    this.holdUp = this.holdDown = false;
+    this.lookId = -1;
     this.input.lookX = this.input.lookY = 0;
     this.input.boost = false;
     this.lookId = -1;

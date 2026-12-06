@@ -109,8 +109,8 @@ Stock is saved, so the same fish are still there when you come back before the n
 - Keyboard: `1`–`4` tools, `B` shop, `T` tank controls.
 
 **3D fish cam**
-- Mobile: left joystick to swim/turn, ▲/▼ to rise/sink, 💨 to boost (ring shows cooldown),
-  drag anywhere to look around, ✕ to exit.
+- Mobile: left joystick to swim/turn, drag the screen to look around and tilt up/down (swim forward to
+  rise or dive), 💨 to boost (ring shows cooldown), ✕ to exit.
 - Desktop: `W/S` or `↑/↓` swim, `A/D` or `←/→` turn, `E/R` up, `Q/F` down, mouse drag to look,
   `Space`/`Shift` boost, `Esc` exit.
 
