@@ -1,7 +1,7 @@
 // Algae spots on the glass + fish waste on the gravel. Both are scrubbable from the 2D view.
 import * as THREE from "three";
 import { TANK } from "../config";
-import { SHARED } from "../models/items";
+import { SHARED } from "../models/particles";
 import { floorHeight } from "../scene/stage";
 
 const _m = new THREE.Matrix4();

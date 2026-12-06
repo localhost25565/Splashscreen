@@ -1,0 +1,174 @@
+// Fish model registry + assembly. Each species' look lives in its own file:
+//   betta.ts · guppy.ts · neonTetra.ts · fancyGoldfish.ts
+// This file turns a FishDesign into one merged, swimming mesh.
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { SPECIES, type SpeciesId } from "../../config";
+import { paint } from "../geo";
+import { betta } from "./betta";
+import { fancyGoldfish } from "./fancyGoldfish";
+import { bodyGeometry, eye, fin, pectoral, sample, type FinKit, type FishDesign, type P2 } from "./kit";
+import { guppy } from "./guppy";
+import { neonTetra } from "./neonTetra";
+import { swimMaterial, type FishUniforms } from "./swimMaterial";
+
+export type { FishUniforms } from "./swimMaterial";
+export type { FishDesign } from "./kit";
+
+export const FISH_DESIGNS: Record<SpeciesId, FishDesign> = {
+  betta,
+  guppy,
+  tetra: neonTetra,
+  goldfish: fancyGoldfish,
+};
+
+export interface FishModel {
+  root: THREE.Group;
+  /** the merged mesh (rolled when sick) */
+  body: THREE.Mesh;
+  material: THREE.MeshStandardMaterial;
+  uniforms: FishUniforms;
+  /** body length (nose to tail base), world units */
+  length: number;
+  /** overall length including the tail fin, world units */
+  total: number;
+  /** nose distance in front of the origin (world units) */
+  noseZ: number;
+  /** horizontal reach from the origin in any yaw (world units) */
+  radius: number;
+  /** fin reach above / below the origin (world units) */
+  up: number;
+  down: number;
+}
+
+interface Built {
+  geo: THREE.BufferGeometry;
+  len: number;
+  z0: number;
+  z1: number;
+  nose: number;
+  box: THREE.Box3;
+}
+const geoCache = new Map<SpeciesId, Built>();
+
+/** Build (once, cached) the merged geometry for a species design. */
+function buildGeometry(d: FishDesign): Built {
+  const hit = geoCache.get(d.id);
+  if (hit) return hit;
+  const p = d.profile;
+  const half = p.len / 2;
+  const parts: THREE.BufferGeometry[] = [];
+
+  // ---------- body ----------
+  parts.push(
+    paint(
+      bodyGeometry(p),
+      (_x, y, z, o) => {
+        const t = THREE.MathUtils.clamp((z + half) / p.len, 0, 1);
+        const hh = sample(p.h, p.t, t) || 0.05;
+        const yc = p.y ? sample(p.y, p.t, t) : 0;
+        d.bodyColor({ t, vy: THREE.MathUtils.clamp((y - yc) / hh, -1, 1) }, o);
+      },
+      true,
+    ),
+  );
+
+  // ---------- eyes ----------
+  const er = d.eye.r;
+  const et = 0.85;
+  const ez = -half + et * p.len;
+  const ew = sample(p.w, p.t, et);
+  const ey = sample(p.h, p.t, et) * 0.28 + (p.y ? sample(p.y, p.t, et) : 0);
+  parts.push(...eye(ew * 0.8, ey, ez, er), ...eye(-ew * 0.8, ey, ez, er));
+  if (d.eye.ring !== undefined) {
+    const ring = paint(new THREE.TorusGeometry(er * 1.02, er * 0.22, 8, 16), (_x, _y, _z, o) => o.setHex(d.eye.ring!), true);
+    ring.rotateY(Math.PI / 2);
+    const r2 = ring.clone();
+    ring.translate(ew * 0.86, ey, ez);
+    r2.translate(-ew * 0.86, ey, ez);
+    parts.push(ring, r2);
+  }
+
+  // ---------- species fins ----------
+  const yAt = (t: number) => (p.y ? sample(p.y, p.t, t) : 0);
+  const tz = -half + 0.07; // tail root, safely inside the peduncle
+  let tailEnd = -half;
+  const kit: FinKit = {
+    palette: d.palette,
+    top: (t) => sample(p.h, p.t, t) + yAt(t),
+    bot: (t) => -sample(p.h, p.t, t) + yAt(t),
+    z: (t) => -half + t * p.len,
+    tz,
+    tail(outline: P2[], c0 = d.palette.fin[0], c1 = d.palette.fin[1]) {
+      for (const q of outline) tailEnd = Math.min(tailEnd, q[1]);
+      return fin([0, tz], outline, c0, c1, 56);
+    },
+    DX: 0.004,
+  };
+  parts.push(...d.fins(kit));
+
+  // ---------- pectoral fins: rooted inside the body, angled out & back ----------
+  const pecParts: THREE.BufferGeometry[] = [];
+  const pt = 0.68;
+  const px = sample(p.w, p.t, pt) * 0.55;
+  const py = kit.bot(pt) * 0.4 + yAt(pt) * 0.6;
+  for (const side of [1, -1]) {
+    const g = pectoral(d.pectoral.scale, d.pectoral.c0 ?? d.palette.fin[0], d.pectoral.c1 ?? d.palette.fin[1]);
+    g.rotateX(0.35);
+    g.rotateY(side * 0.6);
+    g.translate(side * px, py, kit.z(pt));
+    const a = g.getAttribute("aPec") as THREE.BufferAttribute;
+    for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * side);
+    pecParts.push(g);
+  }
+
+  // everything except pectorals gets aPec = 0, then merge into one geometry
+  for (const g of parts) {
+    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color") g.deleteAttribute(k);
+    g.setAttribute("aPec", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
+  }
+  const geo = mergeGeometries([...parts, ...pecParts], false)!;
+  // center the model on its full length (nose → tail fin tip) so it turns around its middle
+  geo.computeBoundingBox();
+  const dz = -(geo.boundingBox!.max.z + geo.boundingBox!.min.z) / 2;
+  geo.translate(0, 0, dz);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  const built = { geo, len: half - tailEnd, z0: half * 0.35 + dz, z1: tailEnd + dz, nose: half + dz, box: geo.boundingBox!.clone() };
+  geoCache.set(d.id, built);
+  return built;
+}
+
+/** Create a swimming fish model for a species (each species has one fixed design). */
+export function buildFish(species: SpeciesId): FishModel {
+  const d = FISH_DESIGNS[species];
+  const b = buildGeometry(d);
+  const uniforms: FishUniforms = {
+    uPhase: { value: 0 },
+    uAmp: { value: 0.06 },
+    uPec: { value: 1 },
+    uZ0: { value: b.z0 },
+    uZ1: { value: b.z1 },
+  };
+  const material = swimMaterial(uniforms);
+  const root = new THREE.Group();
+  const body = new THREE.Mesh(b.geo, material);
+  // the wave displaces vertices a little beyond the static bounds
+  body.frustumCulled = false;
+  root.add(body);
+  const s = SPECIES[species].size * 1.2;
+  root.scale.setScalar(s);
+  const bx = b.box;
+  return {
+    root,
+    body,
+    material,
+    uniforms,
+    length: d.profile.len * s,
+    total: b.len * s,
+    noseZ: b.nose * s,
+    radius: Math.max(bx.max.z, -bx.min.z, bx.max.x, -bx.min.x) * s,
+    up: bx.max.y * s,
+    down: -bx.min.y * s,
+  };
+}

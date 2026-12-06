@@ -15,12 +15,10 @@ export const CHECKIN_SECONDS = 120; // parents check the tank this often
 
 export type SpeciesId = "betta" | "guppy" | "tetra" | "goldfish";
 
+/** The species' one fixed look. Shape & colors live in src/models/fish/<species>.ts */
 export interface Variant {
   id: string;
   name: string;
-  /** colors are hex numbers; meaning depends on species builder */
-  body: number[];
-  fin: number[];
 }
 
 export interface SpeciesDef {
@@ -56,7 +54,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     depth: [0.45, 0.95],
     schooling: false,
     variants: [
-      { id: "blossom", name: "Pink Halfmoon", body: [0xfbeaf4, 0xff9fcf], fin: [0xff4fa8, 0xffeaf5] },
+      { id: "blossom", name: "Pink Halfmoon" },
     ],
   },
   guppy: {
@@ -74,7 +72,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     depth: [0.35, 0.9],
     schooling: false,
     variants: [
-      { id: "sunset", name: "Red Delta", body: [0xc8d6dc, 0x9fc6e0], fin: [0xff4a2e, 0xffc94a] },
+      { id: "sunset", name: "Red Delta" },
     ],
   },
   tetra: {
@@ -92,7 +90,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     depth: [0.25, 0.75],
     schooling: true,
     variants: [
-      { id: "neon", name: "Neon", body: [0xe8eef2, 0x18c6ff], fin: [0xe62e3c, 0xdfe8ee] },
+      { id: "neon", name: "Neon" },
     ],
   },
   goldfish: {
@@ -110,7 +108,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     depth: [0.15, 0.7],
     schooling: false,
     variants: [
-      { id: "classic", name: "Orange Fantail", body: [0xffc04d, 0xff7a1a], fin: [0xff9b2e, 0xffe0a0] },
+      { id: "classic", name: "Orange Fantail" },
     ],
   },
 };

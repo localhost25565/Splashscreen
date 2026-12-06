@@ -1,7 +1,7 @@
 // Instanced, allocation-free particle pools: food (flakes + pellets) and bubbles.
 import * as THREE from "three";
 import { TANK, type FoodType } from "../config";
-import { SHARED } from "../models/items";
+import { SHARED } from "../models/particles";
 import { floorHeight } from "../scene/stage";
 
 const _m = new THREE.Matrix4();

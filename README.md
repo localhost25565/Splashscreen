@@ -22,7 +22,10 @@ To scaffold a project like this from scratch: `bun init`, then `bun add three` a
 
 ## Fish
 
-Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients.
+Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients,
+in its own file under `src/models/fish/`. A species file holds its whole look: body profile,
+colors, eye and every fin outline. To add a species, copy one of those files, register it in
+`src/models/fish/index.ts`, and add its gameplay stats to `SPECIES` in `src/config.ts`.
 
 | Fish | Price | Likes | Notes |
 | --- | --- | --- | --- |
@@ -94,8 +97,19 @@ src/
   scene/stage.ts         renderer, camera fit, lights, room, tank, gravel, water surface, fog
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-color painting & merge helpers
-  models/fishModels.ts   the 4 fixed procedural fish models
-  models/items.ts        plants, decor, gear models
+  models/fish/           one file per fish model
+    betta.ts             Betta: pink halfmoon
+    guppy.ts             Fancy Guppy: red delta
+    neonTetra.ts         Neon Tetra
+    fancyGoldfish.ts     Fancy Goldfish: orange fantail
+    kit.ts               shared fish parts (body loft, spline fins, eyes, pectorals)
+    swimMaterial.ts      swim-wave vertex shader material
+    index.ts             registry + assembles a design into one swimming mesh
+  models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts (+ kit.ts leaf builders)
+  models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts (+ kit.ts rocks)
+  models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts (+ kit.ts)
+  models/items.ts        registry: catalog id → plant / decor / gear model
+  models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
   entities/fish.ts       fish stats + steering AI (wander, food, schooling, begging, gasping)
   controls/player.ts     2D↔3D camera rig + player swim controller + boost
   systems/environment.ts water simulation

@@ -1,7 +1,7 @@
 // A pet fish: model + stats + autonomous steering AI. Player control lives in controls/player.ts.
 import * as THREE from "three";
 import { SPECIES, TANK, type SpeciesDef, type SpeciesId } from "../config";
-import { buildFish, type FishModel } from "../models/fishModels";
+import { buildFish, type FishModel } from "../models/fish";
 import type { FishSave } from "../save";
 
 export interface Obstacle {
@@ -63,7 +63,7 @@ export class Fish {
     this.hunger = s.hunger;
     this.happiness = s.happiness;
     this.health = s.health;
-    this.model = buildFish(s.species, this.variant);
+    this.model = buildFish(s.species);
     this.pos = this.model.root.position;
     this.pos.set(s.x, s.y, s.z);
     this.clampToTank();
