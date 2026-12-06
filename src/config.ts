@@ -137,7 +137,7 @@ export const BETTA_PATTERNS: { id: BettaPattern; name: string; note: string; col
   { id: "solid", name: "Solid", note: "One color on body and fins", colored: true },
   { id: "marble", name: "Marble", note: "Splotchy blue and white", colored: false },
   { id: "butterfly", name: "Butterfly", note: "White band on the fins", colored: true },
-  { id: "koi", name: "Koi", note: "Orange, black & white patches", colored: false },
+  { id: "koi", name: "Koi", note: "Orange, black & white patches, unique to each fish", colored: false },
 ];
 export const BETTA_COLORS: { id: BettaColor; name: string; hex: number }[] = [
   { id: "red", name: "Red", hex: 0xc8202c },

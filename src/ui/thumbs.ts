@@ -54,11 +54,11 @@ function snap(renderer: THREE.WebGLRenderer, obj: THREE.Object3D, side: boolean,
   return canvas2d.toDataURL("image/png");
 }
 
-export function fishThumb(renderer: THREE.WebGLRenderer, species: SpeciesId, variant?: string, big = false) {
-  const key = "fish:" + species + ":" + (variant ?? "") + (big ? ":big" : "");
+export function fishThumb(renderer: THREE.WebGLRenderer, species: SpeciesId, variant?: string, big = false, seed?: number) {
+  const key = "fish:" + species + ":" + (variant ?? "") + ":" + (seed ?? "") + (big ? ":big" : "");
   let url = cache.get(key);
   if (!url) {
-    const m = buildFish(species, variant);
+    const m = buildFish(species, variant, seed);
     m.root.rotation.y = Math.PI / 2;
     m.uniforms.uPhase.value = 1.2;
     m.uniforms.uAmp.value = 0.04;

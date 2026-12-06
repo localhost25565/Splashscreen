@@ -123,7 +123,8 @@ export class Panels {
     const variant = bettaVariant(look);
     const full = this.host.state.fish.length >= MAX_FISH;
     const el = this.card(
-      fishThumb(this.host.renderer, "betta", variant, true),
+      // preview with the id the next fish will get, so a koi looks exactly like the one you'll buy
+      fishThumb(this.host.renderer, "betta", variant, true, this.host.state.nextId),
       `${variantName("betta", variant)} Betta`,
       sp.blurb,
       `Likes ${sp.tempMin}–${sp.tempMax}°C · size ${sp.bioload}`,
@@ -265,7 +266,7 @@ export class Panels {
       r.innerHTML = `<img alt=""><div class="grow"><b></b> <small></small>
         <div class="mini"><span>🍤</span><div class="bar"><i style="width:${f.hunger}%"></i></div><span>💖</span><div class="bar"><i style="width:${f.happiness}%"></i></div></div></div>
         <button class="btn primary">Swim</button><button class="btn danger" title="Give to a friend">👋</button>`;
-      (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant);
+      (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant, false, f.id);
       r.querySelector("b")!.textContent = f.name;
       r.querySelector("small")!.textContent =
         (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name + (f.sick ? " · 🤒 sick" : "");

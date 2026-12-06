@@ -67,7 +67,7 @@ export class Fish {
     this.hunger = s.hunger;
     this.happiness = s.happiness;
     this.health = s.health;
-    this.model = buildFish(s.species, this.variant);
+    this.model = buildFish(s.species, this.variant, s.id); // id makes each koi unique
     this.pos = this.model.root.position;
     this.pos.set(s.x, s.y, s.z);
     this.clampToTank();

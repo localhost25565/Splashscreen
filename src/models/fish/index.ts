@@ -156,13 +156,13 @@ function buildGeometry(d: FishDesign): Built {
 }
 
 /** The design for a species look. Bettas come in tail × pattern combinations; others have one fixed design. */
-export function designFor(species: SpeciesId, variant?: string): FishDesign {
-  return species === "betta" ? bettaDesign(variant) : FISH_DESIGNS[species];
+export function designFor(species: SpeciesId, variant?: string, seed?: number): FishDesign {
+  return species === "betta" ? bettaDesign(variant, seed) : FISH_DESIGNS[species];
 }
 
 /** Create a swimming fish model for a species look. */
-export function buildFish(species: SpeciesId, variant?: string): FishModel {
-  const d = designFor(species, variant);
+export function buildFish(species: SpeciesId, variant?: string, seed?: number): FishModel {
+  const d = designFor(species, variant, seed);
   const b = buildGeometry(d);
   const uniforms: FishUniforms = {
     uPhase: { value: 0 },

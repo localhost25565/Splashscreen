@@ -102,13 +102,15 @@ function marble(): BettaPaint {
   };
 }
 
-function koi(): BettaPaint {
+/** Koi patches are unique per fish: `seed` (the fish id) picks the layout. */
+function koi(seed: number): BettaPaint {
+  const so = 11 + seed * 37, sb = 29 + seed * 53;
   const white = new THREE.Color(0xfff3e8);
   const orange = new THREE.Color(0xff6a1c);
   const black = new THREE.Color(0x16161c);
   const paint = (x: number, y: number, z: number, o: THREE.Color, orangeBias: number, soft = 0) => {
-    o.copy(white).lerp(orange, ss(patch(x, y, z, 5.5, 11) + orangeBias, 0.42 - soft, 0.56 + soft));
-    o.lerp(black, ss(patch(x, y, z, 7, 29), 0.6 - soft, 0.71 + soft));
+    o.copy(white).lerp(orange, ss(patch(x, y, z, 5.5, so) + orangeBias, 0.42 - soft, 0.56 + soft));
+    o.lerp(black, ss(patch(x, y, z, 7, sb), 0.6 - soft, 0.71 + soft));
   };
   return {
     main: 0xff6a1c,
@@ -124,7 +126,7 @@ function koi(): BettaPaint {
   };
 }
 
-export function bettaPaint(look: BettaLook): BettaPaint {
+export function bettaPaint(look: BettaLook, seed = 0): BettaPaint {
   const hex = BETTA_COLORS.find((c) => c.id === look.color)!.hex;
   switch (look.pattern) {
     case "marble":
@@ -132,7 +134,7 @@ export function bettaPaint(look: BettaLook): BettaPaint {
     case "butterfly":
       return butterfly(hex);
     case "koi":
-      return koi();
+      return koi(seed);
     default:
       return solid(hex);
   }

@@ -65,7 +65,8 @@ always looks the same.
 - **Tails** (`bettaTails.ts`): Halfmoon (180° spread) · Crowntail (fringed rays) ·
   Plakat (short-finned) · Veiltail (long & flowing) · Delta (broad fan)
 - **Patterns** (`bettaPatterns.ts`): Solid · Marble (blue/white blotches) · Butterfly (white
-  band on the fins) · Koi (orange, black & white patches)
+  band on the fins) · Koi (orange, black & white patches, a unique layout for every koi,
+  picked by its fish ID)
 - **Colors** for Solid / Butterfly: red, blue, purple, pink
 
 ## How to play
