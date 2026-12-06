@@ -65,8 +65,9 @@ always looks the same.
 - **Tails** (`bettaTails.ts`): Halfmoon (180° spread) · Crowntail (fringed rays) ·
   Plakat (short-finned) · Veiltail (long & flowing) · Delta (broad fan)
 - **Patterns** (`bettaPatterns.ts`): Solid · Marble (blue/white blotches) · Butterfly (white
-  band on the fins) · Koi (orange, black & white patches, a unique layout for every koi,
-  picked by its fish ID)
+  band on the fins) · Koi (orange, black & white patches, a unique layout for every koi:
+  each fish gets a random pattern seed when you buy it, saved with the fish; "🎲 New patches"
+  rerolls the one in the preview)
 - **Colors** for Solid / Butterfly (15, grouped like real betta lines):
   - Reds: bright red, wine red, copper
   - Blues & greens: royal blue, steel blue, turquoise, green (copper and the steel/turquoise/green

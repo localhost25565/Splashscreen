@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import * as THREE from "three";
-import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, variantName } from "./config";
+import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, randomSeed, variantName } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { CameraRig, BOOST } from "./controls/player";
 import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -92,7 +92,7 @@ function unusedName() {
 const panels = new Panels({
   state,
   renderer,
-  buyFish(species: SpeciesId, variant?: string) {
+  buyFish(species: SpeciesId, variant?: string, seed?: number) {
     const def = SPECIES[species];
     if (fish.length >= MAX_FISH) return "Tank full";
     if (state.cents < def.price) return "Not enough";
@@ -101,6 +101,7 @@ const panels = new Panels({
       id: state.nextId++,
       species,
       variant: normalizeVariant(species, variant),
+      seed: seed ?? randomSeed(),
       name: unusedName(),
       hunger: 70,
       happiness: 70,
@@ -135,7 +136,7 @@ const panels = new Panels({
     save();
     return null;
   },
-  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, hunger: f.hunger, happiness: f.happiness, sick: f.sick })),
+  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick })),
   swimAs(id) {
     const f = fish.find((x) => x.id === id);
     if (f) enterPov(f);

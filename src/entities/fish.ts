@@ -36,6 +36,8 @@ export class Fish {
   readonly id: number;
   readonly def: SpeciesDef;
   readonly variant: string;
+  /** pattern seed: makes each koi betta one of a kind */
+  readonly seed: number;
   name: string;
   model: FishModel;
   hunger: number;
@@ -50,7 +52,7 @@ export class Fish {
   private lastYaw = 0;
   private bank = 0;
   private beatT = 0;
-  private seed = Math.random();
+  private beatSeed = Math.random();
   /** pending digestion timers (seconds until waste drops) */
   digest: number[] = [];
   /** current fraction of cruising speed due to environment */
@@ -67,7 +69,8 @@ export class Fish {
     this.hunger = s.hunger;
     this.happiness = s.happiness;
     this.health = s.health;
-    this.model = buildFish(s.species, this.variant, s.id); // id makes each koi unique
+    this.seed = s.seed ?? s.id; // fish saved before seeds existed keep their id-based look
+    this.model = buildFish(s.species, this.variant, this.seed);
     this.pos = this.model.root.position;
     this.pos.set(s.x, s.y, s.z);
     this.clampToTank();
@@ -89,6 +92,7 @@ export class Fish {
       id: this.id,
       species: this.def.id,
       variant: this.variant,
+      seed: this.seed,
       name: this.name,
       hunger: this.hunger,
       happiness: this.happiness,
@@ -236,7 +240,7 @@ export class Fish {
     // swim animation: one smooth body wave (vertex shader) + fin ripple + pectoral flutter.
     // Beat rate drifts slowly so fish alternate between cruising and gliding instead of ticking like metronomes.
     this.beatT += dt;
-    const glide = 0.8 + 0.35 * Math.sin(this.beatT * 0.6 + this.seed * 7) + 0.1 * Math.sin(this.beatT * 1.7 + this.seed * 3);
+    const glide = 0.8 + 0.35 * Math.sin(this.beatT * 0.6 + this.beatSeed * 7) + 0.1 * Math.sin(this.beatT * 1.7 + this.beatSeed * 3);
     const freq = ((this.def.id === "tetra" || this.def.id === "guppy" ? 8 : 4.5) + sp * 6) * glide;
     this.phase += dt * freq;
     const u = this.model.uniforms;

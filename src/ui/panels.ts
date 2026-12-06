@@ -11,6 +11,7 @@ import {
   bettaVariant,
   catalogById,
   parseBetta,
+  randomSeed,
   variantName,
   type BettaLook,
   type CatalogItem,
@@ -23,9 +24,9 @@ import { fishThumb, itemThumb } from "./thumbs";
 export interface PanelHost {
   state: GameState;
   renderer: THREE.WebGLRenderer;
-  buyFish(species: SpeciesId, variant?: string): string | null; // returns error text or null
+  buyFish(species: SpeciesId, variant?: string, seed?: number): string | null; // returns error text or null
   buyItem(id: string): string | null;
-  fishList(): { id: number; name: string; species: SpeciesId; variant: string; hunger: number; happiness: number; sick: boolean }[];
+  fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean }[];
   swimAs(id: number): void;
   rehome(id: number): void;
   envInfo(): { capacity: number; bioload: number; filter: number; plants: number };
@@ -46,6 +47,8 @@ export class Panels {
   private tab: Tab = "fish";
   /** current choice in the betta designer */
   private betta: BettaLook = { tail: "halfmoon", pattern: "solid", color: "red" };
+  /** random seed of the koi shown in the designer; the one you buy is exactly this one */
+  private bettaSeed = randomSeed();
   constructor(private host: PanelHost) {
     document.querySelectorAll<HTMLButtonElement>("[data-close]").forEach((b) =>
       b.addEventListener("click", () => this.close(b.dataset.close!)),
@@ -124,14 +127,18 @@ export class Panels {
     const variant = bettaVariant(look);
     const full = this.host.state.fish.length >= MAX_FISH;
     const el = this.card(
-      // preview with the id the next fish will get, so a koi looks exactly like the one you'll buy
-      fishThumb(this.host.renderer, "betta", variant, true, this.host.state.nextId),
+      // preview with the seed the fish will get, so a koi looks exactly like the one you'll buy
+      fishThumb(this.host.renderer, "betta", variant, true, this.bettaSeed),
       `${variantName("betta", variant)} Betta`,
       sp.blurb,
       `Likes ${sp.tempMin}–${sp.tempMax}°C · size ${sp.bioload}`,
       sp.price,
       full ? "Tank full" : null,
-      () => this.host.buyFish("betta", variant),
+      () => {
+        const err = this.host.buyFish("betta", variant, this.bettaSeed);
+        if (!err) this.bettaSeed = randomSeed(); // next koi gets a new pattern
+        return err;
+      },
     );
     el.classList.add("designer");
     el.querySelector("h3")!.after(sciLabel(sp.scientific));
@@ -181,6 +188,17 @@ export class Panels {
     if (BETTA_PATTERNS.find((p) => p.id === look.pattern)!.colored) {
       const colors = BETTA_COLORS.filter((c) => look.pattern === "solid" || !c.solidOnly);
       group("Color", colors, look.color, (v) => (look.color = v), true);
+    }
+    if (look.pattern === "koi") {
+      // every koi is one of a kind: reroll until you like the patches
+      const reroll = document.createElement("button");
+      reroll.className = "pick reroll";
+      reroll.textContent = "🎲 New patches";
+      reroll.addEventListener("click", () => {
+        this.bettaSeed = randomSeed();
+        this.renderShop();
+      });
+      opts.appendChild(reroll);
     }
     el.querySelector(".meta")!.after(opts);
     return el;
@@ -280,7 +298,7 @@ export class Panels {
       r.innerHTML = `<img alt=""><div class="grow"><b></b> <small></small>
         <div class="mini"><span>🍤</span><div class="bar"><i style="width:${f.hunger}%"></i></div><span>💖</span><div class="bar"><i style="width:${f.happiness}%"></i></div></div></div>
         <button class="btn primary">Swim</button><button class="btn danger" title="Give to a friend">👋</button>`;
-      (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant, false, f.id);
+      (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant, false, f.seed);
       r.querySelector("b")!.textContent = f.name;
       r.querySelector("small")!.textContent =
         (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name + (f.sick ? " · 🤒 sick" : "");

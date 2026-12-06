@@ -5,6 +5,8 @@ export interface FishSave {
   id: number;
   species: SpeciesId;
   variant: string;
+  /** random pattern seed (koi patches). Older saves don't have one and fall back to the id. */
+  seed?: number;
   name: string;
   hunger: number;
   happiness: number;

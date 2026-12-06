@@ -212,6 +212,9 @@ export function variantName(species: SpeciesId, variant: string | undefined) {
   return `${pat.name} ${tail}`;
 }
 
+/** A fresh random pattern seed for a new fish (1..999999). */
+export const randomSeed = () => 1 + Math.floor(Math.random() * 999999);
+
 export type ItemKind = "plant" | "decor" | "gear" | "food";
 
 export interface CatalogItem {
