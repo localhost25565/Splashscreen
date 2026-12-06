@@ -1,10 +1,10 @@
 // Virtual joystick + boost button + keyboard + drag-look for 3D POV mode.
-// Swimming up/down: drag the view to tilt, then swim forward (or E/Q on a keyboard).
+// Swimming up/down: drag the view (finger or mouse) to tilt, then swim forward.
 import type { PlayerInput } from "../controls/player";
 import { $ } from "./hud";
 
 export class PovControls {
-  readonly input: PlayerInput = { moveX: 0, moveY: 0, vertical: 0, lookX: 0, lookY: 0, looking: false, boost: false };
+  readonly input: PlayerInput = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, looking: false, boost: false };
   private joy = { x: 0, y: 0, id: -1 };
   private keys = new Set<string>();
   private lookId = -1;
@@ -83,12 +83,10 @@ export class PovControls {
     const k = this.keys;
     const kx = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
     const ky = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
-    const kv = (k.has("KeyE") || k.has("KeyR") || k.has("PageUp") ? 1 : 0) - (k.has("KeyQ") || k.has("KeyF") || k.has("PageDown") ? 1 : 0);
     // joystick: up = forward; small deadzone
     const dz = (v: number) => (Math.abs(v) < 0.12 ? 0 : v);
     this.input.moveX = Math.max(-1, Math.min(1, kx + dz(this.joy.x)));
     this.input.moveY = Math.max(-1, Math.min(1, ky - dz(this.joy.y)));
-    this.input.vertical = kv;
     this.input.looking = this.lookId !== -1;
   }
 

@@ -7,7 +7,6 @@ import type { Stage } from "../scene/stage";
 export interface PlayerInput {
   moveX: number; // turn (-1 left .. 1 right)
   moveY: number; // forward (-1 back .. 1 forward)
-  vertical: number; // -1 down .. 1 up
   /** a finger / mouse is dragging the view: hold the current tilt */
   looking: boolean;
   lookX: number; // accumulated drag deltas (px) consumed each frame
@@ -80,9 +79,9 @@ export class CameraRig {
     const f = this.fish!;
     const dt = w.dt;
     this.yaw -= inp.moveX * 2.2 * dt + inp.lookX * 0.005;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - inp.lookY * 0.004 + inp.vertical * 1.2 * dt, -0.9, 0.9);
+    this.pitch = THREE.MathUtils.clamp(this.pitch - inp.lookY * 0.004, -0.9, 0.9);
     // ease pitch back toward level once you let go of the view
-    if (!inp.vertical && !inp.looking) this.pitch *= 1 - Math.min(1, dt * 0.8);
+    if (!inp.looking) this.pitch *= 1 - Math.min(1, dt * 0.8);
     inp.lookX = 0;
     inp.lookY = 0;
 
@@ -99,7 +98,6 @@ export class CameraRig {
     const speed = base * (boosting ? BOOST.mult : 1);
     _fwd.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     _desired.copy(_fwd).multiplyScalar(speed * Math.max(-0.4, inp.moveY));
-    _desired.y += inp.vertical * base * 0.8;
     f.vel.lerp(_desired, Math.min(1, dt * (boosting ? 6 : 3)));
     f.integrate(w);
     // orient to the player's heading, even when idle

@@ -111,7 +111,7 @@ Stock is saved, so the same fish are still there when you come back before the n
 **3D fish cam**
 - Mobile: left joystick to swim/turn, drag the screen to look around and tilt up/down (swim forward to
   rise or dive), 💨 to boost (ring shows cooldown), ✕ to exit.
-- Desktop: `W/S` or `↑/↓` swim, `A/D` or `←/→` turn, `E/R` up, `Q/F` down, mouse drag to look,
+- Desktop: `W/S` or `↑/↓` swim, `A/D` or `←/→` turn, mouse drag to look and tilt up/down,
   `Space`/`Shift` boost, `Esc` exit.
 
 **Allowance**: feeding hungry fish, scrubbing, and a parent check-in every 2 minutes (the ring
