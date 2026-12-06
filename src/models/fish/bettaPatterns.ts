@@ -2,7 +2,7 @@
 // Each pattern paints the body (per vertex) and the fins (per vertex, with fin-ray stripes).
 // Patches use a fixed-seed noise, so a given look is always painted the same way.
 import * as THREE from "three";
-import { BETTA_COLORS, type BettaLook } from "../../config";
+import { BETTA_COLORS, type BettaColorDef, type BettaLook } from "../../config";
 import type { BodySpot, FinShade } from "./kit";
 
 export interface BettaPaint {
@@ -50,29 +50,39 @@ const rays = (u: number, ang: number) => (0.5 + 0.5 * Math.cos(ang * 26)) * ss(u
 // ---------------------------------------------------------------- patterns
 const withRings = (f: FinShade, rings: number) => Object.assign(f, { rings });
 
-function solid(hex: number): BettaPaint {
-  const base = new THREE.Color(hex);
+function solid(def: BettaColorDef): BettaPaint {
+  const base = new THREE.Color(def.hex);
+  const hsl = base.getHSL({ h: 0, s: 0, l: 0 });
+  // very dark colors show their fin rays lighter, everything else darker
+  const dark = hsl.l < 0.2;
+  const light = hsl.l > 0.85;
+  const ray = base.clone().offsetHSL(0, 0, dark ? 0.07 : light ? -0.1 : -0.16);
+  const edge = base.clone().offsetHSL(0, -0.1, dark ? 0.06 : light ? -0.04 : 0.18);
+  const sheen = def.sheen !== undefined ? new THREE.Color(def.sheen) : null;
   return {
-    main: hex,
+    main: def.hex,
     body({ vy, t }, o) {
       o.copy(base);
       // darker back, a touch lighter belly, slightly deeper toward the tail
-      o.offsetHSL(0, 0, -0.07 * vy - (1 - t) * 0.04);
+      o.offsetHSL(0, 0, (dark ? -0.03 : light ? -0.05 : -0.07) * vy - (1 - t) * 0.04);
+      // iridescent colors shimmer along the upper flank
+      if (sheen) o.lerp(sheen, ss(vy, -0.1, 0.6) * (1 - ss(vy, 0.75, 1)) * 0.45);
     },
     fin: withRings((_y, _z, u, ang, o) => {
-      o.copy(base).offsetHSL(0, 0.02, 0.05 - u * 0.08);
-      o.lerp(tmp.copy(base).offsetHSL(0, 0, -0.16), rays(u, ang) * 0.55);
+      o.copy(base).offsetHSL(0, 0.02, dark ? 0.02 - u * 0.02 : 0.05 - u * 0.08);
+      if (sheen) o.lerp(sheen, (1 - u) * 0.2);
+      o.lerp(ray, rays(u, ang) * 0.55);
       // soft glow along the edge
-      o.lerp(tmp.copy(base).offsetHSL(0, -0.1, 0.18), ss(u, 0.86, 1) * 0.5);
+      o.lerp(edge, ss(u, 0.86, 1) * 0.5);
     }, 4),
   };
 }
 
-function butterfly(hex: number): BettaPaint {
-  const s = solid(hex);
+function butterfly(def: BettaColorDef): BettaPaint {
+  const s = solid(def);
   const band = new THREE.Color(0xf8f6f2);
   return {
-    main: hex,
+    main: def.hex,
     body: s.body,
     fin: withRings((y, z, u, ang, o) => {
       s.fin(y, z, u, ang, o);
@@ -127,15 +137,15 @@ function koi(seed: number): BettaPaint {
 }
 
 export function bettaPaint(look: BettaLook, seed = 0): BettaPaint {
-  const hex = BETTA_COLORS.find((c) => c.id === look.color)!.hex;
+  const def = BETTA_COLORS.find((c) => c.id === look.color)!;
   switch (look.pattern) {
     case "marble":
       return marble();
     case "butterfly":
-      return butterfly(hex);
+      return butterfly(def);
     case "koi":
       return koi(seed);
     default:
-      return solid(hex);
+      return solid(def);
   }
 }

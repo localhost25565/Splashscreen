@@ -124,7 +124,11 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
 // Variant ids look like "crowntail-koi" or "halfmoon-butterfly-blue".
 export type BettaTail = "halfmoon" | "crowntail" | "plakat" | "veiltail" | "delta";
 export type BettaPattern = "solid" | "marble" | "butterfly" | "koi";
-export type BettaColor = "red" | "blue" | "purple" | "pink";
+export type BettaColor =
+  | "red" | "wine" | "copper"
+  | "blue" | "steel" | "turquoise" | "green"
+  | "black" | "white" | "pink"
+  | "mustard" | "yellow" | "orange" | "purple" | "lavender";
 
 export const BETTA_TAILS: { id: BettaTail; name: string; note: string }[] = [
   { id: "halfmoon", name: "Halfmoon", note: "180° spread" },
@@ -139,11 +143,32 @@ export const BETTA_PATTERNS: { id: BettaPattern; name: string; note: string; col
   { id: "butterfly", name: "Butterfly", note: "White band on the fins", colored: true },
   { id: "koi", name: "Koi", note: "Orange, black & white patches, unique to each fish", colored: false },
 ];
-export const BETTA_COLORS: { id: BettaColor; name: string; hex: number }[] = [
-  { id: "red", name: "Red", hex: 0xc8202c },
-  { id: "blue", name: "Blue", hex: 0x2f6bd6 },
-  { id: "purple", name: "Purple", hex: 0x8a4cb4 },
-  { id: "pink", name: "Pink", hex: 0xff7fbf },
+export interface BettaColorDef {
+  id: BettaColor;
+  name: string;
+  hex: number;
+  group: string;
+  /** iridescent sheen color that shimmers along the back */
+  sheen?: number;
+  /** Butterfly needs contrast with its white band, so very pale colors are Solid-only */
+  solidOnly?: boolean;
+}
+export const BETTA_COLORS: BettaColorDef[] = [
+  { id: "red", name: "Bright Red", hex: 0xd01e2a, group: "Reds" },
+  { id: "wine", name: "Wine Red", hex: 0x6e1424, group: "Reds" },
+  { id: "copper", name: "Copper", hex: 0xb4562a, group: "Reds", sheen: 0xf0b25a },
+  { id: "blue", name: "Royal Blue", hex: 0x2a55d0, group: "Blues & greens" },
+  { id: "steel", name: "Steel Blue", hex: 0x5a80aa, group: "Blues & greens", sheen: 0xcfe2f2 },
+  { id: "turquoise", name: "Turquoise", hex: 0x1fa8a8, group: "Blues & greens", sheen: 0x8ff0d8 },
+  { id: "green", name: "Green", hex: 0x2c8c5e, group: "Blues & greens", sheen: 0x6fd6c8 },
+  { id: "black", name: "Black (Melano)", hex: 0x16161c, group: "Neutrals & lights" },
+  { id: "white", name: "Opaque White", hex: 0xf2f1ec, group: "Neutrals & lights", solidOnly: true },
+  { id: "pink", name: "Pastel", hex: 0xf4b6cf, group: "Neutrals & lights" },
+  { id: "mustard", name: "Mustard", hex: 0xc99a1e, group: "Warm & rare" },
+  { id: "yellow", name: "Super Yellow", hex: 0xf3d23a, group: "Warm & rare" },
+  { id: "orange", name: "Orange", hex: 0xf0741e, group: "Warm & rare" },
+  { id: "purple", name: "Purple", hex: 0x7a3cae, group: "Warm & rare" },
+  { id: "lavender", name: "Lavender", hex: 0xb39be0, group: "Warm & rare" },
 ];
 
 export interface BettaLook {
@@ -161,10 +186,12 @@ export function bettaVariant(l: BettaLook) {
 export function parseBetta(variant: string | undefined): BettaLook {
   if (variant === "blossom") return { tail: "halfmoon", pattern: "solid", color: "pink" }; // pre-designer saves
   const [t, p, c] = (variant ?? "").split("-");
+  const pattern = BETTA_PATTERNS.some((x) => x.id === p) ? (p as BettaPattern) : "solid";
+  const col = BETTA_COLORS.find((x) => x.id === c);
   return {
     tail: BETTA_TAILS.some((x) => x.id === t) ? (t as BettaTail) : "halfmoon",
-    pattern: BETTA_PATTERNS.some((x) => x.id === p) ? (p as BettaPattern) : "solid",
-    color: BETTA_COLORS.some((x) => x.id === c) ? (c as BettaColor) : "red",
+    pattern,
+    color: col && !(col.solidOnly && pattern !== "solid") ? col.id : "red",
   };
 }
 
@@ -179,7 +206,7 @@ export function variantName(species: SpeciesId, variant: string | undefined) {
   const l = parseBetta(variant);
   const tail = BETTA_TAILS.find((x) => x.id === l.tail)!.name;
   const pat = BETTA_PATTERNS.find((x) => x.id === l.pattern)!;
-  const col = BETTA_COLORS.find((x) => x.id === l.color)!.name;
+  const col = BETTA_COLORS.find((x) => x.id === l.color)!.name.replace(/ \(.*\)/, "");
   if (l.pattern === "solid") return `${col} ${tail}`;
   if (pat.colored) return `${col} ${pat.name} ${tail}`;
   return `${pat.name} ${tail}`;

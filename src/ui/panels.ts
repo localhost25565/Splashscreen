@@ -10,6 +10,7 @@ import {
   SPECIES,
   bettaVariant,
   catalogById,
+  parseBetta,
   variantName,
   type BettaLook,
   type CatalogItem,
@@ -137,7 +138,7 @@ export class Panels {
 
     const opts = document.createElement("div");
     opts.className = "designer-opts";
-    const group = <T extends string>(title: string, items: { id: T; name: string; note?: string; hex?: number }[], current: T, set: (v: T) => void, swatches = false) => {
+    const group = <T extends string>(title: string, items: { id: T; name: string; note?: string; hex?: number; group?: string }[], current: T, set: (v: T) => void, swatches = false) => {
       const g = document.createElement("div");
       g.className = "pick-group";
       const h = document.createElement("div");
@@ -148,7 +149,15 @@ export class Panels {
       h.querySelector("span")!.textContent = cur.note ? `${cur.name} · ${cur.note}` : cur.name;
       const row = document.createElement("div");
       row.className = "pick-row";
+      let lastGroup = "";
       for (const it of items) {
+        if (it.group && it.group !== lastGroup) {
+          lastGroup = it.group;
+          const gl = document.createElement("span");
+          gl.className = "swatch-group";
+          gl.textContent = it.group;
+          row.appendChild(gl);
+        }
         const b = document.createElement("button");
         b.className = swatches ? "swatch" : "pick";
         b.classList.toggle("on", it.id === current);
@@ -158,6 +167,8 @@ export class Panels {
         else b.textContent = it.name;
         b.addEventListener("click", () => {
           set(it.id);
+          // keep the combination valid (e.g. Opaque White is Solid-only)
+          this.betta = parseBetta(bettaVariant(this.betta));
           this.renderShop();
         });
         row.appendChild(b);
@@ -167,7 +178,10 @@ export class Panels {
     };
     group("Tail", BETTA_TAILS, look.tail, (v) => (look.tail = v));
     group("Pattern", BETTA_PATTERNS, look.pattern, (v) => (look.pattern = v));
-    if (BETTA_PATTERNS.find((p) => p.id === look.pattern)!.colored) group("Color", BETTA_COLORS, look.color, (v) => (look.color = v), true);
+    if (BETTA_PATTERNS.find((p) => p.id === look.pattern)!.colored) {
+      const colors = BETTA_COLORS.filter((c) => look.pattern === "solid" || !c.solidOnly);
+      group("Color", colors, look.color, (v) => (look.color = v), true);
+    }
     el.querySelector(".meta")!.after(opts);
     return el;
   }

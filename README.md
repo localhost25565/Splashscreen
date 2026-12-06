@@ -67,7 +67,12 @@ always looks the same.
 - **Patterns** (`bettaPatterns.ts`): Solid · Marble (blue/white blotches) · Butterfly (white
   band on the fins) · Koi (orange, black & white patches, a unique layout for every koi,
   picked by its fish ID)
-- **Colors** for Solid / Butterfly: red, blue, purple, pink
+- **Colors** for Solid / Butterfly (15, grouped like real betta lines):
+  - Reds: bright red, wine red, copper
+  - Blues & greens: royal blue, steel blue, turquoise, green (copper and the steel/turquoise/green
+    shades have an iridescent sheen)
+  - Neutrals & lights: black (melano), opaque white (Solid only), pastel
+  - Warm & rare: mustard, super yellow, orange, purple, lavender
 
 ## How to play
 

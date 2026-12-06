@@ -199,6 +199,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .pick.on { background: #ffd6e5; color: #c2255c; }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #c9d6d9; }
 .swatch.on { box-shadow: 0 0 0 3px #c2255c; }
+.swatch-group { flex-basis: 100%; font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 2px; }
 .buy { margin-top: auto; background: #2fc27a; color: #fff; border-radius: 12px; padding: 9px; font-weight: 800; font-size: 15px; }
 .buy:disabled { background: #c9d6d9; color: #7d9298; }
 .buy.owned { background: #e6eef0; color: var(--muted); }
