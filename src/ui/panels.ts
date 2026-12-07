@@ -483,6 +483,7 @@ export class Panels {
       toggle("flame", "Heater", "Warms the water", e.heaterOn, has("heater"), (v) => (e.heaterOn = v));
       toggle("snowflake", "Chiller", "Cools the water", e.chillerOn, has("chiller"), (v) => (e.chillerOn = v));
       toggle("bubbles", "Air bubbler", "Adds lots of oxygen", e.bubblerOn, has("bubbler"), (v) => (e.bubblerOn = v));
+      toggle("tank", "Tank lid", "Keeps the heat in and fish from jumping out. Off: look in from the side and top", e.lidOn !== false, has("lid"), (v) => (e.lidOn = v));
       toggle("feed", "Auto feeder", "Drops a pinch of flakes on a timer (uses your stock)", e.feederOn !== false, has("feeder"), (v) => (e.feederOn = v));
       if (has("feeder")) {
         const fr = row(`<div style="flex:1"><label>Feeds every: <b id="fh"></b></label><small>In-game hours. Waits for morning rather than feeding at night.</small><input id="fhr" type="range" min="1" max="8" step="1"></div>`);

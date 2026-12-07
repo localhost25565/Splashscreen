@@ -389,6 +389,9 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
 | | Tank Light | $9 | LED bar under the lid: plants make +50% O₂, and the night tint is softer while it's on. Without it the tank has no light at all: no lit lid strip and no light shafts |
+| | Tank Lid | $6 | Starts the game without one. Switch it on/off in Tank → Equipment (see [Tank sizes and the lid](#tank-sizes-and-the-lid)) |
+| | Medium Tank | $15 | Bigger tank: 30 pets, 16 plants and decor, 1× capacity. The game restarts once to set it up |
+| | Large Tank | $35 | Biggest tank: 40 pets, 24 plants and decor, 1.8× capacity. Needs the Medium Tank |
 | | Auto Feeder | $15 | Sits on the rim (drag it sideways with the Move tool). Drops a pinch of flakes from your stock every 1–8 in-game hours (default 4, set in Tank → Equipment) and waits for morning rather than feeding at night |
 | | Filter Lv 1 | $4 | Cleaner water, more capacity (you start without one) |
 | | Filter Lv 2 | $10 | Cleaner water, more capacity (needs Lv 1) |
@@ -399,6 +402,22 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Fish Medicine ×2 | $4 | Cures a sick fish |
 
 Gear is one per kind (owned gear shows *Owned* with a tick). Plants and decor can be bought repeatedly until the tank is full.
+
+### Tank sizes and the lid
+
+A new game starts with the **Small** tank (12 pets, 10 plants and decor, 0.85× capacity) and **no lid**. Saves from before
+sizes existed keep the original tank, which is now called **Medium**. The sizes are bought in order in Supplies → Gear, as
+one-time upgrades. The tank is built when the page loads, so buying one saves the game and restarts it once. Your pets,
+plants and gear stay where they are and the tank grows around them.
+
+- **Looking round the tank (Look tool, lid off):** drag the water to swing the camera round to the side or up to the top.
+  A light drag is a peek and springs back to the front view when you let go. A harder, longer drag stays where you leave
+  it, and a **Front view** button appears to go back. The other tools, and the 3D fish cam, always start from the front.
+- **The Tank lid** is a $6 gear item. Once bought, **Tank → Equipment → Tank lid** turns it on and off. With the lid on, the
+  dark hood is on the tank and the view is front-only. With it off (or before you buy it) you can look round the tank.
+- **An open tank is riskier:** it swaps heat with the room about twice as fast, and a stressed or startled fish (happiness
+  under 35%, or fleeing) may leap out. Most of the time it splashes back in; sometimes it is lost for good (never your last
+  fish). A lid stops it.
 
 ### Backgrounds and substrates
 

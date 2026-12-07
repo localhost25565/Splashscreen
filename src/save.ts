@@ -1,5 +1,5 @@
 // localStorage persistence of the whole game state.
-import { FISH_NAMES, SPECIES, type SpeciesId } from "./config";
+import { FISH_NAMES, SPECIES, type SpeciesId, type TankSize } from "./config";
 
 export interface FishSave {
   id: number;
@@ -40,6 +40,8 @@ export interface GameState {
   gearPos?: Record<string, { x: number; z: number }>;
   /** 2 = the Lv 1 filter is bought gear (v2.1); older saves came with it free */
   gearV?: number;
+  /** which tank the game is set up for (older saves: medium, the original). Read by config.ts when the page loads */
+  tank?: TankSize;
   food: { flake: number; pellet: number };
   /** medicine doses in the cabinet */
   medicine: number;
@@ -51,6 +53,8 @@ export interface GameState {
     temp: number;
     targetTemp: number;
     bubblerOn: boolean;
+    /** the tank lid switch (older saves / once bought: on) */
+    lidOn?: boolean;
     /** auto feeder switch (older saves: on) */
     feederOn?: boolean;
     /** auto feeder interval in in-game hours (older saves: 4) */
@@ -116,6 +120,7 @@ export function defaultState(): GameState {
     items: [],
     gear: [],
     gearV: 2,
+    tank: "small",
     food: { flake: 25, pellet: 3 },
     medicine: 0,
     env: {
@@ -145,6 +150,11 @@ export function loadState(): GameState {
     if (!s || s.version !== 1) return defaultState();
     // fill any keys added later
     const d = defaultState();
+    // saves from before tank sizes have the original (medium) tank, and so own that upgrade
+    if (!s.tank) s.tank = "medium";
+    s.gear = s.gear ?? [];
+    if (s.tank !== "small" && !s.gear.includes("tankM")) s.gear.push("tankM");
+    if (s.tank === "large" && !s.gear.includes("tankL")) s.gear.push("tankL");
     // saves from before v2.1 had the Lv 1 filter built in: keep it as owned gear
     if (!s.gearV) {
       s.gear = s.gear ?? [];

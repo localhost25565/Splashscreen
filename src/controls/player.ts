@@ -25,6 +25,10 @@ const _b = new Vector3();
 const _e = new Euler(0, 0, 0, "YXZ");
 const _q = new Quaternion();
 const _desired = new Vector3();
+const _front = new Vector3();
+
+/** how far the look-mode orbit may go, and how far a drag has to go before the view stays there (otherwise it springs back) */
+const ORBIT = { maxYaw: 1.25, maxPitch: 1.35, stayYaw: 0.5, stayPitch: 0.4 };
 
 export class CameraRig {
   mode: "front" | "toPov" | "pov" | "toFront" = "front";
@@ -34,6 +38,12 @@ export class CameraRig {
   pitch = 0;
   boostTime = 0;
   boostCooldown = 0;
+  /** Look-mode orbit (lid off): yaw swings round the tank, pitch lifts the camera toward the top view. */
+  orbitYaw = 0;
+  orbitPitch = 0;
+  private orbitYawT = 0;
+  private orbitPitchT = 0;
+  private orbitHeld = false;
   private lookPos = new Vector3();
   private smoothCam = new Vector3();
   private smoothLook = new Vector3();
@@ -44,6 +54,47 @@ export class CameraRig {
     return this.mode !== "front";
   }
 
+  /** the camera is (or is staying) away from the front view */
+  get orbited() {
+    return Math.abs(this.orbitYawT) > 0.02 || this.orbitPitchT > 0.02 || Math.abs(this.orbitYaw) > 0.05 || this.orbitPitch > 0.05;
+  }
+
+  /** a finger drag while looking round the tank: dx / dy are pixels */
+  orbitBy(dx: number, dy: number) {
+    this.orbitHeld = true;
+    this.orbitYawT = MathUtils.clamp(this.orbitYawT - dx * 0.006, -ORBIT.maxYaw, ORBIT.maxYaw);
+    this.orbitPitchT = MathUtils.clamp(this.orbitPitchT + dy * 0.006, 0, ORBIT.maxPitch);
+  }
+
+  /** the finger lifted: a light peek springs back to the front, a hard drag stays where it was left. Returns true if it stays. */
+  orbitRelease(): boolean {
+    this.orbitHeld = false;
+    const stays = Math.abs(this.orbitYawT) > ORBIT.stayYaw || this.orbitPitchT > ORBIT.stayPitch;
+    if (!stays) this.orbitReset();
+    return stays;
+  }
+
+  /** ease back to the front view */
+  orbitReset() {
+    this.orbitHeld = false;
+    this.orbitYawT = 0;
+    this.orbitPitchT = 0;
+  }
+
+  /** the front camera, swung round the tank by the current orbit */
+  private frontPos(out: Vector3) {
+    const fr = this.stage.front;
+    _a.subVectors(fr.pos, fr.target);
+    const r = _a.length();
+    const p0 = Math.atan2(_a.y, Math.hypot(_a.x, _a.z));
+    const p = Math.min(p0 + this.orbitPitch, 1.5);
+    return out.set(
+      fr.target.x + Math.sin(this.orbitYaw) * Math.cos(p) * r,
+      fr.target.y + Math.sin(p) * r,
+      fr.target.z + Math.cos(this.orbitYaw) * Math.cos(p) * r,
+    );
+  }
+
   enter(f: Fish) {
     this.fish = f;
     f.playerControlled = true;
@@ -52,6 +103,7 @@ export class CameraRig {
     this.yaw = Math.atan2(_fwd.x, _fwd.z);
     this.pitch = 0;
     this.mode = "toPov";
+    this.orbitReset(); // swoop in from wherever the camera is: it eases back to the front as it goes
     this.povPose(this.smoothCam, this.smoothLook);
   }
 
@@ -153,8 +205,14 @@ export class CameraRig {
       }
     }
 
+    // ease the orbit toward its target (straight away while a finger is on it)
+    const ok = Math.min(1, dt * (this.orbitHeld ? 22 : 7));
+    this.orbitYaw += (this.orbitYawT - this.orbitYaw) * ok;
+    this.orbitPitch += (this.orbitPitchT - this.orbitPitch) * ok;
+    this.frontPos(_front);
+
     if (this.mode === "front" || !this.fish) {
-      cam.position.copy(fr.pos);
+      cam.position.copy(_front);
       cam.fov = fr.fov;
       cam.near = 1;
       cam.far = 200;
@@ -167,7 +225,7 @@ export class CameraRig {
     this.smoothCam.lerp(_a, k);
     this.smoothLook.lerp(_b, Math.min(1, dt * 8));
     const s = this.t * this.t * (3 - 2 * this.t); // smoothstep
-    _camPos.lerpVectors(fr.pos, this.smoothCam, s);
+    _camPos.lerpVectors(_front, this.smoothCam, s);
     _camLook.lerpVectors(fr.target, this.smoothLook, s);
     this.lookPos.copy(_camLook);
     cam.position.copy(_camPos);

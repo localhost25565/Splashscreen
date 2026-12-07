@@ -262,6 +262,8 @@ const panels = new Panels({
       else state.medicine += c.care!.amount;
     } else if (c.kind === "gear") {
       state.gear.push(id);
+      if (id === "tankM" || id === "tankL") state.tank = id === "tankM" ? "medium" : "large";
+      if (id === "lid") state.env.lidOn = true;
       items.rebuildGear();
     } else {
       items.add(id);
@@ -271,6 +273,12 @@ const panels = new Panels({
     haptics.buzz("buy");
     hud.toast(`Bought ${c.name}!`);
     save();
+    if (id === "tankM" || id === "tankL") {
+      // the tank is built when the page loads, so restart once to set up the new size (everything is already saved)
+      hud.toast("Setting up your new tank…");
+      paused = true;
+      setTimeout(() => location.reload(), 900);
+    }
     return null;
   },
   fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick, treated: f.treated > 0, treatLeft: f.treated, health: f.health, note: f.note, grow: f.grow })),
@@ -824,8 +832,10 @@ function setTool(t: Tool) {
   $("rotateBar").classList.toggle("hidden", t !== "move");
   $("hud2d").classList.toggle("moving", t === "move");
   select(null);
-  hud.hint(...HINTS[t]);
+  if (t !== "look") rig.orbitReset(); // the other tools work from the front
+  hud.hint(...(t === "look" && !env.lidActive() ? (["Tap a fish to swim as it · drag to look round the tank", "fish"] as [string, IconName]) : HINTS[t]));
 }
+$("btnFront").addEventListener("click", () => rig.orbitReset());
 // Move tool: the item last tapped or dragged is "selected" for the rotate buttons, R key and mouse wheel
 let selected: ItemSave | null = null;
 function select(it: ItemSave | null) {
@@ -1002,6 +1012,8 @@ view.addEventListener("pointermove", (e) => {
       dropFood(e.clientX, e.clientY, true);
     }
   }
+  // Look tool with the lid off: drag the water to swing round the tank (side and top)
+  if (tool === "look" && press.moved && !press.consumed && !env.lidActive()) rig.orbitBy(e.clientX - press.lx, e.clientY - press.ly);
   press.lx = e.clientX;
   press.ly = e.clientY;
   if (tool === "clean") scrubAt(e.clientX, e.clientY);
@@ -1020,6 +1032,7 @@ const endPress = (e: PointerEvent) => {
   if (e.pointerId !== press.id) return;
   clearTimeout(press.timer);
   press.id = -1;
+  if (tool === "look" && press.moved && !press.consumed && !rig.inPov) rig.orbitRelease(); // a light peek springs back, a hard drag stays
   if (tool === "move") {
     const dragged = items.dragging;
     if (dragged) items.endDrag();
@@ -1208,7 +1221,7 @@ function updateWater() {
   // wall, and seeing the room from outside flashed the screen pale for a few frames at the start / end of the swoop
   const inRoom = camera.position.z < stage.roomFrontZ - 0.3;
   // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
-  for (const o of stage.povOnly) o.visible = (inPov && inRoom) || !!noclip;
+  for (const o of stage.povOnly) o.visible = ((inPov || rig.orbited) && inRoom) || !!noclip;
   for (const o of stage.sidePanels) o.visible = !inPov && !noclip;
   if (noclip) renderer.setClearColor(0xf3dcab);
 }
@@ -1269,7 +1282,7 @@ function adaptResolution(rawDt: number) {
 // ------------------------------------------------------------------ main loop
 let last = performance.now();
 let bubblerAcc = 0, filterAcc = 0, simAcc = 0, surfTick = false;
-let feederCool = 20, feederWarned = false;
+let feederCool = 20, feederWarned = false, lastLid = true, jumpCool = 15;
 
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -1307,6 +1320,15 @@ function frame(now: number) {
   world.oxygen = state.env.oxygen;
 
   env.update(dt, state.time, envInputs());
+  // the lid: shown only when it's bought and switched on. With it on the tank is viewed from the front only.
+  const lidOn = env.lidActive();
+  stage.setLid(lidOn);
+  if (lidOn !== lastLid) {
+    lastLid = lidOn;
+    if (lidOn) rig.orbitReset();
+    if (tool === "look") setTool("look"); // refresh the hint
+  }
+  $("btnFront").classList.toggle("hidden", !rig.orbited || rig.inPov || tool !== "look" || paused);
   lampK += ((env.lightActive() ? 1 : 0) - lampK) * Math.min(1, dt * 3);
   tankLamp.intensity = lampK * 0.45;
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
@@ -1357,6 +1379,27 @@ function frame(now: number) {
   while (fp && filterAcc > 1) {
     filterAcc--;
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
+  }
+  // open tank (no lid, or the lid switched off): a stressed or startled fish may leap out. Usually it splashes back in.
+  jumpCool -= dt;
+  if (jumpCool <= 0) {
+    jumpCool = 14;
+    if (!env.lidActive()) {
+      const real = fish.filter((f) => f.def.kind === "fish" && !f.dead);
+      const f = real.find((x) => !x.sick && (x.scared || x.happiness < 35) && Math.random() < 0.35);
+      if (f) {
+        for (let i = 0; i < 6; i++) bubbles.emit(f.pos.x, TANK.h - 0.2, f.pos.z, 0.05, 0.3, 0.6);
+        ripples.emit(f.pos.x, f.pos.z, 0.7, 0.55);
+        sound.plop();
+        // it only gets away for good if you have other fish (the last one always lands back in)
+        if (real.length > 1 && Math.random() < 0.3) {
+          f.dispose();
+          fish.splice(fish.indexOf(f), 1);
+          hud.toast(`${f.name} jumped out of the open tank! A lid would have kept them in.`, "warning");
+          save();
+        } else hud.toast(`${f.name} leapt out of the water and splashed back in! A lid keeps fish safe.`, "fish");
+      }
+    }
   }
   // auto feeder: every N in-game hours (set in Tank → Equipment) it drops a pinch of flakes from your stock.
   // It waits for morning rather than feeding a sleeping tank.

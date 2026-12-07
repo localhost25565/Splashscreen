@@ -15,6 +15,8 @@ export interface Stage {
   surface: Mesh;
   /** the warm strip on the lid's front edge: lit only while the bought Tank Light is on */
   lidStrip: Mesh;
+  /** show or hide the lid (the hood and its strip) */
+  setLid(on: boolean): void;
   /** 2D front-view camera pose, recomputed on resize */
   front: { pos: Vector3; target: Vector3; fov: number };
   setPixelRatio(r: number): void;
@@ -93,7 +95,11 @@ export function createStage(container: HTMLElement): Stage {
   for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2])
     for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(trim, H + 0.5, trim), fc).translate(x, H / 2, z));
   // lid: a dark hood; its slim front strip only lights up with the Tank Light (gear) on
-  frameParts.push(paint(new BoxGeometry(W + 0.4, 0.5, D + 0.4), (_x, y, _z, o) => o.setHex(0x34454f).offsetHSL(0, 0, y * 0.08)).translate(0, H + 0.6, 0));
+  const hood = new Mesh(
+    paint(new BoxGeometry(W + 0.4, 0.5, D + 0.4), (_x, y, _z, o) => o.setHex(0x34454f).offsetHSL(0, 0, y * 0.08)).translate(0, H + 0.6, 0),
+    new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }),
+  );
+  scene.add(hood);
   const lidStrip = new Mesh(new BoxGeometry(W + 0.2, 0.06, 0.05), new MeshBasicMaterial({ color: 0x2a3840 }));
   lidStrip.position.set(0, H + 0.4, D / 2 + 0.21);
   scene.add(lidStrip);
@@ -187,6 +193,10 @@ export function createStage(container: HTMLElement): Stage {
     fog,
     surface,
     lidStrip,
+    setLid(on) {
+      hood.visible = on;
+      lidStrip.visible = on;
+    },
     front,
     maxPixelRatio,
     glassMat,

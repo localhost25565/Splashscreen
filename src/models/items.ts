@@ -17,7 +17,9 @@ import { chiller } from "./gear/chiller";
 import { feeder } from "./gear/feeder";
 import { filter } from "./gear/filter";
 import { heater } from "./gear/heater";
+import { lid } from "./gear/lid";
 import { light } from "./gear/light";
+import { tankKit } from "./gear/tankKit";
 import { anubias } from "./plants/anubias";
 import { fernStem } from "./plants/fernStem";
 import { javaMoss } from "./plants/javaMoss";
@@ -52,6 +54,9 @@ export const GEAR_MODELS: Record<string, Builder> = {
   chiller,
   light,
   feeder,
+  lid,
+  tankM: () => tankKit(4, 2.6, 2.2),
+  tankL: () => tankKit(5.4, 3, 2.6),
   filter1: () => filter(1),
   filter2: () => filter(2),
   filter3: () => filter(3),

@@ -1,16 +1,39 @@
 // Global tuning constants, species data and the shop catalog.
 
+export type TankSize = "small" | "medium" | "large";
+
+/** The three tanks. Medium is the original tank, so saves from before sizes existed keep their tank. */
+export const TANK_SIZES: Record<TankSize, { name: string; w: number; h: number; d: number; maxPets: number; maxItems: number; capacity: number }> = {
+  small: { name: "Small", w: 5.6, h: 4, d: 3.2, maxPets: 12, maxItems: 10, capacity: 0.85 },
+  medium: { name: "Medium", w: 8, h: 5, d: 4.2, maxPets: 30, maxItems: 16, capacity: 1 },
+  large: { name: "Large", w: 10.4, h: 5.8, d: 4.8, maxPets: 40, maxItems: 24, capacity: 1.8 },
+};
+
+/** Which tank this device's save uses. Read once at load: buying a bigger tank saves and reloads the game. */
+function savedTankSize(): TankSize {
+  try {
+    const raw = localStorage.getItem("splashscreen.save.v1") ?? localStorage.getItem("fishtank.save.v1");
+    if (!raw) return "small"; // a brand-new game starts with the small tank
+    const t = JSON.parse(raw)?.tank;
+    return t === "small" || t === "large" ? t : "medium"; // older saves: the original (medium) tank
+  } catch {
+    return "small";
+  }
+}
+export const TANK_SIZE: TankSize = savedTankSize();
+const SIZE = TANK_SIZES[TANK_SIZE];
+
 /** Inner water volume of the tank (world units). Centered on x/z, floor at y = 0. */
 export const TANK = {
-  w: 8,
-  h: 5,
-  d: 4.2,
+  w: SIZE.w,
+  h: SIZE.h,
+  d: SIZE.d,
   sand: 0.35, // substrate height at the middle
   margin: 0.35, // how close fish may get to the glass
 };
 
-export const MAX_FISH = 30; // all pets: fish, shrimp and snails
-export const MAX_ITEMS = 16; // plants + decor (gear is separate)
+export const MAX_FISH = SIZE.maxPets; // all pets: fish, shrimp and snails
+export const MAX_ITEMS = SIZE.maxItems; // plants + decor (gear is separate)
 
 export type SpeciesId =
   | "betta" | "guppy" | "tetra" | "goldfish"
@@ -619,6 +642,9 @@ export const CATALOG: CatalogItem[] = [
   { id: "chiller", kind: "gear", name: "Chiller", price: 1200, blurb: "Cools water toward your target temp.", unique: true },
   { id: "light", kind: "gear", name: "Tank Light", price: 900, blurb: "LED bar: plants make +50% O₂, and the tank glows at night.", unique: true },
   { id: "feeder", kind: "gear", name: "Auto Feeder", price: 1500, blurb: "Drops a pinch of flakes on a timer you set. Uses your flake stock.", unique: true },
+  { id: "lid", kind: "gear", name: "Tank Lid", price: 600, blurb: "Keeps fish from jumping out and holds the heat in. Switch it on or off in Tank → Equipment. Off lets you look in from the side and top.", unique: true },
+  { id: "tankM", kind: "gear", name: "Medium Tank", price: 1500, blurb: "A roomier tank: more pets, plants and decor. The game restarts once to set it up. Your pets and gear stay.", unique: true },
+  { id: "tankL", kind: "gear", name: "Large Tank", price: 3500, blurb: "The biggest tank: room for lots of pets and a real underwater garden. Needs the Medium Tank.", unique: true, requires: "tankM" },
   { id: "filter1", kind: "gear", name: "Filter Lv 1", price: 400, blurb: "Keeps the water cleaner and makes room for more fish.", unique: true },
   { id: "filter2", kind: "gear", name: "Filter Lv 2", price: 1000, blurb: "Cleaner water, room for more fish.", unique: true, requires: "filter1" },
   { id: "filter3", kind: "gear", name: "Filter Lv 3", price: 2000, blurb: "Best filter. Even more room.", unique: true, requires: "filter2" },

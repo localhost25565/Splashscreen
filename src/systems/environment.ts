@@ -1,5 +1,5 @@
 // Tank water simulation: cleanliness, oxygen, temperature and population pressure.
-import { catalogById } from "../config";
+import { TANK_SIZES, TANK_SIZE, catalogById } from "../config";
 import type { GameState } from "../save";
 
 export interface EnvInputs {
@@ -30,7 +30,7 @@ export class Environment {
   /** Healthy bioload this tank supports. */
   capacity(plantCount: number) {
     const f = this.filterLevel;
-    return (f === 0 ? 3 : 4 + (f - 1) * 2.5) + Math.min(plantCount, 8) * 0.5;
+    return ((f === 0 ? 3 : 4 + (f - 1) * 2.5) + Math.min(plantCount, 8) * 0.5) * TANK_SIZES[TANK_SIZE].capacity;
   }
 
   /** ambient room temperature drifts slowly through the "day" */
@@ -46,6 +46,10 @@ export class Environment {
   }
   bubblerActive() {
     return this.has("bubbler") && this.e.bubblerOn;
+  }
+  /** the lid is bought and switched on */
+  lidActive() {
+    return this.has("lid") && this.e.lidOn !== false;
   }
   feederActive() {
     return this.has("feeder") && this.e.feederOn !== false;
@@ -69,7 +73,8 @@ export class Environment {
     const over = ratio > 1 ? 1 + (ratio - 1) * 2.2 : 1;
 
     // ---- temperature ----
-    e.temp += (this.ambient(t) - e.temp) * 0.004 * dt;
+    // an open tank swaps heat with the room much faster than a lidded one
+    e.temp += (this.ambient(t) - e.temp) * (this.lidActive() ? 0.004 : 0.008) * dt;
     if (this.heaterActive()) e.temp += Math.min(0.06 * dt, e.targetTemp - e.temp);
     if (this.chillerActive()) e.temp -= Math.min(0.06 * dt, e.temp - e.targetTemp);
     e.temp = Math.max(14, Math.min(34, e.temp));

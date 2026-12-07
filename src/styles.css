@@ -142,6 +142,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #btnSettings { width: 44px; height: 44px; flex: none; }
 #clock { position: absolute; right: 10px; top: calc(8px + var(--safe-t)); display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 1; }
 #clock svg { width: 24px; height: 24px; }
+/* shown while the camera is left looking at the side or top of the tank */
+#btnFront { position: absolute; right: 10px; top: calc(60px + var(--safe-t)); height: 40px; padding: 0 18px; font-size: 15px; font-weight: 800; pointer-events: auto; z-index: 2; }
+#btnFront:active { transform: scale(0.95); }
 #clockText { min-width: 7.6ch; } /* fits "12:00 AM": the pill keeps one width all day */
 #btnExit { position: absolute; top: calc(10px + var(--safe-t)); right: 10px; }
 #joy {

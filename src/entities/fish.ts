@@ -125,6 +125,10 @@ export class Fish {
   note: string | null = null;
   /** frightened: swims away from `fleeFrom` */
   fleeT = 0;
+  /** startled right now (chased or scared): the kind of fish that might leap out of an open tank */
+  get scared() {
+    return this.fleeT > 0;
+  }
   private fleeFrom = new Vector3();
   private chaseTarget: Fish | null = null;
   private chaseT = 0;
