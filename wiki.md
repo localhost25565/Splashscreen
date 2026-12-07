@@ -78,14 +78,16 @@ Choices are saved on the device (`localStorage`).
 
 ### Tank → Pets
 
-Each fish has a row with:
+At the top, chips show how many pets you have, how many need care, and your medicine. Pets that need you come first
+(sick, then getting better, then hungry or unhappy, then happy ones). Each pet has a card with its picture, name,
+species, a status badge (**Sick**, **Getting better**, **Hungry**, **Unhappy** or **Happy**) and colour-coded
+Fullness and Happiness bars (green, amber below 45%, red below 25%). Its buttons:
 
-- **Swim**: enter 3D mode as that fish.
-- **Rename**: give it a nickname (up to 16 characters).
-- **Medicine**: appears when the fish is sick and untreated.
-- **About**: the species' traits, what it needs, and what it's unhappy about right now.
-- **Give away**: rehome the fish to a friend's tank (frees up space). A well-cared-for fish may earn a
-  [thank-you gift](#rehoming-gifts).
+- **Medicine** (red): only on a sick, untreated pet. Greyed out as "No medicine" when you have none.
+- **Swim** (or **Control** for the big shrimp and snails): enter 3D mode as that pet.
+- **About** (or tap the picture/name): opens the details: scientific name, the species' traits, what it needs and
+  what it's unhappy about right now, plus **Rename** (up to 16 characters) and **Give to a friend** (rehome it to
+  free up space; a well-cared-for pet may earn a [thank-you gift](#rehoming-gifts)).
 
 ### 3D fish cam
 
