@@ -416,14 +416,6 @@ and the pet store's price tiers.
 **First step:** a spike on guppies, since they're live-bearing and simple. That proves out `sex`, growth and fry
 before bettas are tackled.
 
-### Recently shipped
-
-- Feed by dragging (a trail of food that costs more).
-- Poop size by fish size; bigger poop and algae pay and clean more.
-- Dash costs hunger and is disabled for hungry fish; bubble and dash-trail rework.
-- Pause (hides the HUD, tap anywhere or `Esc` to resume) and a Settings sheet (music and sound effects).
-- Shop: glow highlight for the selected fish; smoother plant animation on PC.
-
 ### Other ideas
 
 - **Day and night lighting:** dim the tank lights in the evening (fish already rest at night).
