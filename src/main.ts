@@ -477,8 +477,10 @@ function speciesNeeds(f: Fish, count: Record<SpeciesId, number>, crowd: number) 
     case "tetra":
       if (count.tetra < 2) { need = 0.3; note = "Lonely! Neon tetras need a school of 3 or more"; }
       else if (count.tetra < 3) { need = 0.65; note = "Wants more tetra friends (3 or more)"; }
+      if (count.betta > 0) { need -= 0.2; note ??= "Nervous: a betta nips at it"; }
       break;
     case "goldfish":
+      if (count.betta > 0) { need -= 0.2; note = "Nervous: a betta nips at it"; }
       if (crowd > 0.85) { need = Math.max(0.3, 1 - (crowd - 0.85) * 1.2); note = "Wants more room: the tank is crowded"; }
       break;
   }

@@ -364,6 +364,17 @@ export class Fish {
     return best;
   }
 
+  /** nearest living fish of any other species */
+  private nearestRival(w: FishWorld, maxD: number): Fish | null {
+    let best: Fish | null = null, bd = maxD * maxD;
+    for (const o of w.fish) {
+      if (o === this || o.dead || o.def.id === this.def.id) continue;
+      const d2 = o.pos.distanceToSquared(this.pos);
+      if (d2 < bd) { bd = d2; best = o; }
+    }
+    return best;
+  }
+
   private startChase(t: Fish, hostile: boolean) {
     this.chaseTarget = t;
     this.chaseHostile = hostile;
@@ -388,6 +399,9 @@ export class Fish {
         if (this.chaseHostile && this.pos.distanceTo(t.pos) < this.radius + t.radius * 0.5 + 0.3) {
           // flare! the victim bolts, and any schooling fish nearby scatter too
           t.scare(this.pos, 2.5);
+          // ...and a nip: fin damage and stress, like a real betta
+          t.health = Math.max(0, t.health - 7);
+          t.happiness = Math.max(0, t.happiness - 12);
           for (const o of w.fish) if (o !== this && o !== t && o.def.schooling && o.pos.distanceToSquared(t.pos) < 1.8 * 1.8) o.scare(this.pos, 1.6);
           w.puff(this.pos.x, this.pos.y, this.pos.z);
           this.chaseT = 0;
@@ -418,7 +432,8 @@ export class Fish {
           return true;
         }
         if (this.chaseCool <= 0 && Math.random() < dt * 0.8) {
-          const rival = this.nearestOther(w, "betta", 3.5) ?? (Math.random() < 0.5 ? this.nearestOther(w, "guppy", 2.2) : null);
+          // territorial: another betta first, otherwise any tank mate that swims too close
+          const rival = this.nearestOther(w, "betta", 3.5) ?? (Math.random() < 0.6 ? this.nearestRival(w, 2.4) : null);
           if (rival) { this.startChase(rival, true); return true; }
         }
         return false;
