@@ -841,6 +841,7 @@ function frame(now: number) {
   // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
   if (store.isOpen) {
     simAcc += frameDt;
+    timeUniform.value = state.time + simAcc; // keep plant sway etc. smooth between sim ticks
     if (simAcc < 0.2) {
       store.update(frameDt);
       renderer.render(store.scene, store.camera);
