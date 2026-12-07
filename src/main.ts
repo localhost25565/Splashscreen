@@ -48,15 +48,21 @@ const pauseBtn = $("btnPause");
 const showPause = () => {
   pauseBtn.innerHTML = icon(paused ? "play" : "pause");
   pauseBtn.classList.toggle("on", paused);
+  $("hud2d").classList.toggle("paused", paused);
   pauseBtn.setAttribute("aria-label", paused ? "Resume" : "Pause");
   $("pauseOverlay").classList.toggle("hidden", !paused);
 };
 showPause();
-pauseBtn.addEventListener("click", () => {
-  paused = !paused;
+function setPaused(p: boolean) {
+  if (p === paused) return;
+  paused = p;
+  if (p) panels.close();
   showPause();
   sound.click();
-});
+}
+pauseBtn.addEventListener("click", () => setPaused(true));
+// the HUD is hidden while paused: a tap anywhere resumes
+$("pauseOverlay").addEventListener("click", () => setPaused(false));
 let state = loadState();
 bootStep("save");
 const stage = createStage($("view"));
