@@ -98,7 +98,33 @@ function applyOffline() {
   e.cleanliness = Math.max(45, e.cleanliness - away * 0.008);
   for (const f of state.fish) f.hunger = Math.max(15, f.hunger - away * 0.05);
   e.temp += (22 - e.temp) * Math.min(1, away / 1800);
-  setTimeout(() => hud.toast(`Welcome back! You were away ${Math.round(away / 60)} min. The fish missed you!`, "fish"), 600);
+
+  // Fish can sicken while you're away, within sensible limits:
+  //  - the first 20 minutes are a free pass
+  //  - after that health drains slowly, faster the hungrier the fish & dirtier the water ended up
+  //  - at most ~75 points are lost and health never drops below 25: fish get sick, but never die offline
+  const grace = Math.max(0, away - 1200);
+  const sickened: string[] = [];
+  if (grace > 0) {
+    const waterBad = Math.min(1, Math.max(0, (70 - e.cleanliness) / 50));
+    for (const f of state.fish) {
+      if (f.dead) continue;
+      const hungerBad = Math.min(1, Math.max(0, (60 - f.hunger) / 60));
+      const factor = 0.4 + hungerBad * 0.6 + waterBad * 0.4;
+      const before = f.health;
+      const loss = Math.min(75, grace * 0.045 * factor);
+      f.health = Math.max(Math.min(before, 25), before - loss);
+      f.happiness = Math.max(20, f.happiness - grace * 0.01);
+      if (before >= 30 && f.health < 30) sickened.push(f.name);
+    }
+  }
+  const mins = Math.round(away / 60);
+  setTimeout(() => {
+    if (sickened.length) {
+      const who = sickened.length === 1 ? sickened[0] : sickened.slice(0, -1).join(", ") + " and " + sickened[sickened.length - 1];
+      hud.toast(`You were away ${mins} min. ${who} got sick while you were gone! Fix the tank and give medicine.`, "sick");
+    } else hud.toast(`Welcome back! You were away ${mins} min. The fish missed you!`, "fish");
+  }, 600);
 }
 
 function loadWorld() {
@@ -578,9 +604,6 @@ document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((b) =>
 );
 $("btnShop").addEventListener("click", () => openStore());
 $("btnTank").addEventListener("click", () => panels.openTank());
-hud.onAlert = () => {
-  if (!store.isOpen && !rig.inPov) panels.openTank();
-};
 function updateFoodChips() {
   $("flakeCount").textContent = String(state.food.flake);
   $("pelletCount").textContent = String(state.food.pellet);

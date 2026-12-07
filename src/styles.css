@@ -131,11 +131,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #hud2d.paused > :not(#pauseOverlay) { display: none !important; }
 #pauseOverlay .pill { padding: 14px 24px; font-weight: 700; font-size: 16px; }
 #btnSettings { width: 44px; height: 44px; flex: none; }
-#clock { position: absolute; left: 50%; top: calc(8px + var(--safe-t)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 1; }
+#clock { position: absolute; right: 10px; top: calc(8px + var(--safe-t)); display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 1; }
 #clock svg { width: 18px; height: 18px; }
-@media (max-width: 620px) {
-  #clock { top: calc(112px + var(--safe-t)); left: 10px; transform: none; }
-}
 #btnExit { position: absolute; top: calc(10px + var(--safe-t)); right: 10px; }
 #joy {
   position: absolute; left: calc(22px + env(safe-area-inset-left, 0px)); bottom: calc(26px + var(--safe-b));
@@ -391,12 +388,3 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #tankPanel .gauge { box-shadow: none; background: #eef6f8; padding: 7px 10px 7px 8px; font-size: 13px; }
 #tankPanel .gauge.warn { box-shadow: 0 0 0 2px var(--warn); }
 #tankPanel .gauge.bad { box-shadow: 0 0 0 2px var(--bad); }
-/* warning pills on the main screen: only shown when a gauge is in trouble */
-#alerts { position: absolute; right: 10px; top: calc(8px + var(--safe-t)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
-.alert { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border: 0; border-radius: 999px; background: var(--panel); font: inherit; font-size: 12px; font-weight: 800; color: inherit; box-shadow: 0 3px 10px rgba(0, 20, 30, 0.2); cursor: pointer; }
-.alert.hidden { display: none; }
-.alert i { display: inline-grid; place-items: center; font-style: normal; }
-.alert .ic { width: 16px; height: 16px; }
-.alert span { font-weight: 700; opacity: 0.75; font-variant-numeric: tabular-nums; }
-.alert.warn { box-shadow: 0 0 0 2px var(--warn), 0 3px 10px rgba(0, 20, 30, 0.2); }
-.alert.bad { box-shadow: 0 0 0 2px var(--bad), 0 3px 10px rgba(0, 20, 30, 0.2); animation: pulse 1s infinite; }

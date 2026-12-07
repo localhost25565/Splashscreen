@@ -38,9 +38,9 @@ interface Gauge {
   val: HTMLElement;
   last: string;
   lastLvl: GaugeLevel;
-  /** short label + pill shown on the main screen while this gauge is in trouble */
-  label: string;
-  alert: HTMLButtonElement;
+  /** toast shown when this gauge slips into trouble */
+  warning: string;
+  lastWarn: number;
 }
 
 const _v = new THREE.Vector3();
@@ -54,32 +54,23 @@ export class Hud {
   private toasts = $("toasts");
   private lastCents = -1;
 
-  /** tapping a warning pill opens the Tank panel */
-  onAlert: () => void = () => {};
-
   constructor() {
     const g = $("gauges");
-    const alerts = $("alerts");
     const defs: [string, IconName, string, string][] = [
-      ["clean", "sparkle", "Cleanliness", "Dirty water"],
-      ["o2", "bubbles", "Oxygen", "Low oxygen"],
-      ["temp", "temp", "Temperature", "Wrong temp"],
-      ["pop", "fish", "Population", "Overcrowded"],
-      ["food", "feed", "Fish hunger (full = good)", "Hungry fish"],
-      ["mood", "heart", "Fish happiness", "Unhappy fish"],
+      ["clean", "sparkle", "Cleanliness", "The water is getting dirty. Scrub the glass and pick up poop!"],
+      ["o2", "bubbles", "Oxygen", "Oxygen is running low. Add plants or an air bubbler."],
+      ["temp", "temp", "Temperature", "The water temperature isn't right for your fish."],
+      ["pop", "fish", "Population", "The tank is overcrowded. Add plants or a filter, or rehome a fish."],
+      ["food", "feed", "Fish hunger (full = good)", "Your fish are getting hungry. Time to feed them!"],
+      ["mood", "heart", "Fish happiness", "Your fish are unhappy. Check the Tank panel for what they need."],
     ];
-    for (const [key, ic, title, label] of defs) {
+    for (const [key, ic, title, warning] of defs) {
       const el = document.createElement("div");
       el.className = "gauge";
       el.title = title;
       el.innerHTML = `<i>${icon(ic)}</i><div class="bar"><u></u></div><span></span>`;
       g.appendChild(el);
-      const alert = document.createElement("button");
-      alert.className = "alert hidden";
-      alert.innerHTML = `<i>${icon(ic)}</i><b>${label}</b><span></span>`;
-      alert.addEventListener("click", () => this.onAlert());
-      alerts.appendChild(alert);
-      this.gauges.set(key, { el, bar: el.querySelector("u")!, val: el.querySelector("span")!, last: "", lastLvl: "ok", label, alert });
+      this.gauges.set(key, { el, bar: el.querySelector("u")!, val: el.querySelector("span")!, last: "", lastLvl: "ok", warning, lastWarn: -1e9 });
     }
   }
 
@@ -87,7 +78,6 @@ export class Hud {
     const g = this.gauges.get(key)!;
     if (g.last !== text) {
       g.val.textContent = text;
-      g.alert.querySelector("span")!.textContent = text;
       g.bar.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + "%";
       g.last = text;
     }
@@ -95,9 +85,12 @@ export class Hud {
       g.el.classList.toggle("warn", lvl === "warn");
       g.el.classList.toggle("bad", lvl === "bad");
       g.lastLvl = lvl;
-      g.alert.classList.toggle("hidden", lvl === "ok");
-      g.alert.classList.toggle("warn", lvl === "warn");
-      g.alert.classList.toggle("bad", lvl === "bad");
+      // trouble starts: say so with a toast (at most once every 90 s per gauge)
+      const now = performance.now();
+      if (lvl !== "ok" && now - g.lastWarn > 90000) {
+        g.lastWarn = now;
+        this.toast(g.warning, lvl === "bad" ? "warning" : "worried");
+      }
     }
   }
 
