@@ -79,6 +79,7 @@ const ICONS: Record<string, [Tone, string]> = {
   temp: ["red", `<path d="M10 14.4V5a2 2 0 0 1 4 0v9.4a4.2 4.2 0 1 1-4 0z" ${T}/><path d="M12 9.5v6.5"/><circle cx="12" cy="17.8" r="1.9" ${S}/>`],
   fish: ["orange", `<path d="M21 12c-1.6 3.2-4.4 5-7.8 5-2.6 0-4.8-1.2-6.6-3L3 16.6V7.4L6.6 10c1.8-1.8 4-3 6.6-3 3.4 0 6.2 1.8 7.8 5z" ${T}/>
     <path d="M10.4 9.4c1 1.7 1 3.5 0 5.2"/><circle cx="16.6" cy="11" r="1.05" ${S}/>`],
+  gear: ["slate", `<path d="${cog(8, 6.2, 9.4)}" ${T}/><circle cx="12" cy="12" r="2.6"/>`],
   pause: ["slate", `<rect x="6.5" y="5" width="3.6" height="14" rx="1.2" ${T2}/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" ${T2}/>`],
   play: ["green", `<path d="M8 5.2v13.6a1 1 0 0 0 1.5.9l10.6-6.8a1 1 0 0 0 0-1.7L9.5 4.3a1 1 0 0 0-1.5.9z" ${T2}/>`],
   boost: ["blue", `<path d="M3 8.5h9.5a2.6 2.6 0 1 0-2.6-2.6M3 12.5h14.5a2.6 2.6 0 1 1-2.6 2.6M3 16.5h6.5"/>`],
@@ -115,7 +116,7 @@ export type IconName =
   | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
   | "heart" | "heartBroken" | "sparkle" | "bubbles" | "temp" | "fish" | "boost" | "close" | "check" | "plant"
   | "sprout" | "decor" | "wrench" | "pill" | "flame" | "snowflake" | "swirl" | "pencil" | "info" | "happy"
-  | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play";
+  | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear";
 
 /** inline SVG markup for an icon (coloured with its default tone unless the context overrides it) */
 export function icon(name: IconName, cls = "") {

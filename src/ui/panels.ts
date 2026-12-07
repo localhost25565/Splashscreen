@@ -14,6 +14,7 @@ import type { GameState } from "../save";
 import { $, fmtMoney } from "./hud";
 import { fishThumb, itemThumb } from "./thumbs";
 import { icon, iconText, type IconName } from "./icons";
+import { sound } from "../audio";
 
 export interface PanelHost {
   state: GameState;
@@ -44,7 +45,7 @@ export class Panels {
     document.querySelectorAll<HTMLButtonElement>("[data-close]").forEach((b) =>
       b.addEventListener("click", () => this.close(b.dataset.close!)),
     );
-    for (const id of ["shop", "tankPanel"]) this.swipeToClose($(id), id);
+    for (const id of ["shop", "tankPanel", "settingsPanel"]) this.swipeToClose($(id), id);
     const tabs = $("shopTabs");
     for (const [id, label, ic] of TABS) {
       const b = document.createElement("button");
@@ -104,12 +105,13 @@ export class Panels {
   }
 
   isOpen() {
-    return !$("shop").classList.contains("hidden") || !$("tankPanel").classList.contains("hidden");
+    return ["shop", "tankPanel", "settingsPanel"].some((id) => !$(id).classList.contains("hidden"));
   }
 
   close(id?: string) {
     if (!id || id === "shop") $("shop").classList.add("hidden");
     if (!id || id === "tankPanel") $("tankPanel").classList.add("hidden");
+    if (!id || id === "settingsPanel") $("settingsPanel").classList.add("hidden");
   }
 
   /** the Supplies sheet (plants, decor, gear, food); fish are bought in the pet store */
@@ -117,6 +119,43 @@ export class Panels {
     this.close("tankPanel");
     $("shop").classList.remove("hidden");
     this.renderShop();
+  }
+
+  openSettings() {
+    this.close();
+    $("settingsPanel").classList.remove("hidden");
+    this.renderSettings();
+  }
+
+  /** Settings sheet: music and sound effects, each with an on/off switch and a volume slider */
+  renderSettings() {
+    const body = $("settingsBody");
+    body.innerHTML = "";
+    const group = (ic: IconName, label: string, sub: string, onKey: "music" | "sfx", volKey: "musicVol" | "sfxVol") => {
+      const cur = sound.settings;
+      const r = document.createElement("div");
+      r.className = "row";
+      r.innerHTML = `<div style="flex:1"><label></label><small></small><input type="range" min="0" max="100" step="5"></div><button class="toggle"></button>`;
+      r.querySelector("label")!.innerHTML = iconText(ic, label);
+      r.querySelector("small")!.textContent = sub;
+      const t = r.querySelector<HTMLButtonElement>("button")!;
+      const v = r.querySelector<HTMLInputElement>("input")!;
+      t.classList.toggle("on", cur[onKey]);
+      v.value = String(Math.round(cur[volKey] * 100));
+      v.disabled = !cur[onKey];
+      t.addEventListener("click", () => {
+        const on = !t.classList.contains("on");
+        t.classList.toggle("on", on);
+        v.disabled = !on;
+        sound.unlock();
+        sound.setPref(onKey === "music" ? { music: on } : { sfx: on });
+      });
+      v.addEventListener("input", () => sound.setPref(volKey === "musicVol" ? { musicVol: +v.value / 100 } : { sfxVol: +v.value / 100 }));
+      v.addEventListener("change", () => sound.click());
+      body.appendChild(r);
+    };
+    group("sparkle", "Music", "Calm background tunes", "music", "musicVol");
+    group("bubbles", "Sound effects", "Splashes, coins and clicks", "sfx", "sfxVol");
   }
 
   openTank() {

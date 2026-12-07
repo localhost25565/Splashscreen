@@ -128,6 +128,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #pauseOverlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; background: rgba(10, 30, 40, 0.28); }
 #pauseOverlay .pill { padding: 14px 24px; font-weight: 700; font-size: 16px; }
 #btnSound { position: absolute; left: 10px; top: calc(62px + var(--safe-t)); width: 40px; height: 40px; font-size: 18px; }
+#btnSettings { position: absolute; left: 10px; top: calc(108px + var(--safe-t)); width: 40px; height: 40px; font-size: 18px; }
 #btnExit { position: absolute; top: calc(10px + var(--safe-t)); right: 10px; }
 #joy {
   position: absolute; left: calc(22px + env(safe-area-inset-left, 0px)); bottom: calc(26px + var(--safe-b));
@@ -310,26 +311,26 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 ::-webkit-scrollbar-corner { background: transparent; }
 
 /* ---------- Supplies + Tank Controls: bottom drawer on mobile, side sheet on desktop ---------- */
-#shop::before, #tankPanel::before {
+#shop::before, #tankPanel::before, #settingsPanel::before {
   content: ""; align-self: center; flex: none; width: 40px; height: 5px; margin-top: 8px;
   border-radius: 999px; background: #c3d3d7;
 }
 @media (min-width: 700px) and (pointer: fine) {
-  #shop, #tankPanel, #shop.tall {
+  #shop, #tankPanel, #settingsPanel, #shop.tall {
     left: auto; right: 0; top: 0; bottom: 0; transform: none;
     width: min(460px, 42vw); height: auto; max-height: none;
     border-radius: 22px 0 0 22px; box-shadow: -10px 0 40px rgba(0, 20, 30, 0.35);
     padding-top: var(--safe-t);
     animation: side 0.22s ease-out;
   }
-  #shop::before, #tankPanel::before { display: none; }
+  #shop::before, #tankPanel::before, #settingsPanel::before { display: none; }
   .sheet-body { flex: 1; min-height: 0; }
 }
 @keyframes side { from { transform: translateX(40px); opacity: 0; } }
 
 /* drag-to-dismiss handle area on the mobile drawers */
-#shop .sheet-head, #tankPanel .sheet-head { touch-action: none; }
-#shop, #tankPanel { touch-action: pan-y; }
+#shop .sheet-head, #tankPanel .sheet-head, #settingsPanel .sheet-head { touch-action: none; }
+#shop, #tankPanel, #settingsPanel { touch-action: pan-y; }
 
 /* species info under a fish row */
 .sp-info { margin: -4px 0 8px; padding: 8px 12px; background: #eef6f7; border-radius: 12px; font-size: 12.5px; }
@@ -342,7 +343,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .gauge .ic { width: 17px; height: 17px; }
 .mini .ic { width: 15px; height: 15px; vertical-align: middle; }
 .round .ic { width: 22px; height: 22px; }
-#btnPause .ic, #btnSound .ic { width: 22px; height: 22px; }
+#btnPause .ic, #btnSound .ic, #btnSettings .ic { width: 22px; height: 22px; }
 #btnBoost .ic { width: 36px; height: 36px; }
 .close .ic { width: 16px; height: 16px; }
 .btn .ic { width: 18px; height: 18px; }
@@ -357,7 +358,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .chip b { margin-left: 0; }
 .fishrow .btn[hidden] { display: none; }
 /* inside buttons and tabs the icon takes the label colour (grey idle, pink active, gold shop) */
-.tool .ic, .tab .ic, .btn .ic, .buy .ic, .close .ic, #btnSound .ic, #btnExit .ic, #storeClose .ic { color: inherit; }
+.tool .ic, .tab .ic, .btn .ic, .buy .ic, .close .ic, #btnSound .ic, #btnSettings .ic, #btnExit .ic, #storeClose .ic { color: inherit; }
 
 /* iOS home-screen app: the system blurs content under and just below the status bar,
    so keep the top HUD clear of that band */

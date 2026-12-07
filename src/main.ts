@@ -27,8 +27,15 @@ fitApp();
 hydrateIcons();
 initSound();
 const soundBtn = $("btnSound");
+const settingsBtn = $("btnSettings");
+settingsBtn.innerHTML = icon("gear");
 const showSound = () => (soundBtn.innerHTML = icon(sound.muted ? "soundOff" : "soundOn"));
 showSound();
+settingsBtn.addEventListener("click", () => {
+  if (store.isOpen || rig.inPov) return;
+  sound.unlock();
+  panels.openSettings();
+});
 soundBtn.addEventListener("click", () => {
   sound.unlock();
   sound.toggle();

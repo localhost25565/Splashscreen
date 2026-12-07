@@ -72,6 +72,7 @@
           <button id="btnPause" class="round" aria-label="Pause" title="Pause"></button>
           <div id="gauges"></div>
         </header>
+        <button id="btnSettings" class="round" aria-label="Settings" title="Settings"></button>
         <button id="btnSound" class="round" aria-label="Sound on/off" title="Sound on/off"></button>
         <div id="pauseOverlay" class="hidden"><div class="pill">Paused · tap <b>play</b> to resume</div></div>
         <div id="hint" class="hint"></div>
@@ -129,6 +130,11 @@
       <div id="tankPanel" class="sheet hidden">
         <div class="sheet-head"><h2>Tank Controls</h2><button class="close" data-close="tankPanel" data-icon="close"></button></div>
         <div class="sheet-body" id="tankBody"></div>
+      </div>
+
+      <div id="settingsPanel" class="sheet hidden">
+        <div class="sheet-head"><h2>Settings</h2><button class="close" data-close="settingsPanel" data-icon="close"></button></div>
+        <div class="sheet-body" id="settingsBody"></div>
       </div>
 
       <div id="shop" class="sheet tall hidden">

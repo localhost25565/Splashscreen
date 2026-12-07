@@ -2,12 +2,13 @@
 // Browsers only allow audio after a tap, so everything wakes up on the first user gesture.
 const KEY = "splashscreen.sound";
 
-type Pref = { music: boolean; sfx: boolean };
+type Pref = { music: boolean; sfx: boolean; musicVol: number; sfxVol: number };
+const DEFAULTS: Pref = { music: true, sfx: true, musicVol: 1, sfxVol: 1 };
 function loadPref(): Pref {
   try {
-    return { music: true, sfx: true, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
   } catch {
-    return { music: true, sfx: true };
+    return { ...DEFAULTS };
   }
 }
 
@@ -61,17 +62,29 @@ class AudioEngine {
   /** Toggle all sound; returns true when sound is now ON. */
   toggle(): boolean {
     const on = this.muted;
-    this.pref = { music: on, sfx: on };
+    this.pref.music = on;
+    this.pref.sfx = on;
+    this.setPref({});
+    return on;
+  }
+
+  /** current settings (copy) */
+  get settings(): Readonly<Pref> {
+    return { ...this.pref };
+  }
+
+  /** change music / sound-effect settings (on/off and 0..1 volume), save and apply them */
+  setPref(p: Partial<Pref>) {
+    Object.assign(this.pref, p);
     localStorage.setItem(KEY, JSON.stringify(this.pref));
     this.applyPref();
-    return on;
   }
 
   private applyPref() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.musicBus.gain.setTargetAtTime(this.pref.music ? 0.16 : 0, t, 0.3);
-    this.sfxBus.gain.setTargetAtTime(this.pref.sfx ? 0.5 : 0, t, 0.05);
+    this.musicBus.gain.setTargetAtTime(this.pref.music ? 0.16 * this.pref.musicVol : 0, t, 0.3);
+    this.sfxBus.gain.setTargetAtTime(this.pref.sfx ? 0.5 * this.pref.sfxVol : 0, t, 0.05);
   }
 
   // ------------------------------------------------------------ music
