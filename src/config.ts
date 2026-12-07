@@ -664,10 +664,11 @@ export const FISH_NAMES = [
 
 export const PAY = {
   feedFlake: 5, // per flake piece eaten while hungry (4 pieces per pinch)
-  feedPellet: 30,
+  feedPellet: 20, // below the 25¢ a treat pellet costs, so feeding never turns a profit
   algae: 5,
   waste: 10,
   shell: 20, // an empty snail shell scrubbed off the gravel
   checkinMax: 250,
-  rehomeShare: 0.5, // best-case thank-you gift when rehoming, as a share of the fish's price
+  rehomeShare: 0.15, // best-case thank-you gift when rehoming, as a share of the fish's price
+  rehomeBredShare: 0.05, // same, for pets bred in your own tank (not bought), so breeding isn't a money printer
 };

@@ -364,7 +364,7 @@ const panels = new Panels({
     const bye = `${f.name} went to live in a friend's tank. Bye ${f.name}!`;
     const chance = Math.max(0, (condition - 0.4) / 0.6); // 0 below 40% condition, 100% at perfect
     if (Math.random() < chance) {
-      const gift = Math.max(5, Math.round((f.def.price * PAY.rehomeShare * condition) / 5) * 5);
+      const gift = Math.max(5, Math.round((f.def.price * (f.bred ? PAY.rehomeBredShare : PAY.rehomeShare) * condition) / 5) * 5);
       earn(gift, `${bye} Their friend gave you a thank-you gift!`, null, window.innerWidth / 2, 80, "money");
     } else {
       hud.toast(bye, "wave");
@@ -743,6 +743,7 @@ function addBaby(parent: Fish) {
     variant: parent.variant,
     seed: randomSeed(),
     grow: 0.4,
+    bred: true,
     name: unusedName(),
     hunger: 80,
     happiness: 75,

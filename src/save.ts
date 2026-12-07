@@ -9,6 +9,8 @@ export interface FishSave {
   seed?: number;
   /** babies: 0.4..1 of full size (missing = grown up) */
   grow?: number;
+  /** hatched in the player's tank rather than bought: rehoming it pays a much smaller gift */
+  bred?: boolean;
   name: string;
   hunger: number;
   happiness: number;

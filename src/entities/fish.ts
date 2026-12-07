@@ -70,6 +70,8 @@ export class Fish {
   readonly seed: number;
   /** babies are small: 0.4 .. 1 of full size (shrimp & snails) */
   grow = 1;
+  /** hatched in the player's tank, not bought */
+  bred = false;
   name: string;
   model: FishModel;
   hunger: number;
@@ -153,6 +155,7 @@ export class Fish {
     this.health = s.health;
     this.seed = s.seed ?? s.id; // fish saved before seeds existed keep their id-based look
     this.grow = s.grow ?? 1;
+    this.bred = !!s.bred;
     this.model = buildFish(s.species, this.variant, this.seed);
     this.pos = this.model.root.position;
     this.pos.set(s.x, s.y, s.z);
@@ -197,6 +200,7 @@ export class Fish {
       variant: this.variant,
       seed: this.seed,
       ...(this.grow < 1 ? { grow: +this.grow.toFixed(2) } : {}),
+      ...(this.bred ? { bred: true } : {}),
       name: this.name,
       hunger: this.hunger,
       happiness: this.happiness,

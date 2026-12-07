@@ -132,7 +132,7 @@ Money is shown beside the ring in the top-left. Ways to earn:
 | Source | Pay |
 | --- | --- |
 | Feeding a **hungry** fish (per flake piece eaten) | $0.05 |
-| Feeding a hungry fish a pellet | $0.30 |
+| Feeding a hungry fish a pellet | $0.20 (a pellet costs $0.25) |
 | Scrubbing an algae spot | $0.02–$0.08 (about $0.05 for an average spot; bigger spots pay more) |
 | Vacuuming a poop | about $0.06–$0.17 (about $0.10 average; bigger fish leave bigger poop that pays more) |
 | Scrubbing up an empty snail shell | $0.20 |
@@ -157,8 +157,8 @@ When you give a fish to a friend, the friend sometimes sends a thank-you gift, b
 average of its health, happiness and hunger; a sick fish counts as zero):
 
 - The **chance** is 0% at or below 40% condition and rises to 100% for a perfectly kept fish.
-- The **amount** is the fish's price × condition × 0.5, rounded to $0.05 (minimum $0.05). A healthy $12 betta gives up
-  to about $6.
+- The **amount** is the fish's price × condition × 0.15 (0.05 for pets bred in your own tank), rounded to $0.05 (minimum $0.05). A healthy $12 betta gives up
+  to about $1.80.
 
 ### Game over
 
