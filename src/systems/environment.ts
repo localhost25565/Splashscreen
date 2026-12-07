@@ -8,6 +8,7 @@ export interface EnvInputs {
   plantO2: number; // sum of plant O2 production
   plantCount: number;
   wasteCount: number; // waste particles on the floor
+  deadFish: number; // dead fish still floating in the tank
   rottingFood: number; // settled food
 }
 
@@ -72,7 +73,7 @@ export class Environment {
 
     // ---- cleanliness ----
     // tuned so a starter tank stays spotless ~6 min and takes about an hour to get really dirty
-    const drain = 0.012 + inp.bioload * 0.014 * over + inp.wasteCount * 0.004 + inp.rottingFood * 0.008;
+    const drain = 0.012 + inp.bioload * 0.014 * over + inp.wasteCount * 0.004 + inp.rottingFood * 0.008 + inp.deadFish * 0.02; // a dead fish fouls the water fast (so algae blooms)
     const filter = this.filterLevel * 0.008;
     e.cleanliness -= Math.max(0.004, drain - filter) * dt;
     e.cleanliness = Math.max(0, Math.min(100, e.cleanliness));
@@ -86,11 +87,11 @@ export class Environment {
     return Math.max(0, 1 - off / 5);
   }
 
-  plantO2(items: { id: string }[]) {
+  plantO2(items: { id: string; up?: boolean }[]) {
     let o = 0, n = 0;
     for (const it of items) {
       const c = catalogById(it.id);
-      if (c.kind === "plant") {
+      if (c.kind === "plant" && !it.up) {
         o += c.o2 ?? 0;
         n++;
       }

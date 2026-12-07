@@ -1,0 +1,272 @@
+// Sound: tiny synthesized effects + a calm generative "aquarium" music loop (Web Audio, no asset files).
+// Browsers only allow audio after a tap, so everything wakes up on the first user gesture.
+const KEY = "splashscreen.sound";
+
+type Pref = { music: boolean; sfx: boolean; musicVol: number; sfxVol: number };
+const DEFAULTS: Pref = { music: true, sfx: true, musicVol: 1, sfxVol: 1 };
+function loadPref(): Pref {
+  try {
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
+class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private musicBus!: GainNode;
+  private sfxBus!: GainNode;
+  private noise!: AudioBuffer;
+  private pref = loadPref();
+  private timer = 0;
+  private nextBar = 0;
+  private bar = 0;
+  private last = new Map<string, number>();
+
+  get muted() {
+    return !this.pref.music && !this.pref.sfx;
+  }
+
+  /** Create / resume the audio context (call from a user gesture). */
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext ?? (window as any).webkitAudioContext;
+      if (!AC) return;
+      const ctx = (this.ctx = new AC());
+      this.master = ctx.createGain();
+      this.master.gain.value = 0.9;
+      const comp = ctx.createDynamicsCompressor();
+      this.master.connect(comp).connect(ctx.destination);
+      this.musicBus = ctx.createGain();
+      this.sfxBus = ctx.createGain();
+      this.musicBus.connect(this.master);
+      this.sfxBus.connect(this.master);
+      this.applyPref();
+      const n = (this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate));
+      const d = n.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this.nextBar = ctx.currentTime + 0.2;
+      this.timer = window.setInterval(() => this.schedule(), 400);
+    }
+    if (this.ctx.state === "suspended") void this.ctx.resume();
+  }
+
+  /** Pause everything while the tab is hidden. */
+  setActive(on: boolean) {
+    if (!this.ctx) return;
+    if (on) void this.ctx.resume();
+    else void this.ctx.suspend();
+  }
+
+  /** Toggle all sound; returns true when sound is now ON. */
+  toggle(): boolean {
+    const on = this.muted;
+    this.pref.music = on;
+    this.pref.sfx = on;
+    this.setPref({});
+    return on;
+  }
+
+  /** current settings (copy) */
+  get settings(): Readonly<Pref> {
+    return { ...this.pref };
+  }
+
+  /** change music / sound-effect settings (on/off and 0..1 volume), save and apply them */
+  setPref(p: Partial<Pref>) {
+    Object.assign(this.pref, p);
+    localStorage.setItem(KEY, JSON.stringify(this.pref));
+    this.applyPref();
+  }
+
+  private applyPref() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.musicBus.gain.setTargetAtTime(this.pref.music ? 0.16 * this.pref.musicVol : 0, t, 0.3);
+    this.sfxBus.gain.setTargetAtTime(this.pref.sfx ? 0.5 * this.pref.sfxVol : 0, t, 0.05);
+  }
+
+  // ------------------------------------------------------------ music
+  // A slow, soft chord pad (Cmaj7 → Am7 → Fmaj7 → G6) with sparse pentatonic plinks on top.
+  private static CHORDS = [
+    [48, 55, 59, 64],
+    [45, 52, 60, 64],
+    [41, 48, 57, 64],
+    [43, 50, 59, 64],
+  ];
+  private static SCALE = [72, 74, 76, 79, 81, 84];
+  private static BAR = 8; // seconds per chord
+
+  private schedule() {
+    const ctx = this.ctx!;
+    if (!this.pref.music) {
+      this.nextBar = Math.max(this.nextBar, ctx.currentTime + 0.2);
+      return;
+    }
+    while (this.nextBar < ctx.currentTime + 1.2) {
+      const chord = AudioEngine.CHORDS[this.bar % AudioEngine.CHORDS.length];
+      for (const n of chord) this.pad(n, this.nextBar, AudioEngine.BAR + 1.5);
+      const plinks = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < plinks; i++) {
+        const when = this.nextBar + 0.5 + Math.random() * (AudioEngine.BAR - 1.5);
+        const note = AudioEngine.SCALE[Math.floor(Math.random() * AudioEngine.SCALE.length)];
+        this.plink(note, when);
+      }
+      this.nextBar += AudioEngine.BAR;
+      this.bar++;
+    }
+  }
+
+  private static hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+
+  private pad(note: number, t: number, dur: number) {
+    const ctx = this.ctx!;
+    const g = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = 900;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.16, t + 2.5);
+    g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    g.connect(lp).connect(this.musicBus);
+    for (const det of [-5, 5]) {
+      const o = ctx.createOscillator();
+      o.type = "triangle";
+      o.frequency.value = AudioEngine.hz(note);
+      o.detune.value = det;
+      o.connect(g);
+      o.start(t);
+      o.stop(t + dur + 0.1);
+    }
+  }
+
+  private plink(note: number, t: number) {
+    const ctx = this.ctx!;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.value = AudioEngine.hz(note);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.22, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 2.2);
+    o.connect(g).connect(this.musicBus);
+    o.start(t);
+    o.stop(t + 2.3);
+  }
+
+  // ------------------------------------------------------------ effects
+  private ok(name: string, gap: number) {
+    if (!this.ctx || !this.pref.sfx || this.ctx.state !== "running") return false;
+    const now = performance.now();
+    if (now - (this.last.get(name) ?? 0) < gap) return false;
+    this.last.set(name, now);
+    return true;
+  }
+
+  private tone(freq: number, dur: number, opts: { type?: OscillatorType; vol?: number; slideTo?: number; delay?: number } = {}) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + (opts.delay ?? 0);
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = opts.type ?? "sine";
+    o.frequency.setValueAtTime(freq, t);
+    if (opts.slideTo) o.frequency.exponentialRampToValueAtTime(opts.slideTo, t + dur);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(opts.vol ?? 0.4, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.sfxBus);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  private hiss(dur: number, freq: number, vol: number, delay = 0) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay;
+    const s = ctx.createBufferSource();
+    s.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.frequency.value = freq;
+    f.Q.value = 1.2;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(this.sfxBus);
+    s.start(t);
+    s.stop(t + dur + 0.05);
+  }
+
+  /** UI tap */
+  click() {
+    if (this.ok("click", 40)) this.tone(660, 0.07, { type: "triangle", vol: 0.25, slideTo: 880 });
+  }
+  /** soft bubble pop */
+  bubble() {
+    if (!this.ok("bubble", 70)) return;
+    const f = 500 + Math.random() * 500;
+    this.tone(f, 0.12, { vol: 0.28, slideTo: f * 1.8 });
+  }
+  /** food hitting the water */
+  plop() {
+    if (!this.ok("plop", 60)) return;
+    this.tone(320, 0.14, { vol: 0.4, slideTo: 120 });
+    this.hiss(0.1, 2500, 0.15);
+  }
+  /** sponge scrub (rate limited) */
+  scrub() {
+    if (this.ok("scrub", 140)) this.hiss(0.14, 1800 + Math.random() * 800, 0.22);
+  }
+  /** earning money */
+  coin() {
+    if (!this.ok("coin", 80)) return;
+    this.tone(988, 0.1, { type: "square", vol: 0.14 });
+    this.tone(1319, 0.28, { type: "square", vol: 0.14, delay: 0.08 });
+  }
+  /** a purchase went through */
+  buy() {
+    if (!this.ok("buy", 100)) return;
+    [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.22, { type: "triangle", vol: 0.28, delay: i * 0.07 }));
+  }
+  /** something went wrong / not allowed */
+  nope() {
+    if (!this.ok("nope", 200)) return;
+    this.tone(220, 0.16, { type: "sawtooth", vol: 0.16, slideTo: 150 });
+  }
+  /** fish boost whoosh */
+  whoosh() {
+    if (!this.ok("whoosh", 300)) return;
+    this.hiss(0.5, 700, 0.3);
+    this.tone(200, 0.4, { vol: 0.12, slideTo: 500 });
+  }
+  /** a new fish comes home */
+  welcome() {
+    if (!this.ok("welcome", 500)) return;
+    [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.4, { vol: 0.3, delay: i * 0.11 }));
+  }
+  /** a notification toast */
+  notify() {
+    if (this.ok("notify", 300)) this.tone(740, 0.18, { vol: 0.2, slideTo: 620 });
+  }
+  /** a store delivery arrived */
+  delivery() {
+    if (!this.ok("delivery", 1000)) return;
+    this.tone(330, 0.12, { type: "triangle", vol: 0.25 });
+    this.tone(440, 0.2, { type: "triangle", vol: 0.25, delay: 0.12 });
+  }
+}
+
+export const sound = new AudioEngine();
+
+/** Wire up first-tap unlock, tab visibility, and a tap sound on every button. */
+export function initSound() {
+  const wake = () => sound.unlock();
+  window.addEventListener("pointerdown", wake, { capture: true });
+  window.addEventListener("keydown", wake, { capture: true });
+  document.addEventListener("visibilitychange", () => sound.setActive(!document.hidden));
+  document.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement | null)?.closest?.("button");
+    if (b && b.id !== "btnSound") sound.click();
+  });
+}

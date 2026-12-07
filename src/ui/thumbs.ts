@@ -92,6 +92,20 @@ export function itemThumb(renderer: THREE.WebGLRenderer, id: string) {
         p.rotation.set(i, i * 2, 0);
         obj.add(p);
       }
+    } else if (c.kind === "care") {
+      // a little medicine bottle
+      obj = new THREE.Group();
+      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.8, 18), new THREE.MeshStandardMaterial({ color: 0x3fcf8e, transparent: true, opacity: 0.75 }));
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.2, 14), new THREE.MeshStandardMaterial({ color: 0x3fcf8e, transparent: true, opacity: 0.75 }));
+      neck.position.y = 0.5;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 14), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      cap.position.y = 0.67;
+      const label = new THREE.Mesh(new THREE.CylinderGeometry(0.385, 0.385, 0.3, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+      label.position.y = -0.02;
+      const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.02), new THREE.MeshStandardMaterial({ color: 0xff4d5e }));
+      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.02), new THREE.MeshStandardMaterial({ color: 0xff4d5e }));
+      crossH.position.set(0, -0.02, 0.4); crossV.position.copy(crossH.position);
+      obj.add(bottle, neck, cap, label, crossH, crossV);
     } else {
       obj = meshFor(id === "filter3" || id === "filter2" ? id : id);
     }

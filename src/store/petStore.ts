@@ -8,6 +8,7 @@ import { decorGeometry, plantGeometry } from "../models/items";
 import { decorMat, plantMat } from "../scene/materials";
 import type { GameState, StockFish } from "../save";
 import { $, fmtMoney } from "../ui/hud";
+import { sound } from "../audio";
 import { refreshStock, takeFromStock } from "./stock";
 
 /** store tank interior (world units) */
@@ -310,6 +311,8 @@ export class PetStore {
     this.camera.lookAt(this.camX, this.lookY, 0);
     this.buildNext();
     this.tanks.forEach((t, i) => {
+      // tanks more than one away are off screen: skip drawing them (fish meshes are never frustum-culled)
+      t.group.visible = Math.abs(i - this.index) <= 1;
       if (Math.abs(i - this.index) > 1) return; // out of view
       for (const f of t.fish) f.update(dt, f === this.selected, !!this.selected && f !== this.selected);
     });
@@ -318,6 +321,7 @@ export class PetStore {
     if ((this.uiTimer -= dt) <= 0) {
       this.uiTimer = 1;
       if (refreshStock(this.host.state, Date.now(), this.selected?.species)) {
+        sound.delivery();
         this.sync();
         this.host.save();
       }
@@ -329,9 +333,13 @@ export class PetStore {
     const f = this.selected;
     if (!f) return;
     _v.copy(f.pos).add(f.model.root.parent!.position);
-    _v.y += f.model.up * FISH_SCALE + 0.15;
+    const dist = this.camera.position.distanceTo(_v);
     _v.project(this.camera);
     const size = this.renderer.getSize(new THREE.Vector2());
+    // soft glow sized to the fish: world radius → pixels at the fish's depth
+    const pxPerUnit = size.y / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * dist);
+    const d = Math.max(48, f.model.radius * FISH_SCALE * 2.4 * pxPerUnit);
+    this.marker.style.setProperty("--d", `${d}px`);
     this.marker.style.transform = `translate(${(_v.x * 0.5 + 0.5) * size.x}px, ${(-_v.y * 0.5 + 0.5) * size.y}px)`;
   }
 
@@ -383,8 +391,6 @@ export class PetStore {
     };
     touch.addEventListener("pointerup", end);
     touch.addEventListener("pointercancel", end);
-    $("storePrev").addEventListener("click", () => this.go(-1));
-    $("storeNext").addEventListener("click", () => this.go(1));
     $("storeClose").addEventListener("click", () => this.close());
     $("storeSupplies").addEventListener("click", () => this.host.openSupplies());
     window.addEventListener("keydown", (e) => {
@@ -440,8 +446,6 @@ export class PetStore {
     if (!this.isOpen) return;
     const s = this.host.state;
     $("storeMoney").textContent = fmtMoney(s.cents);
-    $("storePrev").classList.toggle("off", this.index === 0);
-    $("storeNext").classList.toggle("off", this.index >= this.tanks.length - 1);
     const dots = $("storeDots");
     if (dots.childElementCount !== this.tanks.length) {
       dots.replaceChildren(...this.tanks.map((_, i) => {
@@ -519,6 +523,7 @@ export class PetStore {
       facts.push(`${pat.name}: ${pat.note}`);
     } else facts.push(sp.blurb);
     facts.push(`Likes ${sp.tempMin}–${sp.tempMax}°C`);
+    facts.push(`Needs: ${sp.needs}`);
     this.card.className = "store-card picked";
     this.card.innerHTML = `
       <div class="sc-head"><div><h3></h3><i class="sci"></i></div><span class="sc-price"></span></div>

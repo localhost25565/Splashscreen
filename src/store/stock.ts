@@ -7,19 +7,23 @@ import type { GameState, StockFish, StoreTankSave } from "../save";
 const MIN = 60_000;
 const SPECIES_ORDER = Object.keys(SPECIES) as SpeciesId[];
 
-function delivery(species: SpeciesId, allowEmpty: boolean): StockFish[] {
-  if (allowEmpty && Math.random() < STORE.outOfStockChance) return []; // the truck didn't bring any
+function newFish(species: SpeciesId): StockFish {
+  return { variant: species === "betta" ? randomBettaVariant() : SPECIES[species].variants[0].id, seed: randomSeed() };
+}
+
+/** A delivery tops the tank up: each fish already there may have sold, the rest stay (same objects, so they don't pop). */
+function delivery(species: SpeciesId, current: StockFish[], allowEmpty: boolean): StockFish[] {
+  const kept = current.filter(() => Math.random() >= STORE.soldChance);
+  if (!kept.length && allowEmpty && Math.random() < STORE.outOfStockChance) return []; // the truck didn't bring any
   const [lo, hi] = STORE.stock[species];
   const n = lo + Math.floor(Math.random() * (hi - lo + 1));
-  const out: StockFish[] = [];
-  for (let i = 0; i < n; i++) {
-    out.push({ variant: species === "betta" ? randomBettaVariant() : SPECIES[species].variants[0].id, seed: randomSeed() });
-  }
+  const out = kept.slice(0, hi);
+  while (out.length < n) out.push(newFish(species));
   return out;
 }
 
 function restock(t: StoreTankSave, now: number, allowEmpty = true) {
-  t.fish = delivery(t.species, allowEmpty);
+  t.fish = delivery(t.species, t.fish, allowEmpty);
   t.restockAt = now + (t.fish.length ? STORE.restockMinutes : STORE.emptyRestockMinutes) * MIN;
 }
 

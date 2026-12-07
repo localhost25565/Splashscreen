@@ -37,6 +37,10 @@ export interface SpeciesDef {
   tempMax: number;
   depth: [number, number]; // preferred swim band, 0 = floor, 1 = surface
   schooling: boolean;
+  /** how this species behaves (shown on info cards) */
+  lore: string;
+  /** what it needs to be happy */
+  needs: string;
   variants: Variant[];
 }
 
@@ -56,6 +60,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 29,
     depth: [0.45, 0.95],
     schooling: false,
+    lore: "Territorial loner. Flares and chases other bettas (and long-finned guppies), and swims up to gulp air.",
+    needs: "Plants to hide in, and no other betta.",
     variants: [
       { id: "halfmoon-solid-red", name: "Red Halfmoon" },
     ],
@@ -75,6 +81,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 28,
     depth: [0.35, 0.9],
     schooling: false,
+    lore: "Playful and zippy: darts about and chases other guppies. Nervous around bettas.",
+    needs: "Plants for cover, and a betta-free tank.",
     variants: [
       { id: "sunset", name: "Red Delta" },
     ],
@@ -94,6 +102,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 27,
     depth: [0.25, 0.75],
     schooling: true,
+    lore: "Swims in a tight school and scatters when startled.",
+    needs: "A school of 3 or more neon tetras.",
     variants: [
       { id: "neon", name: "Neon" },
     ],
@@ -113,6 +123,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 24,
     depth: [0.15, 0.7],
     schooling: false,
+    lore: "Messy bottom-feeder: pecks the gravel, leaves extra waste and sometimes digs up plants.",
+    needs: "Lots of room (an uncrowded tank) and cool water.",
     variants: [
       { id: "classic", name: "Orange Fantail" },
     ],
@@ -295,12 +307,22 @@ export function variantName(species: SpeciesId, variant: string | undefined) {
 /** A fresh random pattern seed for a new fish (1..999999). */
 export const randomSeed = () => 1 + Math.floor(Math.random() * 999999);
 
+/** Overall fish scale: smaller than before so tanks feel roomier. */
+export const BASE_FISH_SCALE = 0.85;
+/** Each fish's own size, from its seed: 0.85×–1.15× of its species size (same seed, same size). */
+export function sizeFromSeed(seed: number): number {
+  const h = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return 0.85 + (h - Math.floor(h)) * 0.3;
+}
+
 // ------------------------------------------------------------------ pet store
 /** How the store's fish tanks are stocked. Times are real minutes. */
 export const STORE = {
   /** tanks get a fresh batch of fish this often */
   restockMinutes: 8,
-  /** chance a tank is out of stock after a delivery… */
+  /** chance each unsold fish was "sold" while the delivery was away (the rest stay, and the tank is topped up) */
+  soldChance: 0.4,
+  /** chance a tank is out of stock after a delivery (only when every fish sold)… */
   outOfStockChance: 0.2,
   /** …and how soon an empty / sold-out tank gets its next delivery */
   emptyRestockMinutes: 3,
@@ -337,7 +359,7 @@ export function stockPrice(species: SpeciesId, variant: string) {
   return p;
 }
 
-export type ItemKind = "plant" | "decor" | "gear" | "food";
+export type ItemKind = "plant" | "decor" | "gear" | "food" | "care";
 
 export interface CatalogItem {
   id: string;
@@ -353,6 +375,8 @@ export interface CatalogItem {
   unique?: boolean;
   requires?: string;
   food?: { type: FoodType; amount: number };
+  /** fish care supplies (medicine doses) */
+  care?: { type: "medicine"; amount: number };
 }
 
 export type FoodType = "flake" | "pellet";
@@ -372,6 +396,7 @@ export const CATALOG: CatalogItem[] = [
   { id: "filter3", kind: "gear", name: "Filter Lv 3", price: 2000, blurb: "Best filter. Even more room.", unique: true, requires: "filter2" },
   { id: "flakes", kind: "food", name: "Flake Food ×25", price: 150, blurb: "Floats, then drifts down slowly.", food: { type: "flake", amount: 25 } },
   { id: "pellets", kind: "food", name: "Treat Pellets ×10", price: 250, blurb: "Sinks fast. Extra filling + happy!", food: { type: "pellet", amount: 10 } },
+  { id: "medicine", kind: "care", name: "Fish Medicine ×2", price: 400, blurb: "Cures a sick fish. Treat from Tank Controls → Your fish.", care: { type: "medicine", amount: 2 } },
 ];
 
 export const catalogById = (id: string) => CATALOG.find((c) => c.id === id)!;

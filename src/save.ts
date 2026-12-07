@@ -11,12 +11,16 @@ export interface FishSave {
   hunger: number;
   happiness: number;
   health: number;
+  /** passed away from neglect; stays floating until the player removes it */
+  dead?: boolean;
   x: number;
   y: number;
   z: number;
 }
 
 export interface ItemSave {
+  /** a goldfish dug this plant up: no oxygen until replanted */
+  up?: boolean;
   uid: number;
   id: string; // catalog id
   x: number;
@@ -31,6 +35,8 @@ export interface GameState {
   items: ItemSave[];
   gear: string[]; // owned unique gear ids
   food: { flake: number; pellet: number };
+  /** medicine doses in the cabinet */
+  medicine: number;
   env: {
     cleanliness: number;
     oxygen: number;
@@ -40,6 +46,7 @@ export interface GameState {
     heaterOn: boolean;
     chillerOn: boolean;
     waste: number[]; // flattened x,z pairs
+    wasteK?: number[]; // size factor per waste piece (older saves: all average)
   };
   checkinTimer: number;
   nextId: number;
@@ -81,6 +88,7 @@ export function defaultState(): GameState {
     ],
     gear: [],
     food: { flake: 25, pellet: 3 },
+    medicine: 0,
     env: {
       cleanliness: 88,
       oxygen: 80,
