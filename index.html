@@ -65,12 +65,16 @@
       <!-- ===== 2D HUD ===== -->
       <div id="hud2d" class="layer">
         <header id="topbar">
+          <div id="leftCol">
           <div id="money" class="pill" title="Allowance">
             <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="ring-bg" /><circle cx="18" cy="18" r="15" class="ring-fg" id="checkinRing" /></svg>
             <span class="coin">$</span><b id="moneyVal">0.00</b>
           </div>
-          <button id="btnPause" class="round" aria-label="Pause" title="Pause"></button>
-          <button id="btnSettings" class="round" aria-label="Settings" title="Settings"></button>
+            <div id="btnRow">
+              <button id="btnPause" class="round" aria-label="Pause" title="Pause"></button>
+              <button id="btnSettings" class="round" aria-label="Settings" title="Settings"></button>
+            </div>
+          </div>
           <div id="gauges"></div>
         </header>
         <div id="clock" class="pill" title="Time of day"><span id="clockIcon"></span><b id="clockText">6:00 AM</b></div>
