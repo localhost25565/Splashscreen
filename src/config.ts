@@ -618,7 +618,7 @@ export const CATALOG: CatalogItem[] = [
   { id: "heater", kind: "gear", name: "Heater", price: 1000, blurb: "Warms water toward your target temp.", unique: true },
   { id: "chiller", kind: "gear", name: "Chiller", price: 1200, blurb: "Cools water toward your target temp.", unique: true },
   { id: "light", kind: "gear", name: "Tank Light", price: 900, blurb: "LED bar: plants make +50% O₂, and the tank glows at night.", unique: true },
-  { id: "feeder", kind: "gear", name: "Auto Feeder", price: 1500, blurb: "Drops a pinch of flakes when fish get hungry. Uses your flake stock.", unique: true },
+  { id: "feeder", kind: "gear", name: "Auto Feeder", price: 1500, blurb: "Drops a pinch of flakes on a timer you set. Uses your flake stock.", unique: true },
   { id: "filter1", kind: "gear", name: "Filter Lv 1", price: 400, blurb: "Keeps the water cleaner and makes room for more fish.", unique: true },
   { id: "filter2", kind: "gear", name: "Filter Lv 2", price: 1000, blurb: "Cleaner water, room for more fish.", unique: true, requires: "filter1" },
   { id: "filter3", kind: "gear", name: "Filter Lv 3", price: 2000, blurb: "Best filter. Even more room.", unique: true, requires: "filter2" },

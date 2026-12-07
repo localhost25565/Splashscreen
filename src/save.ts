@@ -53,6 +53,8 @@ export interface GameState {
     bubblerOn: boolean;
     /** auto feeder switch (older saves: on) */
     feederOn?: boolean;
+    /** auto feeder interval in in-game hours (older saves: 4) */
+    feederHours?: number;
     /** seconds of slower dirt left after using water conditioner */
     conditionerT?: number;
     heaterOn: boolean;

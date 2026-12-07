@@ -50,6 +50,10 @@ export class Environment {
   feederActive() {
     return this.has("feeder") && this.e.feederOn !== false;
   }
+  /** how often the auto feeder drops food, in in-game hours */
+  get feederHours() {
+    return Math.min(8, Math.max(1, this.e.feederHours ?? 4));
+  }
   lightActive() {
     return this.has("light") && this.e.lightOn;
   }

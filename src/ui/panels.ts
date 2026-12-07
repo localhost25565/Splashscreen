@@ -483,7 +483,21 @@ export class Panels {
       toggle("flame", "Heater", "Warms the water", e.heaterOn, has("heater"), (v) => (e.heaterOn = v));
       toggle("snowflake", "Chiller", "Cools the water", e.chillerOn, has("chiller"), (v) => (e.chillerOn = v));
       toggle("bubbles", "Air bubbler", "Adds lots of oxygen", e.bubblerOn, has("bubbler"), (v) => (e.bubblerOn = v));
-      toggle("feed", "Auto feeder", "Feeds hungry fish a pinch of flakes (uses your stock)", e.feederOn !== false, has("feeder"), (v) => (e.feederOn = v));
+      toggle("feed", "Auto feeder", "Drops a pinch of flakes on a timer (uses your stock)", e.feederOn !== false, has("feeder"), (v) => (e.feederOn = v));
+      if (has("feeder")) {
+        const fr = row(`<div style="flex:1"><label>Feeds every: <b id="fh"></b></label><small>In-game hours. Waits for morning rather than feeding at night.</small><input id="fhr" type="range" min="1" max="8" step="1"></div>`);
+        const fh = fr.querySelector<HTMLElement>("#fh")!;
+        const fhr = fr.querySelector<HTMLInputElement>("#fhr")!;
+        const hours = Math.min(8, Math.max(1, e.feederHours ?? 4));
+        const label = (h: number) => `${h} ${h === 1 ? "hour" : "hours"}`;
+        fhr.value = String(hours);
+        fillRange(fhr);
+        fh.textContent = label(hours);
+        fhr.addEventListener("input", () => {
+          e.feederHours = +fhr.value;
+          fh.textContent = label(e.feederHours);
+        });
+      }
       toggle("bulb", "Tank light", "Plants make more oxygen; glows at night", e.lightOn, has("light"), (v) => (e.lightOn = v));
       return done();
     }

@@ -1358,25 +1358,24 @@ function frame(now: number) {
     filterAcc--;
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
-  // auto feeder: when a fish is properly hungry it drops a pinch of flakes (from your stock), then waits a while
+  // auto feeder: every N in-game hours (set in Tank → Equipment) it drops a pinch of flakes from your stock.
+  // It waits for morning rather than feeding a sleeping tank.
   feederCool -= dt;
   const fdp = items.feederPos();
-  if (fdp && env.feederActive() && feederCool <= 0 && !world.night) {
-    if (fish.some((f) => f.def.kind === "fish" && !f.dead && !f.sick && f.hunger < 45)) {
-      if (state.food.flake > 0) {
-        state.food.flake--;
-        updateFoodChips();
-        const fx = fdp.x + (Math.random() - 0.5) * 0.3, fz = fdp.z + 0.2;
-        food.drop("flake", fx, fz);
-        ripples.emit(fx, fz, 0.5, 0.45);
-        sound.plop();
-        for (const f of fish) f.notice(fx, fz);
-        feederCool = 75;
-      } else {
-        feederCool = 60;
-        if (!feederWarned) { feederWarned = true; hud.toast("The auto feeder is out of flakes! Buy more in the Shop", "shop"); }
-      }
-    } else feederCool = 5;
+  if (fdp && env.feederActive() && feederCool <= 0 && !world.night && fish.some((f) => f.def.kind === "fish" && !f.dead)) {
+    if (state.food.flake > 0) {
+      state.food.flake--;
+      updateFoodChips();
+      const fx = fdp.x + (Math.random() - 0.5) * 0.3, fz = fdp.z + 0.2;
+      food.drop("flake", fx, fz);
+      ripples.emit(fx, fz, 0.5, 0.45);
+      sound.plop();
+      for (const f of fish) f.notice(fx, fz);
+      feederCool = env.feederHours * GAME_HOUR;
+    } else {
+      feederCool = 30;
+      if (!feederWarned) { feederWarned = true; hud.toast("The auto feeder is out of flakes! Buy more in the Shop", "shop"); }
+    }
   }
   if (state.food.flake > 0) feederWarned = false;
   bubbles.update(dt, state.time);

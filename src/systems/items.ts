@@ -40,6 +40,7 @@ const MOVABLE_GEAR: Record<string, { free: boolean }> = {
   heater: { free: false },
   chiller: { free: false },
   bubbler: { free: true },
+  feeder: { free: false }, // slides along the rim
 };
 
 /** items turn in 45° steps: 8 directions, north to north-east and so on all the way round */
@@ -267,7 +268,7 @@ export class ItemSystem {
     const pad = 0.04;
     d.it.x = MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 - e.x0 + pad, TANK.w / 2 - e.x1 - pad);
     if (d.gear && !d.gear.free) {
-      // filter, heater and chiller stay on the back glass: they only slide sideways
+      // filter, heater, chiller and feeder stay on the back glass / rim: they only slide sideways
       d.mesh.position.x = d.it.x;
       return;
     }

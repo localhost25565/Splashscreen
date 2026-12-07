@@ -389,7 +389,7 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
 | | Tank Light | $9 | LED bar under the lid: plants make +50% O₂, and the night tint is softer while it's on. Without it the tank has no light at all: no lit lid strip and no light shafts |
-| | Auto Feeder | $15 | Sits on the rim. When a fish drops below 45% fullness it drops a pinch of flakes from your stock (at most every 75 s, never at night). Switch it in Tank → Equipment |
+| | Auto Feeder | $15 | Sits on the rim (drag it sideways with the Move tool). Drops a pinch of flakes from your stock every 1–8 in-game hours (default 4, set in Tank → Equipment) and waits for morning rather than feeding at night |
 | | Filter Lv 1 | $4 | Cleaner water, more capacity (you start without one) |
 | | Filter Lv 2 | $10 | Cleaner water, more capacity (needs Lv 1) |
 | | Filter Lv 3 | $20 | Best filter (needs Lv 2) |
