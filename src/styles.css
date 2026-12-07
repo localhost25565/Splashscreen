@@ -476,3 +476,10 @@ input[type="range"]:disabled { opacity: 0.4; }
 
 /* the Supplies sheet replaces the store's bottom card instead of overlapping it */
 #app:has(#shop:not(.hidden)) .store-bottom { display: none; }
+
+/* desktop side sheets: centre the toolbar and hints in the space that is left, so the sheet never covers them */
+@media (min-width: 700px) and (pointer: fine) {
+  #app:has(#shop:not(.hidden), #tankPanel:not(.hidden), #settingsPanel:not(.hidden)) :is(#toolbar, .hint, .chooser) {
+    left: calc((100% - min(460px, 42vw)) / 2);
+  }
+}

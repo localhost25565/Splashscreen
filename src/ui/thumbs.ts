@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { SPECIES, catalogById, type SpeciesId } from "../config";
 import { buildFish, releaseFish } from "../models/fish";
 import { meshFor } from "../systems/items";
+import { bubbler } from "../models/gear/bubbler";
+import { decorMat } from "../scene/materials";
 
 const cache = new Map<string, string>();
 let W = 160, H = 120;
@@ -107,7 +109,8 @@ export function itemThumb(renderer: THREE.WebGLRenderer, id: string) {
       crossH.position.set(0, -0.02, 0.4); crossV.position.copy(crossH.position);
       obj.add(bottle, neck, cap, label, crossH, crossV);
     } else {
-      obj = meshFor(id === "filter3" || id === "filter2" ? id : id);
+      // the bubbler's air line runs the full tank height, which shrinks the stone to a speck: show a short one
+      obj = id === "bubbler" ? new THREE.Mesh(bubbler(0.75), decorMat) : meshFor(id);
     }
     url = snap(renderer, obj, c.kind === "gear");
     cache.set(key, url);
