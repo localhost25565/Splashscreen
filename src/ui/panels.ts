@@ -156,6 +156,14 @@ export class Panels {
     };
     group("sparkle", "Music", "Calm background tunes", "music", "musicVol");
     group("bubbles", "Sound effects", "Splashes, coins and clicks", "sfx", "sfxVol");
+    const reset = document.createElement("button");
+    reset.className = "btn danger";
+    reset.style.marginTop = "18px";
+    reset.textContent = "Start over (reset save)";
+    reset.addEventListener("click", () => {
+      if (confirm("Reset everything and start a brand new tank?")) this.host.resetGame();
+    });
+    body.appendChild(reset);
   }
 
   openTank() {
@@ -323,14 +331,6 @@ export class Panels {
       body.appendChild(r);
       body.appendChild(info);
     }
-    const reset = document.createElement("button");
-    reset.className = "btn danger";
-    reset.style.marginTop = "18px";
-    reset.textContent = "Start over (reset save)";
-    reset.addEventListener("click", () => {
-      if (confirm("Reset everything and start a brand new tank?")) this.host.resetGame();
-    });
-    body.appendChild(reset);
   }
 }
 
