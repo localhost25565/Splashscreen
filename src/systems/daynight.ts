@@ -16,6 +16,15 @@ export function nightAmount(time: number): number {
   return 1 - smooth((t - (CYCLE - FADE)) / FADE); // dawn
 }
 
+/** In-game clock: the day runs 6 AM to 6 PM, the night 6 PM to 6 AM. */
+export function clockInfo(time: number): { text: string; night: boolean } {
+  const t = ((time % CYCLE) + CYCLE) % CYCLE;
+  const mins = Math.floor(((6 + (t / CYCLE) * 24) % 24) * 60);
+  const h = Math.floor(mins / 60), m = mins % 60;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return { text: `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`, night: t >= DAY_SECONDS };
+}
+
 /** A moonlit-blue multiply tint laid over the 3D view. */
 export class NightTint {
   private el: HTMLDivElement;

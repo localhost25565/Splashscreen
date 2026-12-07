@@ -267,6 +267,6 @@ export function initSound() {
   document.addEventListener("visibilitychange", () => sound.setActive(!document.hidden));
   document.addEventListener("click", (e) => {
     const b = (e.target as HTMLElement | null)?.closest?.("button");
-    if (b && b.id !== "btnSound") sound.click();
+    if (b) sound.click();
   });
 }

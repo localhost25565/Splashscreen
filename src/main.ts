@@ -9,7 +9,7 @@ import { FoodSystem, BubbleSystem } from "./systems/particles";
 import { CleaningSystem } from "./systems/cleaning";
 import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
-import { NightTint } from "./systems/daynight";
+import { NightTint, clockInfo } from "./systems/daynight";
 import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
@@ -27,24 +27,18 @@ preventZoom();
 fitApp();
 hydrateIcons();
 initSound();
-const soundBtn = $("btnSound");
 const settingsBtn = $("btnSettings");
 settingsBtn.innerHTML = icon("gear");
-const showSound = () => (soundBtn.innerHTML = icon(sound.muted ? "soundOff" : "soundOn"));
-showSound();
 settingsBtn.addEventListener("click", () => {
   if (store.isOpen || rig.inPov) return;
   sound.unlock();
   panels.openSettings();
 });
-soundBtn.addEventListener("click", () => {
-  sound.unlock();
-  sound.toggle();
-  showSound();
-  if (!sound.muted) sound.click();
-});
 // pause: freezes the whole simulation (fish, hunger, water, timers) until resumed
 const nightTint = new NightTint($("view"));
+let lastClock = "";
+const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="#f0a020" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd84d"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`;
+const MOON = `<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="#8fa3e8" stroke="#5a6bb8" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
 let paused = false;
 const pauseBtn = $("btnPause");
 const showPause = () => {
@@ -957,6 +951,12 @@ function frame(now: number) {
 
   env.update(dt, state.time, envInputs());
   const dn = nightTint.update(state.time);
+  const ck = clockInfo(state.time);
+  if (ck.text !== lastClock) {
+    lastClock = ck.text;
+    $("clockText").textContent = ck.text;
+    $("clockIcon").innerHTML = ck.night ? MOON : SUN;
+  }
   if (dn === "dusk") hud.toast("Night falls over the tank. Sweet dreams, fish!", "star");
   else if (dn === "dawn") hud.toast("Good morning! The sun is up.", "star");
   food.update(dt, state.time);
