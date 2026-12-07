@@ -283,13 +283,19 @@ function updateFish(dt: number) {
       f.digest[i] -= dt;
       if (f.digest[i] <= 0) {
         f.digest.splice(i, 1);
-        cleaning.addWaste(f.pos.x, f.pos.y - 0.1, f.pos.z);
+        // drop from the fish's tail (nose faces local +z), then sink to the floor
+        poopAt.set(0, -f.model.down * 0.3, f.model.noseZ - f.model.length * 0.95);
+        f.model.root.updateWorldMatrix(true, false);
+        f.model.root.localToWorld(poopAt);
+        cleaning.addWaste(poopAt.x, poopAt.y, poopAt.z);
       }
     }
     // idle bubbles
     if (Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
   }
 }
+
+const poopAt = new THREE.Vector3();
 
 /** Gently push overlapping fish apart so bodies don't pass through each other. */
 function separateFish() {
