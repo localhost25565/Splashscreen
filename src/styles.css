@@ -542,7 +542,7 @@ input[type="range"]:disabled { opacity: 0.4; }
 .pet-name { display: flex; align-items: center; gap: 8px; }
 .pet-rename { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 0; background: none; color: var(--ink); text-align: left; }
 .pet-rename b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pet-rename .ic { width: 14px; height: 14px; color: var(--muted); flex: none; }
+.pet-rename .ic { width: 18px; height: 18px; color: var(--muted); flex: none; }
 .pet-sp { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pet-id .pstatus { margin-top: 6px; }
 .pstatus { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; }

@@ -455,7 +455,7 @@ function updateFish(dt: number) {
     if (f.hunger < 97) {
       _fwd.set(0, 0, 1).applyQuaternion(f.model.root.quaternion);
       _mouth.copy(f.pos).addScaledVector(_fwd, f.model.noseZ * 0.92);
-      const ate = food.eatAt(_mouth, Math.max(0.2, f.model.length * 0.35));
+      const ate = food.eatAt(_mouth, Math.max(0.2, f.model.length * 0.35), f.model.down + 0.3);
       if (ate) onEat(f, ate);
     }
 

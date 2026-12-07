@@ -233,6 +233,8 @@ export class Fish {
 
     if (this.hunger < 80 && w.nearestFood(this.pos, _tmp)) {
       this.target.copy(_tmp);
+      // food on the sand: hover just above it (eating reaches down), never dive into the gravel
+      this.target.y = Math.max(this.target.y, w.floorAt(_tmp.x, _tmp.z) + this.model.down * 0.85 + 0.22);
       speed *= 1.5;
       urgency = 2.2;
     } else if (w.oxygen < 30) {
@@ -574,8 +576,11 @@ export class Fish {
     if (p.z > hd - m) desired.z -= ((p.z - (hd - m)) / m) * speed * 2;
     if (p.z < -hd + m) desired.z += ((-hd + m - p.z) / m) * speed * 2;
     const floor = w.floorAt(p.x, p.z) + this.model.down;
-    if (p.y < floor + 0.3) desired.y += speed;
-    if (p.y > TANK.h - this.model.up - 0.15) desired.y -= speed;
+    // ease off the floor and surface: cancel the dive, then push back harder the deeper in we are,
+    // so seeking and avoiding never cancel out into a stuck, shaking fish
+    const lo = floor + 0.3, hi = TANK.h - this.model.up - 0.15;
+    if (p.y < lo) desired.y = Math.max(desired.y, 0) + speed * Math.min(1.5, (lo - p.y) / 0.3);
+    if (p.y > hi) desired.y = Math.min(desired.y, 0) - speed * Math.min(1.5, (p.y - hi) / 0.3);
     for (const o of w.obstacles) {
       const dx = p.x - o.x, dz = p.z - o.z;
       const rr = o.r + this.radius + 0.15;

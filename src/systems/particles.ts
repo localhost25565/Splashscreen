@@ -152,11 +152,14 @@ export class FoodSystem {
   }
 
   /** Try to eat any food within r of p. Returns the type eaten or null. */
-  eatAt(p: THREE.Vector3, r: number): FoodType | null {
+  eatAt(p: THREE.Vector3, r: number, reachDown = 0): FoodType | null {
     const r2 = r * r;
     for (const [pool, type] of [[this.pellets, "pellet"], [this.flakes, "flake"]] as const) {
       for (let i = 0; i < pool.n; i++) {
-        const dx = pool.x[i] - p.x, dy = pool.y[i] - p.y, dz = pool.z[i] - p.z;
+        let dy = pool.y[i] - p.y;
+        // food on the sand: a fish hovering just above can dip down and pick it up
+        if (pool.settled[i] && dy < 0) dy = Math.min(0, dy + reachDown);
+        const dx = pool.x[i] - p.x, dz = pool.z[i] - p.z;
         if (dx * dx + dy * dy + dz * dz < r2) {
           this.remove(pool, i);
           return type;
