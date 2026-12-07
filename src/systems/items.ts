@@ -247,11 +247,23 @@ export class ItemSystem {
     } else it = p!.it;
     const point = useGear ? g.point : p!.point;
     this.plane.constant = -it.z;
-    // real model extents relative to its origin, so wide decor never pokes through the glass
-    const box = new THREE.Box3().setFromObject(mesh);
-    const ext = { x0: box.min.x - mesh.position.x, x1: box.max.x - mesh.position.x, z0: box.min.z - mesh.position.z, z1: box.max.z - mesh.position.z };
-    this.dragging = { it, mesh, offX: it.x - point.x, startZ: it.z, startY: screenY, ext, gear: useGear ? { key: g.key, free: MOVABLE_GEAR[g.key].free } : undefined };
+    this.dragging = { it, mesh, offX: it.x - point.x, startZ: it.z, startY: screenY, ext: this.extents(mesh), gear: useGear ? { key: g.key, free: MOVABLE_GEAR[g.key].free } : undefined };
     return true;
+  }
+
+  /** real model extents relative to its origin, so wide decor never pokes through the glass */
+  private extents(mesh: THREE.Mesh) {
+    const box = new THREE.Box3().setFromObject(mesh);
+    return { x0: box.min.x - mesh.position.x, x1: box.max.x - mesh.position.x, z0: box.min.z - mesh.position.z, z1: box.max.z - mesh.position.z };
+  }
+
+  /** call after the dragged item was turned: its clamp extents changed */
+  refreshDragExtents() {
+    const d = this.dragging;
+    if (!d) return;
+    d.ext = this.extents(d.mesh);
+    this.plane.constant = -d.it.z;
+    d.startZ = d.it.z;
   }
 
   drag(ndc: THREE.Vector2, camera: THREE.Camera, screenY: number) {

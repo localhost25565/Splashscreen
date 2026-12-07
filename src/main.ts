@@ -841,7 +841,7 @@ const brush = $("brush");
 const BRUSH_R = 42;
 
 let lastStir = 0;
-const press = { id: -1, x: 0, y: 0, t: 0, moved: false, dragAcc: 0, lx: 0, ly: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
+const press = { rotated: false, id: -1, x: 0, y: 0, t: 0, moved: false, dragAcc: 0, lx: 0, ly: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
 
 function toNdc(x: number, y: number) {
   ndc.set((x / appSize.w) * 2 - 1, -(y / appSize.h) * 2 + 1);
@@ -917,7 +917,7 @@ view.addEventListener("pointerdown", (e) => {
   }
   if (press.id !== -1) return;
   view.setPointerCapture(e.pointerId);
-  Object.assign(press, { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false, dragAcc: 0, lx: e.clientX, ly: e.clientY });
+  Object.assign(press, { rotated: false, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false, dragAcc: 0, lx: e.clientX, ly: e.clientY });
   if (tool === "clean") {
     moveBrush(e.clientX, e.clientY);
     scrubAt(e.clientX, e.clientY);
@@ -925,7 +925,13 @@ view.addEventListener("pointerdown", (e) => {
     if (items.beginDrag(toNdc(e.clientX, e.clientY), camera, e.clientY)) {
       press.consumed = true;
       const d = items.dragging!;
-      if (!d.gear) select(d.it as ItemSave);
+      if (!d.gear) {
+        // touching a plant or decoration selects it and turns it one step right away (it can still be dragged on from there)
+        select(d.it as ItemSave);
+        rotateItem(selected!, 1);
+        items.refreshDragExtents();
+        press.rotated = true;
+      }
     }
   } else {
     // long-press a fish to swim as it
@@ -978,7 +984,7 @@ const endPress = (e: PointerEvent) => {
     const dragged = items.dragging;
     if (dragged) items.endDrag();
     // a tap anywhere in the tank (on an item or not) turns the selected item one step clockwise
-    if (!press.moved && selected && !dragged?.gear) rotateItem(selected, 1);
+    if (!press.moved && !press.rotated && selected && !dragged?.gear) rotateItem(selected, 1);
     else if (dragged) save();
     return;
   }
