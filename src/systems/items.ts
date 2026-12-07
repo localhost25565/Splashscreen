@@ -1,5 +1,5 @@
 // Places plants, decor and gear in the tank from saved state; provides obstacles & drag-to-move.
-import * as THREE from "three";
+import { Box3, BoxGeometry, BufferGeometry, Camera, Group, MathUtils, Mesh, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { catalogById, TANK } from "../config";
 import { decorGeometry, gearGeometry, plantGeometry } from "../models/items";
 import type { Obstacle } from "../entities/fish";
@@ -7,7 +7,7 @@ import { decorMat, plantMat } from "../scene/materials";
 import { floorHeight } from "../scene/stage";
 import type { GameState, ItemSave } from "../save";
 
-const geoCache = new Map<string, THREE.BufferGeometry>();
+const geoCache = new Map<string, BufferGeometry>();
 function geometryFor(id: string) {
   let g = geoCache.get(id);
   if (!g) {
@@ -22,15 +22,15 @@ function geometryFor(id: string) {
 /** Fresh mesh for a catalog item (used by the tank and by shop thumbnails). */
 export function meshFor(id: string) {
   const c = catalogById(id);
-  return new THREE.Mesh(geometryFor(id), c.kind === "plant" ? plantMat : decorMat);
+  return new Mesh(geometryFor(id), c.kind === "plant" ? plantMat : decorMat);
 }
 
-export const GEAR_SPOTS: Record<string, THREE.Vector3> = {
-  filter: new THREE.Vector3(TANK.w / 2 - 0.6, TANK.h + 0.05, -TANK.d / 2 + 0.3),
-  heater: new THREE.Vector3(-TANK.w / 2 + 0.35, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
-  chiller: new THREE.Vector3(-TANK.w / 2 + 0.75, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
-  bubbler: new THREE.Vector3(TANK.w / 2 - 1.6, 0, -TANK.d / 2 + 0.55),
-  light: new THREE.Vector3(0, TANK.h + 0.14, 0),
+export const GEAR_SPOTS: Record<string, Vector3> = {
+  filter: new Vector3(TANK.w / 2 - 0.6, TANK.h + 0.05, -TANK.d / 2 + 0.3),
+  heater: new Vector3(-TANK.w / 2 + 0.35, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
+  chiller: new Vector3(-TANK.w / 2 + 0.75, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
+  bubbler: new Vector3(TANK.w / 2 - 1.6, 0, -TANK.d / 2 + 0.55),
+  light: new Vector3(0, TANK.h + 0.14, 0),
 };
 
 /** gear the Move tool can drag: `free` moves over the gravel, otherwise it slides left/right along the back */
@@ -46,7 +46,7 @@ const ROT_STEPS = 8;
 const ROT_STEP = (Math.PI * 2) / ROT_STEPS;
 
 /** never drawn, only hit by the Move tool's ray */
-const GRAB_MAT = new THREE.MeshBasicMaterial({ visible: false });
+const GRAB_MAT = new MeshBasicMaterial({ visible: false });
 
 /** something the Move tool is dragging: a placed item, or a piece of gear (its saved spot) */
 interface DragTarget {
@@ -56,11 +56,11 @@ interface DragTarget {
 }
 
 export class ItemSystem {
-  readonly group = new THREE.Group();
+  readonly group = new Group();
   readonly obstacles: Obstacle[] = [];
-  private meshes = new Map<number, THREE.Mesh>();
-  private gearMeshes = new Map<string, THREE.Mesh>();
-  private ray = new THREE.Raycaster();
+  private meshes = new Map<number, Mesh>();
+  private gearMeshes = new Map<string, Mesh>();
+  private ray = new Raycaster();
 
   constructor(private s: GameState) {
     this.rebuild();
@@ -88,13 +88,13 @@ export class ItemSystem {
   }
 
   /** lay an uprooted plant over and lift it off the gravel; an upright one stands normally */
-  private poseUproot(it: ItemSave, m: THREE.Mesh) {
+  private poseUproot(it: ItemSave, m: Mesh) {
     m.rotation.z = it.up ? 1.35 : 0;
     m.position.y = floorHeight(it.x, it.z) - 0.05 + (it.up ? 0.22 : 0);
   }
 
   /** A fish digs up the nearest standing plant within r of p. */
-  uprootNear(p: THREE.Vector3, r: number): ItemSave | null {
+  uprootNear(p: Vector3, r: number): ItemSave | null {
     let best: ItemSave | null = null, bd = r * r;
     for (const it of this.s.items) {
       if (it.up || catalogById(it.id).kind !== "plant") continue;
@@ -117,8 +117,8 @@ export class ItemSystem {
     this.gearMeshes.clear();
     const has = (g: string) => this.s.gear.includes(g);
     const filterId = has("filter3") ? "filter3" : has("filter2") ? "filter2" : has("filter1") ? "filter1" : null;
-    const add = (key: string, geoId: string, spot: THREE.Vector3) => {
-      const m = new THREE.Mesh(gearGeometry(geoId), decorMat);
+    const add = (key: string, geoId: string, spot: Vector3) => {
+      const m = new Mesh(gearGeometry(geoId), decorMat);
       m.position.copy(spot);
       const moved = this.s.gearPos?.[key];
       if (moved && MOVABLE_GEAR[key]) {
@@ -130,8 +130,8 @@ export class ItemSystem {
       if (MOVABLE_GEAR[key]) {
         // a wider invisible grab area, so thin parts (the bubbler's airline) are easy to pick up
         m.geometry.computeBoundingBox();
-        const bb = m.geometry.boundingBox!, size = bb.getSize(new THREE.Vector3()), mid = bb.getCenter(new THREE.Vector3());
-        const grab = new THREE.Mesh(new THREE.BoxGeometry(Math.max(size.x, 0.45), size.y, Math.max(size.z, 0.45)), GRAB_MAT);
+        const bb = m.geometry.boundingBox!, size = bb.getSize(new Vector3()), mid = bb.getCenter(new Vector3());
+        const grab = new Mesh(new BoxGeometry(Math.max(size.x, 0.45), size.y, Math.max(size.z, 0.45)), GRAB_MAT);
         grab.position.copy(mid);
         m.add(grab);
       }
@@ -158,7 +158,7 @@ export class ItemSystem {
   }
 
   /** Nearest plant to p (a resting spot among its leaves); writes it to `out`. */
-  nearestPlant(p: THREE.Vector3, out: THREE.Vector3): boolean {
+  nearestPlant(p: Vector3, out: Vector3): boolean {
     let best: ItemSave | null = null, bd = 1e9;
     for (const it of this.s.items) {
       if (it.up || catalogById(it.id).kind !== "plant") continue;
@@ -197,11 +197,11 @@ export class ItemSystem {
   }
 
   // ---- drag to move (2D "Move" tool) ----
-  private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-  private hit = new THREE.Vector3();
+  private plane = new Plane(new Vector3(0, 0, 1), 0);
+  private hit = new Vector3();
   dragging: {
     it: DragTarget;
-    mesh: THREE.Mesh;
+    mesh: Mesh;
     offX: number;
     startZ: number;
     startY: number;
@@ -210,7 +210,7 @@ export class ItemSystem {
     gear?: { key: string; free: boolean };
   } | null = null;
 
-  pick(ndc: THREE.Vector2, camera: THREE.Camera) {
+  pick(ndc: Vector2, camera: Camera) {
     this.ray.setFromCamera(ndc, camera);
     const hits = this.ray.intersectObjects([...this.meshes.values()], false);
     if (!hits.length) return null;
@@ -221,17 +221,17 @@ export class ItemSystem {
   }
 
   /** movable gear under the pointer (the light stays on the lid) */
-  pickGear(ndc: THREE.Vector2, camera: THREE.Camera) {
+  pickGear(ndc: Vector2, camera: Camera) {
     this.ray.setFromCamera(ndc, camera);
     const movable = [...this.gearMeshes.entries()].filter(([k]) => MOVABLE_GEAR[k]).map(([, m]) => m);
     const hits = this.ray.intersectObjects(movable, true);
     if (!hits.length) return null;
     const o = hits[0].object;
-    const mesh = (o.userData.gear ? o : o.parent) as THREE.Mesh;
+    const mesh = (o.userData.gear ? o : o.parent) as Mesh;
     return { key: mesh.userData.gear as string, mesh, point: hits[0].point, dist: hits[0].distance };
   }
 
-  beginDrag(ndc: THREE.Vector2, camera: THREE.Camera, screenY: number) {
+  beginDrag(ndc: Vector2, camera: Camera, screenY: number) {
     const p = this.pick(ndc, camera);
     const g = this.pickGear(ndc, camera);
     // the nearer of a placed item and a piece of gear
@@ -252,26 +252,26 @@ export class ItemSystem {
   }
 
   /** real model extents relative to its origin, so wide decor never pokes through the glass */
-  private extents(mesh: THREE.Mesh) {
-    const box = new THREE.Box3().setFromObject(mesh);
+  private extents(mesh: Mesh) {
+    const box = new Box3().setFromObject(mesh);
     return { x0: box.min.x - mesh.position.x, x1: box.max.x - mesh.position.x, z0: box.min.z - mesh.position.z, z1: box.max.z - mesh.position.z };
   }
 
-  drag(ndc: THREE.Vector2, camera: THREE.Camera, screenY: number) {
+  drag(ndc: Vector2, camera: Camera, screenY: number) {
     const d = this.dragging;
     if (!d) return;
     this.ray.setFromCamera(ndc, camera);
     if (!this.ray.ray.intersectPlane(this.plane, this.hit)) return;
     const e = d.ext;
     const pad = 0.04;
-    d.it.x = THREE.MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 - e.x0 + pad, TANK.w / 2 - e.x1 - pad);
+    d.it.x = MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 - e.x0 + pad, TANK.w / 2 - e.x1 - pad);
     if (d.gear && !d.gear.free) {
       // filter, heater and chiller stay on the back glass: they only slide sideways
       d.mesh.position.x = d.it.x;
       return;
     }
     // dragging up pushes the item toward the back, down brings it forward
-    d.it.z = THREE.MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 - e.z0 + pad, TANK.d / 2 - e.z1 - pad);
+    d.it.z = MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 - e.z0 + pad, TANK.d / 2 - e.z1 - pad);
     if (d.gear) d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.04, d.it.z); // the bubbler stone
     else d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.05 + (d.it.up ? 0.22 : 0), d.it.z);
   }
@@ -293,12 +293,12 @@ export class ItemSystem {
     it.rot = +(n * ROT_STEP).toFixed(4);
     m.rotation.y = it.rot;
     // a wide piece turned side-on must not poke through the glass
-    const box = new THREE.Box3().setFromObject(m);
+    const box = new Box3().setFromObject(m);
     const pad = 0.04;
     const x0 = box.min.x - m.position.x, x1 = box.max.x - m.position.x;
     const z0 = box.min.z - m.position.z, z1 = box.max.z - m.position.z;
-    it.x = +THREE.MathUtils.clamp(it.x, -TANK.w / 2 - x0 + pad, TANK.w / 2 - x1 - pad).toFixed(2);
-    it.z = +THREE.MathUtils.clamp(it.z, -TANK.d / 2 - z0 + pad, TANK.d / 2 - z1 - pad).toFixed(2);
+    it.x = +MathUtils.clamp(it.x, -TANK.w / 2 - x0 + pad, TANK.w / 2 - x1 - pad).toFixed(2);
+    it.z = +MathUtils.clamp(it.z, -TANK.d / 2 - z0 + pad, TANK.d / 2 - z1 - pad).toFixed(2);
     m.position.set(it.x, floorHeight(it.x, it.z) - 0.05 + (it.up ? 0.22 : 0), it.z);
     this.refreshObstacles();
   }

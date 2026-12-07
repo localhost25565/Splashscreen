@@ -2,7 +2,7 @@
 // One parametric builder: a carapace, a curled six-segment abdomen with a tail fan, walking legs,
 // swimmerets, eye stalks and long antennae. Big filter feeders (bamboo, vampire) get fan hands.
 // Body length is 1 (rostrum → tail fan); the species' `size` scales it to the tank.
-import * as THREE from "three";
+import { BufferGeometry, Color } from "three";
 import type { SpeciesId } from "../../config";
 import { blob, combine, hash3, joint, lerpColor, limb, pair, tube, type Paint, type V3 } from "./kit";
 import type { CritterParts } from "./index";
@@ -43,7 +43,7 @@ const LOOKS: Record<string, ShrimpLook> = {
   ghost: { body: 0xe4ece8, top: 0xd0dcd8, belly: 0xf2f6f2, leg: 0xe0e8e4, eye: 0x202020, th: 0.9, ant: 1.1, glass: true, edge: 0xeef4f0 },
 };
 
-const _col = new THREE.Color();
+const _col = new Color();
 
 export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
   const L = LOOKS[species === "cherry" ? variant : species] ?? LOOKS.red;
@@ -62,7 +62,7 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
   };
 
   // ---------------------------------------------------------------- body (static)
-  const body: THREE.BufferGeometry[] = [];
+  const body: BufferGeometry[] = [];
   // carapace (head + chest)
   body.push(blob([0, 0.27, 0.15], [0.15 * th, 0.19 * th, 0.31], shade(L.body), [0, 0, 0], [12, 9]));
   // rostrum: the little spike between the eyes
@@ -74,7 +74,7 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
     const t = i / (segs - 1);
     const p = curve(t);
     const k = 1 - 0.38 * t;
-    const plate = lerpColor(L.body, L.top, 0.15 + 0.1 * (i % 2), new THREE.Color()).getHex();
+    const plate = lerpColor(L.body, L.top, 0.15 + 0.1 * (i % 2), new Color()).getHex();
     body.push(blob(p, [0.125 * th * k, 0.145 * th * k, 0.1], shade(plate), [0.2 + t * 0.9, 0, 0], [10, 7]));
   }
   // tail fan: telson + two uropods each side
@@ -100,7 +100,7 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
   // ---------------------------------------------------------------- walking legs
   // each leg is tagged with its own hip pivot, so it swings from the body (alternating gait)
   // and the shader keeps the feet from sinking into the gravel
-  const legs: THREE.BufferGeometry[] = [];
+  const legs: BufferGeometry[] = [];
   const legZ = [0.3, 0.19, 0.08, -0.03];
   legZ.forEach((z, i) => {
     for (const s of [1, -1] as const) {
@@ -112,7 +112,7 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
     }
   });
   // front claws (small chelipeds, or the big fans of the filter feeders)
-  const arms: THREE.BufferGeometry[] = [];
+  const arms: BufferGeometry[] = [];
   for (const s of [1, -1] as const) {
     const hip: V3 = [s * 0.06 * th, 0.2, 0.36];
     if (L.fan) {
@@ -130,7 +130,7 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
 
   // ---------------------------------------------------------------- swimmerets (little paddles under the tail)
   // one pivot per abdomen plate, beating in a wave from front to back
-  const paddles: THREE.BufferGeometry[] = [];
+  const paddles: BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) {
     const p = curve(i / (segs - 1));
     for (const s of [1, -1] as const) {
@@ -139,7 +139,7 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
   }
 
   // ---------------------------------------------------------------- antennae
-  const ant: THREE.BufferGeometry[] = [];
+  const ant: BufferGeometry[] = [];
   const A = L.ant;
   for (const s of [1, -1] as const) {
     ant.push(

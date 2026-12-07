@@ -1,6 +1,6 @@
 // Shrimp and snail models: assembled from the parametric builders into a small group of
 // meshes (body + a few animated parts) that share one vertex-colored material.
-import * as THREE from "three";
+import { Box3, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import { SPECIES, type SpeciesId } from "../../config";
 import type { FishModel } from "../fish";
 import { buildShrimp } from "./shrimp";
@@ -8,13 +8,13 @@ import { buildSnail } from "./snail";
 
 /** geometry pieces a builder returns (all in the animal's frame: +Z forward, origin on the ground) */
 export interface CritterParts {
-  body: THREE.BufferGeometry;
+  body: BufferGeometry;
   /** shrimp: bounding box of the core body (legs and antennae are tagged joints inside `body`) */
-  core?: THREE.Box3;
+  core?: Box3;
   /** snail: head with its tentacles (bobs and sways) */
-  head?: THREE.BufferGeometry;
+  head?: BufferGeometry;
   /** snail: the foot, kept apart from the shell so the soft body can withdraw */
-  foot?: THREE.BufferGeometry;
+  foot?: BufferGeometry;
   /** snail: where the soft body shrinks to when it withdraws (inside the shell) */
   withdraw?: [number, number, number];
   /** pivot the legs / head swing around */
@@ -25,12 +25,12 @@ interface Cached {
   parts: CritterParts;
   /** animated pieces are re-centered on their pivot once */
   ready: boolean;
-  box: THREE.Box3;
-  bodyBox: THREE.Box3;
+  box: Box3;
+  bodyBox: Box3;
 }
 const cache = new Map<string, Cached>();
 
-function boxOf(g: THREE.BufferGeometry) {
+function boxOf(g: BufferGeometry) {
   g.computeBoundingBox();
   return g.boundingBox!.clone();
 }
@@ -49,36 +49,36 @@ function cached(species: SpeciesId, variant: string): Cached {
   return c;
 }
 
-const mats = new Map<string, THREE.MeshStandardMaterial>();
+const mats = new Map<string, MeshStandardMaterial>();
 
 /** Create a shrimp or snail model (same interface as a fish model, so the rest of the game needs no special cases). */
 export function buildCritter(species: SpeciesId, variant?: string): FishModel {
   const def = SPECIES[species];
   const c = cached(species, variant ?? def.variants[0].id);
   const p = c.parts;
-  const hip = new THREE.Vector3(...p.hip);
+  const hip = new Vector3(...p.hip);
   // animated pieces swing around their own pivot
   if (!c.ready) {
     p.head?.translate(-hip.x, -hip.y, -hip.z);
     c.ready = true;
   }
   const uJ = { uWalk: { value: Math.random() * 10 }, uMove: { value: 0 }, uSwim: { value: 0 }, uT: { value: Math.random() * 10 } };
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: def.kind === "snail" ? 0.42 : 0.55, metalness: 0 });
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: def.kind === "snail" ? 0.42 : 0.55, metalness: 0 });
   if (p.body.getAttribute("aJ")) jointShader(material, uJ);
-  const root = new THREE.Group();
-  const body = new THREE.Group();
+  const root = new Group();
+  const body = new Group();
   root.add(body);
-  const mesh = (g: THREE.BufferGeometry, parent: THREE.Object3D, at?: THREE.Vector3 | [number, number, number]) => {
-    const m = new THREE.Mesh(g, material);
+  const mesh = (g: BufferGeometry, parent: Object3D, at?: Vector3 | [number, number, number]) => {
+    const m = new Mesh(g, material);
     m.frustumCulled = false;
-    if (at) m.position.set(...(at instanceof THREE.Vector3 ? at.toArray() : at));
+    if (at) m.position.set(...(at instanceof Vector3 ? at.toArray() : at));
     parent.add(m);
     return m;
   };
   const shell = mesh(p.body, body);
   // snails: foot + head hang off a "soft" group that can shrink into the shell
-  const wd = new THREE.Vector3(...(p.withdraw ?? [0, 0, 0]));
-  const soft = new THREE.Group();
+  const wd = new Vector3(...(p.withdraw ?? [0, 0, 0]));
+  const soft = new Group();
   soft.position.copy(wd);
   body.add(soft);
   if (p.foot) mesh(p.foot, soft, wd.clone().negate());
@@ -91,7 +91,7 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
     t += dt;
     if (p.withdraw) {
       // withdrawn: the foot and head pull into the shell, which settles onto the gravel and tips a little
-      const k = THREE.MathUtils.smoothstep(tuck, 0, 1);
+      const k = MathUtils.smoothstep(tuck, 0, 1);
       soft.scale.setScalar(1 - 0.94 * k);
       soft.visible = k < 0.97;
       shell.position.y = -0.07 * k;
@@ -133,7 +133,7 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
  * legs swing from the hip (alternating gait, lifted when stepping forward, never below the ground),
  * swimmerets beat in a wave along the tail, antennae sway from their base, and while swimming the legs tuck back.
  */
-function jointShader(m: THREE.MeshStandardMaterial, u: Record<string, { value: number }>) {
+function jointShader(m: MeshStandardMaterial, u: Record<string, { value: number }>) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader

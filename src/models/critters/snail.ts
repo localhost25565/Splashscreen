@@ -1,7 +1,7 @@
 // Freshwater snails: Nerite, Mystery, Ramshorn, Malaysian Trumpet, Assassin and Bladder / Pond.
 // A lofted spiral shell on a soft foot, with a head that bobs and feelers that sway.
 // Length is about 1 (head → foot tail); the species' `size` scales it to the tank.
-import * as THREE from "three";
+import { BufferGeometry, Color, MathUtils, Matrix4, Vector3 } from "three";
 import type { SpeciesId } from "../../config";
 import { blob, combine, hash3, lerpColor, limb, spiralShell, tube, type ShellSpec, type V3 } from "./kit";
 import type { CritterParts } from "./index";
@@ -16,27 +16,27 @@ interface SnailLook {
   eye: number;
 }
 
-const _c = new THREE.Color();
-const smooth = (x: number, a: number, b: number) => THREE.MathUtils.smoothstep(x, a, b);
+const _c = new Color();
+const smooth = (x: number, a: number, b: number) => MathUtils.smoothstep(x, a, b);
 
 /** frame mapping shell (u, v, w) → snail: the axis w tilts up & back by `tilt`, the opening faces forward-right */
 function conical(tilt: number, lift: number, shift: number) {
-  const ax = new THREE.Vector3(0, Math.sin(tilt), -Math.cos(tilt));
-  const fwd = new THREE.Vector3(0, 0, 1);
+  const ax = new Vector3(0, Math.sin(tilt), -Math.cos(tilt));
+  const fwd = new Vector3(0, 0, 1);
   const u = fwd.clone().addScaledVector(ax, -fwd.dot(ax)).normalize();
-  const v = new THREE.Vector3().crossVectors(ax, u);
-  return new THREE.Matrix4().makeBasis(u, v, ax).setPosition(0, lift, shift);
+  const v = new Vector3().crossVectors(ax, u);
+  return new Matrix4().makeBasis(u, v, ax).setPosition(0, lift, shift);
 }
 
 /** a coil standing on its side: the spiral lies in the snail's side plane (Y-Z), axis along X */
 function planar(lift: number, shift: number) {
   // u → +Z (forward), v → +Y (up), w → -X: (u × v = -X, so the frame stays right-handed)
-  return new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-1, 0, 0)).setPosition(0, lift, shift);
+  return new Matrix4().makeBasis(new Vector3(0, 0, 1), new Vector3(0, 1, 0), new Vector3(-1, 0, 0)).setPosition(0, lift, shift);
 }
 
 interface Spec {
   shell: ShellSpec;
-  place: THREE.Matrix4;
+  place: Matrix4;
   /** foot width, length and head size */
   foot: [number, number];
   /** long feelers (mystery) and the breathing siphon */
@@ -54,19 +54,19 @@ export function buildSnail(species: SpeciesId, variant: string): CritterParts {
 
   // ---------------------------------------------------------------- foot (static)
   const fw = sp.foot[0], fl = sp.foot[1];
-  const soft = (x: number, y: number, z: number, o: THREE.Color) => {
+  const soft = (x: number, y: number, z: number, o: Color) => {
     lerpColor(look.foot, look.head, Math.max(0, y) * 0.9, o);
     if (species === "assassin" || species === "mts") if (hash3(x * 6, y * 6, z * 6) > 0.86) o.lerp(_c.setHex(look.head), 0.7);
     if (species === "pond" && hash3(x * 8, y * 8, z * 8) > 0.84) o.lerp(_c.setHex(0xe8c860), 0.55);
   };
-  const foot: THREE.BufferGeometry[] = [
+  const foot: BufferGeometry[] = [
     blob([0, 0.075, -0.02], [fw, 0.075, fl], soft, [0, 0, 0], [12, 7]),
     // a skirt of foot peeking out around the shell
     blob([0, 0.05, -0.15], [fw * 0.95, 0.05, fl * 0.7], look.foot, [0, 0, 0], [10, 5]),
   ];
 
   // ---------------------------------------------------------------- head, neck and feelers (animated: bobs and sways)
-  const head: THREE.BufferGeometry[] = [];
+  const head: BufferGeometry[] = [];
   const hz = fl - 0.2;
   head.push(blob([0, 0.13, hz - 0.04], [fw * 0.78, 0.1, 0.2], soft, [-0.15, 0, 0], [10, 7]));
   head.push(blob([0, 0.09, hz + 0.1], [fw * 0.6, 0.06, 0.13], look.foot, [0, 0, 0], [8, 5]));
@@ -89,7 +89,7 @@ export function buildSnail(species: SpeciesId, variant: string): CritterParts {
   }
 
   shell.computeBoundingBox();
-  const mid = shell.boundingBox!.getCenter(new THREE.Vector3());
+  const mid = shell.boundingBox!.getCenter(new Vector3());
   return {
     body: shell,
     // the soft body is separate so it can withdraw into the shell (asleep)
@@ -127,7 +127,7 @@ const LOOKS: Record<string, Record<string, SnailLook>> = {
 function specFor(species: SpeciesId, variant: string): Spec {
   const look = LOOKS[species][variant] ?? Object.values(LOOKS[species])[0];
   const [a, b] = look.shell;
-  const mix = (t: number, o: THREE.Color) => lerpColor(a, b, t, o);
+  const mix = (t: number, o: Color) => lerpColor(a, b, t, o);
   switch (species) {
     case "nerite":
       return {
@@ -223,16 +223,16 @@ function specFor(species: SpeciesId, variant: string): Spec {
   }
 }
 
-const shellCache = new Map<string, THREE.BufferGeometry>();
+const shellCache = new Map<string, BufferGeometry>();
 /** Just the empty shell of a snail (what's left when it dies), centred on its middle. Cached per look. */
-export function buildEmptyShell(species: SpeciesId, variant: string): THREE.BufferGeometry {
+export function buildEmptyShell(species: SpeciesId, variant: string): BufferGeometry {
   const key = species + ":" + variant;
   let g = shellCache.get(key);
   if (!g) {
     const sp = specFor(species, LOOKS[species][variant] ? variant : Object.keys(LOOKS[species])[0]);
     g = spiralShell(sp.shell, sp.place);
     g.computeBoundingBox();
-    const c = g.boundingBox!.getCenter(new THREE.Vector3());
+    const c = g.boundingBox!.getCenter(new Vector3());
     g.translate(-c.x, -c.y, -c.z);
     g.computeBoundingBox();
     shellCache.set(key, g);

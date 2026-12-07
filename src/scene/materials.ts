@@ -1,18 +1,18 @@
 // Shared materials + small shader patches (sway for plants, caustics for the floor).
-import * as THREE from "three";
+import { DoubleSide, MeshStandardMaterial } from "three";
 import { gfxUniforms } from "../graphics";
 
 export const timeUniform = { value: 0 };
 
 /** Flat-shaded vertex-colored material used by rocks, decor, gear. */
-export const decorMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.8 });
+export const decorMat = new MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.8 });
 
 /** Plants sway in the vertex shader based on height (attribute-free: uses local y). */
-export const plantMat = new THREE.MeshStandardMaterial({
+export const plantMat = new MeshStandardMaterial({
   vertexColors: true,
   flatShading: false,
   roughness: 0.7,
-  side: THREE.DoubleSide,
+  side: DoubleSide,
 });
 plantMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTime = timeUniform;
@@ -36,7 +36,7 @@ plantMat.onBeforeCompile = (shader) => {
 plantMat.customProgramCacheKey = () => "plantSway";
 
 /** Gravel floor with animated caustic light ripples. */
-export const floorMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.95 });
+export const floorMat = new MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.95 });
 export const causticStrength = { value: 0.2 };
 floorMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTime = timeUniform;

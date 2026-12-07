@@ -1,5 +1,5 @@
 // Camera rig (2D front view <-> 3D fish POV) and the player swim controller.
-import * as THREE from "three";
+import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { TANK } from "../config";
 import type { Fish, FishWorld } from "../entities/fish";
 import type { Stage } from "../scene/stage";
@@ -17,14 +17,14 @@ export interface PlayerInput {
 /** dashing burns energy: a fish below `minHunger` (hungry) is too weak to dash, and each dash costs `hungerCost` */
 export const BOOST = { duration: 0.85, cooldown: 3.2, mult: 2.6, minHunger: 35, hungerCost: 7 };
 
-const _fwd = new THREE.Vector3();
-const _camPos = new THREE.Vector3();
-const _camLook = new THREE.Vector3();
-const _a = new THREE.Vector3();
-const _b = new THREE.Vector3();
-const _e = new THREE.Euler(0, 0, 0, "YXZ");
-const _q = new THREE.Quaternion();
-const _desired = new THREE.Vector3();
+const _fwd = new Vector3();
+const _camPos = new Vector3();
+const _camLook = new Vector3();
+const _a = new Vector3();
+const _b = new Vector3();
+const _e = new Euler(0, 0, 0, "YXZ");
+const _q = new Quaternion();
+const _desired = new Vector3();
 
 export class CameraRig {
   mode: "front" | "toPov" | "pov" | "toFront" = "front";
@@ -34,9 +34,9 @@ export class CameraRig {
   pitch = 0;
   boostTime = 0;
   boostCooldown = 0;
-  private lookPos = new THREE.Vector3();
-  private smoothCam = new THREE.Vector3();
-  private smoothLook = new THREE.Vector3();
+  private lookPos = new Vector3();
+  private smoothCam = new Vector3();
+  private smoothLook = new Vector3();
 
   constructor(private stage: Stage) {}
 
@@ -61,7 +61,7 @@ export class CameraRig {
   }
 
   /** Over-the-shoulder pose behind the controlled fish. */
-  private povPose(pos: THREE.Vector3, look: THREE.Vector3) {
+  private povPose(pos: Vector3, look: Vector3) {
     const f = this.fish!;
     _fwd.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
     const back = 0.8 + f.model.total * 1.3;
@@ -69,9 +69,9 @@ export class CameraRig {
     pos.y += 0.32 + f.model.length * 0.3;
     // keep the camera inside the water
     const m = 0.08;
-    pos.x = THREE.MathUtils.clamp(pos.x, -TANK.w / 2 + m, TANK.w / 2 - m);
-    pos.z = THREE.MathUtils.clamp(pos.z, -TANK.d / 2 + m, TANK.d / 2 - m);
-    pos.y = THREE.MathUtils.clamp(pos.y, TANK.sand + 0.25, TANK.h - 0.08);
+    pos.x = MathUtils.clamp(pos.x, -TANK.w / 2 + m, TANK.w / 2 - m);
+    pos.z = MathUtils.clamp(pos.z, -TANK.d / 2 + m, TANK.d / 2 - m);
+    pos.y = MathUtils.clamp(pos.y, TANK.sand + 0.25, TANK.h - 0.08);
     look.copy(f.pos).addScaledVector(_fwd, 2.2);
   }
 
@@ -84,7 +84,7 @@ export class CameraRig {
     const f = this.fish!;
     const dt = w.dt;
     this.yaw -= inp.moveX * 2.2 * dt + inp.lookX * 0.005;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - inp.lookY * 0.004, -0.9, 0.9);
+    this.pitch = MathUtils.clamp(this.pitch - inp.lookY * 0.004, -0.9, 0.9);
     // ease pitch back toward level once you let go of the view
     if (!inp.looking) this.pitch *= 1 - Math.min(1, dt * 0.8);
     inp.lookX = 0;
@@ -171,8 +171,8 @@ export class CameraRig {
     _camLook.lerpVectors(fr.target, this.smoothLook, s);
     this.lookPos.copy(_camLook);
     cam.position.copy(_camPos);
-    cam.fov = THREE.MathUtils.lerp(fr.fov, 68 + (this.boostTime > 0 ? 8 : 0), s);
-    cam.near = THREE.MathUtils.lerp(1, 0.05, s);
+    cam.fov = MathUtils.lerp(fr.fov, 68 + (this.boostTime > 0 ? 8 : 0), s);
+    cam.near = MathUtils.lerp(1, 0.05, s);
     cam.lookAt(this.lookPos);
     cam.updateProjectionMatrix();
   }

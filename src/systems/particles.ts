@@ -1,19 +1,19 @@
 // Instanced, allocation-free particle pools: food (flakes + pellets) and bubbles.
-import * as THREE from "three";
+import { BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, Vector3 } from "three";
 import { TANK, type FoodType } from "../config";
 import { SHARED } from "../models/particles";
 import { floorHeight } from "../scene/stage";
 
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _e = new THREE.Euler();
-const _s = new THREE.Vector3();
-const _p = new THREE.Vector3();
-const _c = new THREE.Color();
+const _m = new Matrix4();
+const _q = new Quaternion();
+const _e = new Euler();
+const _s = new Vector3();
+const _p = new Vector3();
+const _c = new Color();
 
 // ---------------------------------------------------------------- food
 interface FoodPool {
-  mesh: THREE.InstancedMesh;
+  mesh: InstancedMesh;
   max: number;
   n: number;
   x: Float32Array;
@@ -27,12 +27,12 @@ interface FoodPool {
   settled: Uint8Array;
 }
 
-function foodPool(geo: THREE.BufferGeometry, color: number, max: number, scale: number): FoodPool {
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.8, side: THREE.DoubleSide });
-  const mesh = new THREE.InstancedMesh(geo, mat, max);
+function foodPool(geo: BufferGeometry, color: number, max: number, scale: number): FoodPool {
+  const mat = new MeshStandardMaterial({ color, roughness: 0.8, side: DoubleSide });
+  const mesh = new InstancedMesh(geo, mat, max);
   mesh.count = 0;
   mesh.frustumCulled = false;
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.userData.scale = scale;
   return {
     mesh, max, n: 0,
@@ -46,7 +46,7 @@ function foodPool(geo: THREE.BufferGeometry, color: number, max: number, scale: 
 export class FoodSystem {
   readonly flakes = foodPool(SHARED.flake, 0xe8873a, 90, 0.07);
   readonly pellets = foodPool(SHARED.pellet, 0x9b4d2c, 40, 0.06);
-  readonly group = new THREE.Group();
+  readonly group = new Group();
   /** called when food rots on the floor -> becomes waste */
   onRot: (x: number, z: number) => void = () => {};
 
@@ -63,8 +63,8 @@ export class FoodSystem {
     const pieces = type === "flake" ? 4 : 1;
     for (let k = 0; k < pieces && pool.n < pool.max; k++) {
       const i = pool.n++;
-      pool.x[i] = THREE.MathUtils.clamp(x + (Math.random() - 0.5) * 0.5, -TANK.w / 2 + 0.2, TANK.w / 2 - 0.2);
-      pool.z[i] = THREE.MathUtils.clamp(z + (Math.random() - 0.5) * 0.6, -TANK.d / 2 + 0.2, TANK.d / 2 - 0.2);
+      pool.x[i] = MathUtils.clamp(x + (Math.random() - 0.5) * 0.5, -TANK.w / 2 + 0.2, TANK.w / 2 - 0.2);
+      pool.z[i] = MathUtils.clamp(z + (Math.random() - 0.5) * 0.6, -TANK.d / 2 + 0.2, TANK.d / 2 - 0.2);
       pool.y[i] = TANK.h + 0.02;
       pool.vx[i] = (Math.random() - 0.5) * 0.15;
       pool.vz[i] = (Math.random() - 0.5) * 0.15;
@@ -163,7 +163,7 @@ export class FoodSystem {
   }
 
   /** nearest food to p (any type). Returns true and writes position. */
-  nearest(p: THREE.Vector3, out: THREE.Vector3, maxDist = 99, settledOnly = false): boolean {
+  nearest(p: Vector3, out: Vector3, maxDist = 99, settledOnly = false): boolean {
     let best = maxDist * maxDist;
     let found = false;
     for (const pool of [this.flakes, this.pellets]) {
@@ -182,7 +182,7 @@ export class FoodSystem {
   }
 
   /** Try to eat any food within r of p. Returns the type eaten or null. */
-  eatAt(p: THREE.Vector3, r: number, reachDown = 0): FoodType | null {
+  eatAt(p: Vector3, r: number, reachDown = 0): FoodType | null {
     const r2 = r * r;
     for (const [pool, type] of [[this.pellets, "pellet"], [this.flakes, "flake"]] as const) {
       for (let i = 0; i < pool.n; i++) {
@@ -210,7 +210,7 @@ export class FoodSystem {
 // ---------------------------------------------------------------- bubbles
 export class BubbleSystem {
   readonly max = 220;
-  readonly mesh: THREE.InstancedMesh;
+  readonly mesh: InstancedMesh;
   n = 0;
   private x = new Float32Array(this.max);
   private y = new Float32Array(this.max);
@@ -222,7 +222,7 @@ export class BubbleSystem {
 
   constructor() {
     // a soap-bubble look: clear in the middle, bright rim (fresnel), little window-light glint
-    const mat = new THREE.MeshStandardMaterial({ color: 0xe9fbff, transparent: true, depthWrite: false });
+    const mat = new MeshStandardMaterial({ color: 0xe9fbff, transparent: true, depthWrite: false });
     mat.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace(
         "#include <dithering_fragment>",
@@ -238,11 +238,11 @@ export class BubbleSystem {
         }`,
       );
     };
-    this.mesh = new THREE.InstancedMesh(SHARED.bubble, mat, this.max);
+    this.mesh = new InstancedMesh(SHARED.bubble, mat, this.max);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   }
 
   emit(x: number, y: number, z: number, size = 0.05, spread = 0.05, speed = 1) {
@@ -284,7 +284,7 @@ export class BubbleSystem {
 // ---------------------------------------------------------------- silt (sand & debris kicked up by moving things)
 export class SiltSystem {
   readonly max = 320;
-  readonly mesh: THREE.InstancedMesh;
+  readonly mesh: InstancedMesh;
   n = 0;
   private x = new Float32Array(this.max);
   private y = new Float32Array(this.max);
@@ -296,12 +296,12 @@ export class SiltSystem {
   private age = new Float32Array(this.max);
   private life = new Float32Array(this.max);
   private alpha = new Float32Array(this.max);
-  private alphaAttr = new THREE.InstancedBufferAttribute(this.alpha, 1);
+  private alphaAttr = new InstancedBufferAttribute(this.alpha, 1);
   // soft camera-facing puffs: a radial falloff, no hard edge (so it reads as a cloud of sand, not a bubble)
-  private mat = new THREE.ShaderMaterial({
+  private mat = new ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uColor: { value: new THREE.Color(0xe8d3a2) } },
+    uniforms: { uColor: { value: new Color(0xe8d3a2) } },
     vertexShader: `
       attribute float aAlpha;
       varying vec2 vUv;
@@ -326,18 +326,18 @@ export class SiltSystem {
   });
 
   constructor() {
-    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.mat, this.max);
+    this.mesh = new InstancedMesh(new PlaneGeometry(1, 1), this.mat, this.max);
     this.mesh.geometry.setAttribute("aAlpha", this.alphaAttr);
-    this.alphaAttr.setUsage(THREE.DynamicDrawUsage);
+    this.alphaAttr.setUsage(DynamicDrawUsage);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   }
 
   /** tint the cloud (the substrate colour) */
   setColor(hex: number) {
-    (this.mat.uniforms.uColor.value as THREE.Color).setHex(hex).lerp(_c.setHex(0xffffff), 0.1);
+    (this.mat.uniforms.uColor.value as Color).setHex(hex).lerp(_c.setHex(0xffffff), 0.1);
   }
 
   /** a soft puff at (x, y, z): drifts outward, then settles back down */

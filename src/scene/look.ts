@@ -1,5 +1,5 @@
 // Tank looks: back-panel backgrounds (painted on a canvas) and substrate colours.
-import * as THREE from "three";
+import { CanvasTexture, Color, SRGBColorSpace } from "three";
 
 export interface BackgroundDef {
   id: string;
@@ -242,7 +242,7 @@ export const BACKGROUNDS: BackgroundDef[] = [
 
 export const backgroundById = (id: string) => BACKGROUNDS.find((b) => b.id === id) ?? BACKGROUNDS[0];
 
-const texCache = new Map<string, THREE.CanvasTexture>();
+const texCache = new Map<string, CanvasTexture>();
 export function backgroundTexture(id: string) {
   const def = backgroundById(id);
   let t = texCache.get(def.id);
@@ -251,8 +251,8 @@ export function backgroundTexture(id: string) {
     cv.width = 512;
     cv.height = 346;
     def.paint(cv.getContext("2d")!, cv.width, cv.height);
-    t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
+    t = new CanvasTexture(cv);
+    t.colorSpace = SRGBColorSpace;
     texCache.set(def.id, t);
   }
   return t;
@@ -296,7 +296,7 @@ const hash = (x: number, z: number) => {
 };
 
 /** Colour of the substrate at floor position (x, z). */
-export function substrateColor(def: SubstrateDef, x: number, z: number, out: THREE.Color) {
+export function substrateColor(def: SubstrateDef, x: number, z: number, out: Color) {
   const n = Math.sin(x * 7.1 + z * 3.3) * Math.sin(z * 6.3 - x * 2.1);
   out.setHex(def.a).lerp(_t.setHex(def.b), n * 0.5 + 0.5);
   if (n > 0.75) out.lerp(_t.setHex(def.accent), 0.5);
@@ -309,7 +309,7 @@ export function substrateColor(def: SubstrateDef, x: number, z: number, out: THR
 }
 
 /** Colour of the front skirt (the bed seen through the glass). */
-export function skirtColor(def: SubstrateDef, x: number, top: boolean, out: THREE.Color) {
+export function skirtColor(def: SubstrateDef, x: number, top: boolean, out: Color) {
   out.setHex(top ? def.skirtTop : def.skirtBottom);
   if (def.speck) {
     const h = hash(Math.floor(x * (def.grain ?? 10)), top ? 1 : 2);
@@ -317,7 +317,7 @@ export function skirtColor(def: SubstrateDef, x: number, top: boolean, out: THRE
   }
   return out;
 }
-const _t = new THREE.Color();
+const _t = new Color();
 
 /** Shop thumbnail data-URL for a substrate (a patch of its floor colours). */
 export function substrateThumb(def: SubstrateDef) {
@@ -325,7 +325,7 @@ export function substrateThumb(def: SubstrateDef) {
   cv.width = 160;
   cv.height = 120;
   const c = cv.getContext("2d")!;
-  const col = new THREE.Color();
+  const col = new Color();
   for (let y = 0; y < 120; y += 2)
     for (let x = 0; x < 160; x += 2) {
       substrateColor(def, x / 40, y / 40, col);

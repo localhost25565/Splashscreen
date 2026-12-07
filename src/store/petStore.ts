@@ -1,7 +1,7 @@
 // The pet store: real fish tanks on wooden shelves, browsed like in a shop.
 // Swipe (or use the arrow keys) to move between tanks and shelves, tap a fish to look closer,
 // then Buy it or go Back. Stock is limited, random, and sometimes sold out (see stock.ts).
-import * as THREE from "three";
+import { BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { SPECIES, MAX_FISH, BETTA_PATTERNS, BETTA_TAILS, parseBetta, petTitle, stockPrice, type SpeciesId } from "../config";
 import { buildFish, releaseFish, type FishModel } from "../models/fish";
 import { decorGeometry, plantGeometry } from "../models/items";
@@ -35,18 +35,18 @@ export interface StoreHost {
   save(): void;
 }
 
-const _v = new THREE.Vector3();
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _up = new THREE.Vector3(0, 1, 0);
-const _o = new THREE.Vector3();
-const SIDE_Q = new THREE.Quaternion().setFromAxisAngle(_up, Math.PI / 2); // profile view, nose → +x
+const _v = new Vector3();
+const _m = new Matrix4();
+const _q = new Quaternion();
+const _up = new Vector3(0, 1, 0);
+const _o = new Vector3();
+const SIDE_Q = new Quaternion().setFromAxisAngle(_up, Math.PI / 2); // profile view, nose → +x
 
 class StoreFish {
   readonly model: FishModel;
-  readonly pos = new THREE.Vector3();
-  readonly vel = new THREE.Vector3();
-  readonly target = new THREE.Vector3();
+  readonly pos = new Vector3();
+  readonly vel = new Vector3();
+  readonly target = new Vector3();
   timer = 0;
   phase = Math.random() * 10;
   speed: number;
@@ -57,7 +57,7 @@ class StoreFish {
   /** how much bigger / smaller than at home this pet is shown */
   readonly k: number;
 
-  constructor(readonly species: SpeciesId, readonly stock: StockFish, parent: THREE.Object3D) {
+  constructor(readonly species: SpeciesId, readonly stock: StockFish, parent: Object3D) {
     this.model = buildFish(species, stock.variant, stock.seed);
     const sp = SPECIES[species];
     this.crawler = sp.kind !== "fish";
@@ -70,7 +70,7 @@ class StoreFish {
     this.lo = this.crawler ? GRAVEL : GRAVEL + this.model.down * k + 0.08;
     this.hi = this.crawler ? GRAVEL : Math.max(this.lo + 0.2, H - this.model.up * k - 0.12);
     this.speed = this.crawler ? 0.12 + SPECIES[species].crawl!.speed * 1.6 : SPECIES[species].speed * 0.55;
-    this.pos.set(THREE.MathUtils.randFloatSpread(W - 2 * this.mx), THREE.MathUtils.randFloat(this.lo, this.hi), THREE.MathUtils.randFloatSpread(D - 2 * this.mz));
+    this.pos.set(MathUtils.randFloatSpread(W - 2 * this.mx), MathUtils.randFloat(this.lo, this.hi), MathUtils.randFloatSpread(D - 2 * this.mz));
     this.target.copy(this.pos);
     this.model.root.position.copy(this.pos);
     this.model.root.rotation.y = Math.random() * Math.PI * 2;
@@ -80,8 +80,8 @@ class StoreFish {
   private wander(back: boolean) {
     const zr = D / 2 - this.mz;
     // mostly level swimming: small depth changes, like real fish cruising a tank
-    const y = THREE.MathUtils.clamp(this.pos.y + THREE.MathUtils.randFloatSpread(0.9), this.lo, this.hi);
-    this.target.set(THREE.MathUtils.randFloatSpread(W - 2 * this.mx), y, back ? THREE.MathUtils.randFloat(-zr, -zr * 0.2) : THREE.MathUtils.randFloat(-zr, zr));
+    const y = MathUtils.clamp(this.pos.y + MathUtils.randFloatSpread(0.9), this.lo, this.hi);
+    this.target.set(MathUtils.randFloatSpread(W - 2 * this.mx), y, back ? MathUtils.randFloat(-zr, -zr * 0.2) : MathUtils.randFloat(-zr, zr));
     this.timer = 2 + Math.random() * 4;
   }
 
@@ -90,7 +90,7 @@ class StoreFish {
     const zr = D / 2 - this.mz;
     if (selected) this.target.set(0, this.lo, zr);
     else if ((this.timer -= dt) <= 0 || this.pos.distanceToSquared(this.target) < 0.02 || (back && this.target.z > 0)) {
-      this.target.set(THREE.MathUtils.randFloatSpread(W - 2 * this.mx), this.lo, back ? THREE.MathUtils.randFloat(-zr, -zr * 0.2) : THREE.MathUtils.randFloat(-zr, zr));
+      this.target.set(MathUtils.randFloatSpread(W - 2 * this.mx), this.lo, back ? MathUtils.randFloat(-zr, -zr * 0.2) : MathUtils.randFloat(-zr, zr));
       this.timer = 2 + Math.random() * 4;
     }
     _v.subVectors(this.target, this.pos);
@@ -99,8 +99,8 @@ class StoreFish {
     _v.setLength(dist < 0.03 ? 0 : Math.min(this.speed * (selected ? 1.8 : 1), dist * 1.5));
     this.vel.lerp(_v, Math.min(1, dt * 3));
     this.pos.addScaledVector(this.vel, dt);
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -W / 2 + this.mx, W / 2 - this.mx);
-    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -D / 2 + this.mz, D / 2 - this.mz);
+    this.pos.x = MathUtils.clamp(this.pos.x, -W / 2 + this.mx, W / 2 - this.mx);
+    this.pos.z = MathUtils.clamp(this.pos.z, -D / 2 + this.mz, D / 2 - this.mz);
     this.pos.y = this.lo;
     const r = this.model.root;
     r.position.copy(this.pos);
@@ -118,7 +118,7 @@ class StoreFish {
     if (this.crawler) return this.crawl(dt, selected, back);
     if (selected) {
       // swim up to the front glass, in the middle, and turn side-on for a good look
-      this.target.set(0, THREE.MathUtils.clamp(H * 0.55, this.lo, this.hi), D / 2 - this.mz);
+      this.target.set(0, MathUtils.clamp(H * 0.55, this.lo, this.hi), D / 2 - this.mz);
     } else if ((this.timer -= dt) <= 0 || this.pos.distanceToSquared(this.target) < 0.05 || (back && this.target.z > 0)) this.wander(back);
     _v.subVectors(this.target, this.pos);
     const dist = _v.length();
@@ -126,9 +126,9 @@ class StoreFish {
     _v.setLength(want || 0);
     this.vel.lerp(_v, Math.min(1, dt * (selected ? 3 : 1.5)));
     this.pos.addScaledVector(this.vel, dt);
-    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -W / 2 + this.mx, W / 2 - this.mx);
-    this.pos.y = THREE.MathUtils.clamp(this.pos.y, this.lo, this.hi);
-    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -D / 2 + this.mz, D / 2 - this.mz);
+    this.pos.x = MathUtils.clamp(this.pos.x, -W / 2 + this.mx, W / 2 - this.mx);
+    this.pos.y = MathUtils.clamp(this.pos.y, this.lo, this.hi);
+    this.pos.z = MathUtils.clamp(this.pos.z, -D / 2 + this.mz, D / 2 - this.mz);
     const r = this.model.root;
     r.position.copy(this.pos);
     const sp = this.vel.length();
@@ -136,7 +136,7 @@ class StoreFish {
       r.quaternion.slerp(SIDE_Q, Math.min(1, dt * 3));
     } else if (sp > 0.02) {
       _v.copy(this.vel);
-      _v.y = THREE.MathUtils.clamp(_v.y, -sp * 0.25, sp * 0.25);
+      _v.y = MathUtils.clamp(_v.y, -sp * 0.25, sp * 0.25);
       _m.lookAt(_v, _o, _up);
       _q.setFromRotationMatrix(_m);
       r.quaternion.slerp(_q, Math.min(1, dt * 4));
@@ -156,7 +156,7 @@ class StoreFish {
 
 interface StoreTank {
   species: SpeciesId;
-  group: THREE.Group;
+  group: Group;
   fish: StoreFish[];
 }
 
@@ -192,16 +192,16 @@ function namePlate(name: string, sci: string) {
   g.fillStyle = "#6a7f86";
   g.font = font(34, "italic 600");
   g.fillText(sci, 320, 132);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8 * (176 / 640)), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  const m = new Mesh(new PlaneGeometry(1.8, 1.8 * (176 / 640)), new MeshBasicMaterial({ map: tex, transparent: true }));
   return m;
 }
 
 export class PetStore {
-  readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera(32, 1, 0.1, 100);
   isOpen = false;
   private tanks: StoreTank[] = [];
   private index = 0;
@@ -219,7 +219,7 @@ export class PetStore {
   private card = $("storeCard");
   private marker = $("storeMarker");
 
-  constructor(private host: StoreHost, private renderer: THREE.WebGLRenderer) {
+  constructor(private host: StoreHost, private renderer: WebGLRenderer) {
     this.buildRoom();
     this.bindInput();
   }
@@ -227,9 +227,9 @@ export class PetStore {
   // ------------------------------------------------------------ scene
   private buildRoom() {
     const s = this.scene;
-    s.background = new THREE.Color(0x2c4f58);
-    s.add(new THREE.HemisphereLight(0xfff6e8, 0x4a6a70, 1.9));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+    s.background = new Color(0x2c4f58);
+    s.add(new HemisphereLight(0xfff6e8, 0x4a6a70, 1.9));
+    const sun = new DirectionalLight(0xffffff, 1.1);
     sun.position.set(2, 6, 6);
     s.add(sun);
     const n = Object.keys(SPECIES).length;
@@ -239,77 +239,77 @@ export class PetStore {
     const bottom = -(rows - 1) * ROW_H;
     // shop wall behind every shelf, with a soft stripe above each tank row
     const wallH = (rows - 1) * ROW_H + 40;
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(len + 30, wallH), new THREE.MeshStandardMaterial({ color: 0x3b6670, roughness: 1 }));
+    const wall = new Mesh(new PlaneGeometry(len + 30, wallH), new MeshStandardMaterial({ color: 0x3b6670, roughness: 1 }));
     wall.position.set(cx, bottom + wallH / 2 - 8, -D / 2 - 0.6);
     s.add(wall);
-    const plankMat = new THREE.MeshStandardMaterial({ color: 0x9a6a3e, roughness: 0.8 });
-    const edgeMat = new THREE.MeshStandardMaterial({ color: 0x7c5230, roughness: 0.9 });
-    const stripeMat = new THREE.MeshStandardMaterial({ color: 0x47767f, roughness: 1 });
+    const plankMat = new MeshStandardMaterial({ color: 0x9a6a3e, roughness: 0.8 });
+    const edgeMat = new MeshStandardMaterial({ color: 0x7c5230, roughness: 0.9 });
+    const stripeMat = new MeshStandardMaterial({ color: 0x47767f, roughness: 1 });
     for (let r = 0; r < rows; r++) {
       const y = -r * ROW_H;
-      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(len + 30, 0.5), stripeMat);
+      const stripe = new Mesh(new PlaneGeometry(len + 30, 0.5), stripeMat);
       stripe.position.set(cx, y + H + 1.0, -D / 2 - 0.59);
       s.add(stripe);
       // the plank the tanks stand on, with a darker front lip, and brackets under it
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(len + 30, 0.35, D + 1.2), plankMat);
+      const plank = new Mesh(new BoxGeometry(len + 30, 0.35, D + 1.2), plankMat);
       plank.position.set(cx, y - 0.28, 0.1);
       s.add(plank);
-      const lip = new THREE.Mesh(new THREE.BoxGeometry(len + 30, 0.3, 0.12), edgeMat);
+      const lip = new Mesh(new BoxGeometry(len + 30, 0.3, 0.12), edgeMat);
       lip.position.set(cx, y - 0.5, D / 2 + 0.7);
       s.add(lip);
     }
     // the cabinet under the bottom shelf
-    const cabinet = new THREE.Mesh(new THREE.BoxGeometry(len + 30, 3, D + 1.0), edgeMat);
+    const cabinet = new Mesh(new BoxGeometry(len + 30, 3, D + 1.0), edgeMat);
     cabinet.position.set(cx, bottom - 2.0, 0.05);
     s.add(cabinet);
   }
 
   private buildTank(species: SpeciesId, i: number): StoreTank {
-    const g = new THREE.Group();
+    const g = new Group();
     g.position.set(tankX(i), tankY(i), 0);
     // water: a tinted back panel + light volume
-    const water = new THREE.Mesh(
-      new THREE.PlaneGeometry(W, H),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(0x8fd3e3).offsetHSL((i % 2) * 0.02, 0, 0) }),
+    const water = new Mesh(
+      new PlaneGeometry(W, H),
+      new MeshBasicMaterial({ color: new Color(0x8fd3e3).offsetHSL((i % 2) * 0.02, 0, 0) }),
     );
     water.position.set(0, H / 2, -D / 2);
     g.add(water);
-    const sideMat = new THREE.MeshBasicMaterial({ color: 0x6fbfd2 });
+    const sideMat = new MeshBasicMaterial({ color: 0x6fbfd2 });
     for (const sx of [-1, 1]) {
-      const side = new THREE.Mesh(new THREE.PlaneGeometry(D, H), sideMat);
+      const side = new Mesh(new PlaneGeometry(D, H), sideMat);
       side.rotation.y = -sx * Math.PI / 2;
       side.position.set(sx * W / 2, H / 2, 0);
       g.add(side);
     }
-    const gravel = new THREE.Mesh(new THREE.BoxGeometry(W, GRAVEL, D), new THREE.MeshStandardMaterial({ color: 0xd8c294, roughness: 1 }));
+    const gravel = new Mesh(new BoxGeometry(W, GRAVEL, D), new MeshStandardMaterial({ color: 0xd8c294, roughness: 1 }));
     gravel.position.y = GRAVEL / 2;
     g.add(gravel);
     // a plant and a few pebbles, from the same models as the home tank
-    const plant = new THREE.Mesh(plantGeometry(i % 2 ? "fern" : "grass"), plantMat);
+    const plant = new Mesh(plantGeometry(i % 2 ? "fern" : "grass"), plantMat);
     plant.scale.setScalar(0.55);
     plant.position.set(i % 2 ? W / 2 - 0.5 : -W / 2 + 0.5, GRAVEL, -D / 2 + 0.4);
     g.add(plant);
-    const rocks = new THREE.Mesh(decorGeometry("rocks"), decorMat);
+    const rocks = new Mesh(decorGeometry("rocks"), decorMat);
     rocks.scale.setScalar(0.5);
     rocks.position.set(i % 2 ? -W / 2 + 0.6 : W / 2 - 0.6, GRAVEL, -D / 2 + 0.45);
     g.add(rocks);
     // frame: dark rims top & bottom, a lit hood
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0x1f2a2e, roughness: 0.6 });
+    const rimMat = new MeshStandardMaterial({ color: 0x1f2a2e, roughness: 0.6 });
     for (const y of [0.02, H + 0.04]) {
-      const rim = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, 0.1, D + 0.16), rimMat);
+      const rim = new Mesh(new BoxGeometry(W + 0.16, 0.1, D + 0.16), rimMat);
       rim.position.y = y;
       g.add(rim);
     }
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.22, D + 0.2), rimMat);
+    const hood = new Mesh(new BoxGeometry(W + 0.2, 0.22, D + 0.2), rimMat);
     hood.position.y = H + 0.2;
     g.add(hood);
-    const lamp = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.4, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff7d6 }));
+    const lamp = new Mesh(new PlaneGeometry(W - 0.4, 0.06), new MeshBasicMaterial({ color: 0xfff7d6 }));
     lamp.position.set(0, H + 0.2, D / 2 + 0.105);
     g.add(lamp);
     // front glass: faint sheen
-    const glass = new THREE.Mesh(
-      new THREE.PlaneGeometry(W, H),
-      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, depthWrite: false }),
+    const glass = new Mesh(
+      new PlaneGeometry(W, H),
+      new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, depthWrite: false }),
     );
     glass.position.set(0, H / 2, D / 2);
     glass.renderOrder = 5;
@@ -319,7 +319,7 @@ export class PetStore {
     const plate = namePlate(sp.name, sp.scientific);
     plate.position.set(-W / 2 + 1.05, H - 0.34, D / 2 + 0.03); // top-left of the glass: clear of pets crawling on the gravel
     plate.renderOrder = 6;
-    (plate.material as THREE.MeshBasicMaterial).depthWrite = false;
+    (plate.material as MeshBasicMaterial).depthWrite = false;
     g.add(plate);
     this.scene.add(g);
     return { species, group: g, fish: [] };
@@ -387,7 +387,7 @@ export class PetStore {
 
   /** jump straight to tank `i` */
   goTo(i: number) {
-    const next = THREE.MathUtils.clamp(i, 0, this.tanks.length - 1);
+    const next = MathUtils.clamp(i, 0, this.tanks.length - 1);
     if (next !== this.index) {
       this.index = next;
       this.select(null);
@@ -406,10 +406,10 @@ export class PetStore {
 
   // ------------------------------------------------------------ camera
   resize() {
-    const size = this.renderer.getSize(new THREE.Vector2());
+    const size = this.renderer.getSize(new Vector2());
     const aspect = size.x / Math.max(1, size.y);
     this.camera.aspect = aspect;
-    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const t = Math.tan(MathUtils.degToRad(this.camera.fov / 2));
     // portrait: the tank fills the width; landscape: neighbours peek in at the sides
     const wantW = aspect < 1 ? W + 0.5 : W + 2.6;
     const wantH = H + (aspect < 1 ? 3.6 : 2.4); // room for the header and the info card
@@ -452,9 +452,9 @@ export class PetStore {
     _v.copy(f.pos).add(f.model.root.parent!.position);
     const dist = this.camera.position.distanceTo(_v);
     _v.project(this.camera);
-    const size = this.renderer.getSize(new THREE.Vector2());
+    const size = this.renderer.getSize(new Vector2());
     // soft glow sized to the fish: world radius → pixels at the fish's depth
-    const pxPerUnit = size.y / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * dist);
+    const pxPerUnit = size.y / (2 * Math.tan(MathUtils.degToRad(this.camera.fov / 2)) * dist);
     const d = Math.max(48, f.model.radius * f.k * 2.4 * pxPerUnit);
     this.marker.style.setProperty("--d", `${d}px`);
     this.marker.style.transform = `translate(${(_v.x * 0.5 + 0.5) * size.x}px, ${(-_v.y * 0.5 + 0.5) * size.y}px)`;
@@ -465,8 +465,8 @@ export class PetStore {
     const touch = $("storeTouch");
     let id = -1, x0 = 0, y0 = 0, t0 = 0, dragging = false;
     const worldPerPx = () => {
-      const size = this.renderer.getSize(new THREE.Vector2());
-      const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+      const size = this.renderer.getSize(new Vector2());
+      const t = Math.tan(MathUtils.degToRad(this.camera.fov / 2));
       return (2 * t * this.dist) / size.y;
     };
     let axis: "" | "x" | "y" = "";
@@ -548,7 +548,7 @@ export class PetStore {
   /** pick the fish nearest the tap (generous radius: fish are small on phones) */
   private tap(cx: number, cy: number) {
     const tank = this.tanks[this.index];
-    const size = this.renderer.getSize(new THREE.Vector2());
+    const size = this.renderer.getSize(new Vector2());
     let best: StoreFish | null = null, bestD = 70 * 70;
     for (const f of tank?.fish ?? []) {
       _v.copy(f.pos).add(tank.group.position);

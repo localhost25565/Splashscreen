@@ -1,5 +1,5 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
-import * as THREE from "three";
+import { Color, DirectionalLight, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, sizeFromSeed } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { Critter } from "./entities/critter";
@@ -84,11 +84,11 @@ const cleaning = new CleaningSystem();
 const shells = new ShellSystem();
 scene.add(items.group, food.group, bubbles.mesh, silt.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
 // the Tank Light gear: a cool downlight that fades in/out, and softens the night tint while on
-const tankLamp = new THREE.DirectionalLight(0xeaf6ff, 0);
+const tankLamp = new DirectionalLight(0xeaf6ff, 0);
 tankLamp.position.set(0, TANK.h + 6, 1);
 scene.add(tankLamp);
 let lampK = env.lightActive() ? 1 : 0;
-const LID_ON = new THREE.Color(0xfff0c0);
+const LID_ON = new Color(0xfff0c0);
 
 const fish: Fish[] = [];
 const fx = new TankFx(scene);
@@ -191,7 +191,7 @@ let plantStats = env.plantO2(state.items);
 const refreshPlants = () => (plantStats = env.plantO2(state.items));
 
 // ------------------------------------------------------------------ economy
-function earn(cents: number, why: string | null, at: THREE.Vector3 | null, sx = 0, sy = 0, ic?: IconName) {
+function earn(cents: number, why: string | null, at: Vector3 | null, sx = 0, sy = 0, ic?: IconName) {
   if (cents <= 0) return;
   state.cents += cents;
   state.stats.earned += cents;
@@ -449,7 +449,7 @@ const world: FishWorld = {
     }
   },
 };
-const _nib = new THREE.Vector3();
+const _nib = new Vector3();
 const nightOverride = new URLSearchParams(location.search).get("night");
 /** in-game 9pm–7am (or ?night=1 / ?night=0 to test) */
 function isNight() {
@@ -457,8 +457,8 @@ function isNight() {
   return isRestTime(state.time);
 }
 
-const _fwd = new THREE.Vector3();
-const _mouth = new THREE.Vector3();
+const _fwd = new Vector3();
+const _mouth = new Vector3();
 
 function updateFish(dt: number) {
   for (const s of schoolSum.values()) s.x = s.y = s.z = s.n = 0;
@@ -475,7 +475,7 @@ function updateFish(dt: number) {
   const cleanScore = e.cleanliness / 100;
   const species = { betta: 0, guppy: 0, tetra: 0, goldfish: 0 } as Record<SpeciesId, number>;
   for (const f of fish) species[f.def.id]++;
-  const o2Score = THREE.MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
+  const o2Score = MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
 
   const dying: Fish[] = [];
   for (const f of fish) {
@@ -509,7 +509,7 @@ function updateFish(dt: number) {
       e.cleanliness = Math.min(100, e.cleanliness + crawl.tidy * dt * (0.4 + 0.6 * f.grow));
       if (f.hunger < 85 && e.cleanliness > 35) f.hunger = Math.min(100, f.hunger + crawl.graze * dt);
     }
-    const target = 100 * (0.3 * THREE.MathUtils.clamp(f.hunger / 60, 0, 1) + 0.2 * cleanScore + 0.2 * o2Score + 0.2 * env.tempScore(f.def.tempMin, f.def.tempMax) + 0.1 * crowdScore);
+    const target = 100 * (0.3 * MathUtils.clamp(f.hunger / 60, 0, 1) + 0.2 * cleanScore + 0.2 * o2Score + 0.2 * env.tempScore(f.def.tempMin, f.def.tempMax) + 0.1 * crowdScore);
     speciesNeeds(f, species, ratio);
     // a fish whose species needs aren't met is less happy (up to 30%)
     f.happiness += (target * (0.7 + 0.3 * f.need) - f.happiness) * Math.min(1, dt * 0.06);
@@ -517,7 +517,7 @@ function updateFish(dt: number) {
     // a sick fish won't mend on its own: good care keeps it from getting worse, but it needs medicine
     const mend = f.sick ? (f.treated > 0 ? 0.8 : 0) : 0.25;
     if (f.treated > 0) f.treated = Math.max(0, f.treated - dt);
-    f.health = THREE.MathUtils.clamp(f.health + (suffering ? -0.35 : mend) * dt, 0, 100);
+    f.health = MathUtils.clamp(f.health + (suffering ? -0.35 : mend) * dt, 0, 100);
     if (!f.sick && f.health < 30) {
       f.sick = true;
       hud.toast(`${f.name} is sick! Fix the tank, then give medicine (Tank → Pets).`, "sick");
@@ -550,7 +550,7 @@ function updateFish(dt: number) {
         poopAt.set(0, -f.model.down * 0.3, f.model.noseZ - f.model.length * 0.95);
         f.model.root.updateWorldMatrix(true, false);
         f.model.root.localToWorld(poopAt);
-        cleaning.addWaste(poopAt.x, poopAt.y, poopAt.z, THREE.MathUtils.clamp((f.def.size * sizeFromSeed(f.seed)) / 0.8, 0.55, 1.7));
+        cleaning.addWaste(poopAt.x, poopAt.y, poopAt.z, MathUtils.clamp((f.def.size * sizeFromSeed(f.seed)) / 0.8, 0.55, 1.7));
       }
     }
     // idle bubbles
@@ -618,7 +618,7 @@ function speciesNeeds(f: Fish, count: Record<SpeciesId, number>, crowd: number) 
   f.note = f.need < 0.95 ? note : null;
 }
 
-const poopAt = new THREE.Vector3();
+const poopAt = new Vector3();
 
 /** Gently push overlapping fish apart so bodies don't pass through each other. */
 function separateFish() {
@@ -742,7 +742,7 @@ delete state.checkinTimer;
 /** 0..1 toward the next visit, for the ring around $ (it fills more slowly when they come later) */
 function checkinProgress() {
   const from = state.checkinFrom ?? state.time, to = state.checkinAt ?? state.time + 1;
-  return to > from ? THREE.MathUtils.clamp((state.time - from) / (to - from), 0, 1) : 0;
+  return to > from ? MathUtils.clamp((state.time - from) / (to - from), 0, 1) : 0;
 }
 
 function checkin() {
@@ -799,12 +799,12 @@ function select(it: ItemSave | null) {
   ($("rotL") as HTMLButtonElement).disabled = ($("rotR") as HTMLButtonElement).disabled = !it;
 }
 /** sand kicked up at the foot of an item being moved or turned: a bigger, wider cloud for a bigger item (plants also shake loose a few bubbles) */
-function stir(p: THREE.Vector3 | null, n: number, itemId?: string) {
+function stir(p: Vector3 | null, n: number, itemId?: string) {
   if (!p) return;
   const c = itemId ? catalogById(itemId) : null;
   const r = c?.radius ?? 0.3, h = c?.height ?? 0.6;
   // bulk: footprint and height together (a shipwreck ≫ a pebble pile), 1 ≈ a typical item
-  const k = THREE.MathUtils.clamp(Math.sqrt(r * (0.4 + h * 0.3)) / 0.4, 0.7, 2.4);
+  const k = MathUtils.clamp(Math.sqrt(r * (0.4 + h * 0.3)) / 0.4, 0.7, 2.4);
   silt.setColor(substrateById(state.look.substrate).a);
   silt.emit(p.x, p.y + 0.05, p.z, Math.round((n + 1) * k), 0.3 * Math.sqrt(k), r * 1.4, 0.6 + 0.4 * k);
   if (c?.kind === "plant") for (let i = 0; i < Math.ceil((n * k) / 2); i++) bubbles.emit(p.x, p.y + 0.3, p.z, 0.03, r * 0.8, 0.35);
@@ -836,11 +836,11 @@ updateFoodChips();
 setTool("look");
 
 const view = $("view");
-const ndc = new THREE.Vector2();
-const ray = new THREE.Raycaster();
-const dropPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-const _hit = new THREE.Vector3();
-const _pv = new THREE.Vector3();
+const ndc = new Vector2();
+const ray = new Raycaster();
+const dropPlane = new Plane(new Vector3(0, 0, 1), 0);
+const _hit = new Vector3();
+const _pv = new Vector3();
 const brush = $("brush");
 const BRUSH_R = 42;
 
@@ -854,7 +854,7 @@ function toNdc(x: number, y: number) {
 
 function pickFish(x: number, y: number): Fish | null {
   let best: Fish | null = null, bestD = 1e9;
-  const pxPerUnit = appSize.h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(stage.front.target));
+  const pxPerUnit = appSize.h / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(stage.front.target));
   for (const f of [...fish, ...corpses]) {
     _pv.copy(f.pos).project(camera);
     const sx = (_pv.x * 0.5 + 0.5) * appSize.w, sy = (-_pv.y * 0.5 + 0.5) * appSize.h;
@@ -1148,7 +1148,7 @@ function refreshBoost() {
 }
 
 // ------------------------------------------------------------------ water look
-const _water = new THREE.Color();
+const _water = new Color();
 function updateWater() {
   const e = state.env;
   const dirt = Math.pow(1 - e.cleanliness / 100, 1.3);
@@ -1156,10 +1156,10 @@ function updateWater() {
   stage.fog.color.copy(_water);
   const b = rig.blend;
   const frontDist = stage.front.pos.z - TANK.d / 2;
-  const nearF = frontDist + 0.5, farF = frontDist + THREE.MathUtils.lerp(70, 7, dirt);
-  const nearP = 0.3, farP = THREE.MathUtils.lerp(26, 5, dirt);
-  stage.fog.near = THREE.MathUtils.lerp(nearF, nearP, b);
-  stage.fog.far = THREE.MathUtils.lerp(farF, farP, b);
+  const nearF = frontDist + 0.5, farF = frontDist + MathUtils.lerp(70, 7, dirt);
+  const nearP = 0.3, farP = MathUtils.lerp(26, 5, dirt);
+  stage.fog.near = MathUtils.lerp(nearF, nearP, b);
+  stage.fog.far = MathUtils.lerp(farF, farP, b);
   causticStrength.value = 0.2 * (1 - dirt * 0.8);
   stage.murk.material.opacity = dirt * 0.45 * (1 - b);
   stage.murk.visible = b < 0.98 && dirt > 0.02;
@@ -1268,7 +1268,7 @@ function frame(now: number) {
   env.update(dt, state.time, envInputs());
   lampK += ((env.lightActive() ? 1 : 0) - lampK) * Math.min(1, dt * 3);
   tankLamp.intensity = lampK * 0.45;
-  (stage.lidStrip.material as THREE.MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
+  (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
   const nightDim = 1 - lampK * 0.45;
   const dn = nightTint.update(state.time, nightDim);
   const ck = clockInfo(state.time);
@@ -1359,7 +1359,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, THREE, floorHeight, camera };
+(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, floorHeight, camera };
 
 bootStep("loop");
 requestAnimationFrame((t) => {

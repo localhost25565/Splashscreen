@@ -1,6 +1,6 @@
 // Heads-up display: money, environment gauges, toasts, floating "+$" text, 2D/3D layer switching.
 import { sound } from "../audio";
-import * as THREE from "three";
+import { Camera, Vector3 } from "three";
 import { icon, iconText, type IconName } from "./icons";
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -68,7 +68,7 @@ interface Gauge {
   lastWarn: number;
 }
 
-const _v = new THREE.Vector3();
+const _v = new Vector3();
 
 export class Hud {
   private gauges = new Map<string, Gauge>();
@@ -192,7 +192,7 @@ export class Hud {
   }
 
   /** Floating "+$0.20" at a world position (or screen point). */
-  floatAt(text: string, world: THREE.Vector3 | null, camera: THREE.Camera, sx = 0, sy = 0, color?: string) {
+  floatAt(text: string, world: Vector3 | null, camera: Camera, sx = 0, sy = 0, color?: string) {
     if (world) {
       _v.copy(world).project(camera);
       if (_v.z > 1) return;

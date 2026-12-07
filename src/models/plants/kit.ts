@@ -1,9 +1,9 @@
 // Shared leaf builders for the plant models.
-import * as THREE from "three";
+import { BufferGeometry, Color, Float32BufferAttribute } from "three";
 import { lerpHex, paint } from "../geo";
 
 export function gradientY(lo: number, hi: number, h: number) {
-  return (_x: number, y: number, _z: number, o: THREE.Color) => lerpHex(lo, hi, y / h, o);
+  return (_x: number, y: number, _z: number, o: Color) => lerpHex(lo, hi, y / h, o);
 }
 
 /** A curved tapered ribbon leaf rising from (0,0,0). */
@@ -22,8 +22,8 @@ export function ribbon(height: number, width: number, bendX: number, bendZ: numb
       idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   return paint(g, gradientY(lo, hi, height), true);
 }
@@ -44,8 +44,8 @@ export function broadLeaf(len: number, width: number, arch: number, lo: number, 
       idx.push(a, a + 1, b, a + 1, b + 1, b, a + 1, a + 2, b + 1, a + 2, b + 2, b + 1);
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   return paint(g, (x, _y, _z, o) => lerpHex(lo, hi, x / (len * 0.55), o), true);
 }

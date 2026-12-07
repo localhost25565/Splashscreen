@@ -1,29 +1,29 @@
 // Building blocks for the shrimp and snail models: colored blobs, limbs and spiral shells.
 // Everything is vertex-colored and merged into a few meshes (no textures).
 //   +Z = forward, +Y = up, +X = the animal's right. The origin sits on the ground, mid-length.
-import * as THREE from "three";
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Euler, Float32BufferAttribute, MathUtils, Matrix4, Quaternion, SphereGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export type V3 = [number, number, number];
 /** a flat color, or a function of the *unit* shape position (a sphere's x/y/z are its normal; a limb's y runs -0.5..0.5) */
-export type Paint = number | ((x: number, y: number, z: number, out: THREE.Color) => void);
+export type Paint = number | ((x: number, y: number, z: number, out: Color) => void);
 
-const _c = new THREE.Color();
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _e = new THREE.Euler();
-const _s = new THREE.Vector3();
-const _p = new THREE.Vector3();
-const _up = new THREE.Vector3(0, 1, 0);
+const _c = new Color();
+const _m = new Matrix4();
+const _q = new Quaternion();
+const _e = new Euler();
+const _s = new Vector3();
+const _p = new Vector3();
+const _up = new Vector3(0, 1, 0);
 
-export function lerpColor(a: number, b: number, t: number, out: THREE.Color) {
-  return out.setHex(a).lerp(_c.setHex(b), THREE.MathUtils.clamp(t, 0, 1));
+export function lerpColor(a: number, b: number, t: number, out: Color) {
+  return out.setHex(a).lerp(_c.setHex(b), MathUtils.clamp(t, 0, 1));
 }
 
-function colorize(g: THREE.BufferGeometry, unit: ArrayLike<number>, paint: Paint) {
+function colorize(g: BufferGeometry, unit: ArrayLike<number>, paint: Paint) {
   const n = g.getAttribute("position").count;
   const col = new Float32Array(n * 3);
-  const fixed = typeof paint === "number" ? new THREE.Color(paint) : null;
+  const fixed = typeof paint === "number" ? new Color(paint) : null;
   for (let i = 0; i < n; i++) {
     if (fixed) _c.copy(fixed);
     else (paint as Exclude<Paint, number>)(unit[i * 3], unit[i * 3 + 1], unit[i * 3 + 2], _c);
@@ -31,14 +31,14 @@ function colorize(g: THREE.BufferGeometry, unit: ArrayLike<number>, paint: Paint
     col[i * 3 + 1] = _c.g;
     col[i * 3 + 2] = _c.b;
   }
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.setAttribute("color", new BufferAttribute(col, 3));
   g.deleteAttribute("uv");
   return g;
 }
 
 /** An ellipsoid at `c` with radii `r`, rotated by `rot` (radians, XYZ). */
 export function blob(c: V3, r: V3, paint: Paint, rot: V3 = [0, 0, 0], seg: [number, number] = [10, 7]) {
-  const g = new THREE.SphereGeometry(1, seg[0], seg[1]);
+  const g = new SphereGeometry(1, seg[0], seg[1]);
   const unit = Float32Array.from(g.getAttribute("position").array);
   _q.setFromEuler(_e.set(rot[0], rot[1], rot[2]));
   g.applyMatrix4(_m.compose(_p.set(c[0], c[1], c[2]), _q, _s.set(r[0], r[1], r[2])));
@@ -47,9 +47,9 @@ export function blob(c: V3, r: V3, paint: Paint, rot: V3 = [0, 0, 0], seg: [numb
 
 /** A tapering tube from `a` (radius r0) to `b` (radius r1). */
 export function limb(a: V3, b: V3, r0: number, r1: number, paint: Paint, seg = 5) {
-  const g = new THREE.CylinderGeometry(r1, r0, 1, seg, 1);
+  const g = new CylinderGeometry(r1, r0, 1, seg, 1);
   const unit = Float32Array.from(g.getAttribute("position").array);
-  const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const dir = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const len = Math.max(1e-5, dir.length());
   _q.setFromUnitVectors(_up, dir.divideScalar(len));
   g.applyMatrix4(_m.compose(_p.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), _q, _s.set(1, len, 1)));
@@ -58,10 +58,10 @@ export function limb(a: V3, b: V3, r0: number, r1: number, paint: Paint, seg = 5
 
 /** A bendy tube through several points (r0 → r1 along the way). */
 export function tube(pts: V3[], r0: number, r1: number, paint: Paint, seg = 5) {
-  const out: THREE.BufferGeometry[] = [];
+  const out: BufferGeometry[] = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const t0 = i / (pts.length - 1), t1 = (i + 1) / (pts.length - 1);
-    out.push(limb(pts[i], pts[i + 1], THREE.MathUtils.lerp(r0, r1, t0), THREE.MathUtils.lerp(r0, r1, t1), paint, seg));
+    out.push(limb(pts[i], pts[i + 1], MathUtils.lerp(r0, r1, t0), MathUtils.lerp(r0, r1, t1), paint, seg));
   }
   return out;
 }
@@ -72,23 +72,23 @@ export function tube(pts: V3[], r0: number, r1: number, paint: Paint, seg = 5) {
  * Untagged parts get kind 0 and never move, so a whole animal merges into ONE mesh and its
  * limbs stay attached to the body (no detached or floor-clipping pieces).
  */
-export function joint(parts: THREE.BufferGeometry[], kind: number, py: number, pz: number, phase = 0) {
+export function joint(parts: BufferGeometry[], kind: number, py: number, pz: number, phase = 0) {
   for (const g of parts) {
     const n = g.getAttribute("position").count;
     const a = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) a.set([py, pz, phase, kind], i * 4);
-    g.setAttribute("aJ", new THREE.BufferAttribute(a, 4));
+    g.setAttribute("aJ", new BufferAttribute(a, 4));
   }
   return parts;
 }
 
 /** Merge parts into one mesh geometry (position / normal / color, plus joint tags when used). */
-export function combine(parts: THREE.BufferGeometry[]) {
+export function combine(parts: BufferGeometry[]) {
   const tagged = parts.some((g) => g.getAttribute("aJ"));
   const list = parts.map((g) => {
     const n = g.index ? g.toNonIndexed() : g;
     for (const k of Object.keys(n.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && k !== "aJ") n.deleteAttribute(k);
-    if (tagged && !n.getAttribute("aJ")) n.setAttribute("aJ", new THREE.BufferAttribute(new Float32Array(n.getAttribute("position").count * 4), 4));
+    if (tagged && !n.getAttribute("aJ")) n.setAttribute("aJ", new BufferAttribute(new Float32Array(n.getAttribute("position").count * 4), 4));
     return n;
   });
   const m = mergeGeometries(list, false)!;
@@ -97,7 +97,7 @@ export function combine(parts: THREE.BufferGeometry[]) {
 }
 
 /** Mirror helper: the same part on both sides (x and -x). */
-export function pair(make: (side: 1 | -1) => THREE.BufferGeometry | THREE.BufferGeometry[]) {
+export function pair(make: (side: 1 | -1) => BufferGeometry | BufferGeometry[]) {
   return ([1, -1] as const).flatMap((s) => make(s));
 }
 
@@ -128,7 +128,7 @@ export interface ShellSpec {
   /** growth-line ridges: strength (fraction of tube radius) and count per whorl */
   ribs?: [number, number];
   /** colors: k = whorl 0..turns, phi = around the tube 0..2π, out = result */
-  paint: (k: number, phi: number, out: THREE.Color) => void;
+  paint: (k: number, phi: number, out: Color) => void;
   /** color of the dark opening */
   inside: number;
   /** rings per whorl */
@@ -141,13 +141,13 @@ export interface ShellSpec {
  * A shell lofted along a spiral. Built in its own frame: u/v are the coil plane, w the axis.
  * `place` maps (u, v, w) into the animal's frame (a Matrix4 that must not mirror).
  */
-export function spiralShell(s: ShellSpec, place: THREE.Matrix4) {
+export function spiralShell(s: ShellSpec, place: Matrix4) {
   const steps = Math.max(8, Math.round(s.turns * (s.steps ?? 14)));
   const radial = s.radial ?? 9;
   const dir = s.dir ?? 1;
   const phase = s.phase ?? 0;
   const ln = Math.log(s.shrink);
-  const centerAt = (k: number, out: THREE.Vector3) => {
+  const centerAt = (k: number, out: Vector3) => {
     const R = s.r0 * Math.pow(s.shrink, k);
     const th = phase + dir * k * Math.PI * 2;
     const axial = ln === 0 ? 0 : s.rise * s.r0 * ((Math.pow(s.shrink, k) - 1) / ln);
@@ -156,8 +156,8 @@ export function spiralShell(s: ShellSpec, place: THREE.Matrix4) {
   const pos: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
-  const c0 = new THREE.Vector3(), c1 = new THREE.Vector3(), T = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3();
-  const color = new THREE.Color();
+  const c0 = new Vector3(), c1 = new Vector3(), T = new Vector3(), N = new Vector3(), B = new Vector3();
+  const color = new Color();
   const ks: number[] = [];
   for (let i = 0; i <= steps; i++) ks.push((i / steps) * s.turns);
   for (let i = 0; i <= steps; i++) {
@@ -196,9 +196,9 @@ export function spiralShell(s: ShellSpec, place: THREE.Matrix4) {
   color.setHex(s.inside);
   col.push(color.r, color.g, color.b);
   for (let j = 0; j < radial; j++) idx.push(cc, (j + 1) % radial, j);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.applyMatrix4(place);
   g.computeVertexNormals();

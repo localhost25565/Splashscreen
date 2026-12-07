@@ -1,28 +1,28 @@
 // Algae spots on the glass + fish waste on the gravel. Both are scrubbable from the 2D view.
-import * as THREE from "three";
+import { Camera, Color, DoubleSide, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3 } from "three";
 import { TANK } from "../config";
 import { SHARED } from "../models/particles";
 import { floorHeight } from "../scene/stage";
 
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _s = new THREE.Vector3();
-const _p = new THREE.Vector3();
-const _v = new THREE.Vector3();
-const _c = new THREE.Color();
+const _m = new Matrix4();
+const _q = new Quaternion();
+const _s = new Vector3();
+const _p = new Vector3();
+const _v = new Vector3();
+const _c = new Color();
 
 const WALL_Q = [
-  new THREE.Quaternion(), // front (faces +z/-z, circle is in XY plane)
-  new THREE.Quaternion(),
-  new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), // left
-  new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), // right
+  new Quaternion(), // front (faces +z/-z, circle is in XY plane)
+  new Quaternion(),
+  new Quaternion().setFromEuler(new Euler(0, Math.PI / 2, 0)), // left
+  new Quaternion().setFromEuler(new Euler(0, Math.PI / 2, 0)), // right
 ];
 
 const ALGAE_COLORS = [0x4f8f2f, 0x6aa83a, 0x3f7a35, 0x7fb04a, 0x5b8a3a];
 
 export class CleaningSystem {
   readonly maxAlgae = 110;
-  readonly algaeMesh: THREE.InstancedMesh;
+  readonly algaeMesh: InstancedMesh;
   algae = 0;
   private ax = new Float32Array(this.maxAlgae);
   private ay = new Float32Array(this.maxAlgae);
@@ -32,7 +32,7 @@ export class CleaningSystem {
   private ag = new Float32Array(this.maxAlgae); // growth 0..1
 
   readonly maxWaste = 70;
-  readonly wasteMesh: THREE.InstancedMesh;
+  readonly wasteMesh: InstancedMesh;
   waste = 0;
   private wx = new Float32Array(this.maxWaste);
   private wy = new Float32Array(this.maxWaste);
@@ -44,15 +44,15 @@ export class CleaningSystem {
   private spawnCooldown = 0;
 
   constructor() {
-    this.algaeMesh = new THREE.InstancedMesh(
+    this.algaeMesh = new InstancedMesh(
       SHARED.algae,
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide }),
+      new MeshBasicMaterial({ transparent: true, opacity: 0.72, depthWrite: false, side: DoubleSide }),
       this.maxAlgae,
     );
     this.algaeMesh.count = 0;
     this.algaeMesh.frustumCulled = false;
     this.algaeMesh.renderOrder = 4;
-    this.wasteMesh = new THREE.InstancedMesh(SHARED.waste, new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), this.maxWaste);
+    this.wasteMesh = new InstancedMesh(SHARED.waste, new MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), this.maxWaste);
     this.wasteMesh.count = 0;
     this.wasteMesh.frustumCulled = false;
     // init instance colors
@@ -101,7 +101,7 @@ export class CleaningSystem {
   }
 
   /** Nearest grown algae spot within `range` of p; writes its position to `out`. */
-  nearestAlgae(p: THREE.Vector3, out: THREE.Vector3, range: number): boolean {
+  nearestAlgae(p: Vector3, out: Vector3, range: number): boolean {
     let best = -1, bd = range * range;
     for (let i = 0; i < this.algae; i++) {
       if (this.ag[i] < 0.5) continue;
@@ -114,7 +114,7 @@ export class CleaningSystem {
   }
 
   /** A fish nibbles the closest algae spot within `r` of p. Returns where it was, or false. */
-  nibbleAlgae(p: THREE.Vector3, r: number, out: THREE.Vector3): boolean {
+  nibbleAlgae(p: Vector3, r: number, out: Vector3): boolean {
     let best = -1, bd = r * r;
     for (let i = 0; i < this.algae; i++) {
       const d2 = (this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2 + (this.az[i] - p.z) ** 2;
@@ -214,7 +214,7 @@ export class CleaningSystem {
   }
 
   /** nearest grown algae spot on the front (+1) or back (-1) glass; writes its position */
-  nearestAlgaeOn(p: THREE.Vector3, out: THREE.Vector3, wall: 1 | -1, maxDist = 4): boolean {
+  nearestAlgaeOn(p: Vector3, out: Vector3, wall: 1 | -1, maxDist = 4): boolean {
     const w = wall > 0 ? 0 : 1;
     let best = maxDist * maxDist, found = -1;
     for (let i = 0; i < this.algae; i++) {
@@ -231,7 +231,7 @@ export class CleaningSystem {
   }
 
   /** a snail or shrimp scrapes algae off the glass: removes one spot within r (in the glass plane) */
-  eatAlgae(p: THREE.Vector3, r: number): boolean {
+  eatAlgae(p: Vector3, r: number): boolean {
     for (let i = this.algae - 1; i >= 0; i--) {
       if (this.aw[i] > 1 || this.ag[i] < 0.15) continue;
       if ((this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2 < r * r && Math.abs(this.az[i] - p.z) < 0.3) {
@@ -246,7 +246,7 @@ export class CleaningSystem {
    * Scrub at a screen point. Removes algae & settled waste whose projections fall
    * inside the brush. Returns counts removed.
    */
-  scrub(px: number, py: number, radius: number, camera: THREE.Camera, w: number, h: number) {
+  scrub(px: number, py: number, radius: number, camera: Camera, w: number, h: number) {
     let algae = 0, waste = 0, algaeK = 0, wasteK = 0;
     const r2 = radius * radius;
     for (let i = this.algae - 1; i >= 0; i--) {

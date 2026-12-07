@@ -1,6 +1,6 @@
 // Supplies sheet (plants, decor, gear, food) + Tank sheet.
 // Fish are bought by browsing the pet store tanks (store/petStore.ts).
-import type * as THREE from "three";
+import type { WebGLRenderer } from "three";
 import {
   CATALOG,
   MAX_ITEMS,
@@ -22,7 +22,7 @@ import { sound } from "../audio";
 
 export interface PanelHost {
   state: GameState;
-  renderer: THREE.WebGLRenderer;
+  renderer: WebGLRenderer;
   buyItem(id: string): string | null;
   fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean; treated: boolean; treatLeft: number; health: number; note: string | null; grow?: number }[];
   /** open the Pet Store's Supplies on Food & Care (if the store is open) */

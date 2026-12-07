@@ -3,7 +3,7 @@
 //   WASD / arrows  fly         Space or E  up         Shift or Q  down
 //   drag           look        mouse wheel  speed     R           back to the normal view
 //   touch: drag to look, hold a second finger to fly forward
-import * as THREE from "three";
+import { Euler, MathUtils, Vector3 } from "three";
 import type { Stage } from "../scene/stage";
 
 /** true when the page was opened with ?noclip=true (or ?noclip=1, or just ?noclip) */
@@ -12,12 +12,12 @@ export function noclipRequested(): boolean {
   return v !== null && !["false", "0", "off", "no"].includes(v.toLowerCase());
 }
 
-const _fwd = new THREE.Vector3();
-const _right = new THREE.Vector3();
-const _e = new THREE.Euler(0, 0, 0, "YXZ");
+const _fwd = new Vector3();
+const _right = new Vector3();
+const _e = new Euler(0, 0, 0, "YXZ");
 
 export class Noclip {
-  private pos = new THREE.Vector3();
+  private pos = new Vector3();
   private yaw = 0;
   private pitch = 0;
   private speed = 6;
@@ -51,7 +51,7 @@ export class Noclip {
       // only the first finger / the mouse looks
       if (e.pointerId === this.pointers.keys().next().value) {
         this.yaw -= (e.clientX - p.x) * 0.004;
-        this.pitch = THREE.MathUtils.clamp(this.pitch - (e.clientY - p.y) * 0.004, -1.55, 1.55);
+        this.pitch = MathUtils.clamp(this.pitch - (e.clientY - p.y) * 0.004, -1.55, 1.55);
       }
       p.x = e.clientX;
       p.y = e.clientY;
@@ -61,7 +61,7 @@ export class Noclip {
     window.addEventListener("pointercancel", up);
     view.addEventListener("wheel", (e) => {
       e.preventDefault();
-      this.speed = THREE.MathUtils.clamp(this.speed * (e.deltaY < 0 ? 1.2 : 1 / 1.2), 0.5, 80);
+      this.speed = MathUtils.clamp(this.speed * (e.deltaY < 0 ? 1.2 : 1 / 1.2), 0.5, 80);
     }, { passive: false });
     window.addEventListener("keydown", (e) => {
       if ((e.target as HTMLElement)?.tagName === "INPUT") return;
@@ -79,7 +79,7 @@ export class Noclip {
     this.pos.copy(fr.pos);
     _fwd.copy(fr.target).sub(fr.pos).normalize();
     this.yaw = Math.atan2(-_fwd.x, -_fwd.z);
-    this.pitch = Math.asin(THREE.MathUtils.clamp(_fwd.y, -1, 1));
+    this.pitch = Math.asin(MathUtils.clamp(_fwd.y, -1, 1));
   }
 
   /** move + aim the camera; call after the camera rig has run */

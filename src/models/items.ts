@@ -3,7 +3,7 @@
 //   decor/   pebbleRocks · stoneArch · castle · driftwood · treasureChest · shipwreck · clayPot · sunkenStatue
 //   gear/    bubbler · heater · chiller · filter · light
 // Every model is deterministic (same shape every time): smooth-shaded vertex colors, no textures.
-import type * as THREE from "three";
+import type { BufferGeometry } from "three";
 import { castle } from "./decor/castle";
 import { clayPot } from "./decor/clayPot";
 import { driftwood } from "./decor/driftwood";
@@ -23,7 +23,7 @@ import { javaMoss } from "./plants/javaMoss";
 import { ribbonGrass } from "./plants/ribbonGrass";
 import { swordPlant } from "./plants/swordPlant";
 
-type Builder = () => THREE.BufferGeometry;
+type Builder = () => BufferGeometry;
 
 /** keyed by catalog id (see config.ts CATALOG) */
 export const PLANT_MODELS: Record<string, Builder> = {

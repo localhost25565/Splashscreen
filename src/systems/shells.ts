@@ -1,6 +1,6 @@
 // Empty shells left behind when a snail dies. They sink to the gravel, foul the water like waste,
 // and the player scrubs them up with the cleaning tool for a little pocket money.
-import * as THREE from "three";
+import { Camera, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import type { SpeciesId } from "../config";
 import { buildEmptyShell } from "../models/critters/snail";
 import { floorHeight } from "../scene/stage";
@@ -15,7 +15,7 @@ export interface ShellSave {
 }
 
 interface Shell extends ShellSave {
-  mesh: THREE.Mesh;
+  mesh: Mesh;
   y: number;
   vy: number;
   settled: boolean;
@@ -23,14 +23,14 @@ interface Shell extends ShellSave {
   rest: number;
 }
 
-const _v = new THREE.Vector3();
+const _v = new Vector3();
 /** cones lie on their side; a ramshorn's flat coil rests on its edge, leaning a little */
 const rollFor = (s: SpeciesId) => (s === "ramshorn" ? 0.3 : 1.35);
 
 export class ShellSystem {
-  readonly group = new THREE.Group();
+  readonly group = new Group();
   private list: Shell[] = [];
-  private mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
+  private mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
 
   get count() {
     return this.list.length;
@@ -39,7 +39,7 @@ export class ShellSystem {
   /** drop a shell at (x, y, z); k is the snail's model scale, r its heading */
   add(s: SpeciesId, v: string, x: number, y: number, z: number, k: number, r = Math.random() * Math.PI * 2) {
     const g = buildEmptyShell(s, v);
-    const mesh = new THREE.Mesh(g, this.mat);
+    const mesh = new Mesh(g, this.mat);
     mesh.scale.setScalar(k);
     const roll = rollFor(s);
     mesh.rotation.set(0, r, roll, "YXZ");
@@ -80,7 +80,7 @@ export class ShellSystem {
   }
 
   /** remove shells under a screen point; returns how many */
-  scrub(px: number, py: number, radius: number, camera: THREE.Camera, w: number, h: number) {
+  scrub(px: number, py: number, radius: number, camera: Camera, w: number, h: number) {
     let n = 0;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const sh = this.list[i];

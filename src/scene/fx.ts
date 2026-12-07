@@ -1,6 +1,6 @@
 // Extra tank looks, all procedural: grounding shadows under pets (Low + High),
 // and on High: slow light shafts from the lid and drifting motes of floating particles.
-import * as THREE from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, SRGBColorSpace, Scene, Vector3 } from "three";
 import { TANK } from "../config";
 import { floorHeight } from "./stage";
 import type { Fish } from "../entities/fish";
@@ -10,12 +10,12 @@ const MAX_SHADOWS = 48;
 const SHAFTS = 6;
 const MOTES = 150;
 
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _p = new THREE.Vector3();
-const _s = new THREE.Vector3();
-const _f = new THREE.Vector3();
-const _e = new THREE.Euler();
+const _m = new Matrix4();
+const _q = new Quaternion();
+const _p = new Vector3();
+const _s = new Vector3();
+const _f = new Vector3();
+const _e = new Euler();
 
 function radialTexture(stops: [number, string][]) {
   const c = document.createElement("canvas");
@@ -25,8 +25,8 @@ function radialTexture(stops: [number, string][]) {
   for (const [o, col] of stops) grad.addColorStop(o, col);
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
   return t;
 }
 
@@ -36,7 +36,7 @@ function shaftGeometry(topW: number, botW: number, h: number) {
   const rows = [0, 0.45, 1];
   const cols = [-1, -0.5, 0, 0.5, 1];
   for (const r of rows) {
-    const w = THREE.MathUtils.lerp(topW, botW, r);
+    const w = MathUtils.lerp(topW, botW, r);
     for (const c of cols) {
       pos.push(c * w * 0.5, -r * h, 0);
       const edge = 1 - Math.abs(c);
@@ -49,9 +49,9 @@ function shaftGeometry(topW: number, botW: number, h: number) {
       const a = r * cols.length + c, b = a + 1, d = a + cols.length, e = d + 1;
       idx.push(a, d, b, b, d, e);
     }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   return g;
 }
@@ -66,20 +66,20 @@ export interface FxMood {
 }
 
 export class TankFx {
-  private shadows: THREE.InstancedMesh;
-  private shafts: THREE.Mesh[] = [];
+  private shadows: InstancedMesh;
+  private shafts: Mesh[] = [];
   private shaftBase: { x: number; tilt: number; ph: number; k: number }[] = [];
-  private motes: THREE.Points;
+  private motes: Points;
   private moteData = new Float32Array(MOTES * 4); // phase, speed, ...
-  private group = new THREE.Group();
+  private group = new Group();
   private high = false;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: Scene) {
     const { w: W, h: H, d: D } = TANK;
 
     // ---- shadows: dark soft blobs lying on the gravel under each pet
-    const sg = new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2);
-    const sm = new THREE.MeshBasicMaterial({
+    const sg = new CircleGeometry(1, 20).rotateX(-Math.PI / 2);
+    const sm = new MeshBasicMaterial({
       map: radialTexture([[0, "rgba(0,0,0,0.9)"], [0.55, "rgba(0,0,0,0.45)"], [1, "rgba(0,0,0,0)"]]),
       transparent: true,
       opacity: 0.4,
@@ -89,27 +89,27 @@ export class TankFx {
       polygonOffsetUnits: -2,
       fog: false,
     });
-    this.shadows = new THREE.InstancedMesh(sg, sm, MAX_SHADOWS);
+    this.shadows = new InstancedMesh(sg, sm, MAX_SHADOWS);
     this.shadows.count = 0;
     this.shadows.frustumCulled = false;
     this.shadows.renderOrder = 1;
-    this.shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.shadows.instanceMatrix.setUsage(DynamicDrawUsage);
     scene.add(this.shadows);
 
     // ---- light shafts (High)
     for (let i = 0; i < SHAFTS; i++) {
       const topW = 0.5 + Math.random() * 0.6;
-      const mat = new THREE.MeshBasicMaterial({
+      const mat = new MeshBasicMaterial({
         vertexColors: true,
         color: 0xcff4ff,
         transparent: true,
         opacity: 0.2,
-        blending: THREE.AdditiveBlending,
+        blending: AdditiveBlending,
         depthWrite: false,
-        side: THREE.DoubleSide,
+        side: DoubleSide,
         fog: false,
       });
-      const mesh = new THREE.Mesh(shaftGeometry(topW, topW * 2.6, H * 0.95), mat);
+      const mesh = new Mesh(shaftGeometry(topW, topW * 2.6, H * 0.95), mat);
       const x = -W / 2 + 0.7 + ((i + Math.random() * 0.6) / SHAFTS) * (W - 1.4);
       mesh.position.set(x, H - 0.05, -D * 0.1 + (Math.random() - 0.5) * D * 0.5);
       mesh.renderOrder = -1; // behind the pets
@@ -119,7 +119,7 @@ export class TankFx {
     }
 
     // ---- drifting motes (High)
-    const pg = new THREE.BufferGeometry();
+    const pg = new BufferGeometry();
     const pa = new Float32Array(MOTES * 3);
     for (let i = 0; i < MOTES; i++) {
       pa[i * 3] = (Math.random() - 0.5) * (W - 0.4);
@@ -127,16 +127,16 @@ export class TankFx {
       pa[i * 3 + 2] = (Math.random() - 0.5) * (D - 0.4);
       this.moteData.set([Math.random() * 6.3, 0.02 + Math.random() * 0.05, 0.4 + Math.random() * 0.6, Math.random()], i * 4);
     }
-    pg.setAttribute("position", new THREE.BufferAttribute(pa, 3));
-    this.motes = new THREE.Points(
+    pg.setAttribute("position", new BufferAttribute(pa, 3));
+    this.motes = new Points(
       pg,
-      new THREE.PointsMaterial({
+      new PointsMaterial({
         map: radialTexture([[0, "rgba(255,255,255,1)"], [0.4, "rgba(220,245,255,0.5)"], [1, "rgba(220,245,255,0)"]]),
         size: 0.075,
         sizeAttenuation: true,
         transparent: true,
         opacity: 0.55,
-        blending: THREE.AdditiveBlending,
+        blending: AdditiveBlending,
         depthWrite: false,
         fog: false,
       }),
@@ -162,7 +162,7 @@ export class TankFx {
     // ---- shadows
     let n = 0;
     const dim = 1 - mood.night * 0.45;
-    (this.shadows.material as THREE.MeshBasicMaterial).opacity = 0.4 * dim * (1 - mood.dirt * 0.4);
+    (this.shadows.material as MeshBasicMaterial).opacity = 0.4 * dim * (1 - mood.dirt * 0.4);
     for (const f of fish) {
       if (n >= MAX_SHADOWS) break;
       const mode = (f as { mode?: string }).mode;
@@ -193,10 +193,10 @@ export class TankFx {
       const m = this.shafts[i];
       m.rotation.z = b.tilt + Math.sin(t * 0.18 + b.ph) * 0.05;
       m.position.x = b.x + Math.sin(t * 0.11 + b.ph * 2) * 0.3;
-      (m.material as THREE.MeshBasicMaterial).opacity = (0.1 + 0.08 * (0.5 + 0.5 * Math.sin(t * 0.35 * b.k + b.ph))) * sun;
+      (m.material as MeshBasicMaterial).opacity = (0.1 + 0.08 * (0.5 + 0.5 * Math.sin(t * 0.35 * b.k + b.ph))) * sun;
     }
     // ---- motes: drift up/sideways, wrap around inside the tank
-    const pos = this.motes.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const pos = this.motes.geometry.getAttribute("position") as BufferAttribute;
     const a = pos.array as Float32Array;
     for (let i = 0; i < MOTES; i++) {
       const ph = this.moteData[i * 4], sp = this.moteData[i * 4 + 1];
@@ -206,6 +206,6 @@ export class TankFx {
       if (a[i * 3 + 1] > TANK.h - 0.1) a[i * 3 + 1] = TANK.sand + 0.1;
     }
     pos.needsUpdate = true;
-    (this.motes.material as THREE.PointsMaterial).opacity = 0.55 * (1 - mood.night * 0.6) * (1 - mood.dirt * 0.3);
+    (this.motes.material as PointsMaterial).opacity = 0.55 * (1 - mood.night * 0.6) * (1 - mood.dirt * 0.3);
   }
 }

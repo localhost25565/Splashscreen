@@ -1,7 +1,7 @@
 // Fish model registry + assembly. Each species' look lives in its own file:
 //   betta.ts · guppy.ts · neonTetra.ts · fancyGoldfish.ts
 // This file turns a FishDesign into one merged, swimming mesh.
-import * as THREE from "three";
+import { Box3, BufferAttribute, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, TorusGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BASE_FISH_SCALE, SPECIES, sizeFromSeed, type SpeciesId } from "../../config";
 import { paint } from "../geo";
@@ -24,10 +24,10 @@ export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
 };
 
 export interface FishModel {
-  root: THREE.Group;
+  root: Group;
   /** the merged mesh (rolled when sick); a group of parts for shrimp & snails */
-  body: THREE.Object3D;
-  material: THREE.MeshStandardMaterial;
+  body: Object3D;
+  material: MeshStandardMaterial;
   uniforms: FishUniforms;
   /** body length (nose to tail base), world units */
   length: number;
@@ -46,12 +46,12 @@ export interface FishModel {
 }
 
 interface Built {
-  geo: THREE.BufferGeometry;
+  geo: BufferGeometry;
   len: number;
   z0: number;
   z1: number;
   nose: number;
-  box: THREE.Box3;
+  box: Box3;
   /** has see-through parts (clear fin band) */
   seeThrough: boolean;
   /** how many live models use this geometry (one-of-a-kind looks are freed at 0) */
@@ -66,17 +66,17 @@ function buildGeometry(d: FishDesign): Built {
   if (hit) return hit;
   const p = d.profile;
   const half = p.len / 2;
-  const parts: THREE.BufferGeometry[] = [];
+  const parts: BufferGeometry[] = [];
 
   // ---------- body ----------
   parts.push(
     paint(
       bodyGeometry(p, ...(d.bodyRes ?? [22, 16])),
       (_x, y, z, o) => {
-        const t = THREE.MathUtils.clamp((z + half) / p.len, 0, 1);
+        const t = MathUtils.clamp((z + half) / p.len, 0, 1);
         const hh = sample(p.h, p.t, t) || 0.05;
         const yc = p.y ? sample(p.y, p.t, t) : 0;
-        d.bodyColor({ t, vy: THREE.MathUtils.clamp((y - yc) / hh, -1, 1), x: _x, y, z }, o);
+        d.bodyColor({ t, vy: MathUtils.clamp((y - yc) / hh, -1, 1), x: _x, y, z }, o);
       },
       true,
     ),
@@ -90,7 +90,7 @@ function buildGeometry(d: FishDesign): Built {
   const ey = sample(p.h, p.t, et) * 0.28 + (p.y ? sample(p.y, p.t, et) : 0);
   parts.push(...eye(ew * 0.8, ey, ez, er), ...eye(-ew * 0.8, ey, ez, er));
   if (d.eye.ring !== undefined) {
-    const ring = paint(new THREE.TorusGeometry(er * 1.02, er * 0.22, 8, 16), (_x, _y, _z, o) => o.setHex(d.eye.ring!), true);
+    const ring = paint(new TorusGeometry(er * 1.02, er * 0.22, 8, 16), (_x, _y, _z, o) => o.setHex(d.eye.ring!), true);
     ring.rotateY(Math.PI / 2);
     const r2 = ring.clone();
     ring.translate(ew * 0.86, ey, ez);
@@ -117,7 +117,7 @@ function buildGeometry(d: FishDesign): Built {
   parts.push(...d.fins(kit));
 
   // ---------- pectoral fins: rooted inside the body, angled out & back ----------
-  const pecParts: THREE.BufferGeometry[] = [];
+  const pecParts: BufferGeometry[] = [];
   const pt = 0.68;
   const px = sample(p.w, p.t, pt) * 0.55;
   const py = kit.bot(pt) * 0.4 + yAt(pt) * 0.6;
@@ -126,7 +126,7 @@ function buildGeometry(d: FishDesign): Built {
     g.rotateX(0.35);
     g.rotateY(side * 0.6);
     g.translate(side * px, py, kit.z(pt));
-    const a = g.getAttribute("aPec") as THREE.BufferAttribute;
+    const a = g.getAttribute("aPec") as BufferAttribute;
     for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * side);
     pecParts.push(g);
   }
@@ -134,14 +134,14 @@ function buildGeometry(d: FishDesign): Built {
   // everything except pectorals gets aPec = 0, then merge into one geometry
   for (const g of parts) {
     for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && k !== "aAlpha" && k !== "aMem") g.deleteAttribute(k);
-    g.setAttribute("aPec", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
+    g.setAttribute("aPec", new BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
   }
   for (const g of [...parts, ...pecParts]) {
-    if (!g.getAttribute("aMem")) g.setAttribute("aMem", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
+    if (!g.getAttribute("aMem")) g.setAttribute("aMem", new BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
   }
   // aAlpha: per-vertex opacity (clear Butterfly fin edges); everything else is opaque
   for (const g of [...parts, ...pecParts]) {
-    if (!g.getAttribute("aAlpha")) g.setAttribute("aAlpha", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count).fill(1), 1));
+    if (!g.getAttribute("aAlpha")) g.setAttribute("aAlpha", new BufferAttribute(new Float32Array(g.getAttribute("position").count).fill(1), 1));
   }
   // aFin: how far a vertex sticks out past the body outline (0 on the body → 1 at long fin tips).
   // The shader lets fin tissue trail and ripple behind the body for a soft, flowing look.
@@ -150,13 +150,13 @@ function buildGeometry(d: FishDesign): Built {
     const fa = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      const t = THREE.MathUtils.clamp((z + half) / p.len, 0, 1);
+      const t = MathUtils.clamp((z + half) / p.len, 0, 1);
       const dy = Math.max(0, Math.abs(y - yAt(t)) - sample(p.h, p.t, t));
       const dx = Math.max(0, Math.abs(x) - sample(p.w, p.t, t));
       const dz = Math.max(0, -half - z);
-      fa[i] = THREE.MathUtils.clamp(Math.hypot(dx, dy, dz) / (p.len * 0.55), 0, 1);
+      fa[i] = MathUtils.clamp(Math.hypot(dx, dy, dz) / (p.len * 0.55), 0, 1);
     }
-    g.setAttribute("aFin", new THREE.BufferAttribute(fa, 1));
+    g.setAttribute("aFin", new BufferAttribute(fa, 1));
   }
   const geo = mergeGeometries([...parts, ...pecParts], false)!;
   // center the model on its full length (nose → tail fin tip) so it turns around its middle
@@ -192,8 +192,8 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
   };
   const material = swimMaterial(uniforms, b.seeThrough);
   b.refs++;
-  const root = new THREE.Group();
-  const body = new THREE.Mesh(b.geo, material);
+  const root = new Group();
+  const body = new Mesh(b.geo, material);
   // the wave displaces vertices a little beyond the static bounds
   body.frustumCulled = false;
   root.add(body);
@@ -221,7 +221,7 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
 export function releaseFish(m: FishModel) {
   m.material.dispose();
   for (const [key, b] of geoCache) {
-    if (b.geo !== (m.body as THREE.Mesh).geometry) continue;
+    if (b.geo !== (m.body as Mesh).geometry) continue;
     b.refs = Math.max(0, b.refs - 1);
     if (b.refs === 0 && key.includes("#")) {
       b.geo.dispose();

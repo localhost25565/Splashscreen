@@ -1,13 +1,13 @@
 // Neon Tetra: slim torpedo body with a glowing blue stripe, red rear belly,
 // silver front belly and dark back. Clear fins and a small forked tail.
-import * as THREE from "three";
+import { MathUtils } from "three";
 import type { FishDesign, P2 } from "./kit";
 import { fin, place, tmpColor } from "./kit";
 
 const CLEAR0 = 0xe4ecef;
 const CLEAR1 = 0xf5f8fa;
 const BACK = 0x4d5f5c;
-const sm = THREE.MathUtils.smoothstep;
+const sm = MathUtils.smoothstep;
 
 export const neonTetra: FishDesign = {
   id: "tetra",

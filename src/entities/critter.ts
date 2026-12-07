@@ -3,7 +3,7 @@
 //   front / back - stuck to the front or back glass, scraping up algae
 //   swim   - a short shrimp swim (or the plop down to the gravel after being dropped in)
 // They share the Fish stats (hunger, happiness, sickness) so the rest of the game needs no special cases.
-import * as THREE from "three";
+import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { TANK } from "../config";
 import { floorHeight } from "../scene/stage";
 import type { FishSave } from "../save";
@@ -18,14 +18,14 @@ const FRONT_Z = TANK.d / 2 - SKIN;
 const BACK_Z = -TANK.d / 2 + SKIN;
 const PI = Math.PI;
 
-const _f = new THREE.Vector3();
-const _n = new THREE.Vector3();
-const _x = new THREE.Vector3();
-const _t = new THREE.Vector3();
-const _d = new THREE.Vector3();
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _e = new THREE.Euler(0, 0, 0, "YXZ");
+const _f = new Vector3();
+const _n = new Vector3();
+const _x = new Vector3();
+const _t = new Vector3();
+const _d = new Vector3();
+const _m = new Matrix4();
+const _q = new Quaternion();
+const _e = new Euler(0, 0, 0, "YXZ");
 
 const wrap = (a: number) => (a > PI ? a - 2 * PI : a < -PI ? a + 2 * PI : a);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -34,7 +34,7 @@ export class Critter extends Fish {
   mode: Mode = "floor";
   /** floor: heading about Y (0 = +Z). glass: angle in the glass plane (0 = +X, π/2 = up) */
   hd = Math.random() * PI * 2;
-  private goal = new THREE.Vector3();
+  private goal = new Vector3();
   private task: Task = "wander";
   private rest = 0;
   private stay = 0;
@@ -104,25 +104,25 @@ export class Critter extends Fish {
   override clampToTank(w?: FishWorld) {
     const p = this.pos;
     const m = this.wallMargin;
-    p.x = THREE.MathUtils.clamp(p.x, -TANK.w / 2 + m, TANK.w / 2 - m);
+    p.x = MathUtils.clamp(p.x, -TANK.w / 2 + m, TANK.w / 2 - m);
     const edge = TANK.d / 2 - m;
     const fl = this.floorAt(w ?? null, p.x, p.z);
     switch (this.mode) {
       case "floor":
-        p.z = THREE.MathUtils.clamp(p.z, -edge, edge);
+        p.z = MathUtils.clamp(p.z, -edge, edge);
         p.y = this.floorAt(w ?? null, p.x, p.z) + 0.01;
         break;
       case "front":
         p.z = FRONT_Z;
-        p.y = THREE.MathUtils.clamp(p.y, fl + 0.02, TANK.h - 0.6);
+        p.y = MathUtils.clamp(p.y, fl + 0.02, TANK.h - 0.6);
         break;
       case "back":
         p.z = BACK_Z;
-        p.y = THREE.MathUtils.clamp(p.y, fl + 0.02, TANK.h - 0.6);
+        p.y = MathUtils.clamp(p.y, fl + 0.02, TANK.h - 0.6);
         break;
       default:
-        p.z = THREE.MathUtils.clamp(p.z, -edge, edge);
-        p.y = THREE.MathUtils.clamp(p.y, this.floorAt(w ?? null, p.x, p.z) + 0.01, TANK.h - 0.35);
+        p.z = MathUtils.clamp(p.z, -edge, edge);
+        p.y = MathUtils.clamp(p.y, this.floorAt(w ?? null, p.x, p.z) + 0.01, TANK.h - 0.35);
     }
   }
 
@@ -195,7 +195,7 @@ export class Critter extends Fish {
   }
 
   /** Somewhere quiet on the gravel for the night: at the foot of the nearest plant or beside decor, else a back corner. */
-  private tuckSpot(w: FishWorld, out: THREE.Vector3) {
+  private tuckSpot(w: FishWorld, out: Vector3) {
     const p = this.pos;
     let bd = 1e9;
     const a = Math.random() * PI * 2;
@@ -216,8 +216,8 @@ export class Critter extends Fish {
       out.set(Math.sign(p.x || 1) * (TANK.w / 2 - m - Math.random() * 0.4), 0, -(TANK.d / 2 - m));
     }
     const m = this.wallMargin;
-    out.x = THREE.MathUtils.clamp(out.x, -TANK.w / 2 + m, TANK.w / 2 - m);
-    out.z = THREE.MathUtils.clamp(out.z, -TANK.d / 2 + m, TANK.d / 2 - m);
+    out.x = MathUtils.clamp(out.x, -TANK.w / 2 + m, TANK.w / 2 - m);
+    out.z = MathUtils.clamp(out.z, -TANK.d / 2 + m, TANK.d / 2 - m);
   }
 
   private glassGoal(w: FishWorld) {
@@ -329,7 +329,7 @@ export class Critter extends Fish {
     }
     const want = Math.atan2(dx, dz);
     const diff = wrap(want - this.hd);
-    this.hd += THREE.MathUtils.clamp(diff, -turn * dt, turn * dt);
+    this.hd += MathUtils.clamp(diff, -turn * dt, turn * dt);
     const v = speed * Math.max(0, Math.cos(diff)) * Math.min(1, dist / 0.2 + 0.25);
     this.vel.set(Math.sin(this.hd) * v, 0, Math.cos(this.hd) * v);
     p.addScaledVector(this.vel, dt);
@@ -372,7 +372,7 @@ export class Critter extends Fish {
     }
     const want = Math.atan2(this.goal.y - p.y, this.goal.x - p.x);
     const diff = wrap(want - this.hd);
-    this.hd += THREE.MathUtils.clamp(diff, -turn * dt, turn * dt);
+    this.hd += MathUtils.clamp(diff, -turn * dt, turn * dt);
     const v = speed * Math.max(0, Math.cos(diff)) * Math.min(1, Math.hypot(this.goal.x - p.x, this.goal.y - p.y) / 0.2 + 0.25);
     this.vel.set(Math.cos(this.hd) * v, Math.sin(this.hd) * v, 0);
     p.x += this.vel.x * dt;

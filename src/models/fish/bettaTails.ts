@@ -2,11 +2,11 @@
 // Each builds the tail, dorsal, anal and ventral fins for the shared betta body.
 // Outlines are [y, z] points in the side plane (nose toward +z); the first and last
 // points sit inside the body so fins grow out of it with no visible seam.
-import type * as THREE from "three";
+import type { BufferGeometry } from "three";
 import type { BettaTail } from "../../config";
 import { fin, fringe, place, type FinKit, type FinShade, type P2 } from "./kit";
 
-type FinSet = (k: FinKit, shade: FinShade) => THREE.BufferGeometry[];
+type FinSet = (k: FinKit, shade: FinShade) => BufferGeometry[];
 
 /** paired ventral streamers, length `len` */
 function ventrals(k: FinKit, shade: FinShade, len: number) {
