@@ -1,4 +1,4 @@
-// Freshwater shrimp: Cherry, Amano, Bamboo, Vampire and Ghost.
+// Freshwater shrimp: Cherry, Amano, Bamboo, Vampire, Ghost and Crystal Red.
 // One parametric builder: a carapace, a curled six-segment abdomen with a tail fan, walking legs,
 // swimmerets, eye stalks and long antennae. Big filter feeders (bamboo, vampire) get fan hands.
 // Body length is 1 (rostrum → tail fan); the species' `size` scales it to the tank.
@@ -30,6 +30,8 @@ interface ShrimpLook {
   glass?: boolean;
   /** tail fan edge color */
   edge: number;
+  /** alternating bands of this color around the body (crystal red) */
+  bands?: number;
 }
 
 const LOOKS: Record<string, ShrimpLook> = {
@@ -40,6 +42,7 @@ const LOOKS: Record<string, ShrimpLook> = {
   amano: { body: 0xcfd6cf, top: 0xaab4aa, belly: 0xe8eee4, leg: 0xc4ccc2, eye: 0x1a1a1a, th: 0.95, ant: 1.1, stripe: 0xf4f6ee, dots: 0xa0583a, edge: 0xdfe6dc },
   bamboo: { body: 0xa8825a, top: 0x7a5a3a, belly: 0xc8a880, leg: 0xb08c64, eye: 0x1a1a1a, th: 1.15, ant: 0.85, stripe: 0xe8d8b8, fan: 0xc8a070, edge: 0xc8a070 },
   vampire: { body: 0x4e5348, top: 0x363a34, belly: 0x707566, leg: 0x5a5f52, eye: 0x1a1a1a, th: 1.2, ant: 0.8, speck: 0x9cc4c8, fan: 0x6a7060, edge: 0x6a7060 },
+  crystal: { body: 0xf4f1ea, top: 0xe2ddd2, belly: 0xfffaf0, leg: 0xe9e4da, eye: 0x1a1214, th: 1, ant: 1, edge: 0xf8f4ec, bands: 0xd0221c },
   ghost: { body: 0xe4ece8, top: 0xd0dcd8, belly: 0xf2f6f2, leg: 0xe0e8e4, eye: 0x202020, th: 0.9, ant: 1.1, glass: true, edge: 0xeef4f0 },
 };
 
@@ -55,6 +58,11 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
     else lerpColor(base, L.belly, -y * 0.8, o);
     if (L.stripe && y > 0.72) o.lerp(_col.setHex(L.stripe), 0.85);
     if (L.dots && lateral && Math.abs(x) > 0.55 && y > -0.35 && y < 0.2) o.lerp(_col.setHex(L.dots), 0.9);
+    if (L.bands) {
+      // white front half of the head; the chest carries a red band
+      const k = lateral ? Math.max(0, Math.sin(z * 4.5 + 0.8)) : 0;
+      if (k > 0) o.lerp(_col.setHex(L.bands), Math.min(1, k * 1.4) * 0.9);
+    }
     if (L.speck && hash3(x * 9, y * 9, z * 9) > 0.8) o.lerp(_col.setHex(L.speck), 0.7);
     if (L.glass) {
       if (Math.abs(x) < 0.3 && y > -0.1 && y < 0.5) o.lerp(_col.setHex(0xb89870), 0.55); // the gut shows through
@@ -74,7 +82,7 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
     const t = i / (segs - 1);
     const p = curve(t);
     const k = 1 - 0.38 * t;
-    const plate = lerpColor(L.body, L.top, 0.15 + 0.1 * (i % 2), new Color()).getHex();
+    const plate = L.bands && i % 2 === 0 ? L.bands : lerpColor(L.body, L.top, 0.15 + 0.1 * (i % 2), new Color()).getHex();
     body.push(blob(p, [0.125 * th * k, 0.145 * th * k, 0.1], shade(plate), [0.2 + t * 0.9, 0, 0], [10, 7]));
   }
   // tail fan: telson + two uropods each side

@@ -237,6 +237,7 @@ behaviour lives in `src/entities/critter.ts`.
 | Bamboo Shrimp | *Atyopsis moluccensis* | $11 | 22–27 °C | 0.8 | Big, tan, fan hands. **Controllable** |
 | Vampire Shrimp | *Atya gabonensis* | $14 | 22–27 °C | 0.9 | Big, dark, speckled, fan hands. **Controllable** |
 | Ghost Shrimp | *Palaemonetes paludosus* | $1.50 | 20–28 °C | 0.3 | Glass-clear |
+| Crystal Red Shrimp | *Caridina cantonensis* | $6 | 21–25 °C | 0.3 | Red and white bands. Fussy: its happiness drops when cleanliness is below 75%. Doesn't breed |
 | Nerite Snail | *Neritina spp.* | $3.50 (+) | 21–28 °C | 0.35 | Zebra or Tiger (+$0.50) |
 | Mystery Snail | *Pomacea spp.* | $6 (+) | 20–27 °C | 0.7 | Gold, Ivory, Blue, Purple. Big. **Controllable** |
 | Ramshorn Snail | *Planorbidae* | $1.50 (+) | 20–28 °C | 0.25 | Brown, Red, Pink, Blue |
@@ -388,11 +389,13 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
 | | Tank Light | $9 | LED bar under the lid: plants make +50% O₂, and the night tint is softer while it's on. Without it the tank has no light at all: no lit lid strip and no light shafts |
+| | Auto Feeder | $15 | Sits on the rim. When a fish drops below 45% fullness it drops a pinch of flakes from your stock (at most every 75 s, never at night). Switch it in Tank → Equipment |
 | | Filter Lv 1 | $4 | Cleaner water, more capacity (you start without one) |
 | | Filter Lv 2 | $10 | Cleaner water, more capacity (needs Lv 1) |
 | | Filter Lv 3 | $20 | Best filter (needs Lv 2) |
 | Food & Care | Flake Food ×25 | $1.50 | Floats, then drifts down slowly |
 | | Treat Pellets ×10 | $2.50 | Sinks fast, extra filling and happy |
+| | Water Conditioner ×3 | $3 | Use in Tank → Water: +20% cleanliness at once and dirt builds up at about a third of the speed for 3 minutes |
 | | Fish Medicine ×2 | $4 | Cures a sick fish |
 
 Gear is one per kind (owned gear shows *Owned* with a tick). Plants and decor can be bought repeatedly until the tank is full.

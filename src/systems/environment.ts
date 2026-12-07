@@ -47,6 +47,9 @@ export class Environment {
   bubblerActive() {
     return this.has("bubbler") && this.e.bubblerOn;
   }
+  feederActive() {
+    return this.has("feeder") && this.e.feederOn !== false;
+  }
   lightActive() {
     return this.has("light") && this.e.lightOn;
   }
@@ -79,7 +82,13 @@ export class Environment {
     // tuned so a starter tank stays spotless ~6 min and takes about an hour to get really dirty
     const drain = 0.012 + inp.bioload * 0.014 * over + inp.wasteCount * 0.004 + inp.rottingFood * 0.008 + inp.deadFish * 0.02; // a dead fish fouls the water fast (so algae blooms)
     const filter = this.filterLevel * 0.008;
-    e.cleanliness -= Math.max(0.004, drain - filter) * dt;
+    // water conditioner: dirt builds up much slower for a few minutes
+    let calm = 1;
+    if ((e.conditionerT ?? 0) > 0) {
+      e.conditionerT = Math.max(0, e.conditionerT! - dt);
+      calm = 0.35;
+    }
+    e.cleanliness -= Math.max(0.004, drain - filter) * calm * dt;
     e.cleanliness = Math.max(0, Math.min(100, e.cleanliness));
   }
 

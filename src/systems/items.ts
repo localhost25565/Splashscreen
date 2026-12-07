@@ -31,6 +31,7 @@ export const GEAR_SPOTS: Record<string, Vector3> = {
   chiller: new Vector3(-TANK.w / 2 + 0.75, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
   bubbler: new Vector3(TANK.w / 2 - 1.6, 0, -TANK.d / 2 + 0.55),
   light: new Vector3(0, TANK.h + 0.14, 0),
+  feeder: new Vector3(-TANK.w / 2 + 1.1, TANK.h + 0.05, -TANK.d / 2 + 0.45),
 };
 
 /** gear the Move tool can drag: `free` moves over the gravel, otherwise it slides left/right along the back */
@@ -139,7 +140,7 @@ export class ItemSystem {
       this.gearMeshes.set(key, m);
     };
     if (filterId) add("filter", filterId, GEAR_SPOTS.filter);
-    for (const g of ["heater", "chiller", "bubbler", "light"]) {
+    for (const g of ["heater", "chiller", "bubbler", "light", "feeder"]) {
       if (this.s.gear.includes(g)) {
         const spot = GEAR_SPOTS[g].clone();
         if (g === "bubbler") spot.y = floorHeight(spot.x, spot.z) - 0.04;
@@ -316,6 +317,11 @@ export class ItemSystem {
     this.meshes.get(uid)?.removeFromParent();
     this.meshes.delete(uid);
     this.refreshObstacles();
+  }
+
+  /** world position of the auto feeder (or null) */
+  feederPos() {
+    return this.gearMeshes.get("feeder")?.position ?? null;
   }
 
   /** world position of the bubbler stone (or null) */

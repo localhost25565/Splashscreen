@@ -31,6 +31,7 @@ export interface PanelHost {
   rehome(id: number): void;
   rename(id: number, name: string): void;
   treat(id: number): string | null;
+  useConditioner(): string | null;
   envInfo(): { capacity: number; bioload: number; filter: number; plants: number };
   resetGame(): void;
   setLook(kind: "background" | "substrate", id: string): void;
@@ -377,7 +378,7 @@ export class Panels {
     let meta = "";
     if (c.kind === "plant") meta = `+${(c.o2! * 60).toFixed(0)} O₂/min`;
     if (c.kind === "food") meta = `You have ${c.food!.type === "flake" ? s.food.flake : s.food.pellet}`;
-    if (c.kind === "care") meta = `You have ${s.medicine}`;
+    if (c.kind === "care") meta = `You have ${c.care!.type === "conditioner" ? s.conditioner ?? 0 : s.medicine}`;
     return this.card(itemThumb(this.host.renderer, c.id), c.name, c.scientific, c.blurb, meta, c.price, block, () => this.host.buyItem(c.id));
   }
 
@@ -454,6 +455,16 @@ export class Panels {
       row(info.filter
         ? `<div><label>${icon("swirl")} Filter level ${info.filter}</label><small>Slows dirt buildup. Upgrade in the Shop.</small></div>`
         : `<div><label>${icon("swirl")} No filter</label><small>The water gets dirty fast. Buy a filter in the Shop → Gear.</small></div>`);
+      const cn = s.conditioner ?? 0;
+      const cr = row(`<div style="flex:1;min-width:0"><label>${icon("bubbles")} Water conditioner: ${cn}</label><small>${(e.conditionerT ?? 0) > 0 ? "Working: dirt builds up slowly" : "+20% clean and slower dirt for 3 minutes"}</small></div><button class="btn"></button>`);
+      const cb = cr.querySelector("button")!;
+      cb.textContent = cn ? "Add" : "Buy";
+      cb.addEventListener("click", () => {
+        if (cn) {
+          this.host.useConditioner();
+          this.renderTank();
+        } else this.host.buyMedicine();
+      });
       row(`<div><label>${icon("fish")} Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more pets.</small></div>`);
       return done();
     }
@@ -472,6 +483,7 @@ export class Panels {
       toggle("flame", "Heater", "Warms the water", e.heaterOn, has("heater"), (v) => (e.heaterOn = v));
       toggle("snowflake", "Chiller", "Cools the water", e.chillerOn, has("chiller"), (v) => (e.chillerOn = v));
       toggle("bubbles", "Air bubbler", "Adds lots of oxygen", e.bubblerOn, has("bubbler"), (v) => (e.bubblerOn = v));
+      toggle("feed", "Auto feeder", "Feeds hungry fish a pinch of flakes (uses your stock)", e.feederOn !== false, has("feeder"), (v) => (e.feederOn = v));
       toggle("bulb", "Tank light", "Plants make more oxygen; glows at night", e.lightOn, has("light"), (v) => (e.lightOn = v));
       return done();
     }

@@ -1,5 +1,5 @@
 // Shop/fish-list thumbnails rendered from the real procedural models (no image files).
-import { Box3, BoxGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, IcosahedronGeometry, MathUtils, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Scene, Sphere, Vector2, WebGLRenderer } from "three";
+import { Box3, BoxGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, IcosahedronGeometry, MathUtils, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Scene, Sphere, SphereGeometry, Vector2, WebGLRenderer } from "three";
 import { SPECIES, catalogById, type SpeciesId } from "../config";
 import { buildFish, releaseFish } from "../models/fish";
 import { meshFor } from "../systems/items";
@@ -95,10 +95,12 @@ export function itemThumb(renderer: WebGLRenderer, id: string) {
         obj.add(p);
       }
     } else if (c.kind === "care") {
-      // a little medicine bottle
+      // a little medicine bottle (green with a cross), or a blue water-conditioner bottle (with a drop)
+      const cond = c.care?.type === "conditioner";
+      const tint = cond ? 0x48a8ff : 0x3fcf8e;
       obj = new Group();
-      const bottle = new Mesh(new CylinderGeometry(0.34, 0.38, 0.8, 18), new MeshStandardMaterial({ color: 0x3fcf8e, transparent: true, opacity: 0.75 }));
-      const neck = new Mesh(new CylinderGeometry(0.16, 0.2, 0.2, 14), new MeshStandardMaterial({ color: 0x3fcf8e, transparent: true, opacity: 0.75 }));
+      const bottle = new Mesh(new CylinderGeometry(0.34, 0.38, 0.8, 18), new MeshStandardMaterial({ color: tint, transparent: true, opacity: 0.75 }));
+      const neck = new Mesh(new CylinderGeometry(0.16, 0.2, 0.2, 14), new MeshStandardMaterial({ color: tint, transparent: true, opacity: 0.75 }));
       neck.position.y = 0.5;
       const cap = new Mesh(new CylinderGeometry(0.2, 0.2, 0.14, 14), new MeshStandardMaterial({ color: 0xffffff }));
       cap.position.y = 0.67;
@@ -107,7 +109,12 @@ export function itemThumb(renderer: WebGLRenderer, id: string) {
       const crossH = new Mesh(new BoxGeometry(0.16, 0.05, 0.02), new MeshStandardMaterial({ color: 0xff4d5e }));
       const crossV = new Mesh(new BoxGeometry(0.05, 0.16, 0.02), new MeshStandardMaterial({ color: 0xff4d5e }));
       crossH.position.set(0, -0.02, 0.4); crossV.position.copy(crossH.position);
-      obj.add(bottle, neck, cap, label, crossH, crossV);
+      if (cond) {
+        const drop = new Mesh(new SphereGeometry(0.1, 12, 10), new MeshStandardMaterial({ color: 0x2f8fe8 }));
+        drop.position.set(0, -0.04, 0.4);
+        drop.scale.set(1, 1.3, 0.3);
+        obj.add(bottle, neck, cap, label, drop);
+      } else obj.add(bottle, neck, cap, label, crossH, crossV);
     } else {
       // the bubbler's air line runs the full tank height, which shrinks the stone to a speck: show a short one
       obj = id === "bubbler" ? new Mesh(bubbler(0.75), decorMat) : meshFor(id);

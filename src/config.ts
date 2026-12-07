@@ -14,7 +14,7 @@ export const MAX_ITEMS = 16; // plants + decor (gear is separate)
 
 export type SpeciesId =
   | "betta" | "guppy" | "tetra" | "goldfish"
-  | "cherry" | "amano" | "bamboo" | "vampire" | "ghost"
+  | "cherry" | "amano" | "bamboo" | "vampire" | "ghost" | "crystal"
   | "nerite" | "mystery" | "ramshorn" | "mts" | "assassin" | "pond";
 
 /** fish swim; shrimp and snails crawl on the gravel and the glass (shrimp also hop-swim) */
@@ -236,6 +236,17 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     speed: 0.7, turn: 4, size: 0.28, bioload: 0.3, hungerRate: 0.12, tempMin: 20, tempMax: 28, depth: [0, 0], schooling: false,
     variants: [{ id: "ghost", name: "Ghost" }],
     crawl: { speed: 0.22, turn: 5, climb: 0.12, hop: 0.16, tidy: 0.0018, graze: 0.07 },
+  },
+
+  crystal: {
+    lore: "A prized banded shrimp: fussy about clean water, and not easy to breed.",
+    needs: "Very clean water (above 75%) and a cool-to-mild tank.",
+    id: "crystal", kind: "shrimp", scientific: "Caridina cantonensis", name: "Crystal Red Shrimp", price: 600,
+    blurb: "A premium shrimp with bold red and white bands.",
+    facts: ["Striking red and white bands", "Fussy: unhappy if the water gets dirty", "Grazes the glass and gravel"],
+    speed: 0.7, turn: 4, size: 0.24, bioload: 0.3, hungerRate: 0.12, tempMin: 21, tempMax: 25, depth: [0, 0], schooling: false,
+    variants: [{ id: "crystal", name: "Crystal Red" }],
+    crawl: { speed: 0.22, turn: 5, climb: 0.2, hop: 0.1, tidy: 0.0016, graze: 0.07 },
   },
 
   // ---------------------------------------------------------------- snails
@@ -525,7 +536,7 @@ export const STORE = {
   /** fish per tank [min, max] */
   stock: {
     betta: [2, 4], guppy: [2, 5], tetra: [3, 6], goldfish: [1, 3],
-    cherry: [4, 8], amano: [2, 4], bamboo: [1, 2], vampire: [1, 2], ghost: [4, 8],
+    cherry: [4, 8], amano: [2, 4], bamboo: [1, 2], vampire: [1, 2], ghost: [4, 8], crystal: [2, 4],
     nerite: [2, 4], mystery: [1, 3], ramshorn: [3, 6], mts: [4, 8], assassin: [2, 4], pond: [3, 6],
   } as Record<SpeciesId, [number, number]>,
 };
@@ -584,7 +595,7 @@ export interface CatalogItem {
   requires?: string;
   food?: { type: FoodType; amount: number };
   /** fish care supplies (medicine doses) */
-  care?: { type: "medicine"; amount: number };
+  care?: { type: "medicine" | "conditioner"; amount: number };
 }
 
 export type FoodType = "flake" | "pellet";
@@ -607,11 +618,13 @@ export const CATALOG: CatalogItem[] = [
   { id: "heater", kind: "gear", name: "Heater", price: 1000, blurb: "Warms water toward your target temp.", unique: true },
   { id: "chiller", kind: "gear", name: "Chiller", price: 1200, blurb: "Cools water toward your target temp.", unique: true },
   { id: "light", kind: "gear", name: "Tank Light", price: 900, blurb: "LED bar: plants make +50% O₂, and the tank glows at night.", unique: true },
+  { id: "feeder", kind: "gear", name: "Auto Feeder", price: 1500, blurb: "Drops a pinch of flakes when fish get hungry. Uses your flake stock.", unique: true },
   { id: "filter1", kind: "gear", name: "Filter Lv 1", price: 400, blurb: "Keeps the water cleaner and makes room for more fish.", unique: true },
   { id: "filter2", kind: "gear", name: "Filter Lv 2", price: 1000, blurb: "Cleaner water, room for more fish.", unique: true, requires: "filter1" },
   { id: "filter3", kind: "gear", name: "Filter Lv 3", price: 2000, blurb: "Best filter. Even more room.", unique: true, requires: "filter2" },
   { id: "flakes", kind: "food", name: "Flake Food ×25", price: 150, blurb: "Floats, then drifts down slowly.", food: { type: "flake", amount: 25 } },
   { id: "pellets", kind: "food", name: "Treat Pellets ×10", price: 250, blurb: "Sinks fast. Extra filling + happy!", food: { type: "pellet", amount: 10 } },
+  { id: "conditioner", kind: "care", name: "Water Conditioner ×3", price: 300, blurb: "A quick fix for dirty water: +20% clean and slower dirt for 3 minutes. Use it in Tank → Water.", care: { type: "conditioner", amount: 3 } },
   { id: "medicine", kind: "care", name: "Fish Medicine ×2", price: 400, blurb: "Cures a sick fish. Treat from Tank → Pets.", care: { type: "medicine", amount: 2 } },
 ];
 

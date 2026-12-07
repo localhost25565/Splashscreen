@@ -258,7 +258,8 @@ const panels = new Panels({
       state.food[c.food!.type] += c.food!.amount;
       updateFoodChips();
     } else if (c.kind === "care") {
-      state.medicine += c.care!.amount;
+      if (c.care!.type === "conditioner") state.conditioner = (state.conditioner ?? 0) + c.care!.amount;
+      else state.medicine += c.care!.amount;
     } else if (c.kind === "gear") {
       state.gear.push(id);
       items.rebuildGear();
@@ -295,6 +296,19 @@ const panels = new Panels({
     haptics.buzz("buy");
     for (let i = 0; i < 8; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.15, 0.1, 0.8);
     hud.toast(`${f.name} took their medicine. Keep the water good!`, "pill");
+    save();
+    return null;
+  },
+  useConditioner() {
+    if (!(state.conditioner ?? 0)) return sound.nope(), hud.toast("No water conditioner. Buy some in Supplies → Food & Care", "pill"), "None left";
+    state.conditioner!--;
+    const e = state.env;
+    e.cleanliness = Math.min(100, e.cleanliness + 20);
+    e.conditionerT = 180;
+    for (let i = 0; i < 18; i++) bubbles.emit((Math.random() - 0.5) * TANK.w * 0.8, TANK.sand + Math.random() * 1.5, (Math.random() - 0.5) * TANK.d * 0.6, 0.06, 0.1, 0.9);
+    sound.buy();
+    haptics.buzz("buy");
+    hud.toast("Water conditioner added. The water sparkles!", "bubbles");
     save();
     return null;
   },
@@ -624,6 +638,12 @@ function speciesNeeds(f: Fish, count: Record<SpeciesId, number>, crowd: number) 
       else if (count.tetra < 3) { need = 0.65; note = "Wants more tetra friends (3 or more)"; }
       if (count.betta > 0) { need -= 0.2; note ??= "Nervous: a betta nips at it"; }
       break;
+    case "crystal": {
+      // fussy: the dirtier the water, the unhappier it gets
+      const clean = state.env.cleanliness;
+      if (clean < 75) { need -= Math.min(0.6, (75 - clean) * 0.015); note = "Fussy: needs very clean water"; }
+      break;
+    }
     case "goldfish":
       if (count.betta > 0) { need -= 0.2; note = "Nervous: a betta nips at it"; }
       if (crowd > 0.85) { need = Math.max(0.3, 1 - (crowd - 0.85) * 1.2); note = "Wants more room: the tank is crowded"; }
@@ -1249,6 +1269,7 @@ function adaptResolution(rawDt: number) {
 // ------------------------------------------------------------------ main loop
 let last = performance.now();
 let bubblerAcc = 0, filterAcc = 0, simAcc = 0, surfTick = false;
+let feederCool = 20, feederWarned = false;
 
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -1337,6 +1358,27 @@ function frame(now: number) {
     filterAcc--;
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
+  // auto feeder: when a fish is properly hungry it drops a pinch of flakes (from your stock), then waits a while
+  feederCool -= dt;
+  const fdp = items.feederPos();
+  if (fdp && env.feederActive() && feederCool <= 0 && !world.night) {
+    if (fish.some((f) => f.def.kind === "fish" && !f.dead && !f.sick && f.hunger < 45)) {
+      if (state.food.flake > 0) {
+        state.food.flake--;
+        updateFoodChips();
+        const fx = fdp.x + (Math.random() - 0.5) * 0.3, fz = fdp.z + 0.2;
+        food.drop("flake", fx, fz);
+        ripples.emit(fx, fz, 0.5, 0.45);
+        sound.plop();
+        for (const f of fish) f.notice(fx, fz);
+        feederCool = 75;
+      } else {
+        feederCool = 60;
+        if (!feederWarned) { feederWarned = true; hud.toast("The auto feeder is out of flakes! Buy more in the Shop", "shop"); }
+      }
+    } else feederCool = 5;
+  }
+  if (state.food.flake > 0) feederWarned = false;
   bubbles.update(dt, state.time);
   ripples.update(dt);
   sound.setAmbience(!!fp, !!bp && env.bubblerActive());

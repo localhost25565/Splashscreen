@@ -43,12 +43,18 @@ export interface GameState {
   food: { flake: number; pellet: number };
   /** medicine doses in the cabinet */
   medicine: number;
+  /** water conditioner doses (older saves: none) */
+  conditioner?: number;
   env: {
     cleanliness: number;
     oxygen: number;
     temp: number;
     targetTemp: number;
     bubblerOn: boolean;
+    /** auto feeder switch (older saves: on) */
+    feederOn?: boolean;
+    /** seconds of slower dirt left after using water conditioner */
+    conditionerT?: number;
     heaterOn: boolean;
     chillerOn: boolean;
     lightOn: boolean;
