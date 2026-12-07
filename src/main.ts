@@ -1028,8 +1028,11 @@ function updateWater() {
   stage.glassMat.opacity = 0.06 + dirt * 0.12;
   renderer.setClearColor(b > 0.5 ? _water : 0x1d3b42);
   const inPov = b > 0.02;
+  // the 3D room only shows once the camera is inside it: on a portrait phone the 2D camera starts beyond its far
+  // wall, and seeing the room from outside flashed the screen pale for a few frames at the start / end of the swoop
+  const inRoom = camera.position.z < stage.roomFrontZ - 0.3;
   // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
-  for (const o of stage.povOnly) o.visible = inPov || !!noclip;
+  for (const o of stage.povOnly) o.visible = (inPov && inRoom) || !!noclip;
   for (const o of stage.sidePanels) o.visible = !inPov && !noclip;
   if (noclip) renderer.setClearColor(0xf3dcab);
 }

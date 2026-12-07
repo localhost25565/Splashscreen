@@ -29,6 +29,8 @@ export interface Stage {
   murk: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   /** things that should only exist while the fish POV camera is (blending) active */
   povOnly: THREE.Object3D[];
+  /** z of the 3D room's far wall (the phone's 2D camera sits beyond it, outside the room) */
+  roomFrontZ: number;
   /** opaque side panels of the tank, hidden in POV so the room shows through the glass */
   sidePanels: THREE.Object3D[];
 }
@@ -190,6 +192,7 @@ export function createStage(container: HTMLElement): Stage {
     glassMat,
     murk,
     povOnly: [room.povOnly],
+    roomFrontZ: room.frontZ,
     sidePanels,
     floorHeight,
     setBackground(id) {

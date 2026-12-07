@@ -11,6 +11,8 @@ export interface Room {
   group: THREE.Group;
   /** distant room shell, only drawn while the 3D fish cam is active */
   povOnly: THREE.Group;
+  /** z of the room's far wall: a camera beyond it is outside the 3D room */
+  frontZ: number;
 }
 
 const sstep = THREE.MathUtils.smoothstep;
@@ -372,5 +374,5 @@ export function createRoom(): Room {
   glow[1].position.set(0, ceilY - 3.6, (zf + wallZ) / 2 + 4); // pendant shade
   povOnly.add(...glow);
   addShell([paint(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), col(0x3a3a40)).translate(0, ceilY - 1.3, (zf + wallZ) / 2 + 4)], litMat);
-  return { group, povOnly };
+  return { group, povOnly, frontZ };
 }
