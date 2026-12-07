@@ -41,6 +41,8 @@ export interface GameState {
     chillerOn: boolean;
     waste: number[]; // flattened x,z pairs
   };
+  /** tank look: back-panel background + substrate colour ids (see scene/look.ts) */
+  look: { background: string; substrate: string };
   checkinTimer: number;
   nextId: number;
   time: number; // play seconds
@@ -91,6 +93,7 @@ export function defaultState(): GameState {
       chillerOn: true,
       waste: [],
     },
+    look: { background: "classic", substrate: "sand" },
     checkinTimer: 60,
     nextId: 10,
     time: 0,
@@ -107,7 +110,7 @@ export function loadState(): GameState {
     if (!s || s.version !== 1) return defaultState();
     // fill any keys added later
     const d = defaultState();
-    return { ...d, ...s, env: { ...d.env, ...s.env }, food: { ...d.food, ...s.food }, stats: { ...d.stats, ...s.stats } };
+    return { ...d, ...s, env: { ...d.env, ...s.env }, food: { ...d.food, ...s.food }, stats: { ...d.stats, ...s.stats }, look: { ...d.look, ...s.look } };
   } catch {
     return defaultState();
   }

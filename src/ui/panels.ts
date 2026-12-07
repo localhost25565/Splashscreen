@@ -12,6 +12,7 @@ import {
 } from "../config";
 import type { GameState } from "../save";
 import { $, fmtMoney } from "./hud";
+import { BACKGROUNDS, SUBSTRATES } from "../scene/look";
 import { fishThumb, itemThumb } from "./thumbs";
 
 export interface PanelHost {
@@ -23,6 +24,7 @@ export interface PanelHost {
   rehome(id: number): void;
   envInfo(): { capacity: number; bioload: number; filter: number; plants: number };
   resetGame(): void;
+  setLook(kind: "background" | "substrate", id: string): void;
   onChange(): void;
 }
 
@@ -175,6 +177,33 @@ export class Panels {
     row(`<div><label>🌀 Filter level ${info.filter}</label><small>Slows dirt buildup. Upgrade in the Shop.</small></div>`);
     row(`<div><label>🐟 Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more fish.</small></div>`);
 
+    const picker = (title: string, kind: "background" | "substrate", cur: string, opts: { id: string; name: string; css: string }[]) => {
+      const r = row(`<div style="flex:1"><label></label><div class="swatches"></div></div>`);
+      body.prepend(r); // looks first, so they are easy to find
+      r.querySelector("label")!.textContent = title;
+      const box = r.querySelector(".swatches")!;
+      for (const o of opts) {
+        const b = document.createElement("button");
+        b.className = "swatch" + (o.id === cur ? " active" : "");
+        b.innerHTML = `<i></i><span></span>`;
+        b.querySelector("i")!.setAttribute("style", `background:${o.css}`);
+        b.querySelector("span")!.textContent = o.name;
+        b.addEventListener("click", () => {
+          this.host.setLook(kind, o.id);
+          box.querySelectorAll(".swatch").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active");
+        });
+        box.appendChild(b);
+      }
+    };
+    const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
+    picker("🏖️ Substrate", "substrate", s.look.substrate, SUBSTRATES.map((u) => ({
+      id: u.id,
+      name: u.name,
+      css: u.speck ? `linear-gradient(135deg,${hex(u.speck[0])} 0 25%,${hex(u.a)} 25% 50%,${hex(u.speck[1 % u.speck.length])} 50% 75%,${hex(u.b)} 75%)` : `linear-gradient(${hex(u.a)},${hex(u.b)})`,
+    })));
+
+    picker("🖼️ Background", "background", s.look.background, BACKGROUNDS.map((b) => ({ id: b.id, name: b.name, css: `linear-gradient(${b.swatch[0]},${b.swatch[1]})` })));
     const h = document.createElement("h3");
     h.textContent = "Your fish (tap to swim as them!)";
     h.style.margin = "14px 0 4px";

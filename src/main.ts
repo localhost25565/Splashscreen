@@ -26,6 +26,8 @@ bootStep("save");
 const stage = createStage($("view"));
 bootStep("webgl");
 const { scene, camera, renderer } = stage;
+stage.setBackground(state.look.background);
+stage.setSubstrate(state.look.substrate);
 
 const env = new Environment(state);
 const items = new ItemSystem(state);
@@ -162,6 +164,16 @@ const panels = new Panels({
     state = defaultState();
     writeState(state);
     location.reload();
+  },
+  setLook(kind, id) {
+    if (kind === "background") {
+      state.look.background = id;
+      stage.setBackground(id);
+    } else {
+      state.look.substrate = id;
+      stage.setSubstrate(id);
+    }
+    save();
   },
   onChange: () => save(),
 });

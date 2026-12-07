@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat } from "./materials";
+import { backgroundTexture, skirtColor, substrateById, substrateColor } from "./look";
 
 export interface Stage {
   renderer: THREE.WebGLRenderer;
@@ -18,6 +19,8 @@ export interface Stage {
   updateSurface(t: number): void;
   floorHeight(x: number, z: number): number;
   glassMat: THREE.MeshBasicMaterial;
+  setBackground(id: string): void;
+  setSubstrate(id: string): void;
   /** green murk overlay just inside the front glass (2D view only) */
   murk: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
 }
@@ -100,11 +103,9 @@ export function createStage(container: HTMLElement): Stage {
   const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.3), glassMat);
   back.position.set(0, H / 2, -D / 2);
   scene.add(back);
-  // back panel backdrop (subtle blue gradient behind plants)
-  const backdrop = paint(new THREE.PlaneGeometry(W, H + 0.4, 1, 6), (_x, y, _z, o) => {
-    o.setHex(0x3c8fa6).lerp(new THREE.Color(0x15546a), 1 - THREE.MathUtils.clamp((y + H / 2) / H, 0, 1));
-  });
-  const backdropMesh = new THREE.Mesh(backdrop, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  // back panel backdrop (swappable painted background, see look.ts)
+  const backdropMat = new THREE.MeshBasicMaterial({ map: backgroundTexture("classic") });
+  const backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.4), backdropMat);
   backdropMesh.position.set(0, H / 2, -D / 2 - 0.02);
   scene.add(backdropMesh);
   // side walls: lighter water-colored panels so the tank reads as a volume
@@ -130,23 +131,28 @@ export function createStage(container: HTMLElement): Stage {
   scene.add(glare);
 
   // ---- gravel floor (smooth undulating plane with pebble-tinted vertices) ----
-  const fg = new THREE.PlaneGeometry(W, D, 32, 16);
+  const fg = new THREE.PlaneGeometry(W, D, 80, 40);
   fg.rotateX(-Math.PI / 2);
   const fp = fg.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < fp.count; i++) fp.setY(i, floorHeight(fp.getX(i), fp.getZ(i)));
-  const sandA = new THREE.Color(0xe8d3a2), sandB = new THREE.Color(0xc9a978), sandC = new THREE.Color(0xa7c1c4);
-  const floor = paint(fg, (x, _y, z, o) => {
-    const n = Math.sin(x * 7.1 + z * 3.3) * Math.sin(z * 6.3 - x * 2.1);
-    o.copy(sandA).lerp(sandB, n * 0.5 + 0.5);
-    if (n > 0.75) o.lerp(sandC, 0.5);
-  }, true);
+  const floor = paint(fg, (_x, _y, _z, o) => o.setHex(0xffffff), true);
   const floorMesh = new THREE.Mesh(floor, floorMat);
   scene.add(floorMesh);
   // front skirt so the gravel bed reads as a solid layer through the glass
-  const skirt = paint(new THREE.PlaneGeometry(W, TANK.sand + 0.25, 16, 2), (_x, y, _z, o) => o.setHex(y > 0 ? 0xd6bb88 : 0xae8c5e), true);
+  const skirt = paint(new THREE.PlaneGeometry(W, TANK.sand + 0.25, 80, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
   const skirtMesh = new THREE.Mesh(skirt, decorMat);
   skirtMesh.position.set(0, (TANK.sand + 0.25) / 2 - 0.15, D / 2 + 0.01);
   scene.add(skirtMesh);
+  const _col = new THREE.Color();
+  function recolor(geo: THREE.BufferGeometry, fn: (x: number, y: number, z: number, o: THREE.Color) => void) {
+    const pos = geo.getAttribute("position") as THREE.BufferAttribute;
+    const col = geo.getAttribute("color") as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      fn(pos.getX(i), pos.getY(i), pos.getZ(i), _col);
+      col.setXYZ(i, _col.r, _col.g, _col.b);
+    }
+    col.needsUpdate = true;
+  }
 
   // ---- water surface ----
   const sg = new THREE.PlaneGeometry(W, D, 16, 8);
@@ -182,6 +188,15 @@ export function createStage(container: HTMLElement): Stage {
     glassMat,
     murk,
     floorHeight,
+    setBackground(id) {
+      backdropMat.map = backgroundTexture(id);
+      backdropMat.needsUpdate = true;
+    },
+    setSubstrate(id) {
+      const def = substrateById(id);
+      recolor(floor, (x, _y, z, o) => substrateColor(def, x, z, o));
+      recolor(skirt, (x, y, _z, o) => skirtColor(def, x, y > 0, o));
+    },
     setPixelRatio(r) {
       renderer.setPixelRatio(r);
       stage.resize();
@@ -215,5 +230,6 @@ export function createStage(container: HTMLElement): Stage {
       sg.computeVertexNormals();
     },
   };
+  stage.setSubstrate("sand");
   return stage;
 }
