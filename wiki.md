@@ -1,0 +1,401 @@
+# Splashscreen Wiki 🐠
+
+Everything about the game: how to play, how the tank works, the fish, the shop, and how the code is laid out.
+For setup and hosting, see the [README](README.md).
+
+## Contents
+
+1. [What the game is](#what-the-game-is)
+2. [How to play](#how-to-play)
+3. [Money (allowance)](#money-allowance)
+4. [The tank simulation](#the-tank-simulation)
+5. [Fish](#fish)
+6. [Species behaviour and needs](#species-behaviour-and-needs)
+7. [Sickness, medicine and death](#sickness-medicine-and-death)
+8. [Pet Store](#pet-store)
+9. [Supplies](#supplies)
+10. [Bettas in depth](#bettas-in-depth)
+11. [Saving and time away](#saving-and-time-away)
+12. [Mobile and desktop UI](#mobile-and-desktop-ui)
+13. [Technical notes](#technical-notes)
+14. [Project layout](#project-layout)
+15. [Adding content](#adding-content)
+16. [Roadmap](#roadmap)
+
+---
+
+## What the game is
+
+A mobile-friendly pet fish care game built with **Bun + Three.js only**. Every visual (fish, plants, rocks,
+castle, bubbles, food, algae, gravel, water, even the app icon) is generated in code from geometry and vertex
+colors. There are **no image or texture files** in the project.
+
+You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep the water healthy. Your parents
+pay allowance for good care. Spend it at the Pet Store: browse its fish tanks for new fish, or pick up plants,
+decor, gear, food and medicine from Supplies. Neglect has consequences: fish get sick, and if it goes on long
+enough they can die.
+
+---
+
+## How to play
+
+### 2D front view (default)
+
+| Tool | Key | What it does |
+| --- | --- | --- |
+| 👀 **Look** | `1` | Tap a fish to swim as it (3D mode). Tap a dead fish to say goodbye. Tap an uprooted plant to replant it. |
+| 🍤 **Feed** | `2` | Tap the water to sprinkle flakes or drop treat pellets. Hold on a fish to swim as it. |
+| 🧽 **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
+| ✋ **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
+| ⚙️ **Tank** | `T` | Target temperature, heater/chiller/bubbler toggles, filter and population info, and your fish list. |
+| 🛒 **Shop** | `B` | Opens the Pet Store (swipe through fish tanks) with a button to Supplies. |
+
+`Esc` closes any open panel.
+
+### Tank Controls → Your fish
+
+Each fish has a row with:
+
+- **Swim**: enter 3D mode as that fish.
+- **✏️ Rename**: give it a nickname (up to 16 characters).
+- **💊 Medicine**: appears when the fish is sick and untreated.
+- **ℹ️ About**: the species' traits, what it needs, and what it's unhappy about right now.
+- **👋 Give away**: rehome the fish to a friend's tank (frees up space).
+
+### 3D fish cam
+
+- **Mobile:** left joystick to swim and turn, drag the screen to look around and tilt (swim forward to rise or dive),
+  💨 to boost (the ring shows the cooldown), ✕ to exit.
+- **Desktop:** `W`/`S` or `↑`/`↓` swim, `A`/`D` or `←`/`→` turn, mouse drag to look and tilt, `Space`/`Shift` boost,
+  `Esc` exit.
+
+While you swim as a fish, other fish may get curious and circle yours for a few seconds. Neon tetras scatter if
+you swoop past fast.
+
+### Panels
+
+- **Desktop (mouse, 700px+):** Supplies and Tank Controls open as a side sheet docked to the right edge.
+- **Mobile:** they open as a bottom drawer with a grab handle. Drag the handle or header down to dismiss it.
+
+---
+
+## Money (allowance)
+
+Money is shown beside the ring in the top-left. Ways to earn:
+
+| Source | Pay |
+| --- | --- |
+| Feeding a **hungry** fish (per flake piece eaten) | $0.05 |
+| Feeding a hungry fish a pellet | $0.30 |
+| Scrubbing an algae spot | $0.05 |
+| Vacuuming a poop | $0.10 |
+| **Parent check-in** every 2 minutes (the ring around `$`) | up to $2.50 |
+
+The check-in score combines cleanliness, oxygen, temperature comfort, fish happiness and hunger. Below roughly 45%
+the parent says the tank "needs some love" and pays nothing. Overcrowding cuts the payout. Only living fish count
+toward the check-in.
+
+---
+
+## The tank simulation
+
+The gauges at the top show cleanliness, oxygen, temperature, population, hunger and happiness.
+
+- **Cleanliness** drains from fish waste (bioload), poop on the gravel and rotting food, and faster when overcrowded
+  or when a dead fish is still in the tank. The filter slows it. Algae spots on the glass and a green water tint
+  follow it (algae only starts below 90%; a starter tank takes about an hour to get really dirty). Scrubbing
+  restores it, and so does a fish nibbling algae.
+- **Oxygen** is used by fish (more when hot or crowded). It returns from surface exchange (better with a stronger
+  filter), live plants and the air bubbler. When oxygen is low, fish gasp at the surface and move sluggishly.
+- **Temperature** drifts with the room's day cycle. The heater and chiller pull it toward your target. Cold makes
+  fish slow. Hot makes them jittery and stressed, and uses more oxygen. Each species has its own comfort range.
+- **Population** is total fish bioload against capacity. Capacity is `4 + 2.5 × (filter level − 1) + 0.5 × plants`
+  (up to 8 plants count). Overcrowding speeds up dirt, drains oxygen, lowers happiness and cuts allowance.
+- **Food** that isn't eaten sinks, rots on the gravel and turns into waste.
+
+Limits: up to **24 fish** and **16 plants + decor** in the tank (gear is separate).
+
+---
+
+## Fish
+
+Each fish has **hunger**, **happiness** and **health**.
+
+- Hungry fish beg at the top of the tank. Fish race toward food.
+- Happiness follows food, cleanliness, oxygen, temperature, crowding and the species' own needs.
+- Neglected fish turn pale and list sideways when sick.
+
+### Species
+
+| Fish | Scientific name | Price | Likes | Bioload |
+| --- | --- | --- | --- | --- |
+| Betta | *Betta splendens* | $12 | 24–29 °C | 1 |
+| Fancy Guppy | *Poecilia reticulata* | $6 | 22–28 °C | 0.6 |
+| Neon Tetra | *Paracheirodon innesi* | $4 | 21–27 °C | 0.4 |
+| Fancy Goldfish | *Carassius auratus* | $15 | 18–24 °C | 2 |
+
+Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients. Bettas are the
+exception: every store betta has its own random look (see [Bettas in depth](#bettas-in-depth)).
+
+---
+
+## Species behaviour and needs
+
+All fish share a swim AI (wander, chase food, beg, gasp, school, avoid walls and decor). On top of that each species
+behaves differently when nothing urgent is going on.
+
+| Species | Behaviour | Needs |
+| --- | --- | --- |
+| **Betta** | Territorial loner. Flares and chases other bettas (and sometimes a nearby guppy); the victim bolts away. Swims up every 45–90 s to gulp air, over a plant when there is one, leaving a small bubble nest. | Plants to hide in, and no other betta. |
+| **Fancy Guppy** | Playful: quick darts in random directions and games of tag with other guppies. Nervous around bettas. | Plants for cover, and a betta-free tank. |
+| **Neon Tetra** | Swims in a tight school: matches headings, stays together, keeps a little space. Scatters when a betta flares nearby or a fast fish swoops past. | A school of 3 or more tetras. |
+| **Fancy Goldfish** | Messy bottom-feeder: pecks the gravel (kicks up sand), leaves extra waste, eats more, and sometimes digs up a plant. | An uncrowded tank, and cool water. |
+
+### Needs and happiness
+
+Each species has a "needs score" from 0 to 1. Unmet needs reduce happiness by up to 30%:
+
+- **Betta:** −0.4 with no plants, −0.4 if another betta is in the tank.
+- **Guppy:** −0.3 with no plants, −0.35 if any betta is in the tank.
+- **Tetra:** drops to 0.3 if alone, 0.65 with only two tetras.
+- **Goldfish:** falls as the tank gets crowded past 85% of capacity.
+
+The ℹ️ button on a fish row shows its current complaint, for example "Lonely! Neon tetras need a school of 3 or more".
+
+### Everyday behaviours (all species)
+
+- **Curious:** when you swim as a fish, nearby fish may circle yours for 4–9 seconds, then lose interest for a while.
+  Guppies and goldfish are curious more often than bettas.
+- **Nibbling algae:** a fish swims to the glass and eats an algae spot, which cleans the tank a little.
+- **Bubbler play:** fish dart around the stream when the air bubbler is running.
+- **Night rest:** between 9pm and 7am (your device's clock) fish settle down slowly among the plants. Add `?night=1`
+  or `?night=0` to the URL to force night or day when testing.
+
+### Uprooted plants
+
+A goldfish digging near a plant can dig it up. The plant lies on its side and makes no oxygen until you tap it with
+the Look tool to replant it.
+
+---
+
+## Sickness, medicine and death
+
+1. **Getting sick.** When a fish's health falls below 30 it turns sick: pale, listing and slower. Health drops when a
+   fish is suffering (very unhappy, starving or low oxygen).
+2. **Medicine.** A sick fish does **not** recover by waiting. Good care keeps it from getting worse, but it needs
+   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Care, then press 💊 on the fish in Tank Controls → Your fish.
+   Treatment lasts 45 seconds and heals fast while the water is good. At 55% health the fish is well again. Bad
+   water still hurts a medicated fish.
+3. **Very weak.** If health reaches zero you get a warning after 60 seconds.
+4. **Death.** If health stays at zero for 150 seconds, the fish dies. It turns grey, flips belly-up and drifts to the
+   surface. The fish you're swimming as can't die.
+5. **Goodbye.** Tap the dead fish (Look tool) to remove it. Dead fish are saved with the tank.
+6. **Neglect has a price.** A dead fish makes the cleanliness drain much faster (algae blooms) and, after about
+   90 seconds, drops waste. Dead fish don't count toward population or check-ins.
+
+---
+
+## Pet Store
+
+The 🛒 Shop button opens the Pet Store: a row of real tanks, one per species, like in a shop.
+
+- **Browse:** swipe left/right on a phone (or use the `←` `→` keys, or the dots at the bottom).
+- **Pick:** tap a fish. It swims up to the front glass and turns side-on, and a card shows its look, scientific name,
+  price and what it needs, with **Buy** or **Back**. What you see is exactly what you buy.
+- **Limited, random stock:** each tank holds a few fish. Bettas arrive with a random tail, pattern, colour and band.
+  Rarer looks cost more (Koi, Marble, Crowntail, clear band, Mustard Gas).
+- **Out of stock:** new fish arrive every 8 minutes, but sometimes a delivery brings none. An empty tank shows
+  *Out of stock* and a countdown (3 minutes) to the next delivery.
+- **🌿 Supplies:** plants, decor, gear, food and care items, as cards.
+
+Stock is saved, so the same fish are still there when you come back before the next delivery.
+
+---
+
+## Supplies
+
+| Tab | Item | Price | Effect |
+| --- | --- | --- | --- |
+| 🌿 Plants | Ribbon Grass | $3 | Tall swaying ribbons, +O₂ |
+| | Fern Stem | $4 | Leafy stems, +O₂ |
+| | Sword Plant | $5 | Big broad leaves, ++O₂ (fish can't swim through it) |
+| 🏰 Decor | Pebble Rocks | $2 | A cozy rock pile |
+| | Stone Arch | $7 | Fish swim through it |
+| | Castle | $10 | A tiny castle with towers |
+| | Driftwood | $5 | Twisty old branch |
+| 🔧 Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
+| | Heater | $10 | Warms water toward your target |
+| | Chiller | $12 | Cools water toward your target |
+| | Filter Lv 2 | $10 | Cleaner water, more capacity |
+| | Filter Lv 3 | $20 | Best filter (needs Lv 2) |
+| 🍤 Food | Flake Food ×25 | $1.50 | Floats, then drifts down slowly |
+| | Treat Pellets ×10 | $2.50 | Sinks fast, extra filling and happy |
+| 💊 Care | Fish Medicine ×2 | $4 | Cures a sick fish |
+
+Gear is one per kind (owned gear shows *Owned ✓*). Plants and decor can be bought repeatedly until the tank is full.
+
+---
+
+## Bettas in depth
+
+A betta is described by a tail type, a colour pattern and a colour. Variant ids look like `crowntail-koi` or
+`halfmoon-butterfly-blue`.
+
+- **Tails** (`bettaTails.ts`): Halfmoon (180° spread) · Crowntail (fringed rays) · Plakat (short-finned) ·
+  Veiltail (long and flowing) · Delta (broad fan)
+- **Patterns** (`bettaPatterns.ts`): Solid · Marble (irregular splotches) · Butterfly (contrasting band on the outer
+  fins) · Koi (orange, black and white patches). Patterned fish are never fixed: each fish has its own random seed
+  (saved with it) that decides where Marble and Koi patches fall and where a Butterfly's band starts, how wide it is
+  and how wavy its edge is. Solid fish of one colour look the same.
+- **Solid colours** (15, grouped like real betta lines):
+  - Reds: bright red, wine red, copper
+  - Blues and greens: royal blue, steel blue, turquoise, green (copper and the steel/turquoise/green shades
+    have an iridescent sheen)
+  - Neutrals and lights: black (melano), opaque white, pastel
+  - Warm and rare: mustard, super yellow, orange, purple, lavender
+- **Butterfly:** a body / inner-fin colour plus an outer fin band
+  - Classic bodies: bright red, royal blue, steel blue, black · Fancy: turquoise, orange, purple, pink, and two-tone
+    Mustard Gas (blue body, mustard fins)
+  - Band: white, pale yellow, or clear (truly see-through: per-vertex opacity; only fish with a clear band use a
+    transparent material)
+- **Marble combinations:** blue and white (pale halos around deep blue), red, white and black, black and white
+  (panda), iridescent mix (turquoise with green and copper, metallic sheen)
+
+---
+
+## Saving and time away
+
+Everything saves to `localStorage`: money, fish (including dead ones), items, gear, food, medicine, water state and
+poop, plus the pet store's stock.
+
+While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get a bit hungry. Fish **cannot** die
+while the game is closed; they only die while it's open. A fish that is close to death restarts its 150-second
+countdown after a reload.
+
+---
+
+## Mobile and desktop UI
+
+- Installable as a **PWA**: full screen, works offline after the first visit, home-screen icon (a red halfmoon betta
+  in a glass bowl, drawn in code by `scripts/icon.ts`).
+  - iPhone / iPad: Safari → Share → Add to Home Screen.
+  - Android (Chrome): ⋮ → Add to Home screen / Install app.
+  - Desktop Chrome / Edge: the install icon in the address bar.
+- Updates install themselves: the service worker is versioned by the build's contents.
+- Double-tap and pinch zoom are disabled so fast taps always go to the game.
+- The joystick and ✕ button are hidden on desktop (keyboard and mouse do the job).
+- Scrollbars are thin and tinted to match the game.
+
+---
+
+## Technical notes
+
+- `devicePixelRatio` is capped at 2, MSAA is only used on low-DPR screens, and the resolution steps down
+  automatically if frames run slow.
+- `InstancedMesh` for bubbles, flakes, pellets, algae and waste. Preallocated typed arrays, swap-remove pools and
+  reused vectors/quaternions/matrices, so the frame loop doesn't allocate.
+- Merged per-model geometries (one fish ≈ 4 small meshes). Plant sway and floor caustics run in shaders via
+  `onBeforeCompile`.
+- Pointer Events with `touch-action: none` for unified touch and mouse input.
+- Fish that are not in view of the store camera are culled, and the home tank is throttled while in the store.
+
+### Hosting (GitHub Pages)
+
+`.github/workflows/deploy.yml` builds with Bun and publishes `dist/` on every push to `main`. One-time setup:
+**Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+---
+
+## Project layout
+
+```
+index.html               app shell + HUD markup
+server.ts                static server for ./dist (bun run preview)
+scripts/build.ts         production build + PWA manifest, icons and service worker
+scripts/icon.ts          procedural app icon → PNG
+src/
+  main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving, species needs
+  config.ts              tank size, species, shop catalog, payouts
+  save.ts                localStorage state
+  scene/stage.ts         renderer, camera fit, lights, room, tank, gravel, water surface, fog
+  scene/materials.ts     shared materials, plant sway + caustic shader patches
+  models/geo.ts          vertex-colour painting & merge helpers
+  models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,
+                         guppy.ts, neonTetra.ts, fancyGoldfish.ts, kit.ts, swimMaterial.ts, index.ts)
+  models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts (+ kit.ts)
+  models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts (+ kit.ts)
+  models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts (+ kit.ts)
+  models/items.ts        registry: catalog id → plant / decor / gear model
+  models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
+  entities/fish.ts       fish stats + swim AI (wander, food, school, beg, gasp, curiosity,
+                         idle play, species behaviours, death)
+  controls/player.ts     2D↔3D camera rig + player swim controller + boost
+  systems/environment.ts water simulation
+  systems/particles.ts   food + bubble instanced pools
+  systems/cleaning.ts    algae + waste, scrubbing, nibbling
+  systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move, uprooting
+  ui/hud.ts              gauges, money, toasts, floating +$
+  ui/panels.ts           Supplies + Tank Controls (fish list, rename, medicine, info cards)
+  ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
+  ui/thumbs.ts           shop thumbnails rendered from the real models
+  ui/noZoom.ts           blocks double-tap / pinch zoom on phones
+  store/petStore.ts      Pet Store: 3D shop tanks, swipe between them, tap a fish, Buy / Back
+  store/stock.ts         random limited stock, deliveries, out of stock
+```
+
+---
+
+## Adding content
+
+- **A new species:** copy one of the files in `src/models/fish/`, register it in `src/models/fish/index.ts`, and add
+  its gameplay stats (speed, bioload, comfort range, `lore`, `needs`) to `SPECIES` in `src/config.ts`. Add a case for
+  it in `Fish.speciesLife` (`src/entities/fish.ts`) and in `speciesNeeds` (`src/main.ts`) if it should behave
+  differently.
+- **A new shop item:** add an entry to `CATALOG` in `src/config.ts` and a model in `src/models/`.
+- **A new betta tail or colour:** `bettaTails.ts` / `BETTA_COLORS` in `config.ts`.
+
+---
+
+## Roadmap
+
+Ideas, in rough order. Nothing here is built yet unless marked.
+
+### Breeding system (planned)
+
+The plan builds on pieces that already exist: the chase system, the betta bubble nest, per-fish seeds, species needs
+and the pet store's price tiers.
+
+1. **Eligibility.** A pair breeds only when conditions are good:
+   - two fish of the same species and opposite sex
+   - both healthy, fed and happy (the species-needs score counts)
+   - the tank not crowded
+   - a cooldown after each spawn
+
+   Fish need a `sex` field in `FishSave`, defaulted for existing saves.
+2. **Courtship.** The existing chase behaviour is reused. A male guppy circles and displays his tail near a female.
+   A betta pair does a brief, gentler version of the flare, then builds a bubble nest under a plant (the
+   surface-gulp behaviour already points this way).
+3. **Eggs and fry.** The pair produces a clutch. Guppies bear live fry; other species lay eggs hidden near plants.
+   Fry are a smaller `Fish` with a `growth` value from 0 to 1: scaled down, hiding in plants, and growing up over a
+   few play-hours.
+4. **Genetics.** Betta looks already come from a seed plus tail and pattern, so a baby can inherit one parent's tail
+   and colour with a small chance of mutation. Koi and marble bettas could pass on rare patterns.
+5. **Cost and balance.** Fry count toward population, so a tank can get overcrowded. Extras can be rehomed for
+   money, with a small payout for good-looking fish.
+
+**First step:** a spike on guppies, since they're live-bearing and simple. That proves out `sex`, growth and fry
+before bettas are tackled.
+
+### Other ideas
+
+- **Day and night lighting:** dim the tank lights in the evening (fish already rest at night).
+- **Algae-eater helpers:** a snail or shrimp that slowly cleans the glass.
+- **Goals and achievements:** for example "tank clean for 10 minutes", "5 happy fish", "first baby fish", with
+  allowance bonuses or decor as rewards.
+- **Random events:** a power cut makes the heater drop; a fish gets spooked by tapping on the glass.
+- **More decor and plants**, tank backgrounds and substrate colours.
+- **Screenshot mode:** a clean, UI-free camera with a photo button.
+- **A fish journal:** each fish gets stats, a birthday and a favourite food, plus a memorial list for fish that have died.
+- **A first-time tutorial,** since death makes the game less forgiving.
+- **Offline simulation:** let fish sicken while you're away, within sensible limits.
+- **Mixed-tank rules:** more interactions between species (for example, which fish bully which).
