@@ -18,6 +18,7 @@ import { backgroundById, substrateById } from "./scene/look";
 import { Panels } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
+import { Noclip, noclipRequested } from "./controls/noclip";
 import { hydrateIcons, icon, type IconName } from "./ui/icons";
 import { initSound, sound } from "./audio";
 
@@ -91,6 +92,8 @@ const hud = new Hud();
 bootStep("hud");
 const rig = new CameraRig(stage);
 const pov = new PovControls($("view"));
+// debug: ?noclip=true lets you fly the camera through the room and tank
+const noclip = noclipRequested() ? new Noclip(stage, $("view")) : null;
 
 food.onRot = (x, z) => cleaning.addWaste(x, floorHeight(x, z) + 0.05, z, 0.6);
 
@@ -1015,8 +1018,10 @@ function updateWater() {
   stage.glassMat.opacity = 0.06 + dirt * 0.12;
   renderer.setClearColor(b > 0.5 ? _water : 0x1d3b42);
   const inPov = b > 0.02;
-  for (const o of stage.povOnly) o.visible = inPov;
-  for (const o of stage.sidePanels) o.visible = !inPov;
+  // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
+  for (const o of stage.povOnly) o.visible = inPov || !!noclip;
+  for (const o of stage.sidePanels) o.visible = !inPov && !noclip;
+  if (noclip) renderer.setClearColor(0xf3dcab);
 }
 
 // ------------------------------------------------------------------ resize & adaptive resolution
@@ -1155,6 +1160,7 @@ function frame(now: number) {
   }
 
   rig.update(dt);
+  noclip?.update(dt);
   updateWater();
 
   hudTimer -= dt;

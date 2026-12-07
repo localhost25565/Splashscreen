@@ -73,31 +73,25 @@ export function createStage(container: HTMLElement): Stage {
   sun.position.set(2, 10, 6);
   scene.add(sun);
 
-  // ---- room: back wall gradient + stand cabinet ----
+  // ---- room: wallpaper, window, sideboard the tank stands on, floor (see room.ts) ----
   const W = TANK.w, H = TANK.h, D = TANK.d;
   const room = createRoom();
   scene.add(room.group, room.povOnly);
 
-  const wood = (hex: number) => (_x: number, y: number, _z: number, o: THREE.Color) => o.setHex(hex).offsetHSL(0, 0, y * 0.01);
-  const standParts = [
-    paint(new THREE.BoxGeometry(W + 1.4, 0.35, D + 1.2), wood(0xb07a4f)).translate(0, -0.55, 0),
-    paint(new THREE.BoxGeometry(W + 1.0, 6, D + 0.8), wood(0x8a5a3a)).translate(0, -3.7, 0),
-  ];
-  const stand = new THREE.Mesh(merge(standParts), decorMat);
-  scene.add(stand);
-
   // ---- tank frame (rounded black-ish trim) ----
   const trim = 0.14;
   const frameParts: THREE.BufferGeometry[] = [];
-  const fc = (_x: number, _y: number, _z: number, o: THREE.Color) => o.setHex(0x23313a);
+  const col = (hex: number) => (_x: number, _y: number, _z: number, o: THREE.Color) => o.setHex(hex);
+  const fc = col(0x23313a);
   for (const y of [-0.2, H + 0.25]) {
     for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new THREE.BoxGeometry(W + trim * 2, y < 0 ? 0.4 : 0.2, trim), fc).translate(0, y, z));
     for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2]) frameParts.push(paint(new THREE.BoxGeometry(trim, y < 0 ? 0.4 : 0.2, D + trim * 2), fc).translate(x, y, 0));
   }
   for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2])
     for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new THREE.BoxGeometry(trim, H + 0.5, trim), fc).translate(x, H / 2, z));
-  // lid with light strip
-  frameParts.push(paint(new THREE.BoxGeometry(W + 0.4, 0.22, D + 0.4), (_x, y, _z, o) => o.setHex(y < 0 ? 0xfff6d8 : 0x2c3b45)).translate(0, H + 0.48, 0));
+  // lid: a dark hood with a slim warm light strip along its front edge
+  frameParts.push(paint(new THREE.BoxGeometry(W + 0.4, 0.5, D + 0.4), (_x, y, _z, o) => o.setHex(0x34454f).offsetHSL(0, 0, y * 0.08)).translate(0, H + 0.6, 0));
+  frameParts.push(paint(new THREE.BoxGeometry(W + 0.2, 0.06, 0.05), col(0xfff0c0)).translate(0, H + 0.4, D / 2 + 0.21));
   const frame = new THREE.Mesh(merge(frameParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
   scene.add(frame);
 

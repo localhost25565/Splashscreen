@@ -33,11 +33,11 @@ castle, bubbles, food, algae, gravel, water, even the app icon) is generated in 
 colors. There are **no image or texture files** in the project.
 
 You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep the water healthy. Your parents
-pay allowance for good care. Spend it at the Pet Store: browse its fish tanks for new fish, or pick up plants,
-decor, gear, food and medicine from Supplies. Neglect has consequences: fish get sick, and if it goes on long
-enough they can die. A new game starts with **one random fish** (any species) in an empty tank and $5.00, so every
-plant and decor piece is something you buy. If your tank is empty and you can't afford even the cheapest fish, it's
-[game over](#game-over).
+pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
+plants, decor, tank backgrounds, substrates, gear, food and medicine from Supplies. Neglect has consequences: pets
+get sick, and if it goes on long enough they can die. A new game starts with **one random pet** (any species, fish,
+shrimp or snail) in an empty tank and $5.00, so every plant and decor piece is something you buy. If your tank is
+empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 
 ---
 
@@ -96,7 +96,8 @@ Each fish has a row with:
 
 **Look and feel.** The 3D HUD fades in while the camera swoops toward the fish (no white boxes popping in). Thin fins fade
 softly when seen edge-on and have soft rims, so they never show as hard slivers. Lighting is soft and even. Looking out of
-the tank shows the living room (a distant room shell is drawn only in 3D view), not a void.
+the tank shows the living room (sideboard, lamp, rug, sofa, side lamp and a plant; a distant room shell is drawn only
+in 3D view), not a void.
 
 **Dashing costs energy.** Each dash uses 7 points of the fish's hunger meter, and a fish below 35 hunger (the
 point where fish start looking for food) is too weak to dash: the dash button greys out and is disabled until you feed
@@ -143,9 +144,9 @@ average of its health, happiness and hunger; a sick fish counts as zero):
 
 ### Game over
 
-If there are **no living fish, no dead fish left in the tank** (you have to say goodbye to them first), and you have
-**less money than the cheapest fish**, a *Game over* screen appears with a **Start over** button. If you can still
-afford a fish, the game carries on.
+If there are **no living pets, no dead ones left in the tank** (you have to say goodbye to them first), and you have
+**less money than the cheapest pet** (a $0.80 pond snail), a *Game over* screen appears with a **Start over** button.
+If you can still afford one, the game carries on.
 
 ---
 
@@ -167,7 +168,7 @@ are getting hungry. Time to feed them!"), at most once every 90 seconds per gaug
   (up to 8 plants count). Overcrowding speeds up dirt, drains oxygen, lowers happiness and cuts allowance.
 - **Food** that isn't eaten sinks, rots on the gravel and turns into waste.
 
-Limits: up to **24 fish** and **16 plants + decor** in the tank (gear is separate).
+Limits: up to **30 pets** (fish, shrimp and snails together) and **16 plants + decor** in the tank (gear is separate).
 
 ---
 
@@ -259,7 +260,7 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
 - **Nibbling algae:** a fish swims to the glass and eats an algae spot, which cleans the tank a little.
 - **Bubbler play:** fish dart around the stream when the air bubbler is running.
 - **Night rest:** between 9 PM and 7 AM on the [in-game clock](#day-and-night) fish settle down slowly among the plants
-  (the blue night tint starts earlier, at 6 PM). Add `?night=1` or `?night=0` to the URL to force night or day when testing.
+  (the blue tint fades in from about 4:48 PM and is full by 6 PM). Add `?night=1` or `?night=0` to the URL to force night or day when testing.
 
 ### Uprooted plants
 
@@ -270,9 +271,9 @@ the Look tool to replant it.
 
 ## Day and night
 
-The tank has its own day/night cycle: **10 minutes of day, then 10 minutes of night**, with a 1-minute dusk and
-dawn between them. At night a blue tint covers the 3D view (the buttons and gauges stay bright), and a toast
-announces dusk and dawn. The top-right **clock** shows the in-game time: the 20-minute cycle is a 24-hour day, with
+The tank has its own day/night cycle: **10 minutes of day, then 10 minutes of night**. The last minute of each
+period is a dusk (or dawn) that fades the blue night tint in (or out). At night the tint covers the 3D view (the
+buttons and gauges stay bright), and a toast announces dusk and dawn. The top-right **clock** shows the in-game time: the 20-minute cycle is a 24-hour day, with
 day from 6 AM to 6 PM and night from 6 PM to 6 AM. The cycle runs off the saved play time, so it continues where you
 left off, a new game starts in daytime, and it stops while paused.
 
@@ -299,15 +300,19 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 
 ## Pet Store
 
-The Shop button opens the Pet Store: real tanks standing on wooden shelves, two per shelf, one per species.
+The Shop button opens the Pet Store: real tanks standing on wooden shelves, two per shelf, one per species (fish,
+shrimp and snails). It is open 8 AM to 8 PM in-game; when it is closed the Shop button shows a message instead.
 
 - **Browse:** swipe left/right to move along a shelf and up/down to change shelf (or use the arrow keys).
 - **Pick:** tap a fish. It swims up to the front glass and turns side-on, a soft glow ring marks the selected fish, and a card shows its look, scientific name,
   price and what it needs, with **Buy** or **Back**. What you see is exactly what you buy.
 - **Limited, random stock:** each tank holds a few fish. Bettas arrive with a random tail, pattern, colour and band.
   Rarer looks cost more (Koi, Marble, Crowntail, clear band, Mustard Gas).
-- **Out of stock:** new fish arrive every 8 minutes, but sometimes a delivery brings none. An empty tank shows
-  *Out of stock* and a countdown (3 minutes) to the next delivery.
+- **Deliveries:** every 8 minutes each unsold pet has a 40% chance of having "sold" while the truck was away; the
+  rest stay and the tank is topped up. If every pet sold, there is a 20% chance the delivery brings none. Every tank
+  starts stocked on your first visit.
+- **Out of stock:** an empty or sold-out tank shows *Out of stock* and a countdown (3 minutes) to the next delivery.
+  A delivery waits while you're looking at a pet in that tank.
 - **Supplies:** the button in the top-right opens the Supplies shop.
 
 Stock is saved, so the same fish are still there when you come back before the next delivery.
@@ -316,18 +321,24 @@ Stock is saved, so the same fish are still there when you come back before the n
 
 ## Supplies
 
-The shop has three tabs, in this order: **Food & Care**, **Plants & Decor** and **Gear**. Plants show their
-scientific name on the card.
+The shop has five tabs, in this order: **Food & Care**, **Plants & Decor**, **Backgrounds**, **Substrate** and
+**Gear**. Plants show their scientific name on the card.
 
 | Tab | Item | Price | Effect |
 | --- | --- | --- | --- |
 | Plants & Decor | Ribbon Grass (*Vallisneria spiralis*) | $3 | Tall swaying ribbons, +O₂ |
 | | Fern Stem (*Microsorum pteropus*) | $4 | Leafy stems, +O₂ |
 | | Sword Plant (*Echinodorus bleheri*) | $5 | Big broad leaves, ++O₂ (fish can't swim through it) |
+| | Java Moss Carpet (*Taxiphyllum barbieri*) | $3.50 | A soft green mat for the floor, +O₂ |
+| | Anubias (*Anubias barteri*) | $4.50 | Thick, dark, rounded leaves, +O₂ |
 | | Pebble Rocks | $2 | A cozy rock pile |
 | | Stone Arch | $7 | Fish swim through it |
 | | Castle | $10 | A tiny castle with towers |
 | | Driftwood | $5 | Twisty old branch |
+| | Treasure Chest | $8 | Gold coins and a gem inside |
+| | Shipwreck | $12 | A sunken ship with a ragged sail |
+| | Clay Pot | $4 | A cozy hideout on its side |
+| | Sunken Statue | $9 | An ancient stone head, mossy at the base |
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
@@ -338,6 +349,22 @@ scientific name on the card.
 | | Fish Medicine ×2 | $4 | Cures a sick fish |
 
 Gear is one per kind (owned gear shows *Owned* with a tick). Plants and decor can be bought repeatedly until the tank is full.
+
+### Backgrounds and substrates
+
+Buy a look once, then switch between the ones you own with **Use**. The Classic Blue background and Sand substrate
+are free and always owned. The choice is saved with the tank.
+
+| Backgrounds | Price | | Substrates | Price |
+| --- | --- | --- | --- | --- |
+| Classic Blue | owned | | Sand | owned |
+| Deep Ocean | $4 | | Black Sand | $3 |
+| Coral Reef | $6 | | White Sand | $3 |
+| Lava Cave | $6 | | Gravel | $4 |
+| Sunset | $5 | | River Pebbles | $5 |
+| Night Sky | $5 | | Neon Beads | $6 |
+| | | | Volcanic Red | $4 |
+| | | | Ocean Blue | $4 |
 
 ---
 
@@ -404,8 +431,8 @@ restarts its 150-second countdown after a reload. The day/night clock does not a
 
 ## Technical notes
 
-- `devicePixelRatio` is capped at 2, MSAA is only used on low-DPR screens, and the resolution steps down
-  automatically if frames run slow.
+- `devicePixelRatio` is capped at 2 (1.5 on touch screens) and MSAA is always on. The resolution steps down 0.25 at a
+  time (never below 1) when frames average slower than 50 fps, and steps back up after about 7 s of steady 57+ fps.
 - `InstancedMesh` for bubbles, flakes, pellets, algae and waste. Preallocated typed arrays, swap-remove pools and
   reused vectors/quaternions/matrices, so the frame loop doesn't allocate.
 - Merged per-model geometries (one fish ≈ 4 small meshes). Plant sway and floor caustics run in shaders via
@@ -414,6 +441,9 @@ restarts its 150-second countdown after a reload. The day/night clock does not a
 - Fish that are not in view of the store camera are culled. While the store or pause is open the home tank is
   simulated only about 5 times a second; the shader clock still advances every frame so the plants sway smoothly.
 - Bubbles use a small fresnel shader (clear centre, bright rim, glints) and ease toward a size-based rise speed.
+- **Noclip debug camera:** open the game with `?noclip=true` to fly through walls and look around the room and
+  tank (`WASD` fly, `Space`/`E` up, `Shift`/`Q` down, drag to look, wheel for speed, `R` resets the view; on touch,
+  drag to look and hold a second finger to fly forward). It's in `src/controls/noclip.ts` and isn't linked from the game.
 - Toasts ignore the same message for 3 s, and food drops are debounced, so mashing a button can't spam.
 
 ### Hosting (GitHub Pages)
@@ -432,20 +462,23 @@ scripts/build.ts         production build + PWA manifest, icons and service work
 scripts/icon.ts          procedural app icon → PNG
 src/
   main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving, species needs
+  audio.ts               music and sound effects, generated in code
   config.ts              tank size, species, shop catalog, payouts
   save.ts                localStorage state
-  scene/stage.ts         renderer, camera fit, soft lights, tank, gravel, water surface, fog
-  scene/room.ts          living-room backdrop (wallpaper, wainscot, window + curtains, prints, shelf, sofa,
-                         lamp, plant, rug); the wall sits flush behind the tank stand, which has cabinet doors;
-                         a distant room shell is drawn only in the 3D fish view
+  scene/stage.ts         renderer, camera fit, soft lights, tank frame and lid, back panel, gravel, water surface, fog
+  scene/room.ts          living room: striped wallpaper, mint wainscot, wood floor, rug, a wide drawer-and-door
+                         sideboard the tank stands on (lamp, books, plant and photo on top), framed prints, plus
+                         (3D view) a sofa, side lamp, plant and a distant room shell
+  scene/look.ts          tank backgrounds and substrate colours (the shop's Backgrounds and Substrate tabs)
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,
                          guppy.ts, neonTetra.ts, fancyGoldfish.ts, kit.ts, swimMaterial.ts, index.ts)
   models/critters/       shrimp & snail models: kit.ts (blobs, limbs, spiral shell loft) · shrimp.ts · snail.ts ·
                          index.ts (assembly + leg / feeler animation)
-  models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts (+ kit.ts)
-  models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts (+ kit.ts)
+  models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts (+ kit.ts)
+  models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts · treasureChest.ts ·
+                         shipwreck.ts · clayPot.ts · sunkenStatue.ts (+ kit.ts)
   models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts (+ kit.ts)
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
@@ -453,6 +486,7 @@ src/
                          idle play, species behaviours, death)
   entities/critter.ts    shrimp & snails: crawl on gravel and glass, graze algae, hop-swim, player control
   controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger)
+  controls/noclip.ts     debug free-fly camera, enabled with ?noclip=true
   systems/environment.ts water simulation
   systems/daynight.ts    10-minute day / 10-minute night cycle, night tint, in-game clock
   systems/particles.ts   food + bubble instanced pools
@@ -516,13 +550,11 @@ before bettas are tackled.
 
 ### Other ideas
 
-- **Tie fish rest to the in-game night:** fish still rest by the device clock (9pm–7am), which doesn't match the
-  in-game day/night cycle.
 - **Algae-eater helpers:** built: see [Shrimp & snails](#shrimp--snails).
 - **Goals and achievements:** for example "tank clean for 10 minutes", "5 happy fish", "first baby fish", with
   allowance bonuses or decor as rewards.
 - **Random events:** a power cut makes the heater drop; a fish gets spooked by tapping on the glass.
-- **More decor and plants**, tank backgrounds and substrate colours.
+- **More decor, plants, backgrounds and substrates** (the first batch of each is built).
 - **Screenshot mode:** a clean, UI-free camera with a photo button.
 - **A fish journal:** each fish gets stats, a birthday and a favourite food, plus a memorial list for fish that have died.
 - **A first-time tutorial,** since death makes the game less forgiving.
