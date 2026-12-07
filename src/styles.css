@@ -372,3 +372,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #gameOver .pill { display: block; max-width: 300px; padding: 22px 26px; text-align: center; }
 #gameOver h2 { margin: 0 0 8px; }
 #gameOver p { margin: 0 0 16px; font-size: 14px; }
+
+#confirmPopup { position: absolute; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(10, 30, 40, 0.5); pointer-events: auto; }
+#confirmPopup .pill { display: block; max-width: 300px; padding: 22px 26px; text-align: center; }
+#confirmPopup h2 { margin: 0 0 8px; }
+#confirmPopup p { margin: 0 0 16px; font-size: 14px; }
+#confirmPopup .actions { display: flex; gap: 10px; justify-content: center; }

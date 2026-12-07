@@ -161,7 +161,7 @@ export class Panels {
     reset.style.marginTop = "18px";
     reset.textContent = "Start over (reset save)";
     reset.addEventListener("click", () => {
-      if (confirm("Reset everything and start a brand new tank?")) this.host.resetGame();
+      confirmPopup("Reset tank?", "Everything will be erased and you'll start a brand new tank.", "Reset", () => this.host.resetGame());
     });
     body.appendChild(reset);
   }
@@ -332,6 +332,25 @@ export class Panels {
       body.appendChild(info);
     }
   }
+}
+
+/** in-game confirm popup (instead of the browser's confirm box) */
+function confirmPopup(title: string, text: string, okLabel: string, onOk: () => void) {
+  const wrap = document.createElement("div");
+  wrap.id = "confirmPopup";
+  wrap.innerHTML = `<div class="pill"><h2></h2><p></p><div class="actions"><button class="btn">Cancel</button><button class="btn danger"></button></div></div>`;
+  wrap.querySelector("h2")!.textContent = title;
+  wrap.querySelector("p")!.textContent = text;
+  const [cancel, ok] = wrap.querySelectorAll<HTMLButtonElement>("button");
+  ok.textContent = okLabel;
+  const close = () => wrap.remove();
+  cancel.addEventListener("click", close);
+  wrap.addEventListener("click", (e) => e.target === wrap && close());
+  ok.addEventListener("click", () => {
+    close();
+    onOk();
+  });
+  document.getElementById("app")!.appendChild(wrap);
 }
 
 /** italic scientific-name label */
