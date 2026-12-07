@@ -100,7 +100,12 @@ export class Hud {
     this.ring.style.strokeDashoffset = String(94.2 * (1 - frac));
   }
 
+  private toastAt = new Map<string, number>();
   toast(msg: string, ic?: IconName) {
+    // the same message again within 3 s is spam (held key, mashed button): ignore it
+    const now = performance.now();
+    if (now - (this.toastAt.get(msg) ?? -1e9) < 3000) return;
+    this.toastAt.set(msg, now);
     sound.notify();
     const t = document.createElement("div");
     t.className = "toast";

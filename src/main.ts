@@ -570,7 +570,10 @@ function pickFish(x: number, y: number): Fish | null {
   return best;
 }
 
+let lastDrop = 0;
 function dropFood(x: number, y: number) {
+  const now = performance.now();
+  if (now - lastDrop < 130) return; // double-tap / mash guard: don't waste a pinch
   if (state.food[foodType] <= 0) {
     hud.toast(foodType === "flake" ? "Out of flakes! Buy more in the Shop" : "Out of treats! Buy more in the Shop", "shop");
     return;
@@ -578,6 +581,7 @@ function dropFood(x: number, y: number) {
   ray.setFromCamera(toNdc(x, y), camera);
   if (!ray.ray.intersectPlane(dropPlane, _hit)) return;
   if (_hit.y < TANK.sand - 0.5 || _hit.y > TANK.h + 1.5 || Math.abs(_hit.x) > TANK.w / 2 + 0.3) return;
+  lastDrop = now;
   state.food[foodType]--;
   sound.plop();
   updateFoodChips();
@@ -755,13 +759,17 @@ function refreshHud() {
   }
 }
 
+let lastDashNope = -99;
 function refreshBoost() {
   const cd = rig.boostCooldown / BOOST.cooldown;
   boostRing.style.strokeDashoffset = String(100.5 * cd);
   const tired = !!rig.fish && rig.fish.hunger < BOOST.minHunger;
   if (rig.boostDenied) {
     rig.boostDenied = false;
-    sound.nope();
+    if (state.time - lastDashNope > 3) {
+      lastDashNope = state.time;
+      sound.nope();
+    }
     hud.toast(`${rig.fish?.name ?? "Your fish"} is too hungry to dash! Feed them first.`, "fish");
   }
   boostBtn.toggleAttribute("disabled", tired);

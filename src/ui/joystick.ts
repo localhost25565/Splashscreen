@@ -74,7 +74,7 @@ export class PovControls {
       if (!this.enabled) return;
       if ((e.target as HTMLElement)?.tagName === "INPUT") return;
       this.keys.add(e.code);
-      if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") { this.input.boost = true; e.preventDefault(); }
+      if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") { if (!e.repeat) this.input.boost = true; e.preventDefault(); }
       if (e.code === "Escape") this.onExit();
       if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault();
     });
