@@ -764,7 +764,9 @@ function refreshBoost() {
     sound.nope();
     hud.toast(`${rig.fish?.name ?? "Your fish"} is too hungry to dash! Feed them first.`, "fish");
   }
-  const st = rig.boostTime > 0 ? "active" : cd > 0 || tired ? "cooling" : "ready";
+  boostBtn.toggleAttribute("disabled", tired);
+  boostBtn.classList.toggle("tired", tired);
+  const st = rig.boostTime > 0 ? "active" : cd > 0 ? "cooling" : "ready";
   if (st !== lastBoostState) {
     if (st === "active") sound.whoosh();
     boostBtn.classList.toggle("active", st === "active");
