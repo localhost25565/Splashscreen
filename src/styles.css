@@ -415,6 +415,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #confirmPopup { position: absolute; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(10, 30, 40, 0.5); pointer-events: auto; }
 #nightTint { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; background: #fff; }
 
+/* the pet store is always lit: the day/night tint never applies inside it */
+#app.in-store #nightTint { display: none; }
+
 /* gauges live in the Tank panel */
 #tankPanel #gauges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 0 8px; margin: 0; width: auto; }
 #tankPanel .gauge { box-shadow: none; background: #eef6f8; padding: 7px 10px 7px 8px; font-size: 13px; }
