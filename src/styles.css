@@ -473,3 +473,6 @@ input[type="range"]:disabled { opacity: 0.4; }
 .tabs { flex: none; padding-bottom: 10px; }
 .pov-hint { max-width: calc(100vw - 24px); white-space: normal; text-align: center; border-radius: 16px; }
 #brush { transform: translate(-200px, -200px); } /* parked off screen until the pointer first moves */
+
+/* the Supplies sheet replaces the store's bottom card instead of overlapping it */
+#app:has(#shop:not(.hidden)) .store-bottom { display: none; }
