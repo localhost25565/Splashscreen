@@ -33,7 +33,7 @@ castle, bubbles, food, algae, gravel, water, even the app icon) is generated in 
 colors. There are **no image or texture files** in the project.
 
 You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep the water healthy. Your parents
-pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
+drop by at random times during the day (8 AM to 8 PM in-game) and pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
 plants, decor, tank backgrounds, substrates, gear, food and medicine from Supplies. Neglect has consequences: pets
 get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (betta, guppy, neon tetra or goldfish; never a
 shrimp or snail) in an empty tank with **no filter** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
@@ -527,18 +527,20 @@ src/
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
   entities/fish.ts       fish stats + swim AI (wander, food, school, beg, gasp, curiosity,
-                         idle play, species behaviours, death)
-  entities/critter.ts    shrimp & snails: crawl on gravel and glass, graze algae, hop-swim, player control
+                         idle play, species behaviours, night rest + sleep pose, death)
+  entities/critter.ts    shrimp & snails: crawl on gravel and glass, graze algae, hop-swim, tuck in at night, player control
   controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger)
   controls/noclip.ts     debug free-fly camera, enabled with ?noclip=true
   systems/environment.ts water simulation
-  systems/daynight.ts    6-minute day / 6-minute night cycle, night tint, in-game clock
-  systems/particles.ts   food + bubble instanced pools
+  systems/daynight.ts    6-minute day / 6-minute night cycle, night tint, in-game clock, parents' visit schedule
+  systems/particles.ts   food + bubble instanced pools (food is saved)
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
-  systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move, uprooting
+  systems/shells.ts      empty shells left by snails that died: sink, save, scrub for coins
+  systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move (decor and gear), uprooting
   ui/hud.ts              gauges (shown in the Tank panel), gauge warnings, money, notification banners (tap or flick up to dismiss), floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
-  ui/panels.ts           Supplies, Tank (gauges, fish list, rename, medicine, info cards) + Settings
+  ui/panels.ts           Supplies, Tank (Pets cards, Water gauges, Equipment) + Settings (graphics, sound, updates, start over)
+  ui/swipeTabs.ts        tab row with a sliding highlight + swipe between pages (Supplies, Tank)
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models
   ui/noZoom.ts           blocks double-tap / pinch zoom on phones

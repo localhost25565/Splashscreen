@@ -4,9 +4,11 @@ A mobile-friendly pet fish care game built with **Bun + Three.js only**. Every v
 bubbles, water, even the app icon) is generated in code. There are **no image or texture files**.
 
 You're a kid looking after a fish tank: feed your fish, scrub the glass and keep the water healthy. Your parents
-pay allowance for good care, and you spend it at the Pet Store on new fish, shrimp and snails, and in Supplies on plants,
+drop by at random times between 8 AM and 8 PM (in-game) and pay allowance for good care, and you spend it at the Pet Store on new fish, shrimp and snails, and in Supplies on plants,
 decor, tank backgrounds, substrates, gear, food and medicine.
-Neglected fish get sick, and can die. The tank has a day/night cycle (6 minutes each), and you start with one
+Neglected pets get sick, and can die: a dead snail leaves its empty shell to scrub up, and a dead shrimp quietly fouls the water.
+The tank has a day/night cycle (6 minutes each); at night pets rest among the plants, behind decor or tucked into a corner
+(snails pull into their shells). You start with one
 random fish in an empty tank, with no filter (the Lv 1 filter is your first gear to buy). Lose every fish and can't afford another, and it's game over.
 
 **Everything about the game is in the [wiki](wiki.md)**: how to play, the simulation, species behaviour,
@@ -25,8 +27,8 @@ bun run typecheck    # TypeScript check
 ## Play
 
 - **Look** tap a fish to swim as it · **Feed** tap or drag over the water · **Clean** drag to scrub ·
-  **Move** drag decor · **Tank** gauges, controls and your fish · **Shop** the Pet Store (tanks on shelves) and Supplies.
-- Keyboard: `1`–`4` tools, `B` shop, `T` tank controls, `Esc` closes panels or resumes a paused game.
+  **Move** drag decor and gear · **Tank** your pets (Pets), the water (Water) and the gear (Equipment) · **Shop** the Pet Store (tanks on shelves) and Supplies.
+- Keyboard: `1`–`4` tools, `B` shop, `T` the Tank panel, `Esc` closes panels or resumes a paused game.
 - 3D fish cam: joystick on mobile, `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit. The HUD fades in during the swoop, thin fins fade softly edge-on, and the open-front tank looks out into a living room.
 - The tank stands on a sideboard in a bright living room, with a lamp, books, a plant and framed prints beside it.
 
@@ -40,6 +42,7 @@ controlled in 3D. Full details are in [wiki.md](wiki.md#shrimp--snails).
 ## Install as an app
 
 The built game is a PWA that runs full screen and works offline after the first visit.
+**Settings → Check for updates** saves and reloads the game to pick up a new version.
 iPhone: Safari → Share → **Add to Home Screen**. Android: Chrome ⋮ → **Install app**.
 Desktop Chrome / Edge: the install icon in the address bar.
 
@@ -57,7 +60,7 @@ src/
   main.ts         bootstrap, main loop, input, economy, saving
   config.ts       tank size, species, shop catalog, payouts
   entities/       fish stats and swim AI
-  systems/        water simulation, particles, cleaning, placed items
+  systems/        water simulation, day/night, food and bubbles, cleaning, snail shells, placed items
   models/         procedural fish, plants, decor and gear
   store/          the Pet Store and its random stock
   ui/             HUD, panels, SVG icons, 3D controls, thumbnails
