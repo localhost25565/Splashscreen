@@ -346,6 +346,7 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 The Shop button opens the Pet Store: real tanks standing on wooden shelves, four per shelf, one per species (fish,
 shrimp and snails). It is open 8 AM to 8 PM in-game; when it is closed the Shop button shows a message instead.
 
+- **Going in and out:** the loading screen flashes for a moment when you enter and leave the store, covering the switch.
 - **Browse:** swipe left/right to move along a shelf and up/down to change shelf (or use the arrow keys).
 - **Pick:** tap a fish. It swims up to the front glass and turns side-on, a soft glow ring marks the selected fish, and a card shows its look, scientific name,
   price and what it needs, with **Buy** or **Back**. What you see is exactly what you buy.

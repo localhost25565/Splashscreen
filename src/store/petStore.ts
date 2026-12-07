@@ -2,6 +2,7 @@
 // Swipe (or use the arrow keys) to move between tanks and shelves, tap a fish to look closer,
 // then Buy it or go Back. Stock is limited, random, and sometimes sold out (see stock.ts).
 import { BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer } from "three";
+import { flashLoader } from "../ui/loader";
 import { SPECIES, MAX_FISH, BETTA_PATTERNS, BETTA_TAILS, parseBetta, petTitle, stockPrice, type SpeciesId } from "../config";
 import { buildFish, releaseFish, type FishModel } from "../models/fish";
 import { decorGeometry, plantGeometry } from "../models/items";
@@ -363,6 +364,7 @@ export class PetStore {
   // ------------------------------------------------------------ open / close
   open() {
     if (this.isOpen) return;
+    flashLoader("Pet Store");
     this.isOpen = true;
     if (refreshStock(this.host.state)) this.host.save();
     this.sync(true);
@@ -377,6 +379,7 @@ export class PetStore {
 
   close() {
     if (!this.isOpen) return;
+    flashLoader("Home");
     this.isOpen = false;
     this.select(null);
     this.el.classList.add("hidden");
