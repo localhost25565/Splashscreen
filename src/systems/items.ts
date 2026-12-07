@@ -33,6 +33,24 @@ export const GEAR_SPOTS: Record<string, THREE.Vector3> = {
   light: new THREE.Vector3(0, TANK.h + 0.14, 0),
 };
 
+/** gear the Move tool can drag: `free` moves over the gravel, otherwise it slides left/right along the back */
+const MOVABLE_GEAR: Record<string, { free: boolean }> = {
+  filter: { free: false },
+  heater: { free: false },
+  chiller: { free: false },
+  bubbler: { free: true },
+};
+
+/** never drawn, only hit by the Move tool's ray */
+const GRAB_MAT = new THREE.MeshBasicMaterial({ visible: false });
+
+/** something the Move tool is dragging: a placed item, or a piece of gear (its saved spot) */
+interface DragTarget {
+  x: number;
+  z: number;
+  up?: boolean;
+}
+
 export class ItemSystem {
   readonly group = new THREE.Group();
   readonly obstacles: Obstacle[] = [];
@@ -98,6 +116,21 @@ export class ItemSystem {
     const add = (key: string, geoId: string, spot: THREE.Vector3) => {
       const m = new THREE.Mesh(gearGeometry(geoId), decorMat);
       m.position.copy(spot);
+      const moved = this.s.gearPos?.[key];
+      if (moved && MOVABLE_GEAR[key]) {
+        m.position.x = moved.x;
+        if (MOVABLE_GEAR[key].free) m.position.z = moved.z;
+        if (key === "bubbler") m.position.y = floorHeight(m.position.x, m.position.z) - 0.04;
+      }
+      m.userData.gear = key;
+      if (MOVABLE_GEAR[key]) {
+        // a wider invisible grab area, so thin parts (the bubbler's airline) are easy to pick up
+        m.geometry.computeBoundingBox();
+        const bb = m.geometry.boundingBox!, size = bb.getSize(new THREE.Vector3()), mid = bb.getCenter(new THREE.Vector3());
+        const grab = new THREE.Mesh(new THREE.BoxGeometry(Math.max(size.x, 0.45), size.y, Math.max(size.z, 0.45)), GRAB_MAT);
+        grab.position.copy(mid);
+        m.add(grab);
+      }
       this.group.add(m);
       this.gearMeshes.set(key, m);
     };
@@ -162,7 +195,16 @@ export class ItemSystem {
   // ---- drag to move (2D "Move" tool) ----
   private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private hit = new THREE.Vector3();
-  dragging: { it: ItemSave; mesh: THREE.Mesh; offX: number; startZ: number; startY: number; ext: { x0: number; x1: number; z0: number; z1: number } } | null = null;
+  dragging: {
+    it: DragTarget;
+    mesh: THREE.Mesh;
+    offX: number;
+    startZ: number;
+    startY: number;
+    ext: { x0: number; x1: number; z0: number; z1: number };
+    /** gear: its key, and whether it may leave the back glass */
+    gear?: { key: string; free: boolean };
+  } | null = null;
 
   pick(ndc: THREE.Vector2, camera: THREE.Camera) {
     this.ray.setFromCamera(ndc, camera);
@@ -174,14 +216,37 @@ export class ItemSystem {
     return { it, mesh: this.meshes.get(uid)!, point: hits[0].point };
   }
 
+  /** movable gear under the pointer (the light stays on the lid) */
+  pickGear(ndc: THREE.Vector2, camera: THREE.Camera) {
+    this.ray.setFromCamera(ndc, camera);
+    const movable = [...this.gearMeshes.entries()].filter(([k]) => MOVABLE_GEAR[k]).map(([, m]) => m);
+    const hits = this.ray.intersectObjects(movable, true);
+    if (!hits.length) return null;
+    const o = hits[0].object;
+    const mesh = (o.userData.gear ? o : o.parent) as THREE.Mesh;
+    return { key: mesh.userData.gear as string, mesh, point: hits[0].point, dist: hits[0].distance };
+  }
+
   beginDrag(ndc: THREE.Vector2, camera: THREE.Camera, screenY: number) {
     const p = this.pick(ndc, camera);
-    if (!p) return false;
-    this.plane.constant = -p.it.z;
+    const g = this.pickGear(ndc, camera);
+    // the nearer of a placed item and a piece of gear
+    const useGear = g && (!p || g.dist < p.point.distanceTo(this.ray.ray.origin));
+    if (!p && !useGear) return false;
+    const mesh = useGear ? g.mesh : p!.mesh;
+    let it: DragTarget;
+    if (useGear) {
+      this.s.gearPos ??= {};
+      it = this.s.gearPos[g.key] ??= { x: mesh.position.x, z: mesh.position.z };
+      it.x = mesh.position.x;
+      it.z = mesh.position.z;
+    } else it = p!.it;
+    const point = useGear ? g.point : p!.point;
+    this.plane.constant = -it.z;
     // real model extents relative to its origin, so wide decor never pokes through the glass
-    const box = new THREE.Box3().setFromObject(p.mesh);
-    const ext = { x0: box.min.x - p.mesh.position.x, x1: box.max.x - p.mesh.position.x, z0: box.min.z - p.mesh.position.z, z1: box.max.z - p.mesh.position.z };
-    this.dragging = { it: p.it, mesh: p.mesh, offX: p.it.x - p.point.x, startZ: p.it.z, startY: screenY, ext };
+    const box = new THREE.Box3().setFromObject(mesh);
+    const ext = { x0: box.min.x - mesh.position.x, x1: box.max.x - mesh.position.x, z0: box.min.z - mesh.position.z, z1: box.max.z - mesh.position.z };
+    this.dragging = { it, mesh, offX: it.x - point.x, startZ: it.z, startY: screenY, ext, gear: useGear ? { key: g.key, free: MOVABLE_GEAR[g.key].free } : undefined };
     return true;
   }
 
@@ -193,9 +258,15 @@ export class ItemSystem {
     const e = d.ext;
     const pad = 0.04;
     d.it.x = THREE.MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 - e.x0 + pad, TANK.w / 2 - e.x1 - pad);
+    if (d.gear && !d.gear.free) {
+      // filter, heater and chiller stay on the back glass: they only slide sideways
+      d.mesh.position.x = d.it.x;
+      return;
+    }
     // dragging up pushes the item toward the back, down brings it forward
     d.it.z = THREE.MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 - e.z0 + pad, TANK.d / 2 - e.z1 - pad);
-    d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.05 + (d.it.up ? 0.22 : 0), d.it.z);
+    if (d.gear) d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.04, d.it.z); // the bubbler stone
+    else d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.05 + (d.it.up ? 0.22 : 0), d.it.z);
   }
 
   endDrag() {

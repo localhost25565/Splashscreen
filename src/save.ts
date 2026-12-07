@@ -36,6 +36,8 @@ export interface GameState {
   fish: FishSave[];
   items: ItemSave[];
   gear: string[]; // owned unique gear ids
+  /** where movable gear was dragged to (filter / heater / chiller slide along the back; the bubbler goes anywhere) */
+  gearPos?: Record<string, { x: number; z: number }>;
   /** 2 = the Lv 1 filter is bought gear (v2.1); older saves came with it free */
   gearV?: number;
   food: { flake: number; pellet: number };

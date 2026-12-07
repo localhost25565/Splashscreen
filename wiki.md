@@ -50,7 +50,7 @@ empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 | **Look** | `1` | Tap a fish to swim as it (3D mode). Tap a dead fish to say goodbye. Tap an uprooted plant to replant it. |
 | **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop and empty snail shells off the gravel. |
-| **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
+| **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. Gear moves too: the **air bubbler** goes anywhere on the gravel (its airline and bubble stream come along), the **heater** and **chiller** slide left/right along the back glass, and the **filter** slides along the back rim (its outflow bubbles follow). The **tank light** stays on the lid. Gear spots are saved. |
 | **Tank** | `T` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature and the heater/chiller/bubbler/light switches). |
 | **Shop** | `B` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 

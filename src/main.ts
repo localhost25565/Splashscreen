@@ -773,7 +773,7 @@ const HINTS: Record<Tool, [string, IconName]> = {
   look: ["Tap a fish to swim as it", "fish"],
   feed: ["Tap the water to sprinkle food · hold a fish to swim", "feed"],
   clean: ["Scrub algae off the glass & poop off the gravel", "clean"],
-  move: ["Drag plants & decor · drag up/down to move back/front", "move"],
+  move: ["Drag plants, decor & gear · drag up/down to move back/front", "move"],
 };
 
 function setTool(t: Tool) {
@@ -1286,7 +1286,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, THREE, floorHeight, camera };
+(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, THREE, floorHeight, camera };
 
 bootStep("loop");
 requestAnimationFrame((t) => {
