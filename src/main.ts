@@ -1355,12 +1355,6 @@ function onResize() {
 }
 window.addEventListener("resize", onResize);
 watchViewport(onResize);
-// the desktop side sheets resize the view area: keep the canvases matched to it
-let viewRaf = 0;
-new ResizeObserver(() => {
-  cancelAnimationFrame(viewRaf);
-  viewRaf = requestAnimationFrame(() => { stage.resize(); store.resize(); });
-}).observe($("view"));
 onResize();
 
 let pr = stage.maxPixelRatio;

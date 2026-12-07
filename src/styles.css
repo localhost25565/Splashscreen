@@ -512,10 +512,9 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24p
 input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #ff6a9a; box-shadow: 0 2px 6px rgba(0, 30, 40, 0.3); }
 input[type="range"]:disabled { opacity: 0.4; }
 
-/* desktop side sheets push the game aside: the 3D view and every HUD layer shrink to the space that is left */
-#view, .layer:not(#floaters, #gameOver) { right: 0; transition: right 0.34s var(--ease-out); }
+/* desktop side sheets cover the top-right corner: tuck the clock away while one is open */
 @media (min-width: 700px) and (pointer: fine) {
-  #app:has(#shop:not(.hidden, .closing), #tankPanel:not(.hidden, .closing), #settingsPanel:not(.hidden, .closing)) :is(#view, .layer:not(#floaters, #gameOver)) { right: min(460px, 42vw); }
+  #app:has(#shop:not(.hidden), #tankPanel:not(.hidden), #settingsPanel:not(.hidden)) #clock { opacity: 0; }
 }
 .fishrow { padding: 10px 0; gap: 10px; }
 
@@ -534,6 +533,13 @@ input[type="range"]:disabled { opacity: 0.4; }
 
 /* the Supplies sheet replaces the store's bottom card instead of overlapping it */
 #app:has(#shop:not(.hidden)) .store-bottom { display: none; }
+
+/* desktop side sheets: centre the toolbar and hints in the space that is left, so the sheet never covers them */
+@media (min-width: 700px) and (pointer: fine) {
+  #app:has(#shop:not(.hidden), #tankPanel:not(.hidden), #settingsPanel:not(.hidden)) :is(#toolbar, .hint, .chooser) {
+    left: calc((100% - min(460px, 42vw)) / 2);
+  }
+}
 
 /* settings: start-over card */
 .update-row .btn { flex: none; padding: 9px 14px; font-size: 13.5px; white-space: nowrap; }
