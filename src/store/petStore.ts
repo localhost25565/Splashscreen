@@ -333,9 +333,13 @@ export class PetStore {
     const f = this.selected;
     if (!f) return;
     _v.copy(f.pos).add(f.model.root.parent!.position);
-    _v.y += f.model.up * FISH_SCALE + 0.15;
+    const dist = this.camera.position.distanceTo(_v);
     _v.project(this.camera);
     const size = this.renderer.getSize(new THREE.Vector2());
+    // soft glow sized to the fish: world radius → pixels at the fish's depth
+    const pxPerUnit = size.y / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * dist);
+    const d = Math.max(48, f.model.radius * FISH_SCALE * 2.4 * pxPerUnit);
+    this.marker.style.setProperty("--d", `${d}px`);
     this.marker.style.transform = `translate(${(_v.x * 0.5 + 0.5) * size.x}px, ${(-_v.y * 0.5 + 0.5) * size.y}px)`;
   }
 
