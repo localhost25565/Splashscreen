@@ -1,0 +1,10 @@
+# Netlify: builds with Bun and serves ./dist (the same output GitHub Pages uses).
+[build]
+  command = "npm install -g bun && bun install --frozen-lockfile && bun run build"
+  publish = "dist"
+
+# The service worker must never be cached by the CDN, or updates won't roll out.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
