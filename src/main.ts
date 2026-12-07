@@ -540,7 +540,7 @@ function updateFish(dt: number) {
   const crowdScore = ratio <= 1 ? 1 : Math.max(0, 1 - (ratio - 1) * 1.5);
   const e = state.env;
   const cleanScore = e.cleanliness / 100;
-  const species = { betta: 0, guppy: 0, tetra: 0, goldfish: 0, kuhli: 0 } as Record<SpeciesId, number>;
+  const species = { betta: 0, guppy: 0, tetra: 0, goldfish: 0, kuhli: 0, silver: 0 } as Record<SpeciesId, number>;
   for (const f of fish) species[f.def.id]++;
   const o2Score = MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
 
@@ -678,6 +678,11 @@ function speciesNeeds(f: Fish, count: Record<SpeciesId, number>, crowd: number) 
       if (count.tetra < 2) { need = 0.3; note = "Lonely! Neon tetras need a school of 3 or more"; }
       else if (count.tetra < 3) { need = 0.65; note = "Wants more tetra friends (3 or more)"; }
       if (count.betta > 0) { need -= 0.2; note ??= "Nervous: a betta nips at it"; }
+      break;
+    case "silver":
+      if (count.silver < 2) { need = 0.35; note = "Lonely! Silver dollars need a school of 3 or more"; }
+      else if (count.silver < 3) { need = 0.7; note = "Wants more silver dollar friends (3 or more)"; }
+      if (crowd > 0.85) { need = Math.min(need, Math.max(0.3, 1 - (crowd - 0.85) * 1.2)); note = "Wants more room: the tank is crowded"; }
       break;
     case "kuhli":
       if (count.kuhli < 2) { need -= 0.4; note = "Shy and lonely: wants other kuhli loaches"; }

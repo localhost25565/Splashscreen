@@ -35,7 +35,7 @@ colors. There are **no image or texture files** in the project.
 You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep the water healthy. Your parents
 drop by at random times during the day (8 AM to 8 PM in-game) and pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
 plants, decor, tank backgrounds, substrates, gear, food and medicine from Supplies. Neglect has consequences: pets
-get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (betta, guppy, neon tetra, goldfish or kuhli loach; never a
+get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (betta, guppy, neon tetra, goldfish, kuhli loach or silver dollar; never a
 shrimp or snail) in an empty tank with **no filter** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
 empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 
@@ -207,6 +207,7 @@ Each fish has **hunger**, **happiness** and **health**.
 | Neon Tetra | *Paracheirodon innesi* | $4 | 21–27 °C | 0.4 |
 | Fancy Goldfish | *Carassius auratus* | $15 | 18–24 °C | 2 |
 | Kuhli Loach | *Pangio kuhlii* | $7 | 24–30 °C | 0.5 |
+| Silver Dollar | *Metynnis argenteus* | $9 | 22–28 °C | 1.2 |
 
 Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients. Bettas are the
 exception: every store betta has its own random look (see [Bettas in depth](#bettas-in-depth)).
@@ -223,6 +224,7 @@ behaves differently when nothing urgent is going on.
 | **Betta** | Territorial loner. Flares and chases other bettas first, and otherwise often goes after any tank mate that swims close; the victim bolts away, and each catch nips it (−7 health, −12 happiness). Swims up every 45–90 s to gulp air, over a plant when there is one, leaving a small bubble nest. | Plants to hide in, and no other betta. |
 | **Fancy Guppy** | Playful: quick darts in random directions and games of tag with other guppies. Nervous around bettas. | Plants for cover, and a betta-free tank. |
 | **Neon Tetra** | Swims in a tight school: matches headings, stays together, keeps a little space. Scatters when a betta flares nearby or a fast fish swoops past. | A school of 3 or more tetras. |
+| **Silver Dollar** | Peaceful shoaler: swims in a school like the tetras, cruising the middle of the tank. | A school of 3 or more silver dollars, and an uncrowded tank. |
 | **Kuhli Loach** | Shy, slinky bottom dweller that wriggles along the gravel and between plants. | Plants to hide in, and 2 or more kuhli loaches. |
 | **Fancy Goldfish** | Messy bottom-feeder: pecks the gravel (kicks up sand), leaves extra waste, eats more, and sometimes digs up a plant. | An uncrowded tank, and cool water. |
 
@@ -556,7 +558,7 @@ src/
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,
-                         guppy.ts, neonTetra.ts, fancyGoldfish.ts, kuhliLoach.ts, kit.ts, swimMaterial.ts, index.ts)
+                         guppy.ts, neonTetra.ts, fancyGoldfish.ts, kuhliLoach.ts, silverDollar.ts, kit.ts, swimMaterial.ts, index.ts)
   models/critters/       shrimp & snail models: kit.ts (blobs, limbs, spiral shell loft) · shrimp.ts · snail.ts ·
                          index.ts (assembly + leg / feeler animation)
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts (+ kit.ts)

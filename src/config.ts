@@ -36,7 +36,7 @@ export const MAX_FISH = SIZE.maxPets; // all pets: fish, shrimp and snails
 export const MAX_ITEMS = SIZE.maxItems; // plants + decor (gear is separate)
 
 export type SpeciesId =
-  | "betta" | "guppy" | "tetra" | "goldfish" | "kuhli"
+  | "betta" | "guppy" | "tetra" | "goldfish" | "kuhli" | "silver"
   | "cherry" | "amano" | "bamboo" | "vampire" | "ghost" | "crystal"
   | "nerite" | "mystery" | "ramshorn" | "mts" | "assassin" | "pond";
 
@@ -220,6 +220,28 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     needs: "Plants to hide in, and 2 or more kuhli loaches for company.",
     variants: [
       { id: "banded", name: "Banded" },
+    ],
+  },
+  silver: {
+    id: "silver",
+    kind: "fish",
+    scientific: "Metynnis argenteus",
+    name: "Silver Dollar",
+    price: 900,
+    blurb: "Tall, shiny and round. Schools in a flashing shoal.",
+    speed: 1.0,
+    turn: 3,
+    size: 0.95,
+    bioload: 1.2,
+    hungerRate: 0.35,
+    tempMin: 22,
+    tempMax: 28,
+    depth: [0.25, 0.8],
+    schooling: true,
+    lore: "Peaceful, flashy shoaler that cruises the middle of the tank in a group.",
+    needs: "A school of 3 or more silver dollars, and room to swim.",
+    variants: [
+      { id: "classic", name: "Silver" },
     ],
   },
 
@@ -580,7 +602,7 @@ export const STORE = {
   emptyRestockMinutes: 3,
   /** fish per tank [min, max] */
   stock: {
-    betta: [2, 4], guppy: [2, 5], tetra: [3, 6], goldfish: [1, 3], kuhli: [2, 5],
+    betta: [2, 4], guppy: [2, 5], tetra: [3, 6], goldfish: [1, 3], kuhli: [2, 5], silver: [2, 4],
     cherry: [4, 8], amano: [2, 4], bamboo: [1, 2], vampire: [1, 2], ghost: [4, 8], crystal: [2, 4],
     nerite: [2, 4], mystery: [1, 3], ramshorn: [3, 6], mts: [4, 8], assassin: [2, 4], pond: [3, 6],
   } as Record<SpeciesId, [number, number]>,
