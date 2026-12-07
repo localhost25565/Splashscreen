@@ -30,14 +30,18 @@ export interface PanelHost {
   onChange(): void;
 }
 
-type Tab = "plant" | "decor" | "gear" | "food" | "care";
+type Tab = "plant" | "gear" | "food";
 const TABS: [Tab, string, IconName][] = [
-  ["plant", "Plants", "plant"],
-  ["decor", "Decor", "decor"],
+  ["plant", "Plants & Decor", "plant"],
   ["gear", "Gear", "wrench"],
-  ["food", "Food", "feed"],
-  ["care", "Care", "pill"],
+  ["food", "Food & Care", "feed"],
 ];
+/** which catalog kinds each shop tab lists */
+const TAB_KINDS: Record<Tab, string[]> = {
+  plant: ["plant", "decor"],
+  gear: ["gear"],
+  food: ["food", "care"],
+};
 
 export class Panels {
   private tab: Tab = "plant";
@@ -179,7 +183,7 @@ export class Panels {
     const grid = document.createElement("div");
     grid.className = "grid";
     {
-      for (const c of CATALOG.filter((x) => x.kind === this.tab)) {
+      for (const c of CATALOG.filter((x) => TAB_KINDS[this.tab].includes(x.kind))) {
         grid.appendChild(this.itemCard(c));
       }
     }
