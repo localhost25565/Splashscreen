@@ -581,8 +581,10 @@ input[type="range"]:disabled { opacity: 0.4; }
 .pet-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 12px; border-radius: 12px; font-size: 14px; white-space: nowrap; }
 .pet-actions .btn.primary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; justify-content: flex-start; gap: 8px; padding: 11px 14px; }
 .pet-actions .more-btn { flex: none; }
+/* Swim and More share one height, whatever their icons and padding */
+.pet-actions .btn { height: 46px; padding-top: 0; padding-bottom: 0; box-sizing: border-box; }
 .pet-actions .btn .ic, .pet-more-actions .btn .ic { width: 18px; height: 18px; color: inherit; }
-.more-btn .chev { font-style: normal; font-size: 14px; line-height: 1; transition: transform 0.2s; }
+.more-btn .chev { width: 16px; height: 16px; flex: none; transition: transform 0.2s; }
 .petcard.open .more-btn .chev { transform: rotate(180deg); }
 .pet-tiny { flex: 1; color: var(--muted); font-size: 12.5px; padding-left: 4px; }
 .btn.ghost { background: #eef4f5; color: var(--ink); }
