@@ -137,18 +137,59 @@ export class Hud {
   }
 
   private toastAt = new Map<string, number>();
-  toast(msg: string, ic?: IconName) {
+  /** A notification banner: drops in from the top like a phone notification, newest on top (max 3).
+   *  Tap it or flick it up to dismiss; it leaves on its own after a few seconds. */
+  toast(msg: string, ic: IconName = "fish") {
     // the same message again within 3 s is spam (held key, mashed button): ignore it
     const now = performance.now();
     if (now - (this.toastAt.get(msg) ?? -1e9) < 3000) return;
     this.toastAt.set(msg, now);
     sound.notify();
-    const t = document.createElement("div");
-    t.className = "toast";
-    t.innerHTML = iconText(ic, msg);
-    this.toasts.appendChild(t);
-    while (this.toasts.children.length > 3) this.toasts.firstChild!.remove();
-    setTimeout(() => t.remove(), 3300);
+    const n = document.createElement("div");
+    n.className = "toast";
+    n.innerHTML = `<div class="toast-ic">${icon(ic)}</div><div class="toast-txt"><div class="toast-top"><b>Splashscreen</b><span>now</span></div><p></p></div>`;
+    n.querySelector("p")!.textContent = msg;
+    // tint the icon tile with the icon's own colour
+    const tone = /--tone:([^;"]+)/.exec(icon(ic))?.[1];
+    if (tone) n.style.setProperty("--tone", tone);
+    this.toasts.prepend(n);
+    while (this.toasts.children.length > 3) this.toasts.lastElementChild!.remove();
+
+    let gone = false;
+    const dismiss = () => {
+      if (gone) return;
+      gone = true;
+      n.style.transition = "transform 0.22s ease-in, opacity 0.22s ease-in";
+      n.style.transform = "translateY(-120%)";
+      n.style.opacity = "0";
+      setTimeout(() => n.remove(), 230);
+    };
+    let timer = setTimeout(dismiss, 4200);
+    // drag up to dismiss (down just stretches a little); a plain tap dismisses too
+    let pid = -1, y0 = 0, dy = 0;
+    n.addEventListener("pointerdown", (e) => {
+      pid = e.pointerId;
+      y0 = e.clientY;
+      dy = 0;
+      clearTimeout(timer);
+      n.setPointerCapture(pid);
+      n.style.transition = "none";
+    });
+    n.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== pid) return;
+      dy = e.clientY - y0;
+      n.style.transform = `translateY(${dy < 0 ? dy : dy * 0.25}px)`;
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== pid) return;
+      pid = -1;
+      if (dy < -25 || Math.abs(dy) < 6) return dismiss();
+      n.style.transition = "transform 0.2s ease-out";
+      n.style.transform = "";
+      timer = setTimeout(dismiss, 2500);
+    };
+    n.addEventListener("pointerup", end);
+    n.addEventListener("pointercancel", end);
   }
 
   /** Floating "+$0.20" at a world position (or screen point). */

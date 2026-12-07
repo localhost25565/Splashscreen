@@ -46,9 +46,9 @@ const TABS: [Tab, string, IconName][] = [
 const SWIPE_HINT_KEY = "splashscreen.swipeHint";
 // Tank Controls: how the water is doing, the equipment, and your pets
 const TANK_TABS: [string, IconName][] = [
+  ["Pets", "fish"],
   ["Water", "bubbles"],
   ["Equipment", "wrench"],
-  ["Pets", "fish"],
 ];
 
 export class Panels {
@@ -353,8 +353,9 @@ export class Panels {
     const info = this.host.envInfo();
     const body = document.createElement("div"); // this tab's page (swipes as one piece)
     body.className = "tank-page";
-    const tabIx = this.tankTabs.index;
+    const tab = TANK_TABS[this.tankTabs.index][0];
     const done = () => {
+      if (tab !== "Water") this.gaugesEl.remove(); // only the Water tab shows the gauges
       $("tankBody").replaceChildren(body);
       this.tankTabs.sync();
     };
@@ -380,7 +381,7 @@ export class Panels {
       });
     };
 
-    if (tabIx === 0) {
+    if (tab === "Water") {
       // ---- Water: the six gauges, then the filter and how crowded the tank is
       body.appendChild(this.gaugesEl);
       row(info.filter
@@ -389,7 +390,7 @@ export class Panels {
       row(`<div><label>${icon("fish")} Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more pets.</small></div>`);
       return done();
     }
-    if (tabIx === 1) {
+    if (tab === "Equipment") {
       // ---- Equipment: target temperature and the gear switches
       const tr = row(`<div style="flex:1"><label>Target temperature: <b id="tt"></b></label><small>Heater warms, chiller cools toward this.</small><input id="ttr" type="range" min="18" max="30" step="0.5"></div>`);
       const tt = tr.querySelector<HTMLElement>("#tt")!;

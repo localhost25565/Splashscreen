@@ -51,7 +51,7 @@ empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 | **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
 | **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
-| **Tank** | `T` | Tank Controls, in three tabs you tap or swipe between like Supplies: **Water** (the six gauges, filter and population), **Equipment** (target temperature and the heater/chiller/bubbler/light switches) and **Pets** (your fish list). |
+| **Tank** | `T` | Tank Controls, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature and the heater/chiller/bubbler/light switches). |
 | **Shop** | `B` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 
 `Esc` closes any open panel.
@@ -76,7 +76,7 @@ The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
 
 Choices are saved on the device (`localStorage`).
 
-### Tank Controls → Your fish
+### Tank Controls → Pets
 
 Each fish has a row with:
 
@@ -153,7 +153,7 @@ If you can still afford one, the game carries on.
 ## The tank simulation
 
 The six gauges (cleanliness, oxygen, temperature, population, hunger and happiness) live at the top of the **Tank**
-panel. They aren't on the main screen: instead a **warning toast** appears when one slips into trouble ("Your fish
+panel. They aren't on the main screen: instead a **warning notification** appears when one slips into trouble ("Your fish
 are getting hungry. Time to feed them!"), at most once every 90 seconds per gauge.
 
 - **Cleanliness** drains from fish waste (bioload), poop on the gravel and rotting food, and faster when overcrowded
@@ -273,7 +273,7 @@ the Look tool to replant it.
 
 The tank has its own day/night cycle: **6 minutes of day, then 6 minutes of night**. The last minute of each
 period is a dusk (or dawn) that fades the blue night tint in (or out). At night the tint covers the 3D view (the
-buttons and gauges stay bright), and a toast announces dusk and dawn. The top-right **clock** shows the in-game time: the 12-minute cycle is a 24-hour day, with
+buttons and gauges stay bright), and a notification announces dusk and dawn. The top-right **clock** shows the in-game time: the 12-minute cycle is a 24-hour day, with
 day from 6 AM to 6 PM and night from 6 PM to 6 AM. The cycle runs off the saved play time, so it continues where you
 left off, a new game starts in daytime, and it stops while paused.
 
@@ -286,7 +286,7 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 1. **Getting sick.** When a fish's health falls below 30 it turns sick: pale, listing and slower. Health drops when a
    fish is suffering (very unhappy, starving or low oxygen).
 2. **Medicine.** A sick fish does **not** recover by waiting. Good care keeps it from getting worse, but it needs
-   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food & Care, then press the medicine (pill) button on the fish in Tank Controls → Your fish.
+   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food & Care, then press the medicine (pill) button on the fish in Tank Controls → Pets.
    Treatment lasts 45 seconds and heals fast while the water is good. At 55% health the fish is well again. Bad
    water still hurts a medicated fish.
 3. **Very weak.** If health reaches zero you get a warning after 60 seconds.
@@ -413,7 +413,7 @@ While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get 
 - After that health drains slowly, faster the hungrier the fish and the dirtier the water ended up. The most a fish
   can lose is 75 points, and its health never drops below 25 (the sick threshold is 30), so a long absence leaves it
   sick but alive. Happiness drops a little too.
-- On your return a toast names the fish that got sick ("Gus got sick while you were gone!"). They then need medicine
+- On your return a notification names the fish that got sick ("Gus got sick while you were gone!"). They then need medicine
   like any sick fish.
 
 Fish still **cannot die** while the game is closed; they only die while it's open. A fish that is close to death
@@ -450,7 +450,7 @@ restarts its 150-second countdown after a reload. The day/night clock does not a
 - **Noclip debug camera:** open the game with `?noclip=true` to fly through walls and look around the room and
   tank (`WASD` fly, `Space`/`E` up, `Shift`/`Q` down, drag to look, wheel for speed, `R` resets the view; on touch,
   drag to look and hold a second finger to fly forward). It's in `src/controls/noclip.ts` and isn't linked from the game.
-- Toasts ignore the same message for 3 s, and food drops are debounced, so mashing a button can't spam.
+- Notifications ignore the same message for 3 s, and food drops are debounced, so mashing a button can't spam.
 
 ### Hosting (GitHub Pages)
 
@@ -498,7 +498,7 @@ src/
   systems/particles.ts   food + bubble instanced pools
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move, uprooting
-  ui/hud.ts              gauges (shown in the Tank panel), gauge warning toasts, money, toasts, floating +$
+  ui/hud.ts              gauges (shown in the Tank panel), gauge warnings, money, notification banners (tap or flick up to dismiss), floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
   ui/panels.ts           Supplies, Tank Controls (gauges, fish list, rename, medicine, info cards) + Settings
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
