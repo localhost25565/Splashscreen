@@ -258,9 +258,8 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
   Guppies and goldfish are curious more often than bettas.
 - **Nibbling algae:** a fish swims to the glass and eats an algae spot, which cleans the tank a little.
 - **Bubbler play:** fish dart around the stream when the air bubbler is running.
-- **Night rest:** between 9pm and 7am (your device's clock) fish settle down slowly among the plants. Add `?night=1`
-  or `?night=0` to the URL to force night or day when testing. This follows the real clock, not the
-  [in-game day and night](#day-and-night).
+- **Night rest:** between 9 PM and 7 AM on the [in-game clock](#day-and-night) fish settle down slowly among the plants
+  (the blue night tint starts earlier, at 6 PM). Add `?night=1` or `?night=0` to the URL to force night or day when testing.
 
 ### Uprooted plants
 
@@ -276,6 +275,8 @@ dawn between them. At night a blue tint covers the 3D view (the buttons and gaug
 announces dusk and dawn. The top-right **clock** shows the in-game time: the 20-minute cycle is a 24-hour day, with
 day from 6 AM to 6 PM and night from 6 PM to 6 AM. The cycle runs off the saved play time, so it continues where you
 left off, a new game starts in daytime, and it stops while paused.
+
+The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Shop button shows a "closed" message instead of opening it.
 
 ---
 

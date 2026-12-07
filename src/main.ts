@@ -10,7 +10,7 @@ import { FoodSystem, BubbleSystem } from "./systems/particles";
 import { CleaningSystem } from "./systems/cleaning";
 import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
-import { NightTint, clockInfo } from "./systems/daynight";
+import { NightTint, clockInfo, isRestTime, isShopOpen } from "./systems/daynight";
 import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
@@ -314,6 +314,10 @@ const store = new PetStore(
 );
 function openStore() {
   if (rig.inPov || paused) return;
+  if (!isShopOpen(state.time)) {
+    hud.toast("The Pet Store is closed. It's open 8 AM to 8 PM.", "star");
+    return;
+  }
   panels.close();
   store.open();
 }
@@ -383,7 +387,7 @@ const world: FishWorld = {
   },
   goldfishDig(f) {
     // kicks up sand, leaves extra waste, and now and then digs up a plant
-    for (let i = 0; i < 4; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.18, 0.04, 0.25);
+    for (let i = 0; i < 4; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.045, 0.08, 0.3);
     if (Math.random() < 0.22) cleaning.addWaste(f.pos.x, f.pos.y, f.pos.z);
     if (Math.random() < 0.06) {
       const it = items.uprootNear(f.pos, 1.0);
@@ -398,11 +402,10 @@ const world: FishWorld = {
 };
 const _nib = new THREE.Vector3();
 const nightOverride = new URLSearchParams(location.search).get("night");
-/** local 9pm–7am (or ?night=1 / ?night=0 to test) */
+/** in-game 9pm–7am (or ?night=1 / ?night=0 to test) */
 function isNight() {
   if (nightOverride) return nightOverride === "1";
-  const h = new Date().getHours();
-  return h >= 21 || h < 7;
+  return isRestTime(state.time);
 }
 
 const _fwd = new THREE.Vector3();

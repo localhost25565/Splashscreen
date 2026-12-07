@@ -25,6 +25,27 @@ export function clockInfo(time: number): { text: string; night: boolean } {
   return { text: `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`, night: t >= DAY_SECONDS };
 }
 
+/** In-game hour of day, 0..24 (the clock starts at 6 AM). */
+export function gameHour(time: number): number {
+  const t = ((time % CYCLE) + CYCLE) % CYCLE;
+  return (6 + (t / CYCLE) * 24) % 24;
+}
+
+/** Fish rest by the in-game clock: 9 PM to 7 AM. */
+export function isRestTime(time: number): boolean {
+  const h = gameHour(time);
+  return h >= 21 || h < 7;
+}
+
+export const SHOP_OPEN_HOUR = 8;
+export const SHOP_CLOSE_HOUR = 20;
+
+/** The Pet Store is open from 8 AM to 8 PM in-game. */
+export function isShopOpen(time: number): boolean {
+  const h = gameHour(time);
+  return h >= SHOP_OPEN_HOUR && h < SHOP_CLOSE_HOUR;
+}
+
 /** A moonlit-blue multiply tint laid over the 3D view. */
 export class NightTint {
   private el: HTMLDivElement;
