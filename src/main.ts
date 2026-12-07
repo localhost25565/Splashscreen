@@ -1588,7 +1588,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera };
+(window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera };
 
 bootStep("loop");
 requestAnimationFrame((t) => {

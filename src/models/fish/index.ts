@@ -170,7 +170,7 @@ function buildGeometry(d: FishDesign): Built {
   const alpha = geo.getAttribute("aAlpha");
   // fin rims fade with a dither inside the opaque pass, so no fish needs sorting
   const seeThrough = alpha.count > 0;
-  const built = { refs: 0, seeThrough, geo, len: half - tailEnd, z0: half * 0.35 + dz, z1: tailEnd + dz, nose: half + dz, box: geo.boundingBox!.clone() };
+  const built = { refs: 0, seeThrough, geo, len: half - tailEnd, z0: half * (d.wave?.start ?? 0.35) + dz, z1: tailEnd + dz, nose: half + dz, box: geo.boundingBox!.clone() };
   geoCache.set(key, built);
   return built;
 }
@@ -191,6 +191,10 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
     uPec: { value: 1 },
     uZ0: { value: b.z0 },
     uZ1: { value: b.z1 },
+    uK: { value: d.wave?.k ?? 3.6 },
+    uEA: { value: d.wave?.front ?? 0.2 },
+    uWave: { value: d.wave?.amp ?? 1 },
+    uBend: { value: 0 },
   };
   const material = swimMaterial(uniforms, b.seeThrough);
   b.refs++;

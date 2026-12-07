@@ -71,6 +71,8 @@ export interface FishDesign {
   /** body mesh resolution [rings, radial] (more for painted patterns) */
   bodyRes?: [number, number];
   eye: { r: number; ring?: number };
+  /** swim wave shape (default: k 3.6, front 0.2, amp 1, start 0.35 of the way back from the nose) */
+  wave?: { k?: number; front?: number; amp?: number; start?: number };
   pectoral: { scale: number; c0?: number; c1?: number; shade?: FinShade };
   bodyColor(spot: BodySpot, out: Color): void;
   /** tail, dorsal, anal, ventral fins (pectorals are added automatically) */

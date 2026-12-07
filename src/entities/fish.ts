@@ -85,6 +85,8 @@ export class Fish {
   phase = Math.random() * 10;
   private lastYaw = 0;
   private bank = 0;
+  /** smoothed body bend into a turn (shader C-curve) */
+  private bend = 0;
   private beatT = 0;
   private beatSeed = Math.random();
   /** pending digestion timers (seconds until waste drops) */
@@ -696,6 +698,11 @@ export class Fish {
     this.lastYaw = yaw;
     const turn = sp > 0.05 && dt > 0 ? dyaw / dt : 0;
     this.bank += (MathUtils.clamp(-turn * 0.12, -0.4, 0.4) - this.bank) * Math.min(1, dt * 3);
+    // the body curves into the turn (head leads, tail trails), and a hard turn costs a little speed
+    const bendTarget = this.sick ? 0 : MathUtils.clamp(turn * 0.05, -0.16, 0.16);
+    this.bend += (bendTarget - this.bend) * Math.min(1, dt * 6);
+    this.model.uniforms.uBend.value = this.bend;
+    if (!this.playerControlled) this.vel.multiplyScalar(1 - Math.min(0.3, Math.abs(turn) * 0.04) * Math.min(1, dt * 5));
 
     // swim animation: one smooth body wave (vertex shader) + fin ripple + pectoral flutter.
     // Beat rate drifts slowly so fish alternate between cruising and gliding instead of ticking like metronomes.

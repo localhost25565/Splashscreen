@@ -19,12 +19,14 @@ export const kuhliLoach: FishDesign = {
   profile: {
     len: 1,
     t: [0, 0.1, 0.3, 0.55, 0.8, 0.94, 1],
-    h: [0.022, 0.03, 0.04, 0.045, 0.042, 0.032, 0.014],
-    w: [0.018, 0.026, 0.036, 0.04, 0.038, 0.03, 0.014],
+    h: [0.026, 0.04, 0.052, 0.058, 0.054, 0.04, 0.016],
+    w: [0.022, 0.034, 0.046, 0.05, 0.047, 0.036, 0.015],
   },
   bodyRes: [44, 12],
   eye: { r: 0.016 },
   pectoral: { scale: 0.3, c0: CLEAR0, c1: CLEAR1 },
+  // eel-like: a long S-wave runs the whole body, head to tail
+  wave: { k: 9, front: 0.55, amp: 3.8, start: 0.85 },
 
   bodyColor({ t, vy }, o) {
     const [gold] = this.palette.body;
