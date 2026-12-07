@@ -44,6 +44,19 @@ export function watchViewport(onChange: () => void) {
 
 export const fmtMoney = (cents: number) => (cents / 100).toFixed(2);
 
+/** The allowance pill: exact up to 999.99, then short (1k, 1.5k, 12.3k, 150k, 1.25M), never wider than "999.99".
+ *  Rounds down, so it never shows more than you have. */
+export function fmtMoneyShort(cents: number) {
+  const v = Math.max(0, cents) / 100;
+  if (v < 1000) return v.toFixed(2);
+  const short = (n: number, unit: string) => {
+    const d = n < 10 ? 2 : n < 100 ? 1 : 0;
+    const f = 10 ** d;
+    return String(Math.floor(n * f) / f) + unit; // 1.5k, not 1.50k
+  };
+  return v < 1e6 ? short(v / 1e3, "k") : v < 1e9 ? short(v / 1e6, "M") : short(v / 1e9, "B");
+}
+
 export type GaugeLevel = "ok" | "warn" | "bad";
 interface Gauge {
   el: HTMLElement;
@@ -114,7 +127,8 @@ export class Hud {
         void this.moneyPill.offsetWidth;
         this.moneyPill.classList.add("bump");
       }
-      this.moneyEl.textContent = fmtMoney(cents);
+      this.moneyEl.textContent = fmtMoneyShort(cents);
+      this.moneyPill.title = "Allowance: $" + fmtMoney(cents);
       $("shopMoney").textContent = fmtMoney(cents);
       this.lastCents = cents;
     }
