@@ -5,7 +5,8 @@ bubbles, water, even the app icon) is generated in code. There are **no image or
 
 You're a kid looking after a fish tank: feed your fish, scrub the glass and keep the water healthy. Your parents
 pay allowance for good care, and you spend it at the Pet Store on new fish, plants, decor, gear, food and medicine.
-Neglected fish get sick, and can die.
+Neglected fish get sick, and can die. The tank has a day/night cycle (10 minutes each), and you start with one
+random fish in an empty tank. Lose every fish and can't afford another, and it's game over.
 
 **Everything about the game is in the [wiki](wiki.md)**: how to play, the simulation, species behaviour,
 the shop, the code layout and the roadmap.
@@ -23,7 +24,7 @@ bun run typecheck    # TypeScript check
 ## Play
 
 - **Look** tap a fish to swim as it · **Feed** tap or drag over the water · **Clean** drag to scrub ·
-  **Move** drag decor · **Tank** controls and your fish · **Shop** the Pet Store.
+  **Move** drag decor · **Tank** gauges, controls and your fish · **Shop** the Pet Store (tanks on shelves) and Supplies.
 - Keyboard: `1`–`4` tools, `B` shop, `T` tank controls, `Esc` closes panels or resumes a paused game.
 - 3D fish cam: joystick on mobile, `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit.
 

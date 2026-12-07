@@ -11,16 +11,17 @@ For setup and hosting, see the [README](README.md).
 4. [The tank simulation](#the-tank-simulation)
 5. [Fish](#fish)
 6. [Species behaviour and needs](#species-behaviour-and-needs)
-7. [Sickness, medicine and death](#sickness-medicine-and-death)
-8. [Pet Store](#pet-store)
-9. [Supplies](#supplies)
-10. [Bettas in depth](#bettas-in-depth)
-11. [Saving and time away](#saving-and-time-away)
-12. [Mobile and desktop UI](#mobile-and-desktop-ui)
-13. [Technical notes](#technical-notes)
-14. [Project layout](#project-layout)
-15. [Adding content](#adding-content)
-16. [Roadmap](#roadmap)
+7. [Day and night](#day-and-night)
+8. [Sickness, medicine and death](#sickness-medicine-and-death)
+9. [Pet Store](#pet-store)
+10. [Supplies](#supplies)
+11. [Bettas in depth](#bettas-in-depth)
+12. [Saving and time away](#saving-and-time-away)
+13. [Mobile and desktop UI](#mobile-and-desktop-ui)
+14. [Technical notes](#technical-notes)
+15. [Project layout](#project-layout)
+16. [Adding content](#adding-content)
+17. [Roadmap](#roadmap)
 
 ---
 
@@ -33,7 +34,9 @@ colors. There are **no image or texture files** in the project.
 You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep the water healthy. Your parents
 pay allowance for good care. Spend it at the Pet Store: browse its fish tanks for new fish, or pick up plants,
 decor, gear, food and medicine from Supplies. Neglect has consequences: fish get sick, and if it goes on long
-enough they can die.
+enough they can die. A new game starts with **one random fish** (any species) in an empty tank and $5.00, so every
+plant and decor piece is something you buy. If your tank is empty and you can't afford even the cheapest fish, it's
+[game over](#game-over).
 
 ---
 
@@ -47,13 +50,13 @@ enough they can die.
 | **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
 | **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
-| **Tank** | `T` | Target temperature, heater/chiller/bubbler toggles, filter and population info, and your fish list. |
-| **Shop** | `B` | Opens the Pet Store (swipe through fish tanks) with a button to Supplies. |
+| **Tank** | `T` | The six gauges, target temperature, heater/chiller/bubbler toggles, filter and population info, and your fish list. |
+| **Shop** | `B` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 
 `Esc` closes any open panel.
 
-Round buttons on the left: the **pause** button (beside your allowance), the **speaker** (quick mute for everything)
-and the **gear** (Settings).
+The top-left shows your allowance, with the **pause** and **gear** (Settings) buttons side by side below it. The
+top-right shows the [in-game clock](#day-and-night).
 
 ### Pause
 
@@ -67,8 +70,10 @@ The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
 
 - **Music:** on/off switch and a volume slider.
 - **Sound effects:** on/off switch and a volume slider.
+- **Start over (reset save):** opens an in-game confirmation popup, then wipes the save and begins a new tank
+  with one random fish.
 
-Choices are saved on the device (`localStorage`). The speaker button still mutes or unmutes both at once.
+Choices are saved on the device (`localStorage`).
 
 ### Tank Controls → Your fish
 
@@ -78,7 +83,8 @@ Each fish has a row with:
 - **Rename**: give it a nickname (up to 16 characters).
 - **Medicine**: appears when the fish is sick and untreated.
 - **About**: the species' traits, what it needs, and what it's unhappy about right now.
-- **Give away**: rehome the fish to a friend's tank (frees up space).
+- **Give away**: rehome the fish to a friend's tank (frees up space). A well-cared-for fish may earn a
+  [thank-you gift](#rehoming-gifts).
 
 ### 3D fish cam
 
@@ -119,13 +125,30 @@ back more cleanliness when scrubbed.
 
 The check-in score combines cleanliness, oxygen, temperature comfort, fish happiness and hunger. Below roughly 45%
 the parent says the tank "needs some love" and pays nothing. Overcrowding cuts the payout. Only living fish count
-toward the check-in.
+toward the check-in, and an empty tank earns no allowance.
+
+### Rehoming gifts
+
+When you give a fish to a friend, the friend sometimes sends a thank-you gift, based on the fish's condition (the
+average of its health, happiness and hunger; a sick fish counts as zero):
+
+- The **chance** is 0% at or below 40% condition and rises to 100% for a perfectly kept fish.
+- The **amount** is the fish's price × condition × 0.5, rounded to $0.05 (minimum $0.05). A healthy $12 betta gives up
+  to about $6.
+
+### Game over
+
+If there are **no living fish, no dead fish left in the tank** (you have to say goodbye to them first), and you have
+**less money than the cheapest fish**, a *Game over* screen appears with a **Start over** button. If you can still
+afford a fish, the game carries on.
 
 ---
 
 ## The tank simulation
 
-The gauges at the top show cleanliness, oxygen, temperature, population, hunger and happiness.
+The six gauges (cleanliness, oxygen, temperature, population, hunger and happiness) live at the top of the **Tank**
+panel. They aren't on the main screen: instead a **warning toast** appears when one slips into trouble ("Your fish
+are getting hungry. Time to feed them!"), at most once every 90 seconds per gauge.
 
 - **Cleanliness** drains from fish waste (bioload), poop on the gravel and rotting food, and faster when overcrowded
   or when a dead fish is still in the tank. The filter slows it. Algae spots on the glass and a green water tint
@@ -172,7 +195,7 @@ behaves differently when nothing urgent is going on.
 
 | Species | Behaviour | Needs |
 | --- | --- | --- |
-| **Betta** | Territorial loner. Flares and chases other bettas (and sometimes a nearby guppy); the victim bolts away. Swims up every 45–90 s to gulp air, over a plant when there is one, leaving a small bubble nest. | Plants to hide in, and no other betta. |
+| **Betta** | Territorial loner. Flares and chases other bettas first, and otherwise often goes after any tank mate that swims close; the victim bolts away, and each catch nips it (−7 health, −12 happiness). Swims up every 45–90 s to gulp air, over a plant when there is one, leaving a small bubble nest. | Plants to hide in, and no other betta. |
 | **Fancy Guppy** | Playful: quick darts in random directions and games of tag with other guppies. Nervous around bettas. | Plants for cover, and a betta-free tank. |
 | **Neon Tetra** | Swims in a tight school: matches headings, stays together, keeps a little space. Scatters when a betta flares nearby or a fast fish swoops past. | A school of 3 or more tetras. |
 | **Fancy Goldfish** | Messy bottom-feeder: pecks the gravel (kicks up sand), leaves extra waste, eats more, and sometimes digs up a plant. | An uncrowded tank, and cool water. |
@@ -183,8 +206,8 @@ Each species has a "needs score" from 0 to 1. Unmet needs reduce happiness by up
 
 - **Betta:** −0.4 with no plants, −0.4 if another betta is in the tank.
 - **Guppy:** −0.3 with no plants, −0.35 if any betta is in the tank.
-- **Tetra:** drops to 0.3 if alone, 0.65 with only two tetras.
-- **Goldfish:** falls as the tank gets crowded past 85% of capacity.
+- **Tetra:** drops to 0.3 if alone, 0.65 with only two tetras, and −0.2 if any betta is in the tank.
+- **Goldfish:** falls as the tank gets crowded past 85% of capacity, and −0.2 if any betta is in the tank.
 
 The About (i) button on a fish row shows its current complaint, for example "Lonely! Neon tetras need a school of 3 or more".
 
@@ -195,7 +218,8 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
 - **Nibbling algae:** a fish swims to the glass and eats an algae spot, which cleans the tank a little.
 - **Bubbler play:** fish dart around the stream when the air bubbler is running.
 - **Night rest:** between 9pm and 7am (your device's clock) fish settle down slowly among the plants. Add `?night=1`
-  or `?night=0` to the URL to force night or day when testing.
+  or `?night=0` to the URL to force night or day when testing. This follows the real clock, not the
+  [in-game day and night](#day-and-night).
 
 ### Uprooted plants
 
@@ -204,12 +228,22 @@ the Look tool to replant it.
 
 ---
 
+## Day and night
+
+The tank has its own day/night cycle: **10 minutes of day, then 10 minutes of night**, with a 1-minute dusk and
+dawn between them. At night a blue tint covers the 3D view (the buttons and gauges stay bright), and a toast
+announces dusk and dawn. The top-right **clock** shows the in-game time: the 20-minute cycle is a 24-hour day, with
+day from 6 AM to 6 PM and night from 6 PM to 6 AM. The cycle runs off the saved play time, so it continues where you
+left off, a new game starts in daytime, and it stops while paused.
+
+---
+
 ## Sickness, medicine and death
 
 1. **Getting sick.** When a fish's health falls below 30 it turns sick: pale, listing and slower. Health drops when a
    fish is suffering (very unhappy, starving or low oxygen).
 2. **Medicine.** A sick fish does **not** recover by waiting. Good care keeps it from getting worse, but it needs
-   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Care, then press the medicine (pill) button on the fish in Tank Controls → Your fish.
+   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food & Care, then press the medicine (pill) button on the fish in Tank Controls → Your fish.
    Treatment lasts 45 seconds and heals fast while the water is good. At 55% health the fish is well again. Bad
    water still hurts a medicated fish.
 3. **Very weak.** If health reaches zero you get a warning after 60 seconds.
@@ -223,16 +257,16 @@ the Look tool to replant it.
 
 ## Pet Store
 
-The Shop button opens the Pet Store: a row of real tanks, one per species, like in a shop.
+The Shop button opens the Pet Store: real tanks standing on wooden shelves, two per shelf, one per species.
 
-- **Browse:** swipe left/right on a phone (or use the `←` `→` keys, or the dots at the bottom).
+- **Browse:** swipe left/right to move along a shelf and up/down to change shelf (or use the arrow keys).
 - **Pick:** tap a fish. It swims up to the front glass and turns side-on, a soft glow ring marks the selected fish, and a card shows its look, scientific name,
   price and what it needs, with **Buy** or **Back**. What you see is exactly what you buy.
 - **Limited, random stock:** each tank holds a few fish. Bettas arrive with a random tail, pattern, colour and band.
   Rarer looks cost more (Koi, Marble, Crowntail, clear band, Mustard Gas).
 - **Out of stock:** new fish arrive every 8 minutes, but sometimes a delivery brings none. An empty tank shows
   *Out of stock* and a countdown (3 minutes) to the next delivery.
-- **Supplies:** plants, decor, gear, food and care items, as cards.
+- **Supplies:** the button in the top-right opens the Supplies shop.
 
 Stock is saved, so the same fish are still there when you come back before the next delivery.
 
@@ -240,12 +274,15 @@ Stock is saved, so the same fish are still there when you come back before the n
 
 ## Supplies
 
+The shop has three tabs, in this order: **Food & Care**, **Plants & Decor** and **Gear**. Plants show their
+scientific name on the card.
+
 | Tab | Item | Price | Effect |
 | --- | --- | --- | --- |
-| Plants | Ribbon Grass | $3 | Tall swaying ribbons, +O₂ |
-| | Fern Stem | $4 | Leafy stems, +O₂ |
-| | Sword Plant | $5 | Big broad leaves, ++O₂ (fish can't swim through it) |
-| Decor | Pebble Rocks | $2 | A cozy rock pile |
+| Plants & Decor | Ribbon Grass (*Vallisneria spiralis*) | $3 | Tall swaying ribbons, +O₂ |
+| | Fern Stem (*Microsorum pteropus*) | $4 | Leafy stems, +O₂ |
+| | Sword Plant (*Echinodorus bleheri*) | $5 | Big broad leaves, ++O₂ (fish can't swim through it) |
+| | Pebble Rocks | $2 | A cozy rock pile |
 | | Stone Arch | $7 | Fish swim through it |
 | | Castle | $10 | A tiny castle with towers |
 | | Driftwood | $5 | Twisty old branch |
@@ -254,9 +291,9 @@ Stock is saved, so the same fish are still there when you come back before the n
 | | Chiller | $12 | Cools water toward your target |
 | | Filter Lv 2 | $10 | Cleaner water, more capacity |
 | | Filter Lv 3 | $20 | Best filter (needs Lv 2) |
-| Food | Flake Food ×25 | $1.50 | Floats, then drifts down slowly |
+| Food & Care | Flake Food ×25 | $1.50 | Floats, then drifts down slowly |
 | | Treat Pellets ×10 | $2.50 | Sinks fast, extra filling and happy |
-| Care | Fish Medicine ×2 | $4 | Cures a sick fish |
+| | Fish Medicine ×2 | $4 | Cures a sick fish |
 
 Gear is one per kind (owned gear shows *Owned* with a tick). Plants and decor can be bought repeatedly until the tank is full.
 
@@ -294,9 +331,18 @@ A betta is described by a tail type, a colour pattern and a colour. Variant ids 
 Everything saves to `localStorage`: money, fish (including dead ones), items, gear, food, medicine, water state and
 poop (with each poop's size), the pet store's stock and your music/sound settings.
 
-While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get a bit hungry. Fish **cannot** die
-while the game is closed; they only die while it's open. A fish that is close to death restarts its 150-second
-countdown after a reload.
+While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get a bit hungry. Fish can also
+**sicken** while you're gone, within sensible limits:
+
+- The first 20 minutes away are a free pass.
+- After that health drains slowly, faster the hungrier the fish and the dirtier the water ended up. The most a fish
+  can lose is 75 points, and its health never drops below 25 (the sick threshold is 30), so a long absence leaves it
+  sick but alive. Happiness drops a little too.
+- On your return a toast names the fish that got sick ("Gus got sick while you were gone!"). They then need medicine
+  like any sick fish.
+
+Fish still **cannot die** while the game is closed; they only die while it's open. A fish that is close to death
+restarts its 150-second countdown after a reload. The day/night clock does not advance while you're away.
 
 ---
 
@@ -360,16 +406,17 @@ src/
                          idle play, species behaviours, death)
   controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger)
   systems/environment.ts water simulation
+  systems/daynight.ts    10-minute day / 10-minute night cycle, night tint, in-game clock
   systems/particles.ts   food + bubble instanced pools
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move, uprooting
-  ui/hud.ts              gauges, money, toasts, floating +$
+  ui/hud.ts              gauges (shown in the Tank panel), gauge warning toasts, money, toasts, floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
-  ui/panels.ts           Supplies + Tank Controls (fish list, rename, medicine, info cards)
+  ui/panels.ts           Supplies, Tank Controls (gauges, fish list, rename, medicine, info cards) + Settings
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models
   ui/noZoom.ts           blocks double-tap / pinch zoom on phones
-  store/petStore.ts      Pet Store: 3D shop tanks, swipe between them, tap a fish, Buy / Back
+  store/petStore.ts      Pet Store: 3D shop tanks on shelves, swipe between them, tap a fish, Buy / Back
   store/stock.ts         random limited stock, deliveries, out of stock
 ```
 
@@ -418,7 +465,8 @@ before bettas are tackled.
 
 ### Other ideas
 
-- **Day and night lighting:** dim the tank lights in the evening (fish already rest at night).
+- **Tie fish rest to the in-game night:** fish still rest by the device clock (9pm–7am), which doesn't match the
+  in-game day/night cycle.
 - **Algae-eater helpers:** a snail or shrimp that slowly cleans the glass.
 - **Goals and achievements:** for example "tank clean for 10 minutes", "5 happy fish", "first baby fish", with
   allowance bonuses or decor as rewards.
@@ -427,7 +475,6 @@ before bettas are tackled.
 - **Screenshot mode:** a clean, UI-free camera with a photo button.
 - **A fish journal:** each fish gets stats, a birthday and a favourite food, plus a memorial list for fish that have died.
 - **A first-time tutorial,** since death makes the game less forgiving.
-- **Offline simulation:** let fish sicken while you're away, within sensible limits.
 - **Mixed-tank rules:** more interactions between species (for example, which fish bully which).
 - **Supplies on the store shelves:** show Supplies as another shelf on the Pet Store wall, below the tank shelves,
   instead of a separate Supplies button. Cheapest version: keep the 2D shop grid and make the shelf a tappable sign or
