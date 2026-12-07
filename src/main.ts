@@ -240,7 +240,7 @@ const panels = new Panels({
   treat(id) {
     const f = fish.find((x) => x.id === id);
     if (!f || !f.sick || f.treated > 0) return null;
-    if (state.medicine <= 0) return sound.nope(), hud.toast("No medicine left. Buy some in Supplies → Care", "pill"), "No medicine";
+    if (state.medicine <= 0) return sound.nope(), hud.toast("No medicine left. Buy some in Supplies → Food", "pill"), "No medicine";
     state.medicine--;
     f.treated = 45;
     sound.buy();

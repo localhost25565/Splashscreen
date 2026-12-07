@@ -472,7 +472,7 @@ export class Panels {
     const h = document.createElement("h3");
     h.textContent = "Your pets (tap to swim or crawl as the big ones!)";
     const medRow = document.createElement("small");
-    medRow.innerHTML = iconText("pill", `Medicine: ${this.host.state.medicine}. Sick fish need it to get better; buy more in Supplies → Care.`);
+    medRow.innerHTML = iconText("pill", `Medicine: ${this.host.state.medicine}. Sick fish need it to get better; buy more in Supplies → Food.`);
     medRow.style.display = "block";
     h.style.margin = "14px 0 4px";
     body.appendChild(h);
