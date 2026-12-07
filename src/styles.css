@@ -28,7 +28,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   background: var(--panel);
   border-radius: 999px;
   box-shadow: 0 4px 14px rgba(0, 20, 30, 0.25);
-  backdrop-filter: blur(6px);
 }
 
 /* ---------- top bar ---------- */

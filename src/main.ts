@@ -632,7 +632,8 @@ window.addEventListener("resize", onResize);
 onResize();
 
 let pr = stage.maxPixelRatio;
-let frameAcc = 0, frameN = 0, prCooldown = 4;
+let prCeil = stage.maxPixelRatio; // highest ratio we are still willing to try
+let frameAcc = 0, frameN = 0, prCooldown = 4, goodWindows = 0, lastRaise = -99;
 function adaptResolution(rawDt: number) {
   frameAcc += rawDt;
   frameN++;
@@ -640,10 +641,22 @@ function adaptResolution(rawDt: number) {
   if (frameN >= 90) {
     const avg = frameAcc / frameN;
     if (prCooldown <= 0 && avg > 1 / 50 && pr > 1) {
+      // dropped soon after a raise: that level is too heavy, stop trying it
+      if (state.time - lastRaise < 30) prCeil = Math.max(1, pr - 0.25);
       pr = Math.max(1, pr - 0.25);
       stage.setPixelRatio(pr);
       prCooldown = 3;
-    }
+      goodWindows = 0;
+    } else if (avg < 1 / 57 && pr < prCeil) {
+      // steady 57+ fps for ~7s: win the sharpness back
+      if (++goodWindows >= 5 && prCooldown <= 0) {
+        pr = Math.min(prCeil, pr + 0.25);
+        stage.setPixelRatio(pr);
+        prCooldown = 4;
+        goodWindows = 0;
+        lastRaise = state.time;
+      }
+    } else goodWindows = 0;
     frameAcc = 0;
     frameN = 0;
   }
@@ -651,14 +664,27 @@ function adaptResolution(rawDt: number) {
 
 // ------------------------------------------------------------------ main loop
 let last = performance.now();
-let bubblerAcc = 0, filterAcc = 0;
+let bubblerAcc = 0, filterAcc = 0, simAcc = 0;
 
 function frame(now: number) {
   requestAnimationFrame(frame);
   const rawDt = (now - last) / 1000;
   last = now;
-  const dt = Math.min(0.05, rawDt);
+  const frameDt = Math.min(0.05, rawDt);
+  let dt = frameDt;
   if (!document.hidden) adaptResolution(rawDt);
+
+  // while the store is open the home tank is off screen: simulate it at ~12 Hz, only animate/draw the store
+  if (store.isOpen) {
+    simAcc += frameDt;
+    if (simAcc < 0.08) {
+      store.update(frameDt);
+      renderer.render(store.scene, store.camera);
+      return;
+    }
+    dt = Math.min(0.1, simAcc);
+    simAcc = 0;
+  } else simAcc = 0;
 
   state.time += dt;
   timeUniform.value = state.time;
@@ -717,7 +743,7 @@ function frame(now: number) {
   }
 
   if (store.isOpen) {
-    store.update(dt);
+    store.update(frameDt);
     renderer.render(store.scene, store.camera);
   } else renderer.render(scene, camera);
 }

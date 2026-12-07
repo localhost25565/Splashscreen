@@ -311,6 +311,8 @@ export class PetStore {
     this.camera.lookAt(this.camX, this.lookY, 0);
     this.buildNext();
     this.tanks.forEach((t, i) => {
+      // tanks more than one away are off screen: skip drawing them (fish meshes are never frustum-culled)
+      t.group.visible = Math.abs(i - this.index) <= 1;
       if (Math.abs(i - this.index) > 1) return; // out of view
       for (const f of t.fish) f.update(dt, f === this.selected, !!this.selected && f !== this.selected);
     });
