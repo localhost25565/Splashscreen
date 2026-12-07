@@ -51,7 +51,7 @@ empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 | **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
 | **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
-| **Tank** | `T` | The six gauges, target temperature, heater/chiller/bubbler/light toggles, filter and population info, and your fish list. |
+| **Tank** | `T` | Tank Controls, in three tabs you tap or swipe between like Supplies: **Water** (the six gauges, filter and population), **Equipment** (target temperature and the heater/chiller/bubbler/light switches) and **Pets** (your fish list). |
 | **Shop** | `B` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 
 `Esc` closes any open panel.
