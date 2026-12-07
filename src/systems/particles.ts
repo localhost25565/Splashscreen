@@ -28,8 +28,10 @@ interface FoodPool {
 }
 
 function foodPool(geo: BufferGeometry, color: number, max: number, scale: number): FoodPool {
-  const mat = new MeshStandardMaterial({ color, roughness: 0.8, side: DoubleSide });
+  const mat = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: DoubleSide });
   const mesh = new InstancedMesh(geo, mat, max);
+  mesh.setColorAt(0, _c.setHex(color)); // allocate the per-piece colour buffer
+  mesh.userData.color = color;
   mesh.count = 0;
   mesh.frustumCulled = false;
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -154,10 +156,16 @@ export class FoodSystem {
       const spin = pool.settled[i] ? 0 : t * 1.5 + pool.spin[i];
       _e.set(flake ? -Math.PI / 2 + Math.sin(spin) * 0.6 : spin, spin * 0.7, 0);
       _q.setFromEuler(_e);
-      _s.setScalar(s);
+      // every piece is a little different: its own size and shade, picked from its random seed
+      const r1 = (pool.spin[i] * 7.13) % 1, r2 = (pool.spin[i] * 13.37) % 1;
+      _s.setScalar(s * (flake ? 0.6 + 0.9 * r1 : 0.8 + 0.45 * r1));
       _p.set(pool.x[i], pool.y[i], pool.z[i]);
       pool.mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
+      _c.setHex(pool.mesh.userData.color as number);
+      _c.offsetHSL(flake ? (r2 - 0.5) * 0.07 : (r2 - 0.5) * 0.02, 0, (r2 - 0.5) * (flake ? 0.22 : 0.16));
+      pool.mesh.setColorAt(i, _c);
     }
+    if (pool.mesh.instanceColor) pool.mesh.instanceColor.needsUpdate = true;
     pool.mesh.count = pool.n;
     pool.mesh.instanceMatrix.needsUpdate = true;
   }
