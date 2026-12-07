@@ -71,10 +71,7 @@ The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
 
 - **Music:** on/off switch and a volume slider.
 - **Sound effects:** on/off switch and a volume slider.
-- **Updates:** shows the version you're running (a short build code and date). **Check for updates** asks the server for
-  the latest build: it says you're up to date, that you're offline, or that a new version is ready. **Update now**
-  saves your tank and reloads into the new version. (The build writes `version.json` next to the page for this; it
-  is never cached.)
+- **Updates:** **Check for updates** saves your tank and reloads the game, picking up the newest version if there is one.
 - **Start over (reset save):** opens an in-game confirmation popup, then wipes the save and begins a new tank
   with one random fish.
 

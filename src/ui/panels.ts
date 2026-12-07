@@ -293,48 +293,20 @@ export class Panels {
     body.appendChild(zone);
   }
 
-  /** Settings → Updates: compares this page's build with the one on the server, and reloads into a newer one. */
+  /** Settings → Updates: one button that reloads the game, picking up any new version. */
   private updateRow() {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="app-version"]');
-    const mine = meta?.content ?? "";
     const r = document.createElement("div");
     r.className = "row update-row";
-    r.innerHTML = `<div style="flex:1;min-width:0"><label></label><small></small></div><button class="btn ghost"></button>`;
+    r.innerHTML = `<div style="flex:1;min-width:0"><label></label><small>Reload the game to get the newest content</small></div><button class="btn ghost">Check for updates</button>`;
     r.querySelector("label")!.innerHTML = iconText("swirl", "Updates");
-    const sub = r.querySelector("small")!;
     const btn = r.querySelector<HTMLButtonElement>("button")!;
-    const day = (d?: string) => (d ? new Date(d + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
-    const here = mine ? `Version ${mine.slice(0, 7)}${meta?.dataset.built ? " · " + day(meta.dataset.built) : ""}` : "Development build";
-    sub.textContent = here;
-    btn.textContent = "Check for updates";
-    let newer = false;
     btn.addEventListener("click", async () => {
       sound.click();
-      if (newer) {
-        // fetch the new files, then reload into them (the game saves on the way out)
-        btn.disabled = true;
-        btn.textContent = "Updating…";
-        try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* offline worker update is optional */ }
-        location.reload();
-        return;
-      }
       btn.disabled = true;
-      btn.textContent = "Checking…";
-      try {
-        const res = await fetch("./version.json?t=" + Date.now(), { cache: "no-store" });
-        const v = res.ok && (res.headers.get("content-type") ?? "").includes("json") ? ((await res.json()) as { version?: string; built?: string }) : null;
-        if (!v?.version) sub.textContent = `${here} · couldn't check right now`;
-        else if (!mine || v.version === mine) sub.textContent = `${here} · you have the latest version`;
-        else {
-          newer = true;
-          r.classList.add("has-update");
-          sub.textContent = `A new version is ready${v.built ? " (" + day(v.built) + ")" : ""}. Your tank is saved.`;
-        }
-      } catch {
-        sub.textContent = `${here} · you're offline, try again later`;
-      }
-      btn.disabled = false;
-      btn.textContent = newer ? "Update now" : "Check again";
+      btn.textContent = "Updating…";
+      // fetch any new files, then reload into them (the game saves on the way out)
+      try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch { /* offline: just reload */ }
+      location.reload();
     });
     return r;
   }

@@ -518,8 +518,6 @@ input[type="range"]:disabled { opacity: 0.4; }
 
 /* settings: start-over card */
 .update-row .btn { flex: none; padding: 9px 14px; font-size: 13.5px; white-space: nowrap; }
-.update-row.has-update .btn { background: var(--accent, #2a9d8f); color: #fff; }
-.update-row.has-update small { color: #1e7a4b; font-weight: 700; }
 .danger-zone { margin-top: 20px; padding: 14px; border-radius: 16px; background: #fff5f6; border: 1.5px solid #ffd3d9; }
 .danger-zone h3 { margin: 0 0 6px; font-size: 15px; color: #c2253c; }
 .danger-zone p { margin: 0 0 12px; font-size: 13px; line-height: 1.4; color: var(--muted); }
