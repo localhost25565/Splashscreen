@@ -8,6 +8,7 @@ import { decorGeometry, plantGeometry } from "../models/items";
 import { decorMat, plantMat } from "../scene/materials";
 import type { GameState, StockFish } from "../save";
 import { $, fmtMoney } from "../ui/hud";
+import { sound } from "../audio";
 import { refreshStock, takeFromStock } from "./stock";
 
 /** store tank interior (world units) */
@@ -318,6 +319,7 @@ export class PetStore {
     if ((this.uiTimer -= dt) <= 0) {
       this.uiTimer = 1;
       if (refreshStock(this.host.state, Date.now(), this.selected?.species)) {
+        sound.delivery();
         this.sync();
         this.host.save();
       }

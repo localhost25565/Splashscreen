@@ -15,12 +15,23 @@ import { PetStore } from "./store/petStore";
 import { Panels } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
+import { initSound, sound } from "./audio";
 
 // ------------------------------------------------------------------ state & world
 /** startup progress markers, shown by the on-screen error reporter in index.html */
 const bootStep = (name: string) => (window as unknown as { __bootSteps?: string[] }).__bootSteps?.push(name);
 bootStep("script");
 preventZoom();
+initSound();
+const soundBtn = $("btnSound");
+const showSound = () => (soundBtn.textContent = sound.muted ? "🔇" : "🔊");
+showSound();
+soundBtn.addEventListener("click", () => {
+  sound.unlock();
+  sound.toggle();
+  showSound();
+  if (!sound.muted) sound.click();
+});
 let state = loadState();
 bootStep("save");
 const stage = createStage($("view"));
@@ -81,6 +92,7 @@ function earn(cents: number, why: string | null, at: THREE.Vector3 | null, sx = 
   state.cents += cents;
   state.stats.earned += cents;
   hud.floatAt(`+$${fmtMoney(cents)}`, at, camera, sx, sy);
+  sound.coin();
   if (why) hud.toast(why);
 }
 
@@ -93,8 +105,8 @@ function unusedName() {
 /** a fish bought in the pet store moves into your tank */
 function addFish(species: SpeciesId, variant: string, seed: number, price: number): string | null {
   const def = SPECIES[species];
-  if (fish.length >= MAX_FISH) return "Tank full";
-  if (state.cents < price) return "Not enough";
+  if (fish.length >= MAX_FISH) return sound.nope(), "Tank full";
+  if (state.cents < price) return sound.nope(), "Not enough";
   state.cents -= price;
   const s: FishSave = {
     id: state.nextId++,
@@ -111,6 +123,7 @@ function addFish(species: SpeciesId, variant: string, seed: number, price: numbe
   };
   state.fish.push(s);
   const f = spawnFish(s);
+  sound.welcome();
   hud.toast(`Welcome home, ${f.name} the ${species === "betta" ? variantName(species, f.variant) + " " : ""}${def.name}! 🎉`);
   const ratio = env.crowd(envInputs());
   if (ratio > 1) hud.toast("⚠️ The tank is overcrowded! Add plants or a better filter.");
@@ -123,7 +136,7 @@ const panels = new Panels({
   renderer,
   buyItem(id: string) {
     const c = catalogById(id);
-    if (state.cents < c.price) return "Not enough";
+    if (state.cents < c.price) return sound.nope(), "Not enough";
     state.cents -= c.price;
     if (c.kind === "food") {
       state.food[c.food!.type] += c.food!.amount;
@@ -135,6 +148,7 @@ const panels = new Panels({
       items.add(id);
       refreshPlants();
     }
+    sound.buy();
     hud.toast(`Bought ${c.name}!`);
     save();
     return null;
@@ -415,6 +429,7 @@ function dropFood(x: number, y: number) {
   if (!ray.ray.intersectPlane(dropPlane, _hit)) return;
   if (_hit.y < TANK.sand - 0.5 || _hit.y > TANK.h + 1.5 || Math.abs(_hit.x) > TANK.w / 2 + 0.3) return;
   state.food[foodType]--;
+  sound.plop();
   updateFoodChips();
   food.drop(foodType, _hit.x, (Math.random() - 0.3) * TANK.d * 0.5);
 }
@@ -426,6 +441,7 @@ function scrubAt(x: number, y: number) {
   const e = state.env;
   e.cleanliness = Math.min(100, e.cleanliness + r.algae * cleaning.cleanPerAlgae + r.waste * 1.2);
   state.stats.scrubbed += r.algae + r.waste;
+  sound.scrub();
   scrubAcc += r.algae * PAY.algae + r.waste * PAY.waste;
   if (scrubAcc >= 5) {
     earn(scrubAcc, null, null, x, y - 30);
@@ -580,6 +596,7 @@ function refreshBoost() {
   boostRing.style.strokeDashoffset = String(100.5 * cd);
   const st = rig.boostTime > 0 ? "active" : cd > 0 ? "cooling" : "ready";
   if (st !== lastBoostState) {
+    if (st === "active") sound.whoosh();
     boostBtn.classList.toggle("active", st === "active");
     boostBtn.classList.toggle("cooling", st === "cooling");
     lastBoostState = st;

@@ -1,4 +1,5 @@
 // Heads-up display: money, environment gauges, toasts, floating "+$" text, 2D/3D layer switching.
+import { sound } from "../audio";
 import * as THREE from "three";
 import { CHECKIN_SECONDS } from "../config";
 
@@ -76,6 +77,7 @@ export class Hud {
   }
 
   toast(msg: string) {
+    sound.notify();
     const t = document.createElement("div");
     t.className = "toast";
     t.textContent = msg;

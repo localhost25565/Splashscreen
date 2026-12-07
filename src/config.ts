@@ -295,6 +295,14 @@ export function variantName(species: SpeciesId, variant: string | undefined) {
 /** A fresh random pattern seed for a new fish (1..999999). */
 export const randomSeed = () => 1 + Math.floor(Math.random() * 999999);
 
+/** Overall fish scale: smaller than before so tanks feel roomier. */
+export const BASE_FISH_SCALE = 0.85;
+/** Each fish's own size, from its seed: 0.85×–1.15× of its species size (same seed, same size). */
+export function sizeFromSeed(seed: number): number {
+  const h = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return 0.85 + (h - Math.floor(h)) * 0.3;
+}
+
 // ------------------------------------------------------------------ pet store
 /** How the store's fish tanks are stocked. Times are real minutes. */
 export const STORE = {
