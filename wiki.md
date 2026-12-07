@@ -283,8 +283,19 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
   Guppies and goldfish are curious more often than bettas.
 - **Nibbling algae:** a fish swims to the glass and eats an algae spot, which cleans the tank a little.
 - **Bubbler play:** fish dart around the stream when the air bubbler is running.
-- **Night rest:** between 9 PM and 7 AM on the [in-game clock](#day-and-night) fish settle down slowly among the plants
-  (the blue tint fades in from about 4:48 PM and is full by 6 PM). Add `?night=1` or `?night=0` to the URL to force night or day when testing.
+- **Night rest:** between 9 PM and 7 AM on the [in-game clock](#day-and-night) pets settle down (the blue tint fades
+  in from about 4:48 PM and is full by 6 PM). Add `?night=1` or `?night=0` to the URL to force night or day when testing.
+  - **Fish** swim at a quarter speed to a resting spot and drift around it: among the leaves of the nearest plant;
+    with no plants, low down behind the nearest decor (or beside it, when it's against the back glass); with no
+    plants or decor, just over the gravel near where they are.
+  - **Shrimp and snails** climb down off the glass, stop swimming, and walk at half speed to a quiet spot on the
+    gravel: at the foot of the nearest plant or snug against decor, else a back corner. There they sleep for 8–16
+    seconds at a time, shuffling a little in between. At 7 AM they're up and about again.
+  - **Sleep pose:** once a pet reaches its spot it slowly falls asleep. Fins and tail are held almost still (just a
+    slow breathing ripple), shrimp and snail legs and feelers barely stir, and colours fade to a duller, greyer
+    shade, like real fish at night. They wake up quicker than they fall asleep.
+  - **What wakes them:** food (fish below 80% full; shrimp and snails only below 40% at night), low oxygen, being
+    hungry enough to beg, or being chased. Sick pets don't sleep. The pet you're playing is always awake.
 
 ### Uprooted plants
 

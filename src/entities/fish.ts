@@ -108,6 +108,16 @@ export class Fish {
   private idleSpot = new THREE.Vector3();
   /** 0..1 how well the tank suits this species (set by the game each frame) */
   need = 1;
+  /** settled at its night-time resting spot this frame (set by think) */
+  sleeping = false;
+  /** 0..1 eased sleepiness: drives the sleep pose (still fins, faded colours) */
+  sleep = 0;
+
+  /** ease the sleep pose toward `sleeping`: falls asleep over a few seconds, wakes a bit quicker */
+  updateSleep(dt: number) {
+    const to = this.sleeping ? 1 : 0;
+    this.sleep += (to - this.sleep) * Math.min(1, dt * (to ? 0.5 : 1.2));
+  }
   /** why the fish is unhappy right now, if it is */
   note: string | null = null;
   /** frightened: swims away from `fleeFrom` */
@@ -227,6 +237,7 @@ export class Fish {
     const dt = w.dt;
     const d = this.def;
     this.wanderTimer -= dt;
+    this.sleeping = false;
     let speed = d.speed * this.computeVigor(w.temp, w.oxygen);
     let urgency = 1;
     this.begging = false;
@@ -336,14 +347,23 @@ export class Fish {
       return false;
     }
 
-    // 3. night: settle down and rest among the plants
-    if (sleepy && w.nearestPlant(this.pos, _tmp)) {
+    // 3. night: settle down and rest among the plants, else tucked behind decor, else low over the gravel
+    if (sleepy) {
       if (this.wanderTimer <= 0 || this.pos.distanceToSquared(this.target) < 0.04) {
-        this.target.set(_tmp.x + (Math.random() - 0.5) * 0.7, _tmp.y + (Math.random() - 0.5) * 0.5, _tmp.z + (Math.random() - 0.5) * 0.5);
+        if (w.nearestPlant(this.pos, _tmp)) {
+          this.target.set(_tmp.x + (Math.random() - 0.5) * 0.7, _tmp.y + (Math.random() - 0.5) * 0.5, _tmp.z + (Math.random() - 0.5) * 0.5);
+        } else if (this.hideSpot(w, _tmp)) {
+          this.target.set(_tmp.x + (Math.random() - 0.5) * 0.3, _tmp.y + Math.random() * 0.2, _tmp.z + (Math.random() - 0.5) * 0.15);
+        } else {
+          // nowhere to hide: sink down to just over the gravel, near where it is
+          this.target.set(this.pos.x + (Math.random() - 0.5) * 0.6, 0, this.pos.z + (Math.random() - 0.5) * 0.4);
+          this.target.y = w.floorAt(this.target.x, this.target.z) + this.model.down + 0.4;
+        }
         this.keepTargetInside(w);
         this.wanderTimer = 5 + Math.random() * 5;
       }
       this.paceMul = 0.25;
+      this.sleeping = this.pos.distanceToSquared(this.target) < 0.7 * 0.7;
       return true;
     }
 
@@ -558,6 +578,23 @@ export class Fish {
     if (l > 0.9) desired.addScaledVector(_c2, (speed * 0.3) / l);
   }
 
+  /** A quiet spot low down behind (or beside) the nearest decor, out of view. Writes it to `out`. */
+  private hideSpot(w: FishWorld, out: THREE.Vector3): boolean {
+    let best: Obstacle | null = null, bd = 1e9;
+    for (const o of w.obstacles) {
+      const d2 = (o.x - this.pos.x) ** 2 + (o.z - this.pos.z) ** 2;
+      if (d2 < bd) { bd = d2; best = o; }
+    }
+    if (!best) return false;
+    const gap = best.r + this.radius + 0.25;
+    const back = -TANK.d / 2 + this.wallMargin;
+    // behind it (toward the back glass) when there's room, else beside it on the side we're on
+    if (best.z - gap > back) out.set(best.x, 0, best.z - gap);
+    else out.set(best.x + Math.sign(this.pos.x - best.x || 1) * gap, 0, best.z);
+    out.y = w.floorAt(out.x, out.z) + this.model.down + 0.4;
+    return true;
+  }
+
   /** Keep a swim target inside the water, off the glass and floor. */
   private keepTargetInside(w: FishWorld) {
     const m = this.wallMargin;
@@ -635,13 +672,15 @@ export class Fish {
     // Beat rate drifts slowly so fish alternate between cruising and gliding instead of ticking like metronomes.
     this.beatT += dt;
     const glide = 0.8 + 0.35 * Math.sin(this.beatT * 0.6 + this.beatSeed * 7) + 0.1 * Math.sin(this.beatT * 1.7 + this.beatSeed * 3);
-    const freq = ((this.def.id === "tetra" || this.def.id === "guppy" ? 8 : 4.5) + sp * 6) * glide;
+    const sl = this.sleep;
+    const freq = ((this.def.id === "tetra" || this.def.id === "guppy" ? 8 : 4.5) + sp * 6) * glide * (1 - 0.6 * sl);
     this.phase += dt * freq;
     const u = this.model.uniforms;
     u.uPhase.value = this.phase;
-    const target = (0.06 + Math.min(sp, 2.2) * 0.06) * (0.75 + 0.25 * glide) + Math.abs(this.bank) * 0.08;
+    // asleep: fins held almost still, just a slow breathing ripple
+    const target = ((0.06 + Math.min(sp, 2.2) * 0.06) * (0.75 + 0.25 * glide) + Math.abs(this.bank) * 0.08) * (1 - 0.8 * sl);
     u.uAmp.value += (target - u.uAmp.value) * Math.min(1, dt * 4);
-    u.uPec.value = 1 - Math.min(1, sp * 0.5);
+    u.uPec.value = (1 - Math.min(1, sp * 0.5)) * (1 - 0.75 * sl);
     // sick fish list to one side
     const m = this.model;
     m.body.rotation.z = THREE.MathUtils.lerp(m.body.rotation.z, this.sick ? 0.7 : this.bank, Math.min(1, dt * 4));
@@ -698,8 +737,12 @@ export class Fish {
   /** Visual tint for health: sick fish look pale. */
   updateTint() {
     const t = this.sick ? 0.55 : this.health < 60 ? 0.85 : 1;
-    this.paleTint.setRGB(t, t, t + (1 - t) * 0.5);
+    // asleep: colours fade to a dull, cool grey, like real fish at night
+    const s = this.sleep;
+    this.paleTint.setRGB(t * (1 - 0.42 * s), t * (1 - 0.38 * s), (t + (1 - t) * 0.5) * (1 - 0.24 * s));
     this.model.material.color.lerp(this.paleTint, 0.05);
+    // ...and a faint grey glow on top washes the colours out (paler, not just darker)
+    this.model.material.emissive.setRGB(0.05 * s, 0.055 * s, 0.065 * s);
   }
 
   dispose() {

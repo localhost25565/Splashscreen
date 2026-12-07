@@ -476,8 +476,11 @@ function updateFish(dt: number) {
   const dying: Fish[] = [];
   for (const f of fish) {
     const controlled = rig.fish === f && (rig.mode === "pov" || rig.mode === "toPov");
-    if (controlled) rig.drive(pov.input, world, (x, y, z) => bubbles.emit(x, y, z, 0.03, 0.07, 0.25));
-    else f.think(world);
+    if (controlled) {
+      rig.drive(pov.input, world, (x, y, z) => bubbles.emit(x, y, z, 0.03, 0.07, 0.25));
+      f.sleeping = false; // the pet you play is wide awake
+    } else f.think(world);
+    f.updateSleep(dt);
 
     // eating
     // (the pet you're playing gulps anything that touches its mouth or head, even when nearly full)

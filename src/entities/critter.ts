@@ -10,7 +10,7 @@ import type { FishSave } from "../save";
 import { Fish, type FishWorld } from "./fish";
 
 type Mode = "floor" | "front" | "back" | "swim";
-type Task = "wander" | "food" | "graze" | "climb" | "descend";
+type Task = "wander" | "food" | "graze" | "climb" | "descend" | "tuck";
 
 /** feet rest this far off the glass */
 const SKIN = 0.02;
@@ -87,7 +87,8 @@ export class Critter extends Fish {
     const sp = this.vel.length();
     this.moveAmt += ((sp > 0.005 ? Math.min(1, sp / (c.speed * 1.6)) : 0) - this.moveAmt) * Math.min(1, dt * 5);
     this.swimAmt += ((this.mode === "swim" ? 1 : 0) - this.swimAmt) * Math.min(1, dt * 4);
-    this.model.animate?.(dt, this.moveAmt, this.swimAmt);
+    // asleep: feelers and legs barely stir
+    this.model.animate?.(dt * (1 - 0.75 * this.sleep), this.moveAmt, this.swimAmt);
   }
 
   override get wallMargin() {
@@ -192,6 +193,32 @@ export class Critter extends Fish {
     this.stuck = 0;
   }
 
+  /** Somewhere quiet on the gravel for the night: at the foot of the nearest plant or beside decor, else a back corner. */
+  private tuckSpot(w: FishWorld, out: THREE.Vector3) {
+    const p = this.pos;
+    let bd = 1e9;
+    const a = Math.random() * PI * 2;
+    if (w.nearestPlant(p, _t)) {
+      out.set(_t.x + Math.sin(a) * 0.25, 0, _t.z + Math.cos(a) * 0.25);
+      bd = (_t.x - p.x) ** 2 + (_t.z - p.z) ** 2;
+    }
+    for (const o of w.obstacles) {
+      const d2 = (o.x - p.x) ** 2 + (o.z - p.z) ** 2;
+      if (d2 >= bd) continue;
+      bd = d2;
+      // snug against the side facing us
+      const l = Math.sqrt(d2) || 1, r = o.r + this.model.length * 0.3 + 0.06;
+      out.set(o.x + ((p.x - o.x) / l) * r, 0, o.z + ((p.z - o.z) / l) * r);
+    }
+    if (bd === 1e9) {
+      const m = this.wallMargin + 0.1;
+      out.set(Math.sign(p.x || 1) * (TANK.w / 2 - m - Math.random() * 0.4), 0, -(TANK.d / 2 - m));
+    }
+    const m = this.wallMargin;
+    out.x = THREE.MathUtils.clamp(out.x, -TANK.w / 2 + m, TANK.w / 2 - m);
+    out.z = THREE.MathUtils.clamp(out.z, -TANK.d / 2 + m, TANK.d / 2 - m);
+  }
+
   private glassGoal(w: FishWorld) {
     const wall: 1 | -1 = this.mode === "front" ? 1 : -1;
     const z = wall > 0 ? FRONT_Z : BACK_Z;
@@ -216,31 +243,49 @@ export class Critter extends Fish {
     const dt = w.dt;
     const c = this.def.crawl!;
     this.begging = false;
+    this.sleeping = false;
     const vig = this.computeVigor(w.temp, w.oxygen);
     this.scan -= dt;
+    // night (9 PM-7 AM): off the glass, no swimming about, slow down and tuck in somewhere quiet. Only real hunger wakes them.
+    const night = w.night && !this.sick;
+    const hungry = night ? 40 : 75;
 
     if (this.mode === "swim") {
+      if (night && this.task !== "food") this.swimLeft = Math.min(this.swimLeft, 0); // drift back down
       this.thinkSwim(w, vig);
       return;
     }
     if (this.rest > 0) {
       this.rest -= dt;
       this.vel.multiplyScalar(0.8);
+      this.sleeping = this.task === "tuck";
       this.orient(dt, w);
       return;
     }
-    const speed = c.speed * vig;
+    const speed = c.speed * vig * (night ? 0.5 : 1);
     const turn = c.turn * (0.5 + 0.5 * vig);
+    if (night && this.task !== "food") {
+      if (this.mode !== "floor") this.stay = 0; // climb down off the glass
+      else if (this.task !== "tuck") {
+        this.tuckSpot(w, this.goal);
+        this.task = "tuck";
+        this.stuck = 0;
+      }
+    } else if (!night && this.task === "tuck") {
+      // morning: up and about
+      this.task = "wander";
+      this.pickGoal();
+    }
 
     // hungry: head for food on the gravel (or swim up to floating food, shrimp)
     if (this.scan <= 0) {
       this.scan = 0.6;
-      if (this.hunger < 75 && w.nearestSettled(this.pos, _t)) {
+      if (this.hunger < hungry && w.nearestSettled(this.pos, _t)) {
         if (this.mode === "floor") {
           this.goal.set(_t.x, 0, _t.z);
           this.task = "food";
         } else this.stay = 0; // glass: go down
-      } else if (this.hunger < 65 && c.hop > 0 && this.mode === "floor" && w.nearestFood(this.pos, _t) && this.pos.distanceTo(_t) < 3.5) {
+      } else if (!night && this.hunger < 65 && c.hop > 0 && this.mode === "floor" && w.nearestFood(this.pos, _t) && this.pos.distanceTo(_t) < 3.5) {
         this.mode = "swim";
         this.swimLeft = 4;
         this.goal.copy(_t);
@@ -270,6 +315,10 @@ export class Critter extends Fish {
         this.hd = PI / 2;
         this.stay = rand(10, 24);
         this.glassGoal(w);
+      } else if (this.task === "tuck") {
+        this.rest = rand(8, 16); // asleep in its spot (it may shuffle a little in between)
+        this.goal.x += rand(-0.08, 0.08);
+        this.goal.z += rand(-0.08, 0.08);
       } else {
         this.rest = this.task === "food" ? 0.6 : rand(0.8, 3); // munch the food / graze the gravel
         this.pickGoal();
