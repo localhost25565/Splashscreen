@@ -168,7 +168,8 @@ export class Panels {
       sheet.style.transform = "";
       void sheet.offsetHeight;
       sheet.style.height = ""; // the CSS transition glides to the class's height
-      setTimeout(() => (sheet.style.animation = ""), 300);
+      // the slide-in animation stays off while the sheet is open: turning it back on now would replay it (a flash).
+      // close() clears it, so the next open slides in as usual.
     };
     sheet.addEventListener("pointerup", end);
     sheet.addEventListener("pointercancel", end);
@@ -179,9 +180,12 @@ export class Panels {
   }
 
   close(id?: string) {
-    if (!id || id === "shop") $("shop").classList.add("hidden");
-    if (!id || id === "tankPanel") $("tankPanel").classList.add("hidden");
-    if (!id || id === "settingsPanel") $("settingsPanel").classList.add("hidden");
+    for (const k of ["shop", "tankPanel", "settingsPanel"]) {
+      if (id && id !== k) continue;
+      const el = $(k);
+      el.classList.add("hidden");
+      el.style.animation = ""; // re-arm the slide-in (switched off while dragging) for the next open
+    }
   }
 
   /** the Supplies sheet (plants, decor, gear, food); fish are bought in the pet store */
