@@ -429,3 +429,7 @@ before bettas are tackled.
 - **A first-time tutorial,** since death makes the game less forgiving.
 - **Offline simulation:** let fish sicken while you're away, within sensible limits.
 - **Mixed-tank rules:** more interactions between species (for example, which fish bully which).
+- **Supplies on the store shelves:** show Supplies as another shelf on the Pet Store wall, below the tank shelves,
+  instead of a separate Supplies button. Cheapest version: keep the 2D shop grid and make the shelf a tappable sign or
+  crate that opens it. Full version: 3D jars, medicine, plants and gear on the shelf with stock cards. That takes
+  more bespoke 3D work for every item, so it's parked for now.
