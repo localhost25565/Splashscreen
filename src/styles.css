@@ -470,3 +470,5 @@ input[type="range"]:disabled { opacity: 0.4; }
   #shop .sheet-head .small-money { order: 3; margin-left: auto; }
 }
 .tab { flex: none; }
+.tabs { flex: none; padding-bottom: 10px; }
+.pov-hint { max-width: calc(100vw - 24px); white-space: normal; text-align: center; border-radius: 16px; }
