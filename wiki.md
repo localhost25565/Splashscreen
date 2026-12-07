@@ -49,7 +49,7 @@ empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 | --- | --- | --- |
 | **Look** | `1` | Tap a fish to swim as it (3D mode). Tap a dead fish to say goodbye. Tap an uprooted plant to replant it. |
 | **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
-| **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
+| **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop and empty snail shells off the gravel. |
 | **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
 | **Tank** | `T` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature and the heater/chiller/bubbler/light switches). |
 | **Shop** | `B` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
@@ -100,6 +100,8 @@ bars says what (for example "Wants more room: the tank is crowded").
   the wind button to dash (the ring shows the cooldown), the close (X) button to exit.
 - **Desktop:** `W`/`S` or `↑`/`↓` swim, `A`/`D` or `←`/`→` turn, mouse drag to look and tilt, `Space`/`Shift` dash (holding the key doesn't repeat it),
   `Esc` exit.
+- **Eating:** the pet you're playing eats any food that touches its mouth or head (a slightly bigger reach than
+  the AI fish get), even when it's nearly full. Food lying on the gravel counts: swim just over it.
 
 **Look and feel.** The 3D HUD fades in while the camera swoops toward the fish (no white boxes popping in). Thin fins fade
 softly when seen edge-on and have soft rims, so they never show as hard slivers. Lighting is soft and even. Looking out of
@@ -132,6 +134,7 @@ Money is shown beside the ring in the top-left. Ways to earn:
 | Feeding a hungry fish a pellet | $0.30 |
 | Scrubbing an algae spot | $0.02–$0.08 (about $0.05 for an average spot; bigger spots pay more) |
 | Vacuuming a poop | about $0.06–$0.17 (about $0.10 average; bigger fish leave bigger poop that pays more) |
+| Scrubbing up an empty snail shell | $0.20 |
 | **Parent check-in** every 2 minutes (the ring around `$`) | up to $2.50 |
 
 Poop size follows the fish's size (species size times its own 0.85–1.15× variation), so a big goldfish leaves a
@@ -245,7 +248,10 @@ behaviour lives in `src/entities/critter.ts`.
   at 40% size and grow up in about 3 minutes. Each species has a cap (8 snails, 10 cherry shrimp) and the tank still
   has the overall pet limit (30). A check runs about every 25 seconds.
 - **Assassin snails:** about every 40 seconds an assassin snail may eat a pest snail (ramshorn, trumpet or pond),
-  smallest first, unless it is full. Nerites and mystery snails are safe.
+  smallest first, unless it is full. Nerites and mystery snails are safe. The victim's empty shell sinks to the gravel.
+- **Empty shells:** a snail that dies (of neglect, or eaten by an assassin snail) leaves no body. Its empty shell,
+  in the snail's own colours, sinks and lies on the gravel. Each shell dirties the water like two poops until you
+  scrub it up with the Clean tool for $0.20 (and a little cleanliness).
 - **Controlling them (3D cam):** only the big ones: bamboo shrimp, vampire shrimp and mystery snail. Tapping a tiny pet
   shows a message instead. Walk with the joystick and turn with the view. Shrimp swim when you push forward while
   looking up, or boost with a tail flick; snails get a slime dash. Controlling a pet on the glass drops it to the gravel.
@@ -300,7 +306,8 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
    water still hurts a medicated fish.
 3. **Very weak.** If health reaches zero you get a warning after 60 seconds.
 4. **Death.** If health stays at zero for 150 seconds, the fish dies. It turns grey, flips belly-up and drifts to the
-   surface. The fish you're swimming as can't die.
+   surface. The fish you're swimming as can't die. A snail instead leaves its
+   [empty shell](#shrimp--snails) on the gravel to scrub up.
 5. **Goodbye.** Tap the dead fish (Look tool) to remove it. Dead fish are saved with the tank.
 6. **Neglect has a price.** A dead fish makes the cleanliness drain much faster (algae blooms) and, after about
    90 seconds, drops waste. Dead fish don't count toward population or check-ins.
@@ -412,7 +419,7 @@ A betta is described by a tail type, a colour pattern and a colour. Variant ids 
 ## Saving and time away
 
 Everything saves to `localStorage`: money, fish (including dead ones), items, gear, food, medicine, water state and
-poop (with each poop's size), the pet store's stock and your music/sound settings.
+poop (with each poop's size), empty snail shells, the pet store's stock and your music/sound settings.
 Saves from before v2.1, when every tank came with a Lv 1 filter, keep it: it's added to their gear on load.
 
 While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get a bit hungry. Fish can also

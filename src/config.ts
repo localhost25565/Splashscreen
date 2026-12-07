@@ -629,6 +629,7 @@ export const PAY = {
   feedPellet: 30,
   algae: 5,
   waste: 10,
+  shell: 20, // an empty snail shell scrubbed off the gravel
   checkinMax: 250,
   rehomeShare: 0.5, // best-case thank-you gift when rehoming, as a share of the fish's price
 };

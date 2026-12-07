@@ -8,6 +8,7 @@ import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stag
 import { timeUniform, causticStrength } from "./scene/materials";
 import { FoodSystem, BubbleSystem } from "./systems/particles";
 import { CleaningSystem } from "./systems/cleaning";
+import { ShellSystem } from "./systems/shells";
 import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
 import { NightTint, clockInfo, isRestTime, isShopOpen, nightAmount } from "./systems/daynight";
@@ -78,7 +79,9 @@ const items = new ItemSystem(state);
 const food = new FoodSystem();
 const bubbles = new BubbleSystem();
 const cleaning = new CleaningSystem();
-scene.add(items.group, food.group, bubbles.mesh, cleaning.algaeMesh, cleaning.wasteMesh);
+/** empty shells left by snails that died: scrub them up like waste */
+const shells = new ShellSystem();
+scene.add(items.group, food.group, bubbles.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
 // the Tank Light gear: a cool downlight that fades in/out, and softens the night tint while on
 const tankLamp = new THREE.DirectionalLight(0xeaf6ff, 0);
 tankLamp.position.set(0, TANK.h + 6, 1);
@@ -149,7 +152,21 @@ function loadWorld() {
   for (const s of state.fish) spawnFish(s);
   const w = state.env.waste;
   for (let i = 0; i + 1 < w.length; i += 2) cleaning.addWaste(w[i], floorHeight(w[i], w[i + 1]) + 0.03, w[i + 1], state.env.wasteK?.[i / 2] ?? 1);
+  for (const sh of state.env.shells ?? []) shells.load(sh);
+  // older saves: a snail that died floats like a fish; leave its shell on the gravel instead
+  for (const f of [...corpses]) if (f.def.kind === "snail") {
+    corpses.splice(corpses.indexOf(f), 1);
+    dropShell(f, true);
+  }
   cleaning.syncAlgae(state.env.cleanliness);
+}
+
+/** A snail died: its soft body is gone and the empty shell sinks to the gravel. */
+function dropShell(f: Fish, settle = false) {
+  const k = f.model.root.scale.x;
+  if (settle) shells.load({ s: f.def.id, v: f.variant, x: f.pos.x, z: f.pos.z, k, r: Math.random() * 6.28 });
+  else shells.add(f.def.id, f.variant, f.pos.x, f.pos.y + 0.1, f.pos.z, k);
+  f.dispose();
 }
 loadWorld();
 bootStep("fish");
@@ -352,7 +369,7 @@ function envInputs() {
   envIn.fishCount = fish.length;
   envIn.plantO2 = plantStats.o2;
   envIn.plantCount = plantStats.count;
-  envIn.wasteCount = cleaning.waste;
+  envIn.wasteCount = cleaning.waste + shells.count * 2; // a shell fouls the water like a couple of poops
   envIn.rottingFood = food.settledCount();
   envIn.deadFish = corpses.length;
   return envIn;
@@ -452,10 +469,16 @@ function updateFish(dt: number) {
     else f.think(world);
 
     // eating
-    if (f.hunger < 97) {
+    // (the pet you're playing gulps anything that touches its mouth or head, even when nearly full)
+    if (f.hunger < (controlled ? 100 : 97)) {
       _fwd.set(0, 0, 1).applyQuaternion(f.model.root.quaternion);
       _mouth.copy(f.pos).addScaledVector(_fwd, f.model.noseZ * 0.92);
-      const ate = food.eatAt(_mouth, Math.max(0.2, f.model.length * 0.35), f.model.down + 0.3);
+      const r = Math.max(0.2, f.model.length * 0.35);
+      let ate = food.eatAt(_mouth, controlled ? r * 1.6 : r, f.model.down + 0.3);
+      if (!ate && controlled) {
+        _mouth.copy(f.pos).addScaledVector(_fwd, f.model.noseZ * 0.45); // the head
+        ate = food.eatAt(_mouth, Math.max(0.25, f.model.radius * 1.2), f.model.down + 0.3);
+      }
       if (ate) onEat(f, ate);
     }
 
@@ -518,10 +541,15 @@ function updateFish(dt: number) {
 
   for (const f of dying) {
     fish.splice(fish.indexOf(f), 1);
-    corpses.push(f);
-    f.die();
     sound.nope();
-    hud.toast(`${f.name} passed away from neglect. Tap ${f.name} to say goodbye.`, "heartBroken");
+    if (f.def.kind === "snail") {
+      dropShell(f);
+      hud.toast(`${f.name} passed away from neglect. Their empty shell sank to the gravel: scrub it up with the cleaning tool.`, "heartBroken");
+    } else {
+      corpses.push(f);
+      f.die();
+      hud.toast(`${f.name} passed away from neglect. Tap ${f.name} to say goodbye.`, "heartBroken");
+    }
     save();
   }
   // the departed float at the surface; left too long they foul the water
@@ -676,7 +704,7 @@ function tryHunt() {
   const victim = prey[0];
   fish.splice(fish.indexOf(victim), 1);
   bubbles.emit(victim.pos.x, victim.pos.y + 0.1, victim.pos.z, 0.03, 0.15, 0.6);
-  victim.dispose();
+  dropShell(victim);
   hunter.hunger = Math.min(100, hunter.hunger + 30);
   hud.toast(`🐌 ${hunter.name} the assassin snail ate a ${victim.def.name}!`);
   save();
@@ -797,12 +825,14 @@ function dropFood(x: number, y: number, dragging = false) {
 let scrubAcc = 0;
 function scrubAt(x: number, y: number) {
   const r = cleaning.scrub(x, y, BRUSH_R, camera, appSize.w, appSize.h);
-  if (!r.algae && !r.waste) return;
+  const sh = shells.scrub(x, y, BRUSH_R, camera, appSize.w, appSize.h);
+  if (!r.algae && !r.waste && !sh) return;
   const e = state.env;
-  e.cleanliness = Math.min(100, e.cleanliness + r.algaeK * cleaning.cleanPerAlgae + r.wasteK * 1.2);
-  state.stats.scrubbed += r.algae + r.waste;
+  e.cleanliness = Math.min(100, e.cleanliness + r.algaeK * cleaning.cleanPerAlgae + r.wasteK * 1.2 + sh * 3);
+  state.stats.scrubbed += r.algae + r.waste + sh;
   sound.scrub();
-  scrubAcc += r.algaeK * PAY.algae + r.wasteK * PAY.waste; // bigger spots / poops pay more
+  scrubAcc += r.algaeK * PAY.algae + r.wasteK * PAY.waste + sh * PAY.shell; // bigger spots / poops pay more
+  if (sh) save();
   if (scrubAcc >= 5) {
     earn(Math.round(scrubAcc), null, null, x, y - 30);
     scrubAcc = 0;
@@ -951,6 +981,7 @@ function save() {
   state.fish = [...fish, ...corpses].map((f) => f.toSave());
   state.env.waste = cleaning.wastePositions();
   state.env.wasteK = cleaning.wasteSizes();
+  state.env.shells = shells.toSave();
   writeState(state);
 }
 let saveTimer = 0;
@@ -1149,6 +1180,7 @@ function frame(now: number) {
   else if (dn === "dawn") hud.toast("Good morning! The sun is up.", "star");
   food.update(dt, state.time);
   cleaning.update(dt, state.env.cleanliness);
+  shells.update(dt);
   pov.poll();
   if (!rig.inPov || rig.mode === "toFront") pov.input.boost = false;
   updateFish(dt);
@@ -1220,7 +1252,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, THREE, floorHeight };
+(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, THREE, floorHeight, camera };
 
 bootStep("loop");
 requestAnimationFrame((t) => {

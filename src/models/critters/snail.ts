@@ -217,3 +217,20 @@ function specFor(species: SpeciesId, variant: string): Spec {
       };
   }
 }
+
+const shellCache = new Map<string, THREE.BufferGeometry>();
+/** Just the empty shell of a snail (what's left when it dies), centred on its middle. Cached per look. */
+export function buildEmptyShell(species: SpeciesId, variant: string): THREE.BufferGeometry {
+  const key = species + ":" + variant;
+  let g = shellCache.get(key);
+  if (!g) {
+    const sp = specFor(species, LOOKS[species][variant] ? variant : Object.keys(LOOKS[species])[0]);
+    g = spiralShell(sp.shell, sp.place);
+    g.computeBoundingBox();
+    const c = g.boundingBox!.getCenter(new THREE.Vector3());
+    g.translate(-c.x, -c.y, -c.z);
+    g.computeBoundingBox();
+    shellCache.set(key, g);
+  }
+  return g;
+}
