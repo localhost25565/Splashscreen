@@ -838,15 +838,15 @@ function frame(now: number) {
   let dt = frameDt;
   if (!document.hidden) adaptResolution(rawDt);
 
-  // while the store is open the home tank is off screen: simulate it at ~12 Hz, only animate/draw the store
+  // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
   if (store.isOpen) {
     simAcc += frameDt;
-    if (simAcc < 0.08) {
+    if (simAcc < 0.2) {
       store.update(frameDt);
       renderer.render(store.scene, store.camera);
       return;
     }
-    dt = Math.min(0.1, simAcc);
+    dt = Math.min(0.25, simAcc);
     simAcc = 0;
   } else simAcc = 0;
 
