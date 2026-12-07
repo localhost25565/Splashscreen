@@ -41,7 +41,8 @@ export interface FishModel {
   up: number;
   down: number;
   /** shrimp & snails: legs, feelers and head (dt, how busy walking 0..1, how much swimming 0..1) */
-  animate?: (dt: number, move: number, swim: number) => void;
+  /** `tuck` 0..1: a snail withdrawing into its shell */
+  animate?: (dt: number, move: number, swim: number, tuck?: number) => void;
 }
 
 interface Built {

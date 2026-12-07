@@ -292,8 +292,9 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
     gravel: at the foot of the nearest plant or snug against decor, else a back corner. There they sleep for 8–16
     seconds at a time, shuffling a little in between. At 7 AM they're up and about again.
   - **Sleep pose:** once a pet reaches its spot it slowly falls asleep. Fins and tail are held almost still (just a
-    slow breathing ripple), shrimp and snail legs and feelers barely stir, and colours fade to a duller, greyer
-    shade, like real fish at night. They wake up quicker than they fall asleep.
+    slow breathing ripple), shrimp legs and feelers barely stir, and colours fade to a duller, greyer
+    shade, like real fish at night. **Snails withdraw into their shell:** the foot and head shrink inside, and the
+    shell settles onto the gravel, tipped a little. They come back out when they wake. They wake up quicker than they fall asleep.
   - **What wakes them:** food (fish below 80% full; shrimp and snails only below 40% at night), low oxygen, being
     hungry enough to beg, or being chased. Sick pets don't sleep. The pet you're playing is always awake.
 

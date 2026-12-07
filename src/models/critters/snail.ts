@@ -88,8 +88,13 @@ export function buildSnail(species: SpeciesId, variant: string): CritterParts {
     head.push(...tube([[-fw * 0.55, 0.15, hz - 0.12], [-fw * 0.9, 0.3, hz - 0.1], [-fw * 1.0, 0.46, hz - 0.3], [-fw * 0.8, 0.52, hz - 0.5]], 0.034, 0.02, look.head, 5));
   }
 
+  shell.computeBoundingBox();
+  const mid = shell.boundingBox!.getCenter(new THREE.Vector3());
   return {
-    body: combine([shell, ...foot]),
+    body: shell,
+    // the soft body is separate so it can withdraw into the shell (asleep)
+    foot: combine(foot),
+    withdraw: [mid.x, mid.y, mid.z],
     head: combine(head),
     // pivot at the back of the head, where it joins the foot, so the head turns without sliding off it
     hip: [0, 0.12, hz - 0.22],

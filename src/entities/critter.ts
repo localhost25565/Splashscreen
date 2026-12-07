@@ -88,7 +88,8 @@ export class Critter extends Fish {
     this.moveAmt += ((sp > 0.005 ? Math.min(1, sp / (c.speed * 1.6)) : 0) - this.moveAmt) * Math.min(1, dt * 5);
     this.swimAmt += ((this.mode === "swim" ? 1 : 0) - this.swimAmt) * Math.min(1, dt * 4);
     // asleep: feelers and legs barely stir
-    this.model.animate?.(dt * (1 - 0.75 * this.sleep), this.moveAmt, this.swimAmt);
+    // snails withdraw into their shell to sleep
+    this.model.animate?.(dt * (1 - 0.75 * this.sleep), this.moveAmt, this.swimAmt, this.def.kind === "snail" ? this.sleep : 0);
   }
 
   override get wallMargin() {

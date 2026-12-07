@@ -13,6 +13,10 @@ export interface CritterParts {
   core?: THREE.Box3;
   /** snail: head with its tentacles (bobs and sways) */
   head?: THREE.BufferGeometry;
+  /** snail: the foot, kept apart from the shell so the soft body can withdraw */
+  foot?: THREE.BufferGeometry;
+  /** snail: where the soft body shrinks to when it withdraws (inside the shell) */
+  withdraw?: [number, number, number];
   /** pivot the legs / head swing around */
   hip: [number, number, number];
 }
@@ -37,6 +41,7 @@ function cached(species: SpeciesId, variant: string): Cached {
   if (c) return c;
   const parts = SPECIES[species].kind === "shrimp" ? buildShrimp(species, variant) : buildSnail(species, variant);
   const box = boxOf(parts.body);
+  if (parts.foot) box.union(boxOf(parts.foot));
   const bodyBox = parts.core ?? box.clone();
   if (parts.head) box.union(boxOf(parts.head));
   c = { parts, ready: false, box, bodyBox };
@@ -70,14 +75,28 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
     parent.add(m);
     return m;
   };
-  mesh(p.body, body);
-  const head = p.head ? mesh(p.head, body, hip) : null;
+  const shell = mesh(p.body, body);
+  // snails: foot + head hang off a "soft" group that can shrink into the shell
+  const wd = new THREE.Vector3(...(p.withdraw ?? [0, 0, 0]));
+  const soft = new THREE.Group();
+  soft.position.copy(wd);
+  body.add(soft);
+  if (p.foot) mesh(p.foot, soft, wd.clone().negate());
+  const head = p.head ? mesh(p.head, p.withdraw ? soft : body, p.withdraw ? hip.clone().sub(wd) : hip) : null;
 
   // animation: `move` 0..1 how busy it is walking, `swim` 0..1 swimming (shrimp)
   let t = uJ.uT.value;
   let walk = uJ.uWalk.value;
-  const animate = (dt: number, move: number, swim: number) => {
+  const animate = (dt: number, move: number, swim: number, tuck = 0) => {
     t += dt;
+    if (p.withdraw) {
+      // withdrawn: the foot and head pull into the shell, which settles onto the gravel and tips a little
+      const k = THREE.MathUtils.smoothstep(tuck, 0, 1);
+      soft.scale.setScalar(1 - 0.94 * k);
+      soft.visible = k < 0.97;
+      shell.position.y = -0.07 * k;
+      shell.rotation.z = 0.22 * k;
+    }
     walk += dt * (3 + move * 9);
     // shrimp limbs are animated on the GPU (see jointShader)
     uJ.uT.value = t;
