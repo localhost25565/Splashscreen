@@ -337,10 +337,6 @@ function openStore() {
   panels.close();
   store.open();
 }
-$("supToStore").addEventListener("click", () => {
-  panels.close();
-  openStore();
-});
 
 // ------------------------------------------------------------------ simulation helpers
 const envIn = { bioload: 0, fishCount: 0, plantO2: 0, plantCount: 0, wasteCount: 0, rottingFood: 0, deadFish: 0 };
