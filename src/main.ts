@@ -46,9 +46,11 @@ const cleaning = new CleaningSystem();
 scene.add(items.group, food.group, bubbles.mesh, cleaning.algaeMesh, cleaning.wasteMesh);
 
 const fish: Fish[] = [];
+/** fish that died of neglect: floating until the player taps them away (not part of the living tank) */
+const corpses: Fish[] = [];
 function spawnFish(s: FishSave) {
   const f = new Fish(s);
-  fish.push(f);
+  (f.dead ? corpses : fish).push(f);
   scene.add(f.model.root);
   return f;
 }
@@ -250,6 +252,7 @@ function updateFish(dt: number) {
   const cleanScore = e.cleanliness / 100;
   const o2Score = THREE.MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
 
+  const dying: Fish[] = [];
   for (const f of fish) {
     const controlled = rig.fish === f && (rig.mode === "pov" || rig.mode === "toPov");
     if (controlled) rig.drive(pov.input, world, (x, y, z) => bubbles.emit(x, y, z, 0.025, 0.2, 0.5));
@@ -278,6 +281,19 @@ function updateFish(dt: number) {
     }
     f.updateTint();
 
+    // neglect: zero health for a long stretch (with a warning first) is fatal
+    if (f.health <= 0 && !controlled) {
+      f.critical += dt;
+      if (f.critical > 60 && !f.warned) {
+        f.warned = true;
+        hud.toast(`⚠️ ${f.name} is very weak! Feed them and fix the water, quick!`);
+      }
+      if (f.critical > 150) dying.push(f);
+    } else {
+      f.critical = 0;
+      f.warned = false;
+    }
+
     // digestion → waste
     for (let i = f.digest.length - 1; i >= 0; i--) {
       f.digest[i] -= dt;
@@ -293,6 +309,30 @@ function updateFish(dt: number) {
     // idle bubbles
     if (Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
   }
+
+  for (const f of dying) {
+    fish.splice(fish.indexOf(f), 1);
+    corpses.push(f);
+    f.die();
+    sound.nope();
+    hud.toast(`💔 ${f.name} passed away from neglect. Tap ${f.name} to say goodbye.`);
+    save();
+  }
+  // the departed float at the surface; left too long they foul the water
+  for (const f of corpses) {
+    f.updateDead(world);
+    if (f.deadFor > 90 && Math.random() < dt * 0.15) cleaning.addWaste(f.pos.x, f.pos.y - 0.1, f.pos.z);
+  }
+}
+
+/** Say goodbye to a fish that died: remove it from the tank. */
+function removeCorpse(f: Fish) {
+  const i = corpses.indexOf(f);
+  if (i < 0) return;
+  f.dispose();
+  corpses.splice(i, 1);
+  hud.toast(`Goodbye ${f.name}. 🕊️ Take better care of the next one!`);
+  save();
 }
 
 const poopAt = new THREE.Vector3();
@@ -413,7 +453,7 @@ function toNdc(x: number, y: number) {
 function pickFish(x: number, y: number): Fish | null {
   let best: Fish | null = null, bestD = 1e9;
   const pxPerUnit = window.innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(stage.front.target));
-  for (const f of fish) {
+  for (const f of [...fish, ...corpses]) {
     _pv.copy(f.pos).project(camera);
     const sx = (_pv.x * 0.5 + 0.5) * window.innerWidth, sy = (-_pv.y * 0.5 + 0.5) * window.innerHeight;
     const d = Math.hypot(sx - x, sy - y);
@@ -483,7 +523,8 @@ view.addEventListener("pointerdown", (e) => {
       const f = pickFish(press.x, press.y);
       if (f) {
         press.consumed = true;
-        enterPov(f);
+        if (f.dead) removeCorpse(f);
+        else enterPov(f);
       }
     }, 420);
   }
@@ -512,7 +553,8 @@ const endPress = (e: PointerEvent) => {
   if (press.consumed || press.moved || rig.inPov) return;
   if (tool === "look") {
     const f = pickFish(e.clientX, e.clientY);
-    if (f) enterPov(f);
+    if (f?.dead) removeCorpse(f);
+    else if (f) enterPov(f);
   } else if (tool === "feed" && e.type === "pointerup") {
     dropFood(e.clientX, e.clientY);
   }
@@ -556,7 +598,7 @@ pov.onExit = exitPov;
 
 // ------------------------------------------------------------------ persistence
 function save() {
-  state.fish = fish.map((f) => f.toSave());
+  state.fish = [...fish, ...corpses].map((f) => f.toSave());
   state.env.waste = cleaning.wastePositions();
   writeState(state);
 }

@@ -31,6 +31,7 @@ const _q = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
 const _origin = new THREE.Vector3();
 const _look = new THREE.Vector3();
+const _deadTint = new THREE.Color(0.55, 0.57, 0.62);
 
 export class Fish {
   readonly id: number;
@@ -58,6 +59,13 @@ export class Fish {
   /** current fraction of cruising speed due to environment */
   vigor = 1;
   sick = false;
+  /** died of neglect: floats belly-up until removed */
+  dead = false;
+  /** seconds spent at zero health (death only comes after a long, warned stretch) */
+  critical = 0;
+  warned = false;
+  deadFor = 0;
+  private deadQ = new THREE.Quaternion();
   begging = false;
   private paleTint = new THREE.Color(1, 1, 1);
 
@@ -75,6 +83,7 @@ export class Fish {
     this.pos.set(s.x, s.y, s.z);
     this.clampToTank();
     this.pickWander();
+    if (s.dead) this.die(true);
   }
 
   /** body radius used for decor collisions */
@@ -97,6 +106,7 @@ export class Fish {
       hunger: this.hunger,
       happiness: this.happiness,
       health: this.health,
+      dead: this.dead || undefined,
       x: +this.pos.x.toFixed(2),
       y: +this.pos.y.toFixed(2),
       z: +this.pos.z.toFixed(2),
@@ -265,6 +275,40 @@ export class Fish {
     const floor = (w ? w.floorAt(p.x, p.z) : TANK.sand) + Math.max(0.2, this.model.down * 0.85 + tilt * 0.5, tilt * 0.9);
     const top = TANK.h - Math.max(0.15, this.model.up * 1.05 + tilt * 0.7 + 0.05, tilt + 0.05);
     p.y = THREE.MathUtils.clamp(p.y, Math.min(floor, top), top);
+  }
+
+  /** Pass away: stop swimming and drift up belly-up. `instant` snaps the pose (used when loading a save). */
+  die(instant = false) {
+    this.dead = true;
+    this.sick = false;
+    this.begging = false;
+    this.playerControlled = false;
+    this.vel.set(0, 0, 0);
+    // keep the current heading, roll onto the back
+    _look.set(0, 0, 1).applyQuaternion(this.model.root.quaternion);
+    const yaw = Math.atan2(_look.x, _look.z);
+    this.deadQ.setFromAxisAngle(_up, yaw).multiply(_q.setFromAxisAngle(_look.set(0, 0, 1), Math.PI));
+    if (instant) {
+      this.model.root.quaternion.copy(this.deadQ);
+      this.pos.y = TANK.h - this.model.up - 0.25;
+      this.model.material.color.setRGB(0.55, 0.57, 0.62);
+      this.clampToTank();
+    }
+    const u = this.model.uniforms;
+    u.uAmp.value = 0;
+    u.uPec.value = 0;
+  }
+
+  /** Per-frame update for a dead fish. */
+  updateDead(w: FishWorld) {
+    const dt = w.dt;
+    this.deadFor += dt;
+    this.model.root.quaternion.slerp(this.deadQ, Math.min(1, dt * 2));
+    this.model.body.rotation.z *= 1 - Math.min(1, dt * 4);
+    this.pos.y += 0.28 * dt; // buoyant: drifts to the surface
+    this.pos.x += Math.sin(w.time * 0.4 + this.beatSeed * 6) * 0.03 * dt;
+    this.model.material.color.lerp(_deadTint, Math.min(1, dt * 0.8));
+    this.clampToTank();
   }
 
   /** Visual tint for health: sick fish look pale. */

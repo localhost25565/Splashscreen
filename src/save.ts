@@ -11,6 +11,8 @@ export interface FishSave {
   hunger: number;
   happiness: number;
   health: number;
+  /** passed away from neglect; stays floating until the player removes it */
+  dead?: boolean;
   x: number;
   y: number;
   z: number;
