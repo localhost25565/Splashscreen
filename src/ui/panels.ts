@@ -35,24 +35,14 @@ export interface PanelHost {
   onChange(): void;
 }
 
-type Tab = "plant" | "background" | "substrate" | "gear" | "food";
-// one short word each: all five sit side by side in a fixed row (no sideways scrolling)
+type Tab = "food" | "decor" | "gear";
+// three groups, side by side in a fixed row: what your pets need, how the tank looks, and the equipment
 const TABS: [Tab, string, IconName][] = [
-  ["food", "Food", "feed"],
-  ["plant", "Plants", "plant"],
-  ["background", "Backdrop", "decor"],
-  ["substrate", "Substrate", "sprout"],
+  ["food", "Food & Care", "feed"],
+  ["decor", "Decor", "plant"],
   ["gear", "Gear", "wrench"],
 ];
 const SWIPE_HINT_KEY = "splashscreen.swipeHint";
-/** which catalog kinds each shop tab lists */
-const TAB_KINDS: Record<Tab, string[]> = {
-  plant: ["plant", "decor"],
-  background: [],
-  substrate: [],
-  gear: ["gear"],
-  food: ["food", "care"],
-};
 
 export class Panels {
   private tab: Tab = "food";
@@ -354,24 +344,42 @@ export class Panels {
     this.setInk(this.tabIndex, true);
     const grid = document.createElement("div");
     grid.className = "grid";
-    {
-      if (this.tab === "background" || this.tab === "substrate") {
-        const bg = this.tab === "background";
-        for (const d of bg ? BACKGROUNDS : SUBSTRATES) {
-          const key = (bg ? "bg:" : "sub:") + d.id;
-          const owned = s.look.owned.includes(key);
-          const inUse = (bg ? s.look.background : s.look.substrate) === d.id;
-          const img = bg ? (backgroundTexture(d.id).image as HTMLCanvasElement).toDataURL() : substrateThumb(d as (typeof SUBSTRATES)[number]);
-          const kind = bg ? "background" : "substrate";
-          const el = this.card(img, d.name, undefined, d.blurb, owned ? "Owned ✓" : "", d.price, inUse ? "In use ✓" : null, () =>
-            owned ? (this.host.setLook(kind, d.id), null) : this.host.buyLook(kind, d.id),
-          );
-          if (inUse) el.querySelector("button")!.classList.add("owned");
-          else if (owned) el.querySelector("button")!.textContent = "Use";
-          grid.appendChild(el);
-        }
-      } else
-        for (const c of CATALOG.filter((x) => TAB_KINDS[this.tab].includes(x.kind))) grid.appendChild(this.itemCard(c));
+    // a full-width heading between the sections of a tab
+    const section = (title: string) => {
+      const h = document.createElement("h4");
+      h.className = "shop-section";
+      h.textContent = title;
+      grid.appendChild(h);
+    };
+    const items = (kinds: string[]) => {
+      for (const c of CATALOG.filter((x) => kinds.includes(x.kind))) grid.appendChild(this.itemCard(c));
+    };
+    const looks = (bg: boolean) => {
+      for (const d of bg ? BACKGROUNDS : SUBSTRATES) {
+        const key = (bg ? "bg:" : "sub:") + d.id;
+        const owned = s.look.owned.includes(key);
+        const inUse = (bg ? s.look.background : s.look.substrate) === d.id;
+        const img = bg ? (backgroundTexture(d.id).image as HTMLCanvasElement).toDataURL() : substrateThumb(d as (typeof SUBSTRATES)[number]);
+        const kind = bg ? "background" : "substrate";
+        const el = this.card(img, d.name, undefined, d.blurb, owned ? "Owned ✓" : "", d.price, inUse ? "In use ✓" : null, () =>
+          owned ? (this.host.setLook(kind, d.id), null) : this.host.buyLook(kind, d.id),
+        );
+        if (inUse) el.querySelector("button")!.classList.add("owned");
+        else if (owned) el.querySelector("button")!.textContent = "Use";
+        grid.appendChild(el);
+      }
+    };
+    if (this.tab === "food") items(["food", "care"]);
+    else if (this.tab === "gear") items(["gear"]);
+    else {
+      section("Plants");
+      items(["plant"]);
+      section("Decorations");
+      items(["decor"]);
+      section("Backdrops");
+      looks(true);
+      section("Substrates");
+      looks(false);
     }
     const body = $("shopGrid");
     body.replaceChildren(grid);
@@ -473,7 +481,7 @@ export class Panels {
     const h = document.createElement("h3");
     h.textContent = "Your pets (tap to swim or crawl as the big ones!)";
     const medRow = document.createElement("small");
-    medRow.innerHTML = iconText("pill", `Medicine: ${this.host.state.medicine}. Sick fish need it to get better; buy more in Supplies → Food.`);
+    medRow.innerHTML = iconText("pill", `Medicine: ${this.host.state.medicine}. Sick fish need it to get better; buy more in Supplies → Food & Care.`);
     medRow.style.display = "block";
     h.style.margin = "14px 0 4px";
     body.appendChild(h);
