@@ -758,7 +758,13 @@ function refreshHud() {
 function refreshBoost() {
   const cd = rig.boostCooldown / BOOST.cooldown;
   boostRing.style.strokeDashoffset = String(100.5 * cd);
-  const st = rig.boostTime > 0 ? "active" : cd > 0 ? "cooling" : "ready";
+  const tired = !!rig.fish && rig.fish.hunger < BOOST.minHunger;
+  if (rig.boostDenied) {
+    rig.boostDenied = false;
+    sound.nope();
+    hud.toast(`${rig.fish?.name ?? "Your fish"} is too hungry to dash! Feed them first.`, "fish");
+  }
+  const st = rig.boostTime > 0 ? "active" : cd > 0 || tired ? "cooling" : "ready";
   if (st !== lastBoostState) {
     if (st === "active") sound.whoosh();
     boostBtn.classList.toggle("active", st === "active");

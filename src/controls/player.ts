@@ -14,7 +14,8 @@ export interface PlayerInput {
   boost: boolean; // edge-triggered request
 }
 
-export const BOOST = { duration: 0.85, cooldown: 3.2, mult: 2.6 };
+/** dashing burns energy: a fish below `minHunger` (hungry) is too weak to dash, and each dash costs `hungerCost` */
+export const BOOST = { duration: 0.85, cooldown: 3.2, mult: 2.6, minHunger: 35, hungerCost: 7 };
 
 const _fwd = new THREE.Vector3();
 const _camPos = new THREE.Vector3();
@@ -74,6 +75,8 @@ export class CameraRig {
     look.copy(f.pos).addScaledVector(_fwd, 2.2);
   }
 
+  /** set when a dash was refused because the fish is too hungry (main shows a hint, then clears it) */
+  boostDenied = false;
   private trailAcc = 0;
 
   /** Player swimming. Called instead of fish.think() while in POV. */
@@ -88,8 +91,12 @@ export class CameraRig {
     inp.lookY = 0;
 
     if (inp.boost && this.boostCooldown <= 0) {
-      this.boostTime = BOOST.duration;
-      this.boostCooldown = BOOST.cooldown;
+      if (f.hunger < BOOST.minHunger) this.boostDenied = true;
+      else {
+        this.boostTime = BOOST.duration;
+        this.boostCooldown = BOOST.cooldown;
+        f.hunger = Math.max(0, f.hunger - BOOST.hungerCost);
+      }
     }
     inp.boost = false;
     this.boostTime = Math.max(0, this.boostTime - dt);
