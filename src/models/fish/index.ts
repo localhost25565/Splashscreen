@@ -8,6 +8,7 @@ import { paint } from "../geo";
 import { betta, bettaDesign } from "./betta";
 import { fancyGoldfish } from "./fancyGoldfish";
 import { bodyGeometry, eye, fin, pectoral, sample, type FinKit, type FinShade, type FishDesign, type P2 } from "./kit";
+import { buildCritter } from "../critters";
 import { guppy } from "./guppy";
 import { neonTetra } from "./neonTetra";
 import { swimMaterial, type FishUniforms } from "./swimMaterial";
@@ -15,7 +16,7 @@ import { swimMaterial, type FishUniforms } from "./swimMaterial";
 export type { FishUniforms } from "./swimMaterial";
 export type { FishDesign } from "./kit";
 
-export const FISH_DESIGNS: Record<SpeciesId, FishDesign> = {
+export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
   betta,
   guppy,
   tetra: neonTetra,
@@ -24,8 +25,8 @@ export const FISH_DESIGNS: Record<SpeciesId, FishDesign> = {
 
 export interface FishModel {
   root: THREE.Group;
-  /** the merged mesh (rolled when sick) */
-  body: THREE.Mesh;
+  /** the merged mesh (rolled when sick); a group of parts for shrimp & snails */
+  body: THREE.Object3D;
   material: THREE.MeshStandardMaterial;
   uniforms: FishUniforms;
   /** body length (nose to tail base), world units */
@@ -39,6 +40,8 @@ export interface FishModel {
   /** fin reach above / below the origin (world units) */
   up: number;
   down: number;
+  /** shrimp & snails: legs, feelers and head (dt, how busy walking 0..1, how much swimming 0..1) */
+  animate?: (dt: number, move: number, swim: number) => void;
 }
 
 interface Built {
@@ -168,11 +171,12 @@ function buildGeometry(d: FishDesign): Built {
 
 /** The design for a species look. Bettas come in tail × pattern combinations; others have one fixed design. */
 export function designFor(species: SpeciesId, variant?: string, seed?: number): FishDesign {
-  return species === "betta" ? bettaDesign(variant, seed) : FISH_DESIGNS[species];
+  return species === "betta" ? bettaDesign(variant, seed) : FISH_DESIGNS[species]!;
 }
 
 /** Create a swimming fish model for a species look. */
 export function buildFish(species: SpeciesId, variant?: string, seed?: number): FishModel {
+  if (SPECIES[species].kind !== "fish") return buildCritter(species, variant);
   const d = designFor(species, variant, seed);
   const b = buildGeometry(d);
   const uniforms: FishUniforms = {
@@ -213,7 +217,7 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
 export function releaseFish(m: FishModel) {
   m.material.dispose();
   for (const [key, b] of geoCache) {
-    if (b.geo !== m.body.geometry) continue;
+    if (b.geo !== (m.body as THREE.Mesh).geometry) continue;
     b.refs = Math.max(0, b.refs - 1);
     if (b.refs === 0 && key.includes("#")) {
       b.geo.dispose();

@@ -4,7 +4,7 @@ A mobile-friendly pet fish care game built with **Bun + Three.js only**. Every v
 (fish, plants, rocks, castle, bubbles, food, algae, gravel, water) is generated in code from
 geometry and vertex colors. There are **no image or texture files** in the project.
 
-You're a kid looking after a fish tank. Feed your fish, scrub the glass, and keep the water
+You're a kid looking after a fish tank (with shrimp and snails too). Feed your pets, scrub the glass, and keep the water
 healthy. Your parents pay allowance for good care. Spend it at the Pet Store: browse its fish
 tanks for new fish, or pick up plants, decor, gear and food from Supplies.
 
@@ -56,6 +56,43 @@ colors, eye and every fin outline. To add a species, copy one of those files, re
 | Neon Tetra | *Paracheirodon innesi* | $4 | 21–27 °C | Schools with other tetras |
 | Fancy Goldfish | *Carassius auratus* | $15 | 18–24 °C | Round, double tail, big eater, prefers **cool** water |
 
+### Shrimp & snails
+
+Shrimp and snails are pets too: they crawl on the gravel and the glass instead of swimming. Each
+has its own tank in the Pet Store. Models are built in code (`src/models/critters/`): a shrimp
+builder (`shrimp.ts`) and a lofted-spiral snail shell builder (`snail.ts`), with their behavior in
+`src/entities/critter.ts`.
+
+| Pet | Scientific name | Price | Likes | Notes |
+| --- | --- | --- | --- | --- |
+| Cherry Shrimp | *Neocaridina davidi* | $2.50+ | 20–27 °C | Red, Orange Sunkist, Yellow, rare Blue Dream. Breeds in a clean, happy tank |
+| Amano Shrimp | *Caridina multidentata* | $4 | 22–27 °C | Clear & speckled workhorse algae eater. Rarely breeds |
+| Bamboo Shrimp | *Atyopsis moluccensis* | $11 | 22–27 °C | Big, peaceful filter feeder with fan hands. **Controllable** |
+| Vampire Shrimp | *Atya gabonensis* | $14 | 22–27 °C | Big, dark & speckled filter feeder. **Controllable** |
+| Ghost Shrimp | *Palaemonetes paludosus* | $1.50 | 20–28 °C | Cheap, see-through scavenger |
+| Nerite Snail | *Neritina spp.* | $3.50+ | 21–28 °C | Zebra or Tiger. Top algae eater, won't overbreed |
+| Mystery Snail | *Pomacea spp.* | $6+ | 20–27 °C | Gold, Ivory, Blue, Purple. Big. **Controllable** |
+| Ramshorn Snail | *Planorbidae* | $1.50+ | 20–28 °C | Brown, Red, Pink, Blue. Booms when the tank is messy |
+| Malaysian Trumpet Snail | *Melanoides tuberculata* | $1 | 20–28 °C | Tall cone shell. Booms when the tank is messy |
+| Assassin Snail | *Clea helena* | $4.50 | 22–28 °C | Striped hunter that eats pest snails |
+| Bladder & Pond Snail | *Physa & Lymnaea spp.* | $0.80 | 18–26 °C | Small hitchhikers. Boom when overfed |
+
+How they behave:
+
+- **Walk, climb, hop**: they graze the gravel, climb the front and back glass (you see their feet
+  from outside), and shrimp take short swims. New pets plop in from the top and sink to the gravel.
+- **Clean-up crew**: they scrape algae off the glass (cleanliness goes up), eat leftover food on the
+  gravel, and give a little free cleaning just by grazing. They count toward population
+  (babies count less), so don't overcrowd the tank.
+- **Babies**: ramshorn, trumpet and pond snails multiply when the tank is dirty or overfed;
+  cherry shrimp breed when it's clean and everyone is happy. Babies start small and grow up in
+  about 3 minutes. Each species has a cap.
+- **Assassin snails** hunt the pest snails (ramshorn, trumpet, pond) every so often, babies first.
+  Nerites and mystery snails are safe.
+- **Controlling them**: tiny pets can't be controlled (a toast says so). The big ones (bamboo and
+  vampire shrimp, mystery snail) can: walk with the joystick, turn with the view. Shrimp swim
+  when you push forward while looking up, or boost with a tail flick; snails get a slime dash.
+
 ### Pet Store
 
 The 🛒 Shop button opens the Pet Store: a row of real tanks, one per species, like in a shop.
@@ -98,7 +135,7 @@ Stock is saved, so the same fish are still there when you come back before the n
 ## How to play
 
 **2D front view (default)**
-- 👀 **Look**: tap a fish to swim as it (3D mode).
+- 👀 **Look**: tap a fish (or a big shrimp / snail) to swim or crawl as it (3D mode).
 - 🍤 **Feed**: tap the water to sprinkle flakes or drop treat pellets. Fish race to the food.
   Feeding a *hungry* fish earns allowance. Leftover food sinks, rots and dirties the tank.
   Hold on a fish to swim as it.
@@ -171,12 +208,14 @@ src/
     kit.ts               shared fish parts (body loft, spline fins, eyes, pectorals)
     swimMaterial.ts      swim shader: travelling body wave, head counter-swing, trailing fin ripple
     index.ts             registry + assembles a design into one swimming mesh
+  models/critters/       shrimp & snails: kit.ts (blobs, limbs, spiral shell loft) · shrimp.ts · snail.ts · index.ts (assembly + animation)
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts (+ kit.ts leaf builders)
   models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts (+ kit.ts rocks)
   models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts (+ kit.ts)
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
   entities/fish.ts       fish stats + steering AI (wander, food, schooling, begging, gasping)
+  entities/critter.ts    shrimp & snails: crawl on gravel and glass, graze algae, hop-swim, player control
   controls/player.ts     2D↔3D camera rig + player swim controller + boost
   systems/environment.ts water simulation
   systems/particles.ts   food + bubble instanced pools

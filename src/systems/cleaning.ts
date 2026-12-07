@@ -176,6 +176,35 @@ export class CleaningSystem {
     this.wasteMesh.instanceMatrix.needsUpdate = true;
   }
 
+  /** nearest grown algae spot on the front (+1) or back (-1) glass; writes its position */
+  nearestAlgae(p: THREE.Vector3, out: THREE.Vector3, wall: 1 | -1, maxDist = 4): boolean {
+    const w = wall > 0 ? 0 : 1;
+    let best = maxDist * maxDist, found = -1;
+    for (let i = 0; i < this.algae; i++) {
+      if (this.aw[i] !== w || this.ag[i] < 0.3) continue;
+      const d2 = (this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2;
+      if (d2 < best) {
+        best = d2;
+        found = i;
+      }
+    }
+    if (found < 0) return false;
+    out.set(this.ax[found], this.ay[found], this.az[found]);
+    return true;
+  }
+
+  /** a snail or shrimp scrapes algae off the glass: removes one spot within r (in the glass plane) */
+  eatAlgae(p: THREE.Vector3, r: number): boolean {
+    for (let i = this.algae - 1; i >= 0; i--) {
+      if (this.aw[i] > 1 || this.ag[i] < 0.15) continue;
+      if ((this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2 < r * r && Math.abs(this.az[i] - p.z) < 0.3) {
+        this.removeAlgae(i);
+        return true;
+      }
+    }
+    return false;
+  }
+
   /**
    * Scrub at a screen point. Removes algae & settled waste whose projections fall
    * inside the brush. Returns counts removed.

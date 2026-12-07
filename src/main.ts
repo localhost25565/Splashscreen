@@ -1,7 +1,8 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import * as THREE from "three";
-import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, variantName } from "./config";
+import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
+import { Critter } from "./entities/critter";
 import { CameraRig, BOOST } from "./controls/player";
 import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
 import { timeUniform, causticStrength } from "./scene/materials";
@@ -36,7 +37,7 @@ scene.add(items.group, food.group, bubbles.mesh, cleaning.algaeMesh, cleaning.wa
 
 const fish: Fish[] = [];
 function spawnFish(s: FishSave) {
-  const f = new Fish(s);
+  const f = SPECIES[s.species].kind === "fish" ? new Fish(s) : new Critter(s);
   fish.push(f);
   scene.add(f.model.root);
   return f;
@@ -111,7 +112,7 @@ function addFish(species: SpeciesId, variant: string, seed: number, price: numbe
   };
   state.fish.push(s);
   const f = spawnFish(s);
-  hud.toast(`Welcome home, ${f.name} the ${species === "betta" ? variantName(species, f.variant) + " " : ""}${def.name}! 🎉`);
+  hud.toast(`Welcome home, ${f.name} the ${petTitle(species, f.variant)}! 🎉`);
   const ratio = env.crowd(envInputs());
   if (ratio > 1) hud.toast("⚠️ The tank is overcrowded! Add plants or a better filter.");
   save();
@@ -139,7 +140,7 @@ const panels = new Panels({
     save();
     return null;
   },
-  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick })),
+  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick, grow: f.grow })),
   swimAs(id) {
     const f = fish.find((x) => x.id === id);
     if (f) enterPov(f);
@@ -192,7 +193,7 @@ $("supToStore").addEventListener("click", () => {
 const envIn = { bioload: 0, fishCount: 0, plantO2: 0, plantCount: 0, wasteCount: 0, rottingFood: 0 };
 function envInputs() {
   let b = 0;
-  for (const f of fish) b += f.def.bioload;
+  for (const f of fish) b += f.bioload;
   envIn.bioload = b;
   envIn.fishCount = fish.length;
   envIn.plantO2 = plantStats.o2;
@@ -217,6 +218,13 @@ const world: FishWorld = {
     const s = schoolSum.get(species)!;
     if (s.n) out.set(s.x / s.n, s.y / s.n, s.z / s.n);
     return s.n;
+  },
+  nearestSettled: (p, out) => food.nearest(p, out, 6, true),
+  algaeNear: (p, out, wall) => cleaning.nearestAlgae(p, out, wall),
+  graze(p, r) {
+    if (!cleaning.eatAlgae(p, r)) return false;
+    state.env.cleanliness = Math.min(100, state.env.cleanliness + cleaning.cleanPerAlgae);
+    return true;
   },
 };
 
@@ -250,7 +258,14 @@ function updateFish(dt: number) {
     }
 
     // stats
+    f.tick(dt);
     f.hunger = Math.max(0, f.hunger - f.def.hungerRate * dt);
+    const crawl = f.def.crawl;
+    if (crawl) {
+      // shrimp & snails graze film off everything: a little free cleaning, and they never starve in a healthy tank
+      e.cleanliness = Math.min(100, e.cleanliness + crawl.tidy * dt * (0.4 + 0.6 * f.grow));
+      if (f.hunger < 85 && e.cleanliness > 35) f.hunger = Math.min(100, f.hunger + crawl.graze * dt);
+    }
     const target = 100 * (0.3 * THREE.MathUtils.clamp(f.hunger / 60, 0, 1) + 0.2 * cleanScore + 0.2 * o2Score + 0.2 * env.tempScore(f.def.tempMin, f.def.tempMax) + 0.1 * crowdScore);
     f.happiness += (target - f.happiness) * Math.min(1, dt * 0.06);
     const suffering = f.happiness < 30 || f.hunger <= 0 || e.oxygen < 10;
@@ -273,7 +288,7 @@ function updateFish(dt: number) {
       }
     }
     // idle bubbles
-    if (Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
+    if (f.def.kind === "fish" && Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
   }
 }
 
@@ -284,6 +299,9 @@ function separateFish() {
     const a = fish[i];
     for (let j = i + 1; j < n; j++) {
       const b = fish[j];
+      // swimmers and crawlers share the tank without shoving each other; crawlers only mind their own surface
+      if ((a.def.kind === "fish") !== (b.def.kind === "fish")) continue;
+      if (a.def.kind !== "fish" && (a as Critter).mode !== (b as Critter).mode) continue;
       const min = (a.model.radius + b.model.radius) * 0.5;
       const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
       const d2 = dx * dx + dy * dy * 2 + dz * dz;
@@ -312,6 +330,77 @@ function onEat(f: Fish, type: FoodType) {
   state.stats.fed++;
   if (Math.random() < (type === "flake" ? 0.3 : 0.8) * f.def.bioload) f.digest.push(8 + Math.random() * 10);
   if (wasHungry) earn(type === "flake" ? PAY.feedFlake : PAY.feedPellet, null, f.pos);
+}
+
+// ------------------------------------------------------------------ babies & assassin snails
+// Pest snails (ramshorn, trumpet, pond) boom in a dirty or overfed tank; cherry shrimp breed when
+// the tank is clean and everyone is happy; assassin snails keep the pest snails in check.
+let breedTimer = 25, huntTimer = 40;
+const hinted = new Set<SpeciesId>();
+
+function addBaby(parent: Fish) {
+  const s: FishSave = {
+    id: state.nextId++,
+    species: parent.def.id,
+    variant: parent.variant,
+    seed: randomSeed(),
+    grow: 0.4,
+    name: unusedName(),
+    hunger: 80,
+    happiness: 75,
+    health: 100,
+    x: parent.pos.x + (Math.random() - 0.5) * 0.3,
+    y: parent.pos.y,
+    z: parent.pos.z,
+  };
+  state.fish.push(s);
+  const f = spawnFish(s);
+  const dirty = parent.def.breeds!.when === "dirty";
+  hud.toast(
+    hinted.has(parent.def.id)
+      ? `${dirty ? "🐌" : "🦐"} A baby ${parent.def.name} hatched!`
+      : dirty
+        ? `🐌 A baby ${parent.def.name} hatched! A messy or overfed tank makes them multiply. An assassin snail keeps them in check.`
+        : `🦐 A baby ${parent.def.name} hatched! Happy shrimp in a clean tank make families.`,
+  );
+  hinted.add(parent.def.id);
+  void f;
+}
+
+function tryBreed() {
+  const e = state.env;
+  for (const id of Object.keys(SPECIES) as SpeciesId[]) {
+    if (fish.length >= MAX_FISH) return;
+    const b = SPECIES[id].breeds;
+    if (!b) continue;
+    const mine = fish.filter((f) => f.def.id === id);
+    const adults = mine.filter((f) => f.grow >= 1 && !f.sick);
+    if (adults.length < b.need || mine.length >= b.max) continue;
+    let ok: boolean;
+    if (b.when === "dirty") ok = e.cleanliness < 70 || food.settledCount() >= 6;
+    else {
+      const happy = mine.reduce((a, f) => a + f.happiness, 0) / mine.length;
+      const fed = mine.reduce((a, f) => a + f.hunger, 0) / mine.length;
+      ok = happy >= 65 && fed >= 40 && e.cleanliness >= 60 && env.tempScore(SPECIES[id].tempMin, SPECIES[id].tempMax) >= 1;
+    }
+    if (ok && Math.random() < (b.when === "dirty" ? 0.55 : 0.3)) addBaby(adults[Math.floor(Math.random() * adults.length)]);
+  }
+}
+
+function tryHunt() {
+  const hunters = fish.filter((f) => f.def.hunts && !f.sick && f.grow >= 1);
+  if (!hunters.length) return;
+  const prey = fish.filter((f) => f.def.kind === "snail" && f.def.breeds?.when === "dirty").sort((a, b) => a.grow - b.grow);
+  if (!prey.length) return;
+  const hunter = hunters[Math.floor(Math.random() * hunters.length)];
+  if (hunter.hunger > 85 && Math.random() < 0.6) return; // full up
+  const victim = prey[0];
+  fish.splice(fish.indexOf(victim), 1);
+  bubbles.emit(victim.pos.x, victim.pos.y + 0.1, victim.pos.z, 0.03, 0.15, 0.6);
+  victim.dispose();
+  hunter.hunger = Math.min(100, hunter.hunger + 30);
+  hud.toast(`🐌 ${hunter.name} the assassin snail ate a ${victim.def.name}!`);
+  save();
 }
 
 // ------------------------------------------------------------------ parents' check-in
@@ -513,13 +602,17 @@ window.addEventListener("keydown", (e) => {
 // ------------------------------------------------------------------ POV mode
 function enterPov(f: Fish) {
   if (rig.inPov) return;
+  if (!f.rideable) {
+    hud.toast(`${f.name} is too tiny to control. Try a bamboo or vampire shrimp, or a mystery snail! 🦐🐌`);
+    return;
+  }
   panels.close();
   pov.reset();
   pov.enabled = true;
   rig.enter(f);
   hud.show3D(true);
   $("fcName").textContent = f.name;
-  $("fcSpecies").textContent = (f.def.id === "betta" ? variantName("betta", f.variant) + " " : "") + f.def.name;
+  $("fcSpecies").textContent = petTitle(f.def.id, f.variant);
   $("fcSci").textContent = f.def.scientific;
 }
 function exitPov() {
@@ -657,6 +750,16 @@ function frame(now: number) {
   if (!rig.inPov || rig.mode === "toFront") pov.input.boost = false;
   updateFish(dt);
   separateFish();
+  breedTimer -= dt;
+  huntTimer -= dt;
+  if (breedTimer <= 0) {
+    breedTimer = 25;
+    tryBreed();
+  }
+  if (huntTimer <= 0) {
+    huntTimer = 40;
+    tryHunt();
+  }
 
   // bubbler + filter outflow bubbles
   const bp = items.bubblerPos();

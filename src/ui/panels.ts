@@ -6,7 +6,7 @@ import {
   MAX_ITEMS,
   SPECIES,
   catalogById,
-  variantName,
+  petTitle,
   type CatalogItem,
   type SpeciesId,
 } from "../config";
@@ -18,7 +18,7 @@ export interface PanelHost {
   state: GameState;
   renderer: THREE.WebGLRenderer;
   buyItem(id: string): string | null;
-  fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean }[];
+  fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean; grow?: number }[];
   swimAs(id: number): void;
   rehome(id: number): void;
   envInfo(): { capacity: number; bioload: number; filter: number; plants: number };
@@ -173,10 +173,10 @@ export class Panels {
     toggle("❄️ Chiller", "Cools the water", e.chillerOn, has("chiller"), (v) => (e.chillerOn = v));
     toggle("🫧 Air bubbler", "Adds lots of oxygen", e.bubblerOn, has("bubbler"), (v) => (e.bubblerOn = v));
     row(`<div><label>🌀 Filter level ${info.filter}</label><small>Slows dirt buildup. Upgrade in the Shop.</small></div>`);
-    row(`<div><label>🐟 Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more fish.</small></div>`);
+    row(`<div><label>🐟 Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more pets.</small></div>`);
 
     const h = document.createElement("h3");
-    h.textContent = "Your fish (tap to swim as them!)";
+    h.textContent = "Your pets (tap to swim or crawl as the big ones!)";
     h.style.margin = "14px 0 4px";
     body.appendChild(h);
     for (const f of this.host.fishList()) {
@@ -184,13 +184,15 @@ export class Panels {
       r.className = "fishrow";
       r.innerHTML = `<img alt=""><div class="grow"><b></b> <small></small>
         <div class="mini"><span>🍤</span><div class="bar"><i style="width:${f.hunger}%"></i></div><span>💖</span><div class="bar"><i style="width:${f.happiness}%"></i></div></div></div>
-        <button class="btn primary">Swim</button><button class="btn danger" title="Give to a friend">👋</button>`;
+        <button class="btn primary"></button><button class="btn danger" title="Give to a friend">👋</button>`;
       (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant, false, f.seed);
       r.querySelector("b")!.textContent = f.name;
-      r.querySelector("small")!.textContent =
-        (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name + (f.sick ? " · 🤒 sick" : "");
+      r.querySelector("small")!.textContent = (f.grow !== undefined && f.grow < 1 ? "Baby " : "") + petTitle(f.species, f.variant) + (f.sick ? " · 🤒 sick" : "");
       r.querySelector("small")!.after(sciLabel(SPECIES[f.species].scientific));
       const [swim, give] = r.querySelectorAll("button");
+      const sp = SPECIES[f.species];
+      if (sp.kind === "fish" || sp.rideable) swim.textContent = sp.kind === "fish" ? "Swim" : "Control";
+      else swim.remove(); // tiny pets can't be controlled
       swim.addEventListener("click", () => {
         this.close();
         this.host.swimAs(f.id);

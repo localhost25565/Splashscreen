@@ -93,6 +93,16 @@ export class CameraRig {
     this.boostTime = Math.max(0, this.boostTime - dt);
     this.boostCooldown = Math.max(0, this.boostCooldown - dt);
 
+    // shrimp & snails crawl (or hop-swim) instead of swimming freely
+    if (f.def.kind !== "fish") {
+      f.povCrawl(inp.moveY, this.yaw, this.pitch, this.boostTime > 0 ? BOOST.mult : 1, w);
+      if (this.boostTime > 0) {
+        _a.copy(f.pos).addScaledVector(_fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), -f.model.total * 0.6);
+        _a.y += 0.05;
+        emitBubble(_a.x, _a.y, _a.z);
+      }
+      return;
+    }
     const base = Math.max(1.1, f.def.speed * 2) * f.computeVigor(w.temp, w.oxygen);
     const boosting = this.boostTime > 0;
     const speed = base * (boosting ? BOOST.mult : 1);

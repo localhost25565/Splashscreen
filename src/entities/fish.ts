@@ -21,6 +21,12 @@ export interface FishWorld {
   /** nearest food position within range, or null */
   nearestFood(p: THREE.Vector3, out: THREE.Vector3): boolean;
   schoolCenter(species: SpeciesId, out: THREE.Vector3): number;
+  /** nearest food lying on the gravel within reach (for crawlers) */
+  nearestSettled(p: THREE.Vector3, out: THREE.Vector3): boolean;
+  /** nearest algae spot on the front (+1) or back (-1) glass, or false when there is none */
+  algaeNear(p: THREE.Vector3, out: THREE.Vector3, wall: 1 | -1): boolean;
+  /** nibble algae within r of p; true if some was eaten */
+  graze(p: THREE.Vector3, r: number): boolean;
 }
 
 // scratch objects (shared, never allocated in the loop)
@@ -38,6 +44,8 @@ export class Fish {
   readonly variant: string;
   /** pattern seed: makes each koi betta one of a kind */
   readonly seed: number;
+  /** babies are small: 0.4 .. 1 of full size (shrimp & snails) */
+  grow = 1;
   name: string;
   model: FishModel;
   hunger: number;
@@ -70,12 +78,32 @@ export class Fish {
     this.happiness = s.happiness;
     this.health = s.health;
     this.seed = s.seed ?? s.id; // fish saved before seeds existed keep their id-based look
+    this.grow = s.grow ?? 1;
     this.model = buildFish(s.species, this.variant, this.seed);
     this.pos = this.model.root.position;
     this.pos.set(s.x, s.y, s.z);
-    this.clampToTank();
-    this.pickWander();
+    // shrimp & snails (Critter) place themselves once their own fields exist
+    if (this.def.kind === "fish") {
+      this.clampToTank();
+      this.pickWander();
+    }
   }
+
+  /** how much this pet counts toward the tank's population (babies count less) */
+  get bioload() {
+    return this.def.bioload * (0.35 + 0.65 * this.grow);
+  }
+
+  /** big fish, shrimp and snails can be controlled */
+  get rideable() {
+    return this.def.kind === "fish" || !!this.def.rideable;
+  }
+
+  /** per-frame upkeep that runs for every pet (growing up, leg animation) */
+  tick(_dt: number) {}
+
+  /** player control for crawlers (see Critter); fish use CameraRig.drive */
+  povCrawl(_moveY: number, _yaw: number, _pitch: number, _boost: number, _w: FishWorld) {}
 
   /** body radius used for decor collisions */
   get radius() {
@@ -93,6 +121,7 @@ export class Fish {
       species: this.def.id,
       variant: this.variant,
       seed: this.seed,
+      ...(this.grow < 1 ? { grow: +this.grow.toFixed(2) } : {}),
       name: this.name,
       hunger: this.hunger,
       happiness: this.happiness,

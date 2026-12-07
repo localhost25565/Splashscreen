@@ -1,0 +1,407 @@
+// Shrimp and snails: pets that crawl on the gravel and the glass instead of swimming.
+//   floor  - walking on the gravel (grazing, looking for food)
+//   front / back - stuck to the front or back glass, scraping up algae
+//   swim   - a short shrimp swim (or the plop down to the gravel after being dropped in)
+// They share the Fish stats (hunger, happiness, sickness) so the rest of the game needs no special cases.
+import * as THREE from "three";
+import { TANK } from "../config";
+import { floorHeight } from "../scene/stage";
+import type { FishSave } from "../save";
+import { Fish, type FishWorld } from "./fish";
+
+type Mode = "floor" | "front" | "back" | "swim";
+type Task = "wander" | "food" | "graze" | "climb" | "descend";
+
+/** feet rest this far off the glass */
+const SKIN = 0.02;
+const FRONT_Z = TANK.d / 2 - SKIN;
+const BACK_Z = -TANK.d / 2 + SKIN;
+const PI = Math.PI;
+
+const _f = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _x = new THREE.Vector3();
+const _t = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler(0, 0, 0, "YXZ");
+
+const wrap = (a: number) => (a > PI ? a - 2 * PI : a < -PI ? a + 2 * PI : a);
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+export class Critter extends Fish {
+  mode: Mode = "floor";
+  /** floor: heading about Y (0 = +Z). glass: angle in the glass plane (0 = +X, π/2 = up) */
+  hd = Math.random() * PI * 2;
+  private goal = new THREE.Vector3();
+  private task: Task = "wander";
+  private rest = 0;
+  private stay = 0;
+  private swimLeft = 0;
+  private scan = 0;
+  private stuck = 0;
+  private moveAmt = 0;
+  private swimAmt = 0;
+  private base: { scale: number; length: number; total: number; noseZ: number; radius: number; up: number; down: number };
+
+  constructor(s: FishSave) {
+    super(s);
+    const m = this.model;
+    this.base = { scale: m.root.scale.x, length: m.length, total: m.total, noseZ: m.noseZ, radius: m.radius, up: m.up, down: m.down };
+    this.applyGrow();
+    // where was it? (saves only keep x / y / z)
+    const floor = floorHeight(this.pos.x, this.pos.z);
+    if (this.pos.y > floor + 0.45) {
+      if (this.pos.z > FRONT_Z - 0.25) this.mode = "front";
+      else if (this.pos.z < BACK_Z + 0.25) this.mode = "back";
+      else this.mode = "swim"; // dropped in from the top: plops to the gravel
+    }
+    if (this.mode === "swim") this.swimLeft = 0;
+    this.hd = this.mode === "front" || this.mode === "back" ? PI / 2 : this.hd;
+    this.clampToTank();
+    this.pickGoal();
+    this.model.root.quaternion.identity();
+    this.orient(1, null);
+  }
+
+  // ------------------------------------------------------------ size
+  private applyGrow() {
+    const g = this.grow, b = this.base, m = this.model;
+    m.root.scale.setScalar(b.scale * g);
+    m.length = b.length * g;
+    m.total = b.total * g;
+    m.noseZ = b.noseZ * g;
+    m.radius = b.radius * g;
+    m.up = b.up * g;
+    m.down = b.down * g;
+  }
+
+  /** babies grow up in about three minutes; legs and feelers move */
+  override tick(dt: number) {
+    if (this.grow < 1) {
+      this.grow = Math.min(1, this.grow + dt / 180);
+      this.applyGrow();
+    }
+    const c = this.def.crawl!;
+    const sp = this.vel.length();
+    this.moveAmt += ((sp > 0.005 ? Math.min(1, sp / (c.speed * 1.6)) : 0) - this.moveAmt) * Math.min(1, dt * 5);
+    this.swimAmt += ((this.mode === "swim" ? 1 : 0) - this.swimAmt) * Math.min(1, dt * 4);
+    this.model.animate?.(dt, this.moveAmt, this.swimAmt);
+  }
+
+  override get wallMargin() {
+    return Math.max(0.2, this.model.length * 0.5);
+  }
+
+  // ------------------------------------------------------------ placement
+  private floorAt(w: FishWorld | null, x: number, z: number) {
+    return w ? w.floorAt(x, z) : floorHeight(x, z);
+  }
+
+  override clampToTank(w?: FishWorld) {
+    const p = this.pos;
+    const m = this.wallMargin;
+    p.x = THREE.MathUtils.clamp(p.x, -TANK.w / 2 + m, TANK.w / 2 - m);
+    const edge = TANK.d / 2 - m;
+    const fl = this.floorAt(w ?? null, p.x, p.z);
+    switch (this.mode) {
+      case "floor":
+        p.z = THREE.MathUtils.clamp(p.z, -edge, edge);
+        p.y = this.floorAt(w ?? null, p.x, p.z) + 0.01;
+        break;
+      case "front":
+        p.z = FRONT_Z;
+        p.y = THREE.MathUtils.clamp(p.y, fl + 0.02, TANK.h - 0.6);
+        break;
+      case "back":
+        p.z = BACK_Z;
+        p.y = THREE.MathUtils.clamp(p.y, fl + 0.02, TANK.h - 0.6);
+        break;
+      default:
+        p.z = THREE.MathUtils.clamp(p.z, -edge, edge);
+        p.y = THREE.MathUtils.clamp(p.y, this.floorAt(w ?? null, p.x, p.z) + 0.01, TANK.h - 0.35);
+    }
+  }
+
+  /** hard push out of decor and plants standing on the gravel */
+  private collide(w: FishWorld) {
+    if (this.mode === "front" || this.mode === "back") return;
+    const p = this.pos;
+    for (const o of w.obstacles) {
+      if (this.mode === "swim" && p.y > TANK.sand + o.h + 0.1) continue;
+      const dx = p.x - o.x, dz = p.z - o.z;
+      const rr = o.r + this.model.length * 0.3;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < rr * rr) {
+        const dd = Math.sqrt(d2) || 0.001;
+        p.x = o.x + (dx / dd) * rr;
+        p.z = o.z + (dz / dd) * rr;
+        this.stuck += 0.05;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ orientation: feet on the surface
+  private orient(dt: number, w: FishWorld | null) {
+    const p = this.pos;
+    if (this.mode === "floor" || this.mode === "swim") {
+      if (this.mode === "swim") {
+        _n.set(0, 1, 0);
+      } else {
+        // lean with the slope of the gravel
+        const e = 0.15;
+        const h = (x: number, z: number) => this.floorAt(w, x, z);
+        _n.set(-(h(p.x + e, p.z) - h(p.x - e, p.z)) / (2 * e), 1, -(h(p.x, p.z + e) - h(p.x, p.z - e)) / (2 * e)).normalize();
+      }
+      _f.set(Math.sin(this.hd), 0, Math.cos(this.hd));
+    } else {
+      // on the glass: the back faces into the tank, the foot is on the glass (you see the underside from the front)
+      _n.set(0, 0, this.mode === "front" ? -1 : 1);
+      _f.set(Math.cos(this.hd), Math.sin(this.hd), 0);
+    }
+    _f.addScaledVector(_n, -_f.dot(_n)).normalize();
+    _x.crossVectors(_n, _f);
+    _m.makeBasis(_x, _n, _f);
+    _q.setFromRotationMatrix(_m);
+    if (dt >= 1) this.model.root.quaternion.copy(_q);
+    else this.model.root.quaternion.slerp(_q, Math.min(1, dt * 7));
+  }
+
+  // ------------------------------------------------------------ goals
+  private pickGoal(allowHop = true) {
+    const c = this.def.crawl!;
+    const edge = TANK.d / 2 - this.wallMargin;
+    if (this.mode !== "floor") return;
+    const r = Math.random();
+    if (r < c.climb) {
+      // walk to the front or back glass and climb it
+      const wall = Math.random() < 0.7 ? 1 : -1;
+      this.goal.set(rand(-TANK.w / 2 + 0.6, TANK.w / 2 - 0.6), 0, wall * edge);
+      this.task = "climb";
+    } else if (allowHop && r < c.climb + c.hop) {
+      // a short swim
+      this.mode = "swim";
+      this.swimLeft = rand(2, 5);
+      this.goal.set(rand(-TANK.w / 2 + 0.8, TANK.w / 2 - 0.8), rand(TANK.sand + 0.8, TANK.h * 0.7), rand(-edge, edge));
+      this.task = "wander";
+    } else {
+      this.goal.set(rand(-TANK.w / 2 + 0.5, TANK.w / 2 - 0.5), 0, rand(-edge, edge));
+      this.task = "wander";
+    }
+    this.stuck = 0;
+  }
+
+  private glassGoal(w: FishWorld) {
+    const wall: 1 | -1 = this.mode === "front" ? 1 : -1;
+    const z = wall > 0 ? FRONT_Z : BACK_Z;
+    if (this.def.crawl!.climb > 0 && w.algaeNear(this.pos, _t, wall)) {
+      this.goal.set(_t.x, _t.y, z);
+      this.task = "graze";
+    } else {
+      this.goal.set(rand(-TANK.w / 2 + 0.6, TANK.w / 2 - 0.6), rand(TANK.sand + 0.6, TANK.h * 0.75), z);
+      this.task = "wander";
+    }
+  }
+
+  private land() {
+    this.mode = "floor";
+    this.task = "wander";
+    this.pickGoal(false); // just landed: no hopping right away
+    this.rest = rand(0.4, 1.2);
+  }
+
+  // ------------------------------------------------------------ autonomous behaviour
+  override think(w: FishWorld) {
+    const dt = w.dt;
+    const c = this.def.crawl!;
+    this.begging = false;
+    const vig = this.computeVigor(w.temp, w.oxygen);
+    this.scan -= dt;
+
+    if (this.mode === "swim") {
+      this.thinkSwim(w, vig);
+      return;
+    }
+    if (this.rest > 0) {
+      this.rest -= dt;
+      this.vel.multiplyScalar(0.8);
+      this.orient(dt, w);
+      return;
+    }
+    const speed = c.speed * vig;
+    const turn = c.turn * (0.5 + 0.5 * vig);
+
+    // hungry: head for food on the gravel (or swim up to floating food, shrimp)
+    if (this.scan <= 0) {
+      this.scan = 0.6;
+      if (this.hunger < 75 && w.nearestSettled(this.pos, _t)) {
+        if (this.mode === "floor") {
+          this.goal.set(_t.x, 0, _t.z);
+          this.task = "food";
+        } else this.stay = 0; // glass: go down
+      } else if (this.hunger < 65 && c.hop > 0 && this.mode === "floor" && w.nearestFood(this.pos, _t) && this.pos.distanceTo(_t) < 3.5) {
+        this.mode = "swim";
+        this.swimLeft = 4;
+        this.goal.copy(_t);
+        this.task = "food";
+      } else if (this.task === "food") {
+        this.task = "wander";
+        this.rest = rand(0.3, 1);
+      }
+    }
+
+    if (this.mode === "floor") this.walkFloor(w, speed, turn);
+    else this.walkGlass(w, speed, turn);
+    this.collide(w);
+    this.clampToTank(w);
+    this.orient(dt, w);
+  }
+
+  private walkFloor(w: FishWorld, speed: number, turn: number) {
+    const dt = w.dt, p = this.pos;
+    const dx = this.goal.x - p.x, dz = this.goal.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    const arrived = this.task === "climb" ? dist < 0.12 : dist < 0.1;
+    if (arrived) {
+      if (this.task === "climb") {
+        // up the glass
+        this.mode = this.goal.z > 0 ? "front" : "back";
+        this.hd = PI / 2;
+        this.stay = rand(10, 24);
+        this.glassGoal(w);
+      } else {
+        this.rest = this.task === "food" ? 0.6 : rand(0.8, 3); // munch the food / graze the gravel
+        this.pickGoal();
+      }
+      this.vel.set(0, 0, 0);
+      return;
+    }
+    const want = Math.atan2(dx, dz);
+    const diff = wrap(want - this.hd);
+    this.hd += THREE.MathUtils.clamp(diff, -turn * dt, turn * dt);
+    const v = speed * Math.max(0, Math.cos(diff)) * Math.min(1, dist / 0.2 + 0.25);
+    this.vel.set(Math.sin(this.hd) * v, 0, Math.cos(this.hd) * v);
+    p.addScaledVector(this.vel, dt);
+    this.stuck += dt * (v < speed * 0.2 ? 0.5 : 0);
+    if (this.stuck > 2.5) {
+      this.stuck = 0;
+      this.pickGoal();
+    }
+  }
+
+  private walkGlass(w: FishWorld, speed: number, turn: number) {
+    const dt = w.dt, p = this.pos;
+    const front = this.mode === "front";
+    this.stay -= dt;
+    const dx = this.goal.x - p.x, dy = this.goal.y - p.y;
+    const dist = Math.hypot(dx, dy);
+    if (this.task !== "descend" && this.stay <= 0) {
+      this.task = "descend";
+      this.goal.set(p.x, 0, front ? FRONT_Z : BACK_Z);
+    }
+    if (this.task === "descend") {
+      this.goal.y = this.floorAt(w, p.x, p.z) + 0.01;
+      if (p.y <= this.goal.y + 0.1) {
+        // back onto the gravel, heading into the tank
+        this.mode = "floor";
+        this.hd = front ? PI : 0;
+        this.task = "wander";
+        this.pickGoal();
+        this.rest = rand(0.3, 1);
+        return;
+      }
+    } else if (dist < 0.1) {
+      if (this.task === "graze" && w.graze(p, 0.4)) {
+        this.hunger = Math.min(100, this.hunger + 6);
+        this.rest = 1.2; // munch
+      } else this.rest = rand(0.5, 2);
+      this.glassGoal(w);
+      this.vel.set(0, 0, 0);
+      return;
+    }
+    const want = Math.atan2(this.goal.y - p.y, this.goal.x - p.x);
+    const diff = wrap(want - this.hd);
+    this.hd += THREE.MathUtils.clamp(diff, -turn * dt, turn * dt);
+    const v = speed * Math.max(0, Math.cos(diff)) * Math.min(1, Math.hypot(this.goal.x - p.x, this.goal.y - p.y) / 0.2 + 0.25);
+    this.vel.set(Math.cos(this.hd) * v, Math.sin(this.hd) * v, 0);
+    p.x += this.vel.x * dt;
+    p.y += this.vel.y * dt;
+  }
+
+  private thinkSwim(w: FishWorld, vig: number) {
+    const dt = w.dt, d = this.def, p = this.pos;
+    this.swimLeft -= dt;
+    const floor = this.floorAt(w, p.x, p.z);
+    const canSwim = d.crawl!.hop > 0;
+    let speed = d.speed * vig;
+    if (!canSwim || this.swimLeft <= 0) {
+      // drift down to the gravel, still heading the way it was going
+      if (p.y <= floor + 0.04) {
+        this.vel.set(0, 0, 0);
+        this.land();
+        return;
+      }
+      _d.set(Math.sin(this.hd) * speed * 0.25, -0.55, Math.cos(this.hd) * speed * 0.25);
+    } else {
+      if (this.task === "food") {
+        if (this.hunger > 90 || !w.nearestFood(p, _t)) this.swimLeft = Math.min(this.swimLeft, 0.5);
+        else this.goal.copy(_t);
+        speed *= 1.5;
+      }
+      _d.subVectors(this.goal, p);
+      const dist = _d.length();
+      if (dist < 0.2 && this.task !== "food") {
+        this.goal.set(rand(-TANK.w / 2 + 0.8, TANK.w / 2 - 0.8), rand(TANK.sand + 0.8, TANK.h * 0.7), rand(-TANK.d / 2 + 0.5, TANK.d / 2 - 0.5));
+      }
+      if (dist > 1e-4) _d.multiplyScalar(Math.min(speed, dist * 1.2 + 0.1) / dist);
+      this.avoid(w, _d, speed);
+    }
+    this.vel.lerp(_d, Math.min(1, 3 * dt));
+    if (Math.hypot(this.vel.x, this.vel.z) > 0.03) this.hd = Math.atan2(this.vel.x, this.vel.z);
+    this.integrate(w); // moves, collides, faces its heading
+    this.collide(w);
+  }
+
+  // ------------------------------------------------------------ player control (big shrimp & snails)
+  /** `boost` is the speed multiplier (1 normally, more while boosting) */
+  override povCrawl(moveY: number, yaw: number, pitch: number, boost: number, w: FishWorld) {
+    const dt = w.dt, c = this.def.crawl!, p = this.pos;
+    const vig = this.computeVigor(w.temp, w.oxygen);
+    this.rest = 0;
+    if (this.mode === "front" || this.mode === "back") {
+      this.mode = "floor"; // peel off the glass
+      p.y = this.floorAt(w, p.x, p.z);
+    }
+    const boosting = boost > 1;
+    const mv = Math.max(-0.4, moveY);
+    // shrimp: push forward while looking up, or flick the tail (boost), to swim
+    if (c.hop > 0 && this.mode === "floor" && (boosting || (moveY > 0.2 && pitch > 0.3))) this.mode = "swim";
+    if (this.mode === "swim") {
+      _f.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      const sp = Math.max(0.9, this.def.speed * 1.8) * vig * boost;
+      _d.copy(_f).multiplyScalar(sp * mv);
+      if (!(mv > 0.1 && pitch > -0.2)) _d.y -= 0.5; // sink when not paddling up
+      this.vel.lerp(_d, Math.min(1, dt * (boosting ? 6 : 3)));
+      this.integrate(w);
+      this.collide(w);
+      _e.set(-pitch * 0.8, yaw, 0);
+      _q.setFromEuler(_e);
+      this.model.root.quaternion.slerp(_q, Math.min(1, dt * 8));
+      this.hd = yaw;
+      if (p.y <= this.floorAt(w, p.x, p.z) + 0.04 && this.vel.y <= 0.05) {
+        this.mode = "floor";
+        this.vel.y = 0;
+      }
+      return;
+    }
+    this.hd = yaw;
+    const sp = Math.max(0.4, c.speed * 3.2) * vig * boost;
+    _d.set(Math.sin(yaw) * sp * mv, 0, Math.cos(yaw) * sp * mv);
+    this.vel.lerp(_d, Math.min(1, dt * 5));
+    p.addScaledVector(this.vel, dt);
+    this.collide(w);
+    this.clampToTank(w);
+    this.orient(dt, w);
+  }
+}

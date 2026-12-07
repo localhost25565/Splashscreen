@@ -2,7 +2,7 @@
 // Swipe (or use the arrows / ← →) to move between tanks, tap a fish to look closer,
 // then Buy it or go Back. Stock is limited, random, and sometimes sold out (see stock.ts).
 import * as THREE from "three";
-import { SPECIES, MAX_FISH, BETTA_PATTERNS, BETTA_TAILS, parseBetta, stockPrice, variantName, type SpeciesId } from "../config";
+import { SPECIES, MAX_FISH, BETTA_PATTERNS, BETTA_TAILS, parseBetta, petTitle, stockPrice, type SpeciesId } from "../config";
 import { buildFish, releaseFish, type FishModel } from "../models/fish";
 import { decorGeometry, plantGeometry } from "../models/items";
 import { decorMat, plantMat } from "../scene/materials";
@@ -46,16 +46,24 @@ class StoreFish {
   speed: number;
   /** keep-out margins from the glass, gravel and surface */
   mx: number; mz: number; lo: number; hi: number;
+  /** shrimp & snails crawl on the gravel */
+  readonly crawler: boolean;
+  /** how much bigger / smaller than at home this pet is shown */
+  readonly k: number;
 
   constructor(readonly species: SpeciesId, readonly stock: StockFish, parent: THREE.Object3D) {
     this.model = buildFish(species, stock.variant, stock.seed);
-    this.model.root.scale.multiplyScalar(FISH_SCALE);
-    const k = FISH_SCALE;
+    const sp = SPECIES[species];
+    this.crawler = sp.kind !== "fish";
+    // shrimp & snails are tiny at home size, so the shop shows them bigger (the big ones still look biggest)
+    this.k = this.crawler ? (0.55 + 0.45 * sp.size) / sp.size : FISH_SCALE;
+    this.model.root.scale.multiplyScalar(this.k);
+    const k = this.k;
     this.mx = Math.min(W / 2 - 0.3, this.model.radius * k + 0.05);
     this.mz = Math.min(D / 2 - 0.15, this.model.radius * k * 0.75);
-    this.lo = GRAVEL + this.model.down * k + 0.08;
-    this.hi = Math.max(this.lo + 0.2, H - this.model.up * k - 0.12);
-    this.speed = SPECIES[species].speed * 0.55;
+    this.lo = this.crawler ? GRAVEL : GRAVEL + this.model.down * k + 0.08;
+    this.hi = this.crawler ? GRAVEL : Math.max(this.lo + 0.2, H - this.model.up * k - 0.12);
+    this.speed = this.crawler ? 0.12 + SPECIES[species].crawl!.speed * 1.6 : SPECIES[species].speed * 0.55;
     this.pos.set(THREE.MathUtils.randFloatSpread(W - 2 * this.mx), THREE.MathUtils.randFloat(this.lo, this.hi), THREE.MathUtils.randFloatSpread(D - 2 * this.mz));
     this.target.copy(this.pos);
     this.model.root.position.copy(this.pos);
@@ -71,8 +79,37 @@ class StoreFish {
     this.timer = 2 + Math.random() * 4;
   }
 
+  /** shrimp & snails: walk about on the gravel, come to the front glass and turn side-on when picked */
+  private crawl(dt: number, selected: boolean, back: boolean) {
+    const zr = D / 2 - this.mz;
+    if (selected) this.target.set(0, this.lo, zr);
+    else if ((this.timer -= dt) <= 0 || this.pos.distanceToSquared(this.target) < 0.02 || (back && this.target.z > 0)) {
+      this.target.set(THREE.MathUtils.randFloatSpread(W - 2 * this.mx), this.lo, back ? THREE.MathUtils.randFloat(-zr, -zr * 0.2) : THREE.MathUtils.randFloat(-zr, zr));
+      this.timer = 2 + Math.random() * 4;
+    }
+    _v.subVectors(this.target, this.pos);
+    _v.y = 0;
+    const dist = _v.length();
+    _v.setLength(dist < 0.03 ? 0 : Math.min(this.speed * (selected ? 1.8 : 1), dist * 1.5));
+    this.vel.lerp(_v, Math.min(1, dt * 3));
+    this.pos.addScaledVector(this.vel, dt);
+    this.pos.x = THREE.MathUtils.clamp(this.pos.x, -W / 2 + this.mx, W / 2 - this.mx);
+    this.pos.z = THREE.MathUtils.clamp(this.pos.z, -D / 2 + this.mz, D / 2 - this.mz);
+    this.pos.y = this.lo;
+    const r = this.model.root;
+    r.position.copy(this.pos);
+    const sp = this.vel.length();
+    if (selected && dist < 0.25) r.quaternion.slerp(SIDE_Q, Math.min(1, dt * 3));
+    else if (sp > 0.01) {
+      _q.setFromAxisAngle(_up, Math.atan2(this.vel.x, this.vel.z));
+      r.quaternion.slerp(_q, Math.min(1, dt * 4));
+    }
+    this.model.animate?.(dt, Math.min(1, sp / Math.max(0.05, this.speed)), 0);
+  }
+
   /** `back`: another fish is being looked at, so keep out of its way */
   update(dt: number, selected: boolean, back: boolean) {
+    if (this.crawler) return this.crawl(dt, selected, back);
     if (selected) {
       // swim up to the front glass, in the middle, and turn side-on for a good look
       this.target.set(0, THREE.MathUtils.clamp(H * 0.55, this.lo, this.hi), D / 2 - this.mz);
@@ -329,7 +366,7 @@ export class PetStore {
     const f = this.selected;
     if (!f) return;
     _v.copy(f.pos).add(f.model.root.parent!.position);
-    _v.y += f.model.up * FISH_SCALE + 0.15;
+    _v.y += f.model.up * f.k + 0.15;
     _v.project(this.camera);
     const size = this.renderer.getSize(new THREE.Vector2());
     this.marker.style.transform = `translate(${(_v.x * 0.5 + 0.5) * size.x}px, ${(-_v.y * 0.5 + 0.5) * size.y}px)`;
@@ -408,7 +445,9 @@ export class PetStore {
     const size = this.renderer.getSize(new THREE.Vector2());
     let best: StoreFish | null = null, bestD = 70 * 70;
     for (const f of tank?.fish ?? []) {
-      _v.copy(f.pos).add(tank.group.position).project(this.camera);
+      _v.copy(f.pos).add(tank.group.position);
+      if (f.crawler) _v.y += f.model.up * f.k * 0.5; // their origin is on the gravel
+      _v.project(this.camera);
       const sx = (_v.x * 0.5 + 0.5) * size.x, sy = (-_v.y * 0.5 + 0.5) * size.y;
       const d = (sx - cx) ** 2 + (sy - cy) ** 2;
       if (d < bestD) { bestD = d; best = f; }
@@ -509,7 +548,7 @@ export class PetStore {
     const price = stockPrice(f.species, f.stock.variant);
     const full = this.host.fishCount() >= MAX_FISH;
     const short = s.cents < price;
-    const title = f.species === "betta" ? `${variantName("betta", f.stock.variant)} ${sp.name}` : sp.name;
+    const title = petTitle(f.species, f.stock.variant);
     // a few facts about this individual
     const facts: string[] = [];
     if (f.species === "betta") {
@@ -517,7 +556,7 @@ export class PetStore {
       facts.push(`${BETTA_TAILS.find((t) => t.id === l.tail)!.name}: ${BETTA_TAILS.find((t) => t.id === l.tail)!.note}`);
       const pat = BETTA_PATTERNS.find((p) => p.id === l.pattern)!;
       facts.push(`${pat.name}: ${pat.note}`);
-    } else facts.push(sp.blurb);
+    } else facts.push(...(sp.facts ?? [sp.blurb]));
     facts.push(`Likes ${sp.tempMin}–${sp.tempMax}°C`);
     this.card.className = "store-card picked";
     this.card.innerHTML = `

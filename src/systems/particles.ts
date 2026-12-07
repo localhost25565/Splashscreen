@@ -133,11 +133,12 @@ export class FoodSystem {
   }
 
   /** nearest food to p (any type). Returns true and writes position. */
-  nearest(p: THREE.Vector3, out: THREE.Vector3, maxDist = 99): boolean {
+  nearest(p: THREE.Vector3, out: THREE.Vector3, maxDist = 99, settledOnly = false): boolean {
     let best = maxDist * maxDist;
     let found = false;
     for (const pool of [this.flakes, this.pellets]) {
       for (let i = 0; i < pool.n; i++) {
+        if (settledOnly && !pool.settled[i]) continue;
         const dx = pool.x[i] - p.x, dy = pool.y[i] - p.y, dz = pool.z[i] - p.z;
         const d2 = dx * dx + dy * dy + dz * dz;
         if (d2 < best) {
