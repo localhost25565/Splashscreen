@@ -44,13 +44,31 @@ enough they can die.
 | Tool | Key | What it does |
 | --- | --- | --- |
 | **Look** | `1` | Tap a fish to swim as it (3D mode). Tap a dead fish to say goodbye. Tap an uprooted plant to replant it. |
-| **Feed** | `2` | Tap the water to sprinkle flakes or drop treat pellets. Hold on a fish to swim as it. |
+| **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
 | **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
 | **Tank** | `T` | Target temperature, heater/chiller/bubbler toggles, filter and population info, and your fish list. |
 | **Shop** | `B` | Opens the Pet Store (swipe through fish tanks) with a button to Supplies. |
 
 `Esc` closes any open panel.
+
+Round buttons on the left: the **pause** button (beside your allowance), the **speaker** (quick mute for everything)
+and the **gear** (Settings).
+
+### Pause
+
+The pause button freezes the whole game: fish, hunger, water, food and the check-in timer. The HUD is hidden and a
+dim "Paused" message shows; **tap anywhere** (or press `Esc`) to resume. Panels close when you pause, and the shop,
+3D mode and tank taps are blocked until you resume. Pause is not saved: reopening the game starts unpaused.
+
+### Settings
+
+The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
+
+- **Music:** on/off switch and a volume slider.
+- **Sound effects:** on/off switch and a volume slider.
+
+Choices are saved on the device (`localStorage`). The speaker button still mutes or unmutes both at once.
 
 ### Tank Controls → Your fish
 
@@ -65,9 +83,13 @@ Each fish has a row with:
 ### 3D fish cam
 
 - **Mobile:** left joystick to swim and turn, drag the screen to look around and tilt (swim forward to rise or dive),
-  the wind button to boost (the ring shows the cooldown), the close (X) button to exit.
-- **Desktop:** `W`/`S` or `↑`/`↓` swim, `A`/`D` or `←`/`→` turn, mouse drag to look and tilt, `Space`/`Shift` boost,
+  the wind button to dash (the ring shows the cooldown), the close (X) button to exit.
+- **Desktop:** `W`/`S` or `↑`/`↓` swim, `A`/`D` or `←`/`→` turn, mouse drag to look and tilt, `Space`/`Shift` dash (holding the key doesn't repeat it),
   `Esc` exit.
+
+**Dashing costs energy.** Each dash uses 7 points of the fish's hunger meter, and a fish below 35 hunger (the
+point where fish start looking for food) is too weak to dash: the dash button greys out and is disabled until you feed
+it. A dash leaves a steady stream of small soap-bubble-shaded bubbles behind the tail.
 
 While you swim as a fish, other fish may get curious and circle yours for a few seconds. Neon tetras scatter if
 you swoop past fast.
@@ -87,9 +109,13 @@ Money is shown beside the ring in the top-left. Ways to earn:
 | --- | --- |
 | Feeding a **hungry** fish (per flake piece eaten) | $0.05 |
 | Feeding a hungry fish a pellet | $0.30 |
-| Scrubbing an algae spot | $0.05 |
-| Vacuuming a poop | $0.10 |
+| Scrubbing an algae spot | $0.02–$0.08 (about $0.05 for an average spot; bigger spots pay more) |
+| Vacuuming a poop | about $0.06–$0.17 (about $0.10 average; bigger fish leave bigger poop that pays more) |
 | **Parent check-in** every 2 minutes (the ring around `$`) | up to $2.50 |
+
+Poop size follows the fish's size (species size times its own 0.85–1.15× variation), so a big goldfish leaves a
+big poop and a tetra a tiny one. Uneaten rotted food leaves small poop. Bigger poop and bigger algae spots also give
+back more cleanliness when scrubbed.
 
 The check-in score combines cleanliness, oxygen, temperature comfort, fish happiness and hunger. Below roughly 45%
 the parent says the tank "needs some love" and pays nothing. Overcrowding cuts the payout. Only living fish count
@@ -200,7 +226,7 @@ the Look tool to replant it.
 The Shop button opens the Pet Store: a row of real tanks, one per species, like in a shop.
 
 - **Browse:** swipe left/right on a phone (or use the `←` `→` keys, or the dots at the bottom).
-- **Pick:** tap a fish. It swims up to the front glass and turns side-on, and a card shows its look, scientific name,
+- **Pick:** tap a fish. It swims up to the front glass and turns side-on, a soft glow ring marks the selected fish, and a card shows its look, scientific name,
   price and what it needs, with **Buy** or **Back**. What you see is exactly what you buy.
 - **Limited, random stock:** each tank holds a few fish. Bettas arrive with a random tail, pattern, colour and band.
   Rarer looks cost more (Koi, Marble, Crowntail, clear band, Mustard Gas).
@@ -266,7 +292,7 @@ A betta is described by a tail type, a colour pattern and a colour. Variant ids 
 ## Saving and time away
 
 Everything saves to `localStorage`: money, fish (including dead ones), items, gear, food, medicine, water state and
-poop, plus the pet store's stock.
+poop (with each poop's size), the pet store's stock and your music/sound settings.
 
 While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get a bit hungry. Fish **cannot** die
 while the game is closed; they only die while it's open. A fish that is close to death restarts its 150-second
@@ -297,7 +323,10 @@ countdown after a reload.
 - Merged per-model geometries (one fish ≈ 4 small meshes). Plant sway and floor caustics run in shaders via
   `onBeforeCompile`.
 - Pointer Events with `touch-action: none` for unified touch and mouse input.
-- Fish that are not in view of the store camera are culled, and the home tank is throttled while in the store.
+- Fish that are not in view of the store camera are culled. While the store or pause is open the home tank is
+  simulated only about 5 times a second; the shader clock still advances every frame so the plants sway smoothly.
+- Bubbles use a small fresnel shader (clear centre, bright rim, glints) and ease toward a size-based rise speed.
+- Toasts ignore the same message for 3 s, and food drops are debounced, so mashing a button can't spam.
 
 ### Hosting (GitHub Pages)
 
@@ -329,7 +358,7 @@ src/
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
   entities/fish.ts       fish stats + swim AI (wander, food, school, beg, gasp, curiosity,
                          idle play, species behaviours, death)
-  controls/player.ts     2D↔3D camera rig + player swim controller + boost
+  controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger)
   systems/environment.ts water simulation
   systems/particles.ts   food + bubble instanced pools
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
@@ -386,6 +415,14 @@ and the pet store's price tiers.
 
 **First step:** a spike on guppies, since they're live-bearing and simple. That proves out `sex`, growth and fry
 before bettas are tackled.
+
+### Recently shipped
+
+- Feed by dragging (a trail of food that costs more).
+- Poop size by fish size; bigger poop and algae pay and clean more.
+- Dash costs hunger and is disabled for hungry fish; bubble and dash-trail rework.
+- Pause (hides the HUD, tap anywhere or `Esc` to resume) and a Settings sheet (music and sound effects).
+- Shop: glow highlight for the selected fish; smoother plant animation on PC.
 
 ### Other ideas
 

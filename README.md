@@ -22,10 +22,10 @@ bun run typecheck    # TypeScript check
 
 ## Play
 
-- **Look** tap a fish to swim as it · **Feed** tap the water · **Clean** drag to scrub ·
+- **Look** tap a fish to swim as it · **Feed** tap or drag over the water · **Clean** drag to scrub ·
   **Move** drag decor · **Tank** controls and your fish · **Shop** the Pet Store.
-- Keyboard: `1`–`4` tools, `B` shop, `T` tank controls, `Esc` closes panels.
-- 3D fish cam: joystick on mobile, `WASD` / arrows on desktop, `Space` to boost, `Esc` to exit.
+- Keyboard: `1`–`4` tools, `B` shop, `T` tank controls, `Esc` closes panels or resumes a paused game.
+- 3D fish cam: joystick on mobile, `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit.
 
 ## Install as an app
 
