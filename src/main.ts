@@ -153,12 +153,23 @@ function loadWorld() {
   const w = state.env.waste;
   for (let i = 0; i + 1 < w.length; i += 2) cleaning.addWaste(w[i], floorHeight(w[i], w[i + 1]) + 0.03, w[i + 1], state.env.wasteK?.[i / 2] ?? 1);
   for (const sh of state.env.shells ?? []) shells.load(sh);
-  // older saves: a snail that died floats like a fish; leave its shell on the gravel instead
-  for (const f of [...corpses]) if (f.def.kind === "snail") {
+  // older saves: a snail that died floats like a fish; leave its shell on the gravel instead (a dead shrimp is long gone)
+  for (const f of [...corpses]) if (f.def.kind !== "fish") {
     corpses.splice(corpses.indexOf(f), 1);
-    dropShell(f, true);
+    if (f.def.kind === "snail") dropShell(f, true);
+    else f.dispose();
   }
   cleaning.syncAlgae(state.env.cleanliness);
+}
+
+/** SHRIMP_DECAY: seconds a dead shrimp keeps fouling the water; SHRIMP_HIT: the cleanliness lost at once */
+const SHRIMP_DECAY = 120, SHRIMP_HIT = 6;
+/** A shrimp died: it vanishes in a puff, and its remains foul the water for a while (so algae spreads). */
+function shrimpGone(f: Fish) {
+  for (let i = 0; i < 6; i++) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.025, 0.12, 0.4);
+  f.dispose();
+  state.env.cleanliness = Math.max(0, state.env.cleanliness - SHRIMP_HIT);
+  (state.env.decay ??= []).push(SHRIMP_DECAY);
 }
 
 /** A snail died: its soft body is gone and the empty shell sinks to the gravel. */
@@ -371,7 +382,7 @@ function envInputs() {
   envIn.plantCount = plantStats.count;
   envIn.wasteCount = cleaning.waste + shells.count * 2; // a shell fouls the water like a couple of poops
   envIn.rottingFood = food.settledCount();
-  envIn.deadFish = corpses.length;
+  envIn.deadFish = corpses.length + (state.env.decay?.length ?? 0); // shrimp breaking down count like a floating corpse
   return envIn;
 }
 
@@ -542,7 +553,10 @@ function updateFish(dt: number) {
   for (const f of dying) {
     fish.splice(fish.indexOf(f), 1);
     sound.nope();
-    if (f.def.kind === "snail") {
+    if (f.def.kind === "shrimp") {
+      shrimpGone(f);
+      hud.toast(`${f.name} passed away from neglect. Shrimp break down fast: the water is getting dirty and algae is spreading.`, "heartBroken");
+    } else if (f.def.kind === "snail") {
       dropShell(f);
       hud.toast(`${f.name} passed away from neglect. Their empty shell sank to the gravel: scrub it up with the cleaning tool.`, "heartBroken");
     } else {
@@ -1194,6 +1208,10 @@ function frame(now: number) {
   food.update(dt, state.time);
   cleaning.update(dt, state.env.cleanliness);
   shells.update(dt);
+  const decay = state.env.decay;
+  if (decay?.length) {
+    for (let i = decay.length - 1; i >= 0; i--) if ((decay[i] -= dt) <= 0) decay.splice(i, 1);
+  }
   pov.poll();
   if (!rig.inPov || rig.mode === "toFront") pov.input.boost = false;
   updateFish(dt);

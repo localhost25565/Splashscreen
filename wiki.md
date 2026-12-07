@@ -257,6 +257,10 @@ behaviour lives in `src/entities/critter.ts`.
 - **Empty shells:** a snail that dies (of neglect, or eaten by an assassin snail) leaves no body. Its empty shell,
   in the snail's own colours, sinks and lies on the gravel. Each shell dirties the water like two poops until you
   scrub it up with the Clean tool for $0.20 (and a little cleanliness).
+- **When a shrimp dies** it vanishes in a little puff of bubbles: nothing to remove. But its remains break down
+  unseen: cleanliness drops 6 points at once, and for the next 2 minutes the water dirties as fast as with a
+  floating dead fish, so algae spreads on the glass. Several dead shrimp stack. A dead shrimp in an older save
+  is removed on load.
 - **Controlling them (3D cam):** only the big ones: bamboo shrimp, vampire shrimp and mystery snail. Tapping a tiny pet
   shows a message instead. Walk with the joystick and turn with the view. Shrimp swim when you push forward while
   looking up, or boost with a tail flick; snails get a slime dash. Controlling a pet on the glass drops it to the gravel.
@@ -312,7 +316,7 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 3. **Very weak.** If health reaches zero you get a warning after 60 seconds.
 4. **Death.** If health stays at zero for 150 seconds, the fish dies. It turns grey, flips belly-up and drifts to the
    surface. The fish you're swimming as can't die. A snail instead leaves its
-   [empty shell](#shrimp--snails) on the gravel to scrub up.
+   [empty shell](#shrimp--snails) on the gravel to scrub up, and a shrimp simply vanishes (see below).
 5. **Goodbye.** Tap the dead fish (Look tool) to remove it. Dead fish are saved with the tank.
 6. **Neglect has a price.** A dead fish makes the cleanliness drain much faster (algae blooms) and, after about
    90 seconds, drops waste. Dead fish don't count toward population or check-ins.

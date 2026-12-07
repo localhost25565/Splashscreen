@@ -54,6 +54,8 @@ export interface GameState {
     wasteK?: number[]; // size factor per waste piece (older saves: all average)
     /** empty shells left by snails that died: species, variant, position, size, turn */
     shells?: { s: SpeciesId; v: string; x: number; z: number; k: number; r: number }[];
+    /** seconds left for each shrimp that died: its remains break down unseen, fouling the water (algae grows) */
+    decay?: number[];
   };
   /** tank look: back-panel background + substrate colour ids (see scene/look.ts) */
   look: { background: string; substrate: string; /** owned look ids, "bg:ocean" / "sub:black" */ owned: string[] };
