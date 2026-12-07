@@ -61,8 +61,8 @@ class StoreFish {
     this.model = buildFish(species, stock.variant, stock.seed);
     const sp = SPECIES[species];
     this.crawler = sp.kind !== "fish";
-    // shrimp & snails are tiny at home size, so the shop shows them bigger (the big ones still look biggest)
-    this.k = this.crawler ? (0.55 + 0.45 * sp.size) / sp.size : FISH_SCALE;
+    // shrimp & snails are sized like the fish (a touch bigger in the shop so you can see them)
+    this.k = this.crawler ? FISH_SCALE * 1.25 : FISH_SCALE;
     this.model.root.scale.multiplyScalar(this.k);
     const k = this.k;
     this.mx = Math.min(W / 2 - 0.3, this.model.radius * k + 0.05);
