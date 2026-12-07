@@ -83,6 +83,8 @@ class AudioEngine {
   /** drop the audio context (a new one is made on the next unlock) */
   private rebuild() {
     clearInterval(this.timer);
+    this.amb = null;
+    this.ambOn = { filter: false, bubbler: false };
     const old = this.ctx;
     this.ctx = null;
     if (old) {
@@ -240,9 +242,68 @@ class AudioEngine {
     s.stop(t + dur + 0.05);
   }
 
+  // ------------------------------------------------------------ ambience (a low hum from the filter, a soft burble from the bubbler)
+  private amb: { filter: GainNode; bubbler: GainNode; lfo: GainNode } | null = null;
+  private ambOn = { filter: false, bubbler: false };
+
+  private buildAmbience() {
+    const ctx = this.ctx!;
+    const loop = (freq: number, type: BiquadFilterType, q: number) => {
+      const s = ctx.createBufferSource();
+      s.buffer = this.noise;
+      s.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      s.connect(f);
+      s.start();
+      return f;
+    };
+    // filter: a steady low motor hum plus a whisper of water movement
+    const filter = ctx.createGain();
+    filter.gain.value = 0;
+    filter.connect(this.sfxBus);
+    const hum = ctx.createOscillator();
+    hum.type = "sine";
+    hum.frequency.value = 62;
+    const humG = ctx.createGain();
+    humG.gain.value = 0.05;
+    hum.connect(humG).connect(filter);
+    hum.start();
+    loop(380, "lowpass", 0.7).connect(filter);
+    // bubbler: a bubbly band of noise whose loudness wobbles, so it burbles
+    const bubbler = ctx.createGain();
+    bubbler.gain.value = 0;
+    bubbler.connect(this.sfxBus);
+    const wob = ctx.createGain();
+    wob.gain.value = 0.6;
+    loop(1400, "bandpass", 0.9).connect(wob).connect(bubbler);
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 5.5;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 0.35;
+    lfo.connect(lfoG).connect(wob.gain);
+    lfo.start();
+    this.amb = { filter, bubbler, lfo: lfoG };
+  }
+
+  /** switch the equipment sounds on or off (call every frame; it only acts on a change) */
+  setAmbience(filter: boolean, bubbler: boolean) {
+    if (!this.ctx || this.ctx.state === "closed") return;
+    if (filter === this.ambOn.filter && bubbler === this.ambOn.bubbler && (this.amb || (!filter && !bubbler))) return;
+    if (!this.amb) this.buildAmbience();
+    const t = this.ctx.currentTime;
+    this.amb!.filter.gain.setTargetAtTime(filter ? 0.06 : 0, t, 0.6);
+    this.amb!.bubbler.gain.setTargetAtTime(bubbler ? 0.035 : 0, t, 0.6);
+    this.ambOn = { filter, bubbler };
+  }
+
   /** UI tap */
   click() {
-    if (this.ok("click", 40)) this.tone(660, 0.07, { type: "triangle", vol: 0.25, slideTo: 880 });
+    if (!this.ok("click", 40)) return;
+    const k = 0.94 + Math.random() * 0.12; // never exactly the same twice
+    this.tone(660 * k, 0.07, { type: "triangle", vol: 0.25, slideTo: 880 * k });
   }
   /** soft bubble pop */
   bubble() {
@@ -256,6 +317,12 @@ class AudioEngine {
     this.tone(320, 0.14, { vol: 0.4, slideTo: 120 });
     this.hiss(0.1, 2500, 0.15);
   }
+  /** a bubble pops at the surface: very quiet, bigger bubbles sound lower */
+  pop(r = 0.05) {
+    if (!this.ok("pop", 120)) return;
+    const f = 900 + Math.random() * 500 - r * 3000;
+    this.tone(Math.max(380, f), 0.05, { vol: 0.07, slideTo: Math.max(380, f) * 1.5 });
+  }
   /** sponge scrub (rate limited) */
   scrub() {
     if (this.ok("scrub", 140)) this.hiss(0.14, 1800 + Math.random() * 800, 0.22);
@@ -263,8 +330,9 @@ class AudioEngine {
   /** earning money */
   coin() {
     if (!this.ok("coin", 80)) return;
-    this.tone(988, 0.1, { type: "square", vol: 0.14 });
-    this.tone(1319, 0.28, { type: "square", vol: 0.14, delay: 0.08 });
+    const k = 0.97 + Math.random() * 0.08;
+    this.tone(1319 * k, 0.09, { type: "triangle", vol: 0.16 });
+    this.tone(1976 * k, 0.32, { type: "sine", vol: 0.12, delay: 0.05 });
   }
   /** a purchase went through */
   buy() {

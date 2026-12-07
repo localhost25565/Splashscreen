@@ -283,6 +283,10 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
 - **Curious:** when you swim as a fish, nearby fish may circle yours for 4–9 seconds, then lose interest for a while.
   Guppies and goldfish are curious more often than bettas.
 - **Nibbling algae:** a fish swims to the glass and eats an algae spot, which cleans the tank a little.
+- **Feeding crowd:** when you drop food, fish within about 6 units may swim over to the spot and hover under it for
+  a few seconds, even when they aren't hungry (guppies and goldfish more often than bettas). Sleeping and sick fish ignore it.
+- **Surface ripples:** food landing, a fish snapping food or gulping air at the top, and bubbles popping all leave a faint ring
+  on the water surface (`systems/ripples.ts`).
 - **Bubbler play:** fish dart around the stream when the air bubbler is running.
 - **Night rest:** between 9 PM and 7 AM on the [in-game clock](#day-and-night) pets settle down (the blue tint fades
   in from about 4:48 PM and is full by 6 PM). Add `?night=1` or `?night=0` to the URL to force night or day when testing.

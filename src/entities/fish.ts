@@ -101,6 +101,9 @@ export class Fish {
   /** curious about the player's fish for a moment */
   private curiousT = 0;
   private curiousCool = Math.random() * 6;
+  /** drawn to a spot (where you just fed): drifts there and hovers a moment */
+  private noticeT = 0;
+  private noticeSpot = new Vector3();
   /** gentle idle activity: nibbling algae or playing by the bubbler */
   private idleKind: "" | "nibble" | "bubbler" = "";
   private idleT = 0;
@@ -305,6 +308,17 @@ export class Fish {
       this.paceMul = 1.9;
       return true;
     }
+    // 0a. something just landed on the surface: swim over and hover under it
+    if (this.noticeT > 0) {
+      this.noticeT -= dt;
+      if (sleepy || this.sick) this.noticeT = 0;
+      else {
+        this.target.copy(this.noticeSpot);
+        this.keepTargetInside(w);
+        this.paceMul = 1.25;
+        return true;
+      }
+    }
     // 0b. species-specific life: territory, gulping air, pecking, darting…
     if (!sleepy && !this.sick && this.speciesLife(w, d, dt)) return true;
 
@@ -392,6 +406,17 @@ export class Fish {
       } else this.idleCool = 12;
     }
     return false;
+  }
+
+  /** Something happened at (x, z) on the surface (food landed): a nearby fish may swim over and look. */
+  notice(x: number, z: number) {
+    if (this.dead || this.sick || this.def.kind !== "fish" || this.fleeT > 0 || this.noticeT > 0) return;
+    if (Math.hypot(this.pos.x - x, this.pos.z - z) > 6) return;
+    if (Math.random() > 0.6 * (CURIOSITY[this.def.id] ?? 1)) return;
+    this.noticeT = 3 + Math.random() * 3;
+    this.idleKind = "";
+    this.curiousT = 0;
+    this.noticeSpot.set(x + (Math.random() - 0.5) * 0.9, TANK.h - 0.7 - Math.random() * 0.7, z + (Math.random() - 0.5) * 0.6);
   }
 
   /** Frighten this fish: it bolts away from `from` for a few seconds. */

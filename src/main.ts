@@ -7,6 +7,7 @@ import { CameraRig, BOOST } from "./controls/player";
 import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
 import { timeUniform, causticStrength } from "./scene/materials";
 import { FoodSystem, BubbleSystem, SiltSystem } from "./systems/particles";
+import { RippleSystem } from "./systems/ripples";
 import { CleaningSystem } from "./systems/cleaning";
 import { ShellSystem } from "./systems/shells";
 import { Environment } from "./systems/environment";
@@ -79,10 +80,20 @@ const items = new ItemSystem(state);
 const food = new FoodSystem();
 const bubbles = new BubbleSystem();
 const silt = new SiltSystem();
+const ripples = new RippleSystem();
+// a bubble reaching the top leaves a faint ring and the odd tiny pop
+let lastPop = 0;
+bubbles.onSurface = (x, z, r) => {
+  const now = performance.now();
+  if (now - lastPop < 140 || Math.random() > (r > 0.09 ? 0.9 : 0.18)) return;
+  lastPop = now;
+  ripples.emit(x, z, 0.16 + r * 2.4, 0.2);
+  sound.pop(r);
+};
 const cleaning = new CleaningSystem();
 /** empty shells left by snails that died: scrub them up like waste */
 const shells = new ShellSystem();
-scene.add(items.group, food.group, bubbles.mesh, silt.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
+scene.add(items.group, food.group, bubbles.mesh, ripples.mesh, silt.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
 // the Tank Light gear: a cool downlight that fades in/out, and softens the night tint while on
 const tankLamp = new DirectionalLight(0xeaf6ff, 0);
 tankLamp.position.set(0, TANK.h + 6, 1);
@@ -433,6 +444,7 @@ const world: FishWorld = {
   fish,
   puff(x, y, z) {
     for (let i = 0; i < 3; i++) bubbles.emit(x, y, z, 0.12, 0.05, 0.5);
+    if (y > TANK.h - 0.8) ripples.emit(x, z, 0.45, 0.35); // a gulp at the surface
   },
   goldfishDig(f) {
     // kicks up sand, leaves extra waste, and now and then digs up a plant
@@ -497,7 +509,10 @@ function updateFish(dt: number) {
         _mouth.copy(f.pos).addScaledVector(_fwd, f.model.noseZ * 0.45); // the head
         ate = food.eatAt(_mouth, Math.max(0.25, f.model.radius * 1.2), f.model.down + 0.3);
       }
-      if (ate) onEat(f, ate);
+      if (ate) {
+        onEat(f, ate);
+        if (_mouth.y > TANK.h - 0.5) ripples.emit(_mouth.x, _mouth.z, 0.32, 0.4); // snapped it up at the surface
+      }
     }
 
     // stats
@@ -885,7 +900,10 @@ function dropFood(x: number, y: number, dragging = false) {
   state.food[foodType]--;
   sound.plop();
   updateFoodChips();
-  food.drop(foodType, _hit.x, (Math.random() - 0.3) * TANK.d * 0.5);
+  const dz = (Math.random() - 0.3) * TANK.d * 0.5;
+  food.drop(foodType, _hit.x, dz);
+  ripples.emit(_hit.x, dz, 0.6, 0.5);
+  for (const f of fish) f.notice(_hit.x, dz); // nearby fish drift over to look, even when not hungry
 }
 
 let scrubAcc = 0;
@@ -1242,11 +1260,13 @@ function frame(now: number) {
 
   if (paused) {
     simAcc = 0;
+    sound.setAmbience(false, false);
     renderer.render(scene, camera);
     return;
   }
   // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
   if (store.isOpen) {
+    sound.setAmbience(false, false); // the home tank is off screen
     simAcc += frameDt;
     timeUniform.value = state.time + simAcc; // keep plant sway etc. smooth between sim ticks
     if (simAcc < 0.2) {
@@ -1318,6 +1338,8 @@ function frame(now: number) {
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
   bubbles.update(dt, state.time);
+  ripples.update(dt);
+  sound.setAmbience(!!fp, !!bp && env.bubblerActive());
   silt.update(dt);
   if (graphics.high || ((surfTick = !surfTick))) stage.updateSurface(state.time); // Low: ripple at half rate
 
@@ -1359,7 +1381,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, floorHeight, camera };
+(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, floorHeight, camera };
 
 bootStep("loop");
 requestAnimationFrame((t) => {

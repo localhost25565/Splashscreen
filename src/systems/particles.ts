@@ -212,6 +212,8 @@ export class BubbleSystem {
   readonly max = 220;
   readonly mesh: InstancedMesh;
   n = 0;
+  /** a bubble just reached the surface at (x, z) with radius r */
+  onSurface: (x: number, z: number, r: number) => void = () => {};
   private x = new Float32Array(this.max);
   private y = new Float32Array(this.max);
   private z = new Float32Array(this.max);
@@ -265,6 +267,7 @@ export class BubbleSystem {
       this.x[i] += Math.sin(t * 5 + this.ph[i]) * 0.1 * dt;
       this.z[i] += Math.cos(t * 4.3 + this.ph[i] * 1.3) * 0.06 * dt;
       if (this.y[i] > TANK.h) {
+        this.onSurface(this.x[i], this.z[i], this.r[i]);
         const j = --this.n;
         this.x[i] = this.x[j]; this.y[i] = this.y[j]; this.z[i] = this.z[j];
         this.vy[i] = this.vy[j]; this.r[i] = this.r[j]; this.ph[i] = this.ph[j]; this.vmax[i] = this.vmax[j];
