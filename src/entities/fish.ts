@@ -33,6 +33,8 @@ export interface FishWorld {
   bubblerSpot(out: Vector3): boolean;
   /** nearest plant to rest in */
   nearestPlant(p: Vector3, out: Vector3): boolean;
+  /** nearest floating plant: writes a spot just under it */
+  nearestFloater(p: Vector3, out: Vector3): boolean;
   /** every fish in the tank (for flocking, chasing, territory) */
   fish: readonly Fish[];
   /** a little burst of bubbles */
@@ -40,7 +42,7 @@ export interface FishWorld {
   /** a goldfish pecks the gravel: kicks up sand, leaves waste, may dig up a plant */
   goldfishDig(f: Fish): void;
   /** a silver dollar takes a bite of a plant: leaf bits, a little waste, may uproot it */
-  nibblePlant(f: Fish): void;
+  nibblePlant(f: Fish, floating: boolean): void;
   /** nearest food lying on the gravel within reach (for crawlers) */
   nearestSettled(p: Vector3, out: Vector3): boolean;
   /** nearest algae spot on the front (+1) or back (-1) glass, or false when there is none */
@@ -55,6 +57,7 @@ const CURIOSITY: Record<string, number> = { betta: 0.6, guppy: 1.2, tetra: 1.0, 
 // scratch objects (shared, never allocated in the loop)
 const _desired = new Vector3();
 const _tmp = new Vector3();
+const _tmp2 = new Vector3();
 const _m = new Matrix4();
 const _q = new Quaternion();
 const _up = new Vector3(0, 1, 0);
@@ -146,6 +149,7 @@ export class Fish {
   private nibT = 0;
   private nibCool = 8 + Math.random() * 14;
   private nibTick = 0;
+  private nibFloat = false;
   private dartT = 0;
   private dartCool = 4 + Math.random() * 8;
   private deadQ = new Quaternion();
@@ -378,6 +382,9 @@ export class Fish {
       if (this.wanderTimer <= 0 || this.pos.distanceToSquared(this.target) < 0.04) {
         if (w.nearestPlant(this.pos, _tmp)) {
           this.target.set(_tmp.x + (Math.random() - 0.5) * 0.7, _tmp.y + (Math.random() - 0.5) * 0.5, _tmp.z + (Math.random() - 0.5) * 0.5);
+        } else if (w.nearestFloater(this.pos, _tmp)) {
+          // no standing plant: rest under the duckweed
+          this.target.set(_tmp.x + (Math.random() - 0.5) * 0.6, _tmp.y + (Math.random() - 0.5) * 0.3, _tmp.z + (Math.random() - 0.5) * 0.4);
         } else if (this.hideSpot(w, _tmp)) {
           this.target.set(_tmp.x + (Math.random() - 0.5) * 0.3, _tmp.y + Math.random() * 0.2, _tmp.z + (Math.random() - 0.5) * 0.15);
         } else {
@@ -515,7 +522,7 @@ export class Fish {
           // gulp air at the surface, over a plant when there is one (bubble nest)
           this.surfaceT = 6;
           this.gulped = false;
-          if (w.nearestPlant(this.pos, _tmp)) this.gulpSpot.set(_tmp.x, 0, _tmp.z);
+          if (w.nearestPlant(this.pos, _tmp) || w.nearestFloater(this.pos, _tmp)) this.gulpSpot.set(_tmp.x, 0, _tmp.z);
           else this.gulpSpot.set(this.pos.x, 0, this.pos.z);
           return true;
         }
@@ -565,16 +572,20 @@ export class Fish {
             this.nibTick -= dt;
             if (this.nibTick <= 0) {
               this.nibTick = 0.8;
-              w.nibblePlant(this);
+              w.nibblePlant(this, this.nibFloat);
             }
           }
           if (this.nibT <= 0) this.nibCool = 25 + Math.random() * 25;
           return true;
         }
-        if (this.nibCool <= 0 && this.hunger < 80 && Math.random() < dt * 0.15 && w.nearestPlant(this.pos, _tmp)) {
+        if (this.nibCool <= 0 && this.hunger < 80 && Math.random() < dt * 0.15) {
+          // duckweed is a favourite when there is some; otherwise a rooted plant
+          const floater = w.nearestFloater(this.pos, _tmp) && (Math.random() < 0.6 || !w.nearestPlant(this.pos, _tmp2));
+          if (!floater && !w.nearestPlant(this.pos, _tmp)) return false;
+          this.nibFloat = floater;
           this.nibT = 6;
           this.nibTick = 0.4;
-          this.target.set(_tmp.x + (Math.random() - 0.5) * 0.4, _tmp.y + 0.15, _tmp.z + (Math.random() - 0.5) * 0.3);
+          this.target.set(_tmp.x + (Math.random() - 0.5) * 0.4, _tmp.y + (floater ? 0 : 0.15), _tmp.z + (Math.random() - 0.5) * 0.3);
           this.keepTargetInside(w);
           return true;
         }

@@ -385,7 +385,7 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Sword Plant (*Echinodorus bleheri*) | $5 | Big broad leaves, ++O₂ (fish can't swim through it) |
 | | Java Moss Carpet (*Taxiphyllum barbieri*) | $3.50 | A soft green mat for the floor, +O₂ |
 | | Anubias (*Anubias barteri*) | $4.50 | Thick, dark, rounded leaves, +O₂ |
-| | Duckweed (*Lemna minor*) | $2.50 | A raft of tiny leaves floating on the surface, +O₂. It floats at the water line (drag it sideways with the Move tool), so fish can't dig it up or hide in it |
+| | Duckweed (*Lemna minor*) | $2.50 | A raft of tiny leaves floating on the surface, +O₂. It floats at the water line (drag it sideways with the Move tool), so fish can't dig it up. Silver dollars love to nibble it (it never gets chewed loose), and with no standing plant in the tank fish sleep under it at night and bettas blow their bubble nest beneath it |
 | | Pebble Rocks | $2 | A cozy rock pile |
 | | Stone Arch | $7 | Fish swim through it |
 | | Castle | $10 | A tiny castle with towers |

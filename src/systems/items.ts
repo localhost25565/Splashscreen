@@ -179,6 +179,19 @@ export class ItemSystem {
     return true;
   }
 
+  /** Nearest floating plant (duckweed); writes a spot just under it to `out`. */
+  nearestFloater(p: Vector3, out: Vector3): boolean {
+    let best: ItemSave | null = null, bd = 1e9;
+    for (const it of this.s.items) {
+      if (!catalogById(it.id).floating) continue;
+      const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = it; }
+    }
+    if (!best) return false;
+    out.set(best.x, TANK.h - 0.35, best.z);
+    return true;
+  }
+
   /** Find a free floor spot for a new item. */
   freeSpot(radius: number): { x: number; z: number } {
     let best = { x: 0, z: 0 }, bestScore = -1;
