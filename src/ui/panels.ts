@@ -32,9 +32,9 @@ export interface PanelHost {
 
 type Tab = "plant" | "gear" | "food";
 const TABS: [Tab, string, IconName][] = [
+  ["food", "Food & Care", "feed"],
   ["plant", "Plants & Decor", "plant"],
   ["gear", "Gear", "wrench"],
-  ["food", "Food & Care", "feed"],
 ];
 /** which catalog kinds each shop tab lists */
 const TAB_KINDS: Record<Tab, string[]> = {
@@ -44,7 +44,7 @@ const TAB_KINDS: Record<Tab, string[]> = {
 };
 
 export class Panels {
-  private tab: Tab = "plant";
+  private tab: Tab = "food";
   constructor(private host: PanelHost) {
     document.querySelectorAll<HTMLButtonElement>("[data-close]").forEach((b) =>
       b.addEventListener("click", () => this.close(b.dataset.close!)),
@@ -180,12 +180,25 @@ export class Panels {
   renderShop() {
     const s = this.host.state;
     document.querySelectorAll<HTMLElement>(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === this.tab));
+    // items stand on wooden shelves, a few per shelf, like a real pet shop
+    const perShelf = window.innerWidth >= 640 ? 3 : 2;
+    const items = CATALOG.filter((x) => TAB_KINDS[this.tab].includes(x.kind));
     const grid = document.createElement("div");
-    grid.className = "grid";
-    {
-      for (const c of CATALOG.filter((x) => TAB_KINDS[this.tab].includes(x.kind))) {
-        grid.appendChild(this.itemCard(c));
+    grid.className = "shelves";
+    for (let i = 0; i < items.length; i += perShelf) {
+      const row = document.createElement("div");
+      row.className = "shelf";
+      row.style.setProperty("--cols", String(perShelf));
+      const chunk = items.slice(i, i + perShelf);
+      for (const c of chunk) row.appendChild(this.itemCard(c));
+      // keep the plank running under the empty slots of a half-filled shelf
+      for (let k = chunk.length; k < perShelf; k++) {
+        const gap = document.createElement("div");
+        gap.className = "shelf-item filler";
+        gap.innerHTML = `<div class="thumb-gap"></div><div class="plank"></div>`;
+        row.appendChild(gap);
       }
+      grid.appendChild(row);
     }
     const body = $("shopGrid");
     body.replaceChildren(grid);
@@ -206,9 +219,9 @@ export class Panels {
 
   private card(img: string, name: string, blurb: string, meta: string, price: number, block: string | null, buy: () => string | null) {
     const el = document.createElement("div");
-    el.className = "card";
+    el.className = "card shelf-item";
     const afford = this.host.state.cents >= price;
-    el.innerHTML = `<img class="thumb" alt="" src="${img}"><h3></h3><p></p><div class="meta"></div><button class="buy"></button>`;
+    el.innerHTML = `<img class="thumb" alt="" src="${img}"><div class="plank"></div><h3></h3><p></p><div class="meta"></div><button class="buy"></button>`;
     el.querySelector("h3")!.textContent = name;
     el.querySelector("p")!.textContent = blurb;
     el.querySelector(".meta")!.textContent = meta;
