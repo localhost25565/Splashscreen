@@ -35,6 +35,21 @@ soundBtn.addEventListener("click", () => {
   showSound();
   if (!sound.muted) sound.click();
 });
+// pause: freezes the whole simulation (fish, hunger, water, timers) until resumed
+let paused = false;
+const pauseBtn = $("btnPause");
+const showPause = () => {
+  pauseBtn.innerHTML = icon(paused ? "play" : "pause");
+  pauseBtn.classList.toggle("on", paused);
+  pauseBtn.setAttribute("aria-label", paused ? "Resume" : "Pause");
+  $("pauseOverlay").classList.toggle("hidden", !paused);
+};
+showPause();
+pauseBtn.addEventListener("click", () => {
+  paused = !paused;
+  showPause();
+  sound.click();
+});
 let state = loadState();
 bootStep("save");
 const stage = createStage($("view"));
@@ -219,7 +234,7 @@ const store = new PetStore(
   renderer,
 );
 function openStore() {
-  if (rig.inPov) return;
+  if (rig.inPov || paused) return;
   panels.close();
   store.open();
 }
@@ -614,6 +629,7 @@ function moveBrush(x: number, y: number) {
 }
 
 view.addEventListener("pointerdown", (e) => {
+  if (paused) return;
   if (rig.inPov || panels.isOpen()) {
     if (panels.isOpen() && !rig.inPov) panels.close();
     return;
@@ -709,7 +725,7 @@ window.addEventListener("keydown", (e) => {
 
 // ------------------------------------------------------------------ POV mode
 function enterPov(f: Fish) {
-  if (rig.inPov) return;
+  if (rig.inPov || paused) return;
   panels.close();
   pov.reset();
   pov.enabled = true;
@@ -869,6 +885,11 @@ function frame(now: number) {
   let dt = frameDt;
   if (!document.hidden) adaptResolution(rawDt);
 
+  if (paused) {
+    simAcc = 0;
+    renderer.render(scene, camera);
+    return;
+  }
   // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
   if (store.isOpen) {
     simAcc += frameDt;

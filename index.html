@@ -69,9 +69,11 @@
             <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="ring-bg" /><circle cx="18" cy="18" r="15" class="ring-fg" id="checkinRing" /></svg>
             <span class="coin">$</span><b id="moneyVal">0.00</b>
           </div>
+          <button id="btnPause" class="round" aria-label="Pause" title="Pause"></button>
           <div id="gauges"></div>
         </header>
         <button id="btnSound" class="round" aria-label="Sound on/off" title="Sound on/off"></button>
+        <div id="pauseOverlay" class="hidden"><div class="pill">Paused · tap <b>play</b> to resume</div></div>
         <div id="hint" class="hint"></div>
         <div id="feedChooser" class="chooser hidden">
           <button data-food="flake" class="chip active"><i data-icon="flake"></i> Flakes <b id="flakeCount">0</b></button>
