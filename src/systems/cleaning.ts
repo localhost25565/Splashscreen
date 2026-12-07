@@ -39,6 +39,7 @@ export class CleaningSystem {
   private wz = new Float32Array(this.maxWaste);
   private wvy = new Float32Array(this.maxWaste);
   private wset = new Uint8Array(this.maxWaste);
+  private wk = new Float32Array(this.maxWaste); // size factor: big fish leave big poop (1 = average)
   private dirty = true;
   private spawnCooldown = 0;
 
@@ -99,25 +100,52 @@ export class CleaningSystem {
     this.dirty = true;
   }
 
+  /** Nearest grown algae spot within `range` of p; writes its position to `out`. */
+  nearestAlgae(p: THREE.Vector3, out: THREE.Vector3, range: number): boolean {
+    let best = -1, bd = range * range;
+    for (let i = 0; i < this.algae; i++) {
+      if (this.ag[i] < 0.5) continue;
+      const d2 = (this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2 + (this.az[i] - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = i; }
+    }
+    if (best < 0) return false;
+    out.set(this.ax[best], this.ay[best], this.az[best]);
+    return true;
+  }
+
+  /** A fish nibbles the closest algae spot within `r` of p. Returns where it was, or false. */
+  nibbleAlgae(p: THREE.Vector3, r: number, out: THREE.Vector3): boolean {
+    let best = -1, bd = r * r;
+    for (let i = 0; i < this.algae; i++) {
+      const d2 = (this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2 + (this.az[i] - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = i; }
+    }
+    if (best < 0) return false;
+    out.set(this.ax[best], this.ay[best], this.az[best]);
+    this.removeAlgae(best);
+    return true;
+  }
+
   /** Instantly set algae to match cleanliness (on load). */
   syncAlgae(cleanliness: number) {
     const t = this.targetAlgae(cleanliness);
     while (this.algae < t) this.spawnAlgae(true);
   }
 
-  addWaste(x: number, y: number, z: number) {
+  addWaste(x: number, y: number, z: number, k = 1) {
     if (this.waste >= this.maxWaste) return;
     const i = this.waste++;
     this.wx[i] = x; this.wy[i] = y; this.wz[i] = z;
     this.wvy[i] = 0;
     this.wset[i] = 0;
+    this.wk[i] = k;
     this.dirty = true;
   }
 
   private removeWaste(i: number) {
     const j = --this.waste;
     this.wx[i] = this.wx[j]; this.wy[i] = this.wy[j]; this.wz[i] = this.wz[j];
-    this.wvy[i] = this.wvy[j]; this.wset[i] = this.wset[j];
+    this.wvy[i] = this.wvy[j]; this.wset[i] = this.wset[j]; this.wk[i] = this.wk[j];
     this.dirty = true;
   }
 
@@ -125,6 +153,15 @@ export class CleaningSystem {
     const out: number[] = [];
     for (let i = 0; i < this.waste; i++) out.push(+this.wx[i].toFixed(2), +this.wz[i].toFixed(2));
     return out;
+  }
+
+  wasteSizes(): number[] {
+    return Array.from(this.wk.subarray(0, this.waste), (k) => +k.toFixed(2));
+  }
+
+  /** how big an algae spot is, 0.5 (tiny) .. 1.5 (large): bigger spots pay and clean more */
+  private algaeK(i: number) {
+    return this.as[i] / 0.15;
   }
 
   update(dt: number, cleanliness: number) {
@@ -169,7 +206,7 @@ export class CleaningSystem {
     _q.identity();
     for (let i = 0; i < this.waste; i++) {
       _p.set(this.wx[i], this.wy[i], this.wz[i]);
-      _s.set(0.06, 0.03, 0.045);
+      _s.set(0.06, 0.03, 0.045).multiplyScalar(this.wk[i]);
       this.wasteMesh.setMatrixAt(i, _m.compose(_p, _q, _s));
     }
     this.wasteMesh.count = this.waste;
@@ -177,7 +214,7 @@ export class CleaningSystem {
   }
 
   /** nearest grown algae spot on the front (+1) or back (-1) glass; writes its position */
-  nearestAlgae(p: THREE.Vector3, out: THREE.Vector3, wall: 1 | -1, maxDist = 4): boolean {
+  nearestAlgaeOn(p: THREE.Vector3, out: THREE.Vector3, wall: 1 | -1, maxDist = 4): boolean {
     const w = wall > 0 ? 0 : 1;
     let best = maxDist * maxDist, found = -1;
     for (let i = 0; i < this.algae; i++) {
@@ -210,7 +247,7 @@ export class CleaningSystem {
    * inside the brush. Returns counts removed.
    */
   scrub(px: number, py: number, radius: number, camera: THREE.Camera, w: number, h: number) {
-    let algae = 0, waste = 0;
+    let algae = 0, waste = 0, algaeK = 0, wasteK = 0;
     const r2 = radius * radius;
     for (let i = this.algae - 1; i >= 0; i--) {
       if (this.ag[i] < 0.15) continue;
@@ -218,6 +255,7 @@ export class CleaningSystem {
       const sx = (_v.x * 0.5 + 0.5) * w, sy = (-_v.y * 0.5 + 0.5) * h;
       const rr = radius + this.as[i] * 40;
       if ((sx - px) ** 2 + (sy - py) ** 2 < rr * rr) {
+        algaeK += this.algaeK(i);
         this.removeAlgae(i);
         algae++;
       }
@@ -226,10 +264,11 @@ export class CleaningSystem {
       _v.set(this.wx[i], this.wy[i], this.wz[i]).project(camera);
       const sx = (_v.x * 0.5 + 0.5) * w, sy = (-_v.y * 0.5 + 0.5) * h;
       if ((sx - px) ** 2 + (sy - py) ** 2 < r2 * 1.5) {
+        wasteK += this.wk[i];
         this.removeWaste(i);
         waste++;
       }
     }
-    return { algae, waste };
+    return { algae, waste, algaeK, wasteK };
   }
 }

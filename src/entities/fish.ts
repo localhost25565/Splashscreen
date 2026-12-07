@@ -21,6 +21,24 @@ export interface FishWorld {
   /** nearest food position within range, or null */
   nearestFood(p: THREE.Vector3, out: THREE.Vector3): boolean;
   schoolCenter(species: SpeciesId, out: THREE.Vector3): number;
+  /** after dark fish rest by plants */
+  night: boolean;
+  /** the fish the player is swimming as in 3D mode (others get curious about it) */
+  player: Fish | null;
+  /** nearest grown algae spot within range (position written to out) */
+  nearestAlgae(p: THREE.Vector3, out: THREE.Vector3): boolean;
+  /** nibble algae near p; true if a spot was eaten */
+  nibbleAlgae(p: THREE.Vector3): boolean;
+  /** position of a running bubbler, or false */
+  bubblerSpot(out: THREE.Vector3): boolean;
+  /** nearest plant to rest in */
+  nearestPlant(p: THREE.Vector3, out: THREE.Vector3): boolean;
+  /** every fish in the tank (for flocking, chasing, territory) */
+  fish: readonly Fish[];
+  /** a little burst of bubbles */
+  puff(x: number, y: number, z: number): void;
+  /** a goldfish pecks the gravel: kicks up sand, leaves waste, may dig up a plant */
+  goldfishDig(f: Fish): void;
   /** nearest food lying on the gravel within reach (for crawlers) */
   nearestSettled(p: THREE.Vector3, out: THREE.Vector3): boolean;
   /** nearest algae spot on the front (+1) or back (-1) glass, or false when there is none */
@@ -28,6 +46,9 @@ export interface FishWorld {
   /** nibble algae within r of p; true if some was eaten */
   graze(p: THREE.Vector3, r: number): boolean;
 }
+
+/** how readily each species investigates the player's fish */
+const CURIOSITY: Record<string, number> = { betta: 0.6, guppy: 1.2, tetra: 1.0, goldfish: 1.5 };
 
 // scratch objects (shared, never allocated in the loop)
 const _desired = new THREE.Vector3();
@@ -37,6 +58,9 @@ const _q = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
 const _origin = new THREE.Vector3();
 const _look = new THREE.Vector3();
+const _c1 = new THREE.Vector3();
+const _c2 = new THREE.Vector3();
+const _deadTint = new THREE.Color(0.55, 0.57, 0.62);
 
 export class Fish {
   readonly id: number;
@@ -66,6 +90,43 @@ export class Fish {
   /** current fraction of cruising speed due to environment */
   vigor = 1;
   sick = false;
+  /** died of neglect: floats belly-up until removed */
+  dead = false;
+  /** seconds spent at zero health (death only comes after a long, warned stretch) */
+  critical = 0;
+  warned = false;
+  deadFor = 0;
+  /** seconds of medicine left (sick fish only heal while treated) */
+  treated = 0;
+  /** curious about the player's fish for a moment */
+  private curiousT = 0;
+  private curiousCool = Math.random() * 6;
+  /** gentle idle activity: nibbling algae or playing by the bubbler */
+  private idleKind: "" | "nibble" | "bubbler" = "";
+  private idleT = 0;
+  private idleCool = 8 + Math.random() * 10;
+  private idleSpot = new THREE.Vector3();
+  /** 0..1 how well the tank suits this species (set by the game each frame) */
+  need = 1;
+  /** why the fish is unhappy right now, if it is */
+  note: string | null = null;
+  /** frightened: swims away from `fleeFrom` */
+  fleeT = 0;
+  private fleeFrom = new THREE.Vector3();
+  private chaseTarget: Fish | null = null;
+  private chaseT = 0;
+  private chaseCool = 4 + Math.random() * 10;
+  private chaseHostile = false;
+  private surfaceT = 0;
+  private surfaceCool = 20 + Math.random() * 30;
+  private gulped = false;
+  private gulpSpot = new THREE.Vector3();
+  private peckT = 0;
+  private peckCool = 6 + Math.random() * 10;
+  private peckTick = 0;
+  private dartT = 0;
+  private dartCool = 4 + Math.random() * 8;
+  private deadQ = new THREE.Quaternion();
   begging = false;
   private paleTint = new THREE.Color(1, 1, 1);
 
@@ -87,6 +148,7 @@ export class Fish {
       this.clampToTank();
       this.pickWander();
     }
+    if (s.dead) this.die(true);
   }
 
   /** how much this pet counts toward the tank's population (babies count less) */
@@ -126,6 +188,7 @@ export class Fish {
       hunger: this.hunger,
       happiness: this.happiness,
       health: this.health,
+      dead: this.dead || undefined,
       x: +this.pos.x.toFixed(2),
       y: +this.pos.y.toFixed(2),
       z: +this.pos.z.toFixed(2),
@@ -187,11 +250,8 @@ export class Fish {
         this.wanderTimer = 2 + Math.random() * 2;
       }
     } else {
-      if (this.wanderTimer <= 0 || this.pos.distanceToSquared(this.target) < 0.25) this.pickWander();
-      if (d.schooling) {
-        const n = w.schoolCenter(d.id, _tmp);
-        if (n > 1) this.target.lerp(_tmp, 0.35 * dt * 3);
-      }
+      this.relaxed(w, d, dt);
+      speed *= this.paceMul;
     }
 
     // seek
@@ -200,13 +260,313 @@ export class Fish {
     if (dist > 0.0001) _desired.multiplyScalar(Math.min(speed, dist * 1.2 + 0.1) / dist);
     // walls & floor & obstacles
     this.avoid(w, _desired, speed);
+    if (d.schooling && urgency === 1 && this.fleeT <= 0 && !this.sick) this.flock(w, _desired, speed);
     const k = Math.min(1, d.turn * urgency * dt);
     this.vel.lerp(_desired, k);
     this.integrate(w);
   }
 
+  /** speed multiplier chosen by the relaxed-time behaviour this frame */
+  private paceMul = 1;
+
+  /** Calm-time behaviour: curiosity, night rest, idle play, else wander. Returns true when it set paceMul. */
+  private relaxed(w: FishWorld, d: SpeciesDef, dt: number): boolean {
+    this.paceMul = 1;
+    this.idleCool -= dt;
+    this.curiousCool -= dt;
+    const sleepy = w.night && !this.sick;
+    const pl = w.player;
+    this.chaseCool -= dt;
+    this.surfaceCool -= dt;
+    this.peckCool -= dt;
+    this.dartCool -= dt;
+
+    // 0. frightened: bolt away from whatever scared us
+    if (this.fleeT > 0) {
+      this.fleeT -= dt;
+      _tmp.subVectors(this.pos, this.fleeFrom);
+      _tmp.y *= 0.4;
+      const l = _tmp.length() || 1;
+      this.target.copy(this.pos).addScaledVector(_tmp, 2.4 / l);
+      this.keepTargetInside(w);
+      this.paceMul = 1.9;
+      return true;
+    }
+    // 0b. species-specific life: territory, gulping air, pecking, darting…
+    if (!sleepy && !this.sick && this.speciesLife(w, d, dt)) return true;
+
+    // 1. curiosity: for a moment, loosely trail the player's fish
+    if (!pl || pl === this || pl.dead || this.sick) this.curiousT = 0;
+    else if (this.curiousT <= 0 && this.curiousCool <= 0 && !sleepy && this.pos.distanceToSquared(pl.pos) < 2.8 * 2.8 && Math.random() < dt * 0.5 * (CURIOSITY[d.id] ?? 1)) {
+      this.curiousT = 4 + Math.random() * 5;
+      this.curiousCool = 12 + Math.random() * 12;
+      this.idleKind = "";
+    }
+    if (this.curiousT > 0 && pl) {
+      this.curiousT -= dt;
+      const a = w.time * 0.8 + this.beatSeed * 6.28;
+      const r = 0.6 + pl.radius * 0.5 + this.radius * 0.5;
+      this.target.set(pl.pos.x + Math.cos(a) * r, pl.pos.y + Math.sin(a * 1.3) * 0.25, pl.pos.z + Math.sin(a) * r);
+      this.keepTargetInside(w);
+      this.paceMul = 1.15;
+      return true;
+    }
+
+    // 2. current idle activity
+    if (this.idleKind) {
+      this.idleT -= dt;
+      let done = this.idleT <= 0;
+      if (this.idleKind === "nibble" && this.pos.distanceTo(this.idleSpot) < this.wallMargin + 0.35) {
+        w.nibbleAlgae(this.pos);
+        done = true;
+      }
+      if (this.idleKind === "bubbler" && this.wanderTimer <= 0 && w.bubblerSpot(_tmp)) {
+        // dart around the stream
+        this.target.set(_tmp.x + (Math.random() - 0.5) * 0.8, _tmp.y + 0.5 + Math.random() * 1.6, _tmp.z + (Math.random() - 0.5) * 0.6);
+        this.keepTargetInside(w);
+        this.wanderTimer = 0.8 + Math.random() * 0.8;
+      }
+      if (done) {
+        this.idleKind = "";
+        this.idleCool = 18 + Math.random() * 20;
+        this.wanderTimer = 0;
+      }
+      return false;
+    }
+
+    // 3. night: settle down and rest among the plants
+    if (sleepy && w.nearestPlant(this.pos, _tmp)) {
+      if (this.wanderTimer <= 0 || this.pos.distanceToSquared(this.target) < 0.04) {
+        this.target.set(_tmp.x + (Math.random() - 0.5) * 0.7, _tmp.y + (Math.random() - 0.5) * 0.5, _tmp.z + (Math.random() - 0.5) * 0.5);
+        this.keepTargetInside(w);
+        this.wanderTimer = 5 + Math.random() * 5;
+      }
+      this.paceMul = 0.25;
+      return true;
+    }
+
+    // 4. ordinary wandering (+ schooling)
+    if (this.wanderTimer <= 0 || this.pos.distanceToSquared(this.target) < 0.25) this.pickWander();
+    if (d.schooling) {
+      const n = w.schoolCenter(d.id, _tmp);
+      if (n > 1) this.target.lerp(_tmp, 0.35 * dt * 3);
+    }
+
+    // maybe start something to do
+    if (this.idleCool <= 0 && this.hunger > 40 && !this.sick && Math.random() < dt * 0.06) {
+      if (w.bubblerSpot(_tmp) && Math.random() < 0.5) {
+        this.idleKind = "bubbler";
+        this.idleT = 6 + Math.random() * 4;
+        this.wanderTimer = 0;
+      } else if (w.nearestAlgae(this.pos, this.idleSpot)) {
+        this.idleKind = "nibble";
+        this.idleT = 9;
+        // swim to the glass beside the spot
+        const hw = TANK.w / 2, hd = TANK.d / 2, m = this.wallMargin + 0.05;
+        this.target.copy(this.idleSpot);
+        if (Math.abs(this.idleSpot.z) > hd - 0.1) this.target.z = Math.sign(this.idleSpot.z) * (hd - m);
+        else this.target.x = Math.sign(this.idleSpot.x) * (hw - m);
+        this.keepTargetInside(w);
+      } else this.idleCool = 12;
+    }
+    return false;
+  }
+
+  /** Frighten this fish: it bolts away from `from` for a few seconds. */
+  scare(from: THREE.Vector3, secs: number) {
+    this.fleeT = Math.max(this.fleeT, secs);
+    this.fleeFrom.copy(from);
+    this.idleKind = "";
+    this.curiousT = 0;
+    this.chaseT = 0;
+    this.surfaceT = 0;
+    this.peckT = 0;
+  }
+
+  private nearestOther(w: FishWorld, species: SpeciesId, maxD: number): Fish | null {
+    let best: Fish | null = null, bd = maxD * maxD;
+    for (const o of w.fish) {
+      if (o === this || o.dead || o.def.id !== species) continue;
+      const d2 = o.pos.distanceToSquared(this.pos);
+      if (d2 < bd) { bd = d2; best = o; }
+    }
+    return best;
+  }
+
+  /** nearest living fish of any other species */
+  private nearestRival(w: FishWorld, maxD: number): Fish | null {
+    let best: Fish | null = null, bd = maxD * maxD;
+    for (const o of w.fish) {
+      if (o === this || o.dead || o.def.id === this.def.id) continue;
+      const d2 = o.pos.distanceToSquared(this.pos);
+      if (d2 < bd) { bd = d2; best = o; }
+    }
+    return best;
+  }
+
+  private startChase(t: Fish, hostile: boolean) {
+    this.chaseTarget = t;
+    this.chaseHostile = hostile;
+    this.chaseT = 3 + Math.random() * 2.5;
+    this.chaseCool = 14 + Math.random() * 12;
+  }
+
+  /**
+   * What each species does when nothing urgent is going on.
+   * betta: territorial + gulps air · guppy: darts & plays tag · tetra: scatters when startled · goldfish: pecks gravel.
+   * Returns true when it has set the swim target this frame.
+   */
+  private speciesLife(w: FishWorld, d: SpeciesDef, dt: number): boolean {
+    // an ongoing chase (hostile bettas, playful guppies)
+    if (this.chaseT > 0) {
+      const t = this.chaseTarget;
+      if (!t || t.dead || !w.fish.includes(t)) this.chaseT = 0;
+      else {
+        this.chaseT -= dt;
+        this.target.copy(t.pos);
+        this.paceMul = this.chaseHostile ? 1.9 : 1.6;
+        if (this.chaseHostile && this.pos.distanceTo(t.pos) < this.radius + t.radius * 0.5 + 0.3) {
+          // flare! the victim bolts, and any schooling fish nearby scatter too
+          t.scare(this.pos, 2.5);
+          // ...and a nip: fin damage and stress, like a real betta
+          t.health = Math.max(0, t.health - 7);
+          t.happiness = Math.max(0, t.happiness - 12);
+          for (const o of w.fish) if (o !== this && o !== t && o.def.schooling && o.pos.distanceToSquared(t.pos) < 1.8 * 1.8) o.scare(this.pos, 1.6);
+          w.puff(this.pos.x, this.pos.y, this.pos.z);
+          this.chaseT = 0;
+        }
+        return true;
+      }
+    }
+
+    switch (d.id) {
+      case "betta": {
+        if (this.surfaceT > 0) {
+          this.surfaceT -= dt;
+          this.target.set(this.gulpSpot.x, TANK.h - this.model.up - 0.2, this.gulpSpot.z);
+          this.paceMul = 0.8;
+          if (!this.gulped && this.pos.y > TANK.h - this.model.up - 0.5) {
+            this.gulped = true;
+            w.puff(this.pos.x, this.pos.y, this.pos.z); // a small bubble nest
+          }
+          if (this.surfaceT <= 0) this.surfaceCool = 45 + Math.random() * 45;
+          return true;
+        }
+        if (this.surfaceCool <= 0 && Math.random() < dt * 0.1) {
+          // gulp air at the surface, over a plant when there is one (bubble nest)
+          this.surfaceT = 6;
+          this.gulped = false;
+          if (w.nearestPlant(this.pos, _tmp)) this.gulpSpot.set(_tmp.x, 0, _tmp.z);
+          else this.gulpSpot.set(this.pos.x, 0, this.pos.z);
+          return true;
+        }
+        if (this.chaseCool <= 0 && Math.random() < dt * 0.8) {
+          // territorial: another betta first, otherwise any tank mate that swims too close
+          const rival = this.nearestOther(w, "betta", 3.5) ?? (Math.random() < 0.6 ? this.nearestRival(w, 2.4) : null);
+          if (rival) { this.startChase(rival, true); return true; }
+        }
+        return false;
+      }
+      case "guppy": {
+        if (this.dartT > 0) {
+          this.dartT -= dt;
+          this.paceMul = 2.2;
+          return true;
+        }
+        if (this.dartCool <= 0) {
+          this.dartT = 0.7 + Math.random() * 0.5;
+          this.dartCool = 5 + Math.random() * 9;
+          const a = Math.random() * Math.PI * 2;
+          this.target.set(this.pos.x + Math.cos(a) * 1.8, this.pos.y + (Math.random() - 0.5) * 0.8, this.pos.z + Math.sin(a) * 1.8);
+          this.keepTargetInside(w);
+          this.paceMul = 2.2;
+          return true;
+        }
+        if (this.chaseCool <= 0 && Math.random() < dt * 0.3) {
+          const mate = this.nearestOther(w, "guppy", 2.6);
+          if (mate) { this.startChase(mate, false); return true; }
+        }
+        return false;
+      }
+      case "tetra": {
+        // a fast fish swooping close startles the school
+        const pl = w.player;
+        if (pl && pl !== this && pl.vel.lengthSq() > 1.8 * 1.8 && pl.pos.distanceToSquared(this.pos) < 1.6 * 1.6 && Math.random() < dt * 2) {
+          this.scare(pl.pos, 1.3);
+          return true;
+        }
+        return false;
+      }
+      case "goldfish": {
+        if (this.peckT > 0) {
+          this.peckT -= dt;
+          this.paceMul = 0.6;
+          if (this.pos.distanceToSquared(this.target) < 0.5 * 0.5) {
+            this.peckTick -= dt;
+            if (this.peckTick <= 0) {
+              this.peckTick = 0.7;
+              w.goldfishDig(this);
+            }
+          }
+          if (this.peckT <= 0) {
+            this.peckCool = 18 + Math.random() * 18;
+            this.wanderTimer = 0;
+          }
+          return true;
+        }
+        if (this.peckCool <= 0 && this.hunger > 25 && Math.random() < dt * 0.12) {
+          this.peckT = 7;
+          this.peckTick = 0.3;
+          this.target.set(this.pos.x + (Math.random() - 0.5) * 2.4, 0, this.pos.z + (Math.random() - 0.5) * 1.6);
+          this.keepTargetInside(w);
+          this.target.y = w.floorAt(this.target.x, this.target.z) + this.model.down + 0.18;
+          return true;
+        }
+        return false;
+      }
+    }
+    return false;
+  }
+
+  /** Schooling: match headings with neighbours, stay together, keep a little space. */
+  private flock(w: FishWorld, desired: THREE.Vector3, speed: number) {
+    let n = 0;
+    _c1.set(0, 0, 0);
+    _c2.set(0, 0, 0);
+    const sep = 0.42;
+    for (const o of w.fish) {
+      if (o === this || o.dead || o.def.id !== this.def.id) continue;
+      const dx = o.pos.x - this.pos.x, dy = o.pos.y - this.pos.y, dz = o.pos.z - this.pos.z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > 2.8 * 2.8) continue;
+      n++;
+      _c1.add(o.vel);
+      _c2.add(o.pos);
+      if (d2 < sep * sep && d2 > 1e-6) {
+        const dd = Math.sqrt(d2), push = (1 - dd / sep) * speed * 1.6;
+        desired.x -= (dx / dd) * push;
+        desired.y -= (dy / dd) * push;
+        desired.z -= (dz / dd) * push;
+      }
+    }
+    if (!n) return;
+    desired.addScaledVector(_c1, 0.45 / n);
+    _c2.multiplyScalar(1 / n).sub(this.pos);
+    const l = _c2.length();
+    if (l > 0.9) desired.addScaledVector(_c2, (speed * 0.3) / l);
+  }
+
+  /** Keep a swim target inside the water, off the glass and floor. */
+  private keepTargetInside(w: FishWorld) {
+    const m = this.wallMargin;
+    const t = this.target;
+    t.x = THREE.MathUtils.clamp(t.x, -TANK.w / 2 + m, TANK.w / 2 - m);
+    t.z = THREE.MathUtils.clamp(t.z, -TANK.d / 2 + m, TANK.d / 2 - m);
+    t.y = THREE.MathUtils.clamp(t.y, w.floorAt(t.x, t.z) + this.model.down + 0.3, TANK.h - this.model.up - 0.2);
+  }
+
   avoid(w: FishWorld, desired: THREE.Vector3, speed: number) {
-    const m = this.wallMargin + 0.4;
+    const m = this.wallMargin + (this.idleKind === "nibble" ? 0.02 : 0.4);
     const p = this.pos;
     const hw = TANK.w / 2, hd = TANK.d / 2;
     if (p.x > hw - m) desired.x -= ((p.x - (hw - m)) / m) * speed * 2;
@@ -294,6 +654,40 @@ export class Fish {
     const floor = (w ? w.floorAt(p.x, p.z) : TANK.sand) + Math.max(0.2, this.model.down * 0.85 + tilt * 0.5, tilt * 0.9);
     const top = TANK.h - Math.max(0.15, this.model.up * 1.05 + tilt * 0.7 + 0.05, tilt + 0.05);
     p.y = THREE.MathUtils.clamp(p.y, Math.min(floor, top), top);
+  }
+
+  /** Pass away: stop swimming and drift up belly-up. `instant` snaps the pose (used when loading a save). */
+  die(instant = false) {
+    this.dead = true;
+    this.sick = false;
+    this.begging = false;
+    this.playerControlled = false;
+    this.vel.set(0, 0, 0);
+    // keep the current heading, roll onto the back
+    _look.set(0, 0, 1).applyQuaternion(this.model.root.quaternion);
+    const yaw = Math.atan2(_look.x, _look.z);
+    this.deadQ.setFromAxisAngle(_up, yaw).multiply(_q.setFromAxisAngle(_look.set(0, 0, 1), Math.PI));
+    if (instant) {
+      this.model.root.quaternion.copy(this.deadQ);
+      this.pos.y = TANK.h - this.model.up - 0.25;
+      this.model.material.color.setRGB(0.55, 0.57, 0.62);
+      this.clampToTank();
+    }
+    const u = this.model.uniforms;
+    u.uAmp.value = 0;
+    u.uPec.value = 0;
+  }
+
+  /** Per-frame update for a dead fish. */
+  updateDead(w: FishWorld) {
+    const dt = w.dt;
+    this.deadFor += dt;
+    this.model.root.quaternion.slerp(this.deadQ, Math.min(1, dt * 2));
+    this.model.body.rotation.z *= 1 - Math.min(1, dt * 4);
+    this.pos.y += 0.28 * dt; // buoyant: drifts to the surface
+    this.pos.x += Math.sin(w.time * 0.4 + this.beatSeed * 6) * 0.03 * dt;
+    this.model.material.color.lerp(_deadTint, Math.min(1, dt * 0.8));
+    this.clampToTank();
   }
 
   /** Visual tint for health: sick fish look pale. */

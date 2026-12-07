@@ -73,6 +73,10 @@ export interface SpeciesDef {
   tempMax: number;
   depth: [number, number]; // preferred swim band, 0 = floor, 1 = surface
   schooling: boolean;
+  /** how this species behaves (shown on info cards) */
+  lore: string;
+  /** what it needs to be happy */
+  needs: string;
   variants: Variant[];
   /** shrimp & snails only */
   crawl?: CrawlDef;
@@ -102,6 +106,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 29,
     depth: [0.45, 0.95],
     schooling: false,
+    lore: "Territorial loner. Flares and chases other bettas (and long-finned guppies), and swims up to gulp air.",
+    needs: "Plants to hide in, and no other betta.",
     variants: [
       { id: "halfmoon-solid-red", name: "Red Halfmoon" },
     ],
@@ -122,6 +128,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 28,
     depth: [0.35, 0.9],
     schooling: false,
+    lore: "Playful and zippy: darts about and chases other guppies. Nervous around bettas.",
+    needs: "Plants for cover, and a betta-free tank.",
     variants: [
       { id: "sunset", name: "Red Delta" },
     ],
@@ -142,6 +150,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 27,
     depth: [0.25, 0.75],
     schooling: true,
+    lore: "Swims in a tight school and scatters when startled.",
+    needs: "A school of 3 or more neon tetras.",
     variants: [
       { id: "neon", name: "Neon" },
     ],
@@ -162,6 +172,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 24,
     depth: [0.15, 0.7],
     schooling: false,
+    lore: "Messy bottom-feeder: pecks the gravel, leaves extra waste and sometimes digs up plants.",
+    needs: "Lots of room (an uncrowded tank) and cool water.",
     variants: [
       { id: "classic", name: "Orange Fantail" },
     ],
@@ -169,6 +181,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
 
   // ---------------------------------------------------------------- freshwater shrimp
   cherry: {
+    lore: "Busy little grazer that pecks at everything. Breeds in a clean, happy tank.",
+    needs: "A clean tank, and a bit of company.",
     id: "cherry", kind: "shrimp", scientific: "Neocaridina davidi", name: "Cherry Shrimp", price: 250,
     blurb: "Hardy little grazers in red, blue, yellow or orange.",
     facts: ["Hardy: copes with lots of water conditions", "Breeds when the tank is clean & everyone is happy"],
@@ -183,6 +197,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     breeds: { when: "clean", max: 10, need: 2 },
   },
   amano: {
+    lore: "Scrubs algae off the glass and plants. Rarely breeds at home.",
+    needs: "Algae to eat and cover to hide in.",
     id: "amano", kind: "shrimp", scientific: "Caridina multidentata", name: "Amano Shrimp", price: 400,
     blurb: "The workhorse algae eater. Clear body with speckles.",
     facts: ["Slightly bigger than cherry shrimp", "Scrubs algae off the glass", "Rarely breeds in a home tank"],
@@ -191,6 +207,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     crawl: { speed: 0.26, turn: 5, climb: 0.3, hop: 0.07, tidy: 0.003, graze: 0.07 },
   },
   bamboo: {
+    lore: "Calm filter feeder: perches in the flow and combs food from the water with its fans.",
+    needs: "Peaceful tank mates and food drifting in the water.",
     id: "bamboo", kind: "shrimp", scientific: "Atyopsis moluccensis", name: "Bamboo Shrimp", price: 1100,
     blurb: "A big, peaceful filter feeder with fan-like hands.",
     facts: ["Catches tiny food from the water with its fans", "Big & calm: you can crawl as it 🕹️"],
@@ -200,6 +218,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     rideable: true,
   },
   vampire: {
+    lore: "Big, gentle and nocturnal-ish. Catches drifting scraps with its fans.",
+    needs: "Peaceful tank mates and food drifting in the water.",
     id: "vampire", kind: "shrimp", scientific: "Atya gabonensis", name: "Vampire Shrimp", price: 1400,
     blurb: "A gentle giant (not scary!) that catches drifting bits with its fans.",
     facts: ["Dark, speckled and very calm", "Filter feeds from the current", "Big & calm: you can crawl as it 🕹️"],
@@ -209,6 +229,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     rideable: true,
   },
   ghost: {
+    lore: "Clear scavenger that picks over the gravel and takes short swims.",
+    needs: "Leftovers on the gravel.",
     id: "ghost", kind: "shrimp", scientific: "Palaemonetes paludosus", name: "Ghost Shrimp", price: 150,
     blurb: "Inexpensive see-through scavengers.",
     facts: ["Glass-clear: you can see its insides", "Cleans up leftovers on the gravel"],
@@ -219,6 +241,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
 
   // ---------------------------------------------------------------- snails
   nerite: {
+    lore: "Grazes algae off the glass and decor. Won't multiply in fresh water.",
+    needs: "Algae, and a clean tank.",
     id: "nerite", kind: "snail", scientific: "Neritina spp.", name: "Nerite Snail", price: 350,
     blurb: "A top algae eater that won't overbreed in fresh water.",
     facts: ["Cleans algae off the glass", "Won't take over the tank"],
@@ -227,6 +251,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     crawl: { speed: 0.1, turn: 2.5, climb: 0.5, hop: 0, tidy: 0.003, graze: 0.06 },
   },
   mystery: {
+    lore: "Big and slow: eats algae and leftovers and holds a breathing tube up toward the surface.",
+    needs: "Space, algae and leftovers.",
     id: "mystery", kind: "snail", scientific: "Pomacea spp.", name: "Mystery Snail", price: 600,
     blurb: "A big, colorful snail that eats algae and leftovers.",
     facts: ["Big & colorful: you can crawl as it 🕹️", "Cleans algae and leftover food"],
@@ -241,6 +267,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     rideable: true,
   },
   ramshorn: {
+    lore: "Tiny coiled snail that eats algae and old plant bits. Booms when food is plentiful.",
+    needs: "Not too much food, or it multiplies.",
     id: "ramshorn", kind: "snail", scientific: "Planorbidae", name: "Ramshorn Snail", price: 150,
     blurb: "A tiny coiled snail. Eats algae and old plant bits.",
     facts: ["Breeds fast when the tank is dirty or overfed", "Add an assassin snail to keep it in check"],
@@ -255,6 +283,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     breeds: { when: "dirty", max: 8, need: 1 },
   },
   mts: {
+    lore: "Cone-shaped snail that works the gravel. Gives live birth when there is lots of food.",
+    needs: "Not too much food, or it multiplies.",
     id: "mts", kind: "snail", scientific: "Melanoides tuberculata", name: "Malaysian Trumpet Snail", price: 100,
     blurb: "A cone-shaped snail that works the gravel at night.",
     facts: ["Stirs and airs out the gravel", "Gives live birth, fast, if there's lots of food"],
@@ -264,6 +294,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     breeds: { when: "dirty", max: 8, need: 1 },
   },
   assassin: {
+    lore: "Striped hunter that eats pest snails (ramshorn, trumpet, pond).",
+    needs: "Pest snails to hunt.",
     id: "assassin", kind: "snail", scientific: "Clea helena", name: "Assassin Snail", price: 450,
     blurb: "A striped hunter that eats other snails.",
     facts: ["Eats pest snails (ramshorn, trumpet, pond)", "Leaves your nerites and mysteries alone"],
@@ -273,6 +305,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     hunts: true,
   },
   pond: {
+    lore: "Small hitchhiker that eats algae and waste. Booms when the tank is overfed.",
+    needs: "Not too much food, or it multiplies.",
     id: "pond", kind: "snail", scientific: "Physa & Lymnaea spp.", name: "Bladder & Pond Snail", price: 80,
     blurb: "Small hitchhiker snails that eat algae and waste.",
     facts: ["Often sneak in on live plants", "Overfeeding makes them boom"],
@@ -470,12 +504,22 @@ export function petTitle(species: SpeciesId, variant: string | undefined) {
 /** A fresh random pattern seed for a new fish (1..999999). */
 export const randomSeed = () => 1 + Math.floor(Math.random() * 999999);
 
+/** Overall fish scale: smaller than before so tanks feel roomier. */
+export const BASE_FISH_SCALE = 0.85;
+/** Each fish's own size, from its seed: 0.85×–1.15× of its species size (same seed, same size). */
+export function sizeFromSeed(seed: number): number {
+  const h = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+  return 0.85 + (h - Math.floor(h)) * 0.3;
+}
+
 // ------------------------------------------------------------------ pet store
 /** How the store's fish tanks are stocked. Times are real minutes. */
 export const STORE = {
   /** tanks get a fresh batch of fish this often */
   restockMinutes: 8,
-  /** chance a tank is out of stock after a delivery… */
+  /** chance each unsold fish was "sold" while the delivery was away (the rest stay, and the tank is topped up) */
+  soldChance: 0.4,
+  /** chance a tank is out of stock after a delivery (only when every fish sold)… */
   outOfStockChance: 0.2,
   /** …and how soon an empty / sold-out tank gets its next delivery */
   emptyRestockMinutes: 3,
@@ -522,12 +566,14 @@ export function stockPrice(species: SpeciesId, variant: string) {
   return p;
 }
 
-export type ItemKind = "plant" | "decor" | "gear" | "food";
+export type ItemKind = "plant" | "decor" | "gear" | "food" | "care";
 
 export interface CatalogItem {
   id: string;
   kind: ItemKind;
   name: string;
+  /** scientific (Latin) name, for plants */
+  scientific?: string;
   price: number; // cents
   blurb: string;
   /** plant oxygen production per second */
@@ -538,18 +584,26 @@ export interface CatalogItem {
   unique?: boolean;
   requires?: string;
   food?: { type: FoodType; amount: number };
+  /** fish care supplies (medicine doses) */
+  care?: { type: "medicine"; amount: number };
 }
 
 export type FoodType = "flake" | "pellet";
 
 export const CATALOG: CatalogItem[] = [
-  { id: "grass", kind: "plant", name: "Ribbon Grass", price: 300, blurb: "Tall swaying ribbons. +O₂", o2: 0.16, radius: 0.35, height: 3 },
-  { id: "fern", kind: "plant", name: "Fern Stem", price: 400, blurb: "Leafy stems with lots of leaves. +O₂", o2: 0.2, radius: 0.35, height: 2.6 },
-  { id: "sword", kind: "plant", name: "Sword Plant", price: 500, blurb: "Big broad leaves. ++O₂", o2: 0.26, radius: 0.55, height: 2.2 },
+  { id: "grass", kind: "plant", name: "Ribbon Grass", scientific: "Vallisneria spiralis", price: 300, blurb: "Tall swaying ribbons. +O₂", o2: 0.16, radius: 0.35, height: 3 },
+  { id: "fern", kind: "plant", name: "Fern Stem", scientific: "Microsorum pteropus", price: 400, blurb: "Leafy stems with lots of leaves. +O₂", o2: 0.2, radius: 0.35, height: 2.6 },
+  { id: "sword", kind: "plant", name: "Sword Plant", scientific: "Echinodorus bleheri", price: 500, blurb: "Big broad leaves. ++O₂", o2: 0.26, radius: 0.55, height: 2.2 },
+  { id: "moss", kind: "plant", name: "Java Moss Carpet", scientific: "Taxiphyllum barbieri", price: 350, blurb: "A soft green mat for the floor. +O₂", o2: 0.12, radius: 0.6, height: 0.25 },
+  { id: "anubias", kind: "plant", name: "Anubias", scientific: "Anubias barteri", price: 450, blurb: "Thick, dark, rounded leaves. +O₂", o2: 0.18, radius: 0.4, height: 1.1 },
   { id: "rocks", kind: "decor", name: "Pebble Rocks", price: 200, blurb: "A cozy rock pile.", radius: 0.55, height: 0.7 },
   { id: "arch", kind: "decor", name: "Stone Arch", price: 700, blurb: "Fish love to swim through it!", radius: 0.3, height: 1.6 },
   { id: "castle", kind: "decor", name: "Castle", price: 1000, blurb: "A tiny castle with towers.", radius: 0.75, height: 2.2 },
   { id: "wood", kind: "decor", name: "Driftwood", price: 500, blurb: "Twisty old branch.", radius: 0.6, height: 1.1 },
+  { id: "chest", kind: "decor", name: "Treasure Chest", price: 800, blurb: "Gold coins and a gem inside!", radius: 0.55, height: 0.85 },
+  { id: "wreck", kind: "decor", name: "Shipwreck", price: 1200, blurb: "A sunken ship with a ragged sail.", radius: 1.0, height: 1.6 },
+  { id: "pot", kind: "decor", name: "Clay Pot", price: 400, blurb: "A cozy hideout on its side.", radius: 0.45, height: 0.75 },
+  { id: "statue", kind: "decor", name: "Sunken Statue", price: 900, blurb: "An ancient stone head, mossy at the base.", radius: 0.5, height: 1.5 },
   { id: "bubbler", kind: "gear", name: "Air Bubbler", price: 800, blurb: "Pumps bubbles. Big O₂ boost.", unique: true },
   { id: "heater", kind: "gear", name: "Heater", price: 1000, blurb: "Warms water toward your target temp.", unique: true },
   { id: "chiller", kind: "gear", name: "Chiller", price: 1200, blurb: "Cools water toward your target temp.", unique: true },
@@ -557,6 +611,7 @@ export const CATALOG: CatalogItem[] = [
   { id: "filter3", kind: "gear", name: "Filter Lv 3", price: 2000, blurb: "Best filter. Even more room.", unique: true, requires: "filter2" },
   { id: "flakes", kind: "food", name: "Flake Food ×25", price: 150, blurb: "Floats, then drifts down slowly.", food: { type: "flake", amount: 25 } },
   { id: "pellets", kind: "food", name: "Treat Pellets ×10", price: 250, blurb: "Sinks fast. Extra filling + happy!", food: { type: "pellet", amount: 10 } },
+  { id: "medicine", kind: "care", name: "Fish Medicine ×2", price: 400, blurb: "Cures a sick fish. Treat from Tank Controls → Your fish.", care: { type: "medicine", amount: 2 } },
 ];
 
 export const catalogById = (id: string) => CATALOG.find((c) => c.id === id)!;
@@ -573,4 +628,5 @@ export const PAY = {
   algae: 5,
   waste: 10,
   checkinMax: 250,
+  rehomeShare: 0.5, // best-case thank-you gift when rehoming, as a share of the fish's price
 };

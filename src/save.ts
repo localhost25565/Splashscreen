@@ -1,5 +1,5 @@
 // localStorage persistence of the whole game state.
-import type { SpeciesId } from "./config";
+import { FISH_NAMES, SPECIES, type SpeciesId } from "./config";
 
 export interface FishSave {
   id: number;
@@ -13,12 +13,16 @@ export interface FishSave {
   hunger: number;
   happiness: number;
   health: number;
+  /** passed away from neglect; stays floating until the player removes it */
+  dead?: boolean;
   x: number;
   y: number;
   z: number;
 }
 
 export interface ItemSave {
+  /** a goldfish dug this plant up: no oxygen until replanted */
+  up?: boolean;
   uid: number;
   id: string; // catalog id
   x: number;
@@ -33,6 +37,8 @@ export interface GameState {
   items: ItemSave[];
   gear: string[]; // owned unique gear ids
   food: { flake: number; pellet: number };
+  /** medicine doses in the cabinet */
+  medicine: number;
   env: {
     cleanliness: number;
     oxygen: number;
@@ -42,7 +48,10 @@ export interface GameState {
     heaterOn: boolean;
     chillerOn: boolean;
     waste: number[]; // flattened x,z pairs
+    wasteK?: number[]; // size factor per waste piece (older saves: all average)
   };
+  /** tank look: back-panel background + substrate colour ids (see scene/look.ts) */
+  look: { background: string; substrate: string; /** owned look ids, "bg:ocean" / "sub:black" */ owned: string[] };
   checkinTimer: number;
   nextId: number;
   time: number; // play seconds
@@ -68,21 +77,23 @@ const KEY = "splashscreen.save.v1";
 /** save key from before the rename to Splashscreen: still read so nobody loses their tank */
 const OLD_KEY = "fishtank.save.v1";
 
+/** the starter fish: one random species */
+function starterFish(): FishSave {
+  const pool = Object.keys(SPECIES) as SpeciesId[];
+  const species = pool[Math.floor(Math.random() * pool.length)];
+  const name = FISH_NAMES[Math.floor(Math.random() * FISH_NAMES.length)];
+  return { id: 1, species, variant: SPECIES[species].variants[0].id, name, hunger: 60, happiness: 75, health: 100, x: 0, y: 3, z: 0 };
+}
+
 export function defaultState(): GameState {
   return {
     version: 1,
     cents: 500,
-    fish: [
-      { id: 1, species: "betta", variant: "halfmoon-solid-red", name: "Bubbles", hunger: 60, happiness: 75, health: 100, x: 0, y: 3, z: 0 },
-      { id: 2, species: "tetra", variant: "neon", name: "Zoom", hunger: 60, happiness: 75, health: 100, x: -2, y: 2, z: 0.5 },
-      { id: 3, species: "tetra", variant: "neon", name: "Pip", hunger: 60, happiness: 75, health: 100, x: -1.6, y: 2.2, z: -0.4 },
-    ],
-    items: [
-      { uid: 4, id: "grass", x: -2.8, z: -1.2, rot: 0.3 },
-      { uid: 5, id: "rocks", x: 2.4, z: -0.6, rot: 1.2 },
-    ],
+    fish: [starterFish()],
+    items: [],
     gear: [],
     food: { flake: 25, pellet: 3 },
+    medicine: 0,
     env: {
       cleanliness: 88,
       oxygen: 80,
@@ -93,6 +104,7 @@ export function defaultState(): GameState {
       chillerOn: true,
       waste: [],
     },
+    look: { background: "classic", substrate: "sand", owned: ["bg:classic", "sub:sand"] },
     checkinTimer: 60,
     nextId: 10,
     time: 0,
@@ -109,7 +121,7 @@ export function loadState(): GameState {
     if (!s || s.version !== 1) return defaultState();
     // fill any keys added later
     const d = defaultState();
-    return { ...d, ...s, env: { ...d.env, ...s.env }, food: { ...d.food, ...s.food }, stats: { ...d.stats, ...s.stats } };
+    return { ...d, ...s, env: { ...d.env, ...s.env }, food: { ...d.food, ...s.food }, stats: { ...d.stats, ...s.stats }, look: { ...d.look, ...s.look, owned: [...new Set([...d.look.owned, ...(s.look?.owned ?? [])])] } };
   } catch {
     return defaultState();
   }

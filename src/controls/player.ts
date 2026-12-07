@@ -14,7 +14,8 @@ export interface PlayerInput {
   boost: boolean; // edge-triggered request
 }
 
-export const BOOST = { duration: 0.85, cooldown: 3.2, mult: 2.6 };
+/** dashing burns energy: a fish below `minHunger` (hungry) is too weak to dash, and each dash costs `hungerCost` */
+export const BOOST = { duration: 0.85, cooldown: 3.2, mult: 2.6, minHunger: 35, hungerCost: 7 };
 
 const _fwd = new THREE.Vector3();
 const _camPos = new THREE.Vector3();
@@ -74,6 +75,10 @@ export class CameraRig {
     look.copy(f.pos).addScaledVector(_fwd, 2.2);
   }
 
+  /** set when a dash was refused because the fish is too hungry (main shows a hint, then clears it) */
+  boostDenied = false;
+  private trailAcc = 0;
+
   /** Player swimming. Called instead of fish.think() while in POV. */
   drive(inp: PlayerInput, w: FishWorld, emitBubble: (x: number, y: number, z: number) => void) {
     const f = this.fish!;
@@ -86,8 +91,12 @@ export class CameraRig {
     inp.lookY = 0;
 
     if (inp.boost && this.boostCooldown <= 0) {
-      this.boostTime = BOOST.duration;
-      this.boostCooldown = BOOST.cooldown;
+      if (f.hunger < BOOST.minHunger) this.boostDenied = true;
+      else {
+        this.boostTime = BOOST.duration;
+        this.boostCooldown = BOOST.cooldown;
+        f.hunger = Math.max(0, f.hunger - BOOST.hungerCost);
+      }
     }
     inp.boost = false;
     this.boostTime = Math.max(0, this.boostTime - dt);
@@ -119,7 +128,13 @@ export class CameraRig {
       // trail from the tail, pushed slightly below the camera's line of sight
       _a.copy(f.pos).addScaledVector(_fwd, -f.model.total * 0.7);
       _a.y -= 0.12;
-      emitBubble(_a.x, _a.y, _a.z);
+      // a steady stream of small bubbles (rate by time, not by frame) with a little spread along the wake
+      this.trailAcc += dt * 38;
+      while (this.trailAcc >= 1) {
+        this.trailAcc -= 1;
+        const k = Math.random() * speed * dt * 1.5;
+        emitBubble(_a.x - _fwd.x * k, _a.y - _fwd.y * k, _a.z - _fwd.z * k);
+      }
     }
   }
 

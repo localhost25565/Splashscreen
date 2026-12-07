@@ -185,16 +185,26 @@ export class BubbleSystem {
   private vy = new Float32Array(this.max);
   private r = new Float32Array(this.max);
   private ph = new Float32Array(this.max);
+  private vmax = new Float32Array(this.max); // terminal rise speed: bigger bubbles rise faster
 
   constructor() {
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xe9fbff,
-      roughness: 0.1,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-      emissive: 0x335566,
-    });
+    // a soap-bubble look: clear in the middle, bright rim (fresnel), little window-light glint
+    const mat = new THREE.MeshStandardMaterial({ color: 0xe9fbff, transparent: true, depthWrite: false });
+    mat.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace(
+        "#include <dithering_fragment>",
+        `#include <dithering_fragment>
+        {
+          vec3 bn = normalize(vNormal);
+          vec3 bv = normalize(vViewPosition);
+          float rim = pow(1.0 - abs(dot(bn, bv)), 2.2);
+          float glint = pow(max(dot(bn, normalize(vec3(-0.45, 0.65, 0.6))), 0.0), 36.0);
+          float glint2 = pow(max(dot(bn, normalize(vec3(0.5, -0.55, 0.5))), 0.0), 18.0) * 0.35;
+          vec3 tint = mix(vec3(0.62, 0.86, 0.95), vec3(1.0), rim);
+          gl_FragColor = vec4(tint + glint + glint2, clamp(0.07 + rim * 0.65 + glint + glint2, 0.0, 0.95));
+        }`,
+      );
+    };
     this.mesh = new THREE.InstancedMesh(SHARED.bubble, mat, this.max);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
@@ -211,17 +221,20 @@ export class BubbleSystem {
     this.r[i] = size * (0.6 + Math.random() * 0.8);
     this.vy[i] = (0.6 + Math.random() * 0.5) * speed;
     this.ph[i] = Math.random() * 6.28;
+    this.vmax[i] = 0.35 + this.r[i] * 9;
   }
 
   update(dt: number, t: number) {
     for (let i = this.n - 1; i >= 0; i--) {
       this.y[i] += this.vy[i] * dt;
-      this.vy[i] = Math.min(this.vy[i] + dt * 0.6, 2.2);
-      this.x[i] += Math.sin(t * 6 + this.ph[i]) * 0.12 * dt;
+      // ease toward terminal speed (initial burst speeds bleed off smoothly instead of streaking up)
+      this.vy[i] += (this.vmax[i] - this.vy[i]) * Math.min(1, dt * 1.6);
+      this.x[i] += Math.sin(t * 5 + this.ph[i]) * 0.1 * dt;
+      this.z[i] += Math.cos(t * 4.3 + this.ph[i] * 1.3) * 0.06 * dt;
       if (this.y[i] > TANK.h) {
         const j = --this.n;
         this.x[i] = this.x[j]; this.y[i] = this.y[j]; this.z[i] = this.z[j];
-        this.vy[i] = this.vy[j]; this.r[i] = this.r[j]; this.ph[i] = this.ph[j];
+        this.vy[i] = this.vy[j]; this.r[i] = this.r[j]; this.ph[i] = this.ph[j]; this.vmax[i] = this.vmax[j];
       }
     }
     for (let i = 0; i < this.n; i++) {
