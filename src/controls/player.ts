@@ -28,7 +28,7 @@ const _desired = new Vector3();
 const _front = new Vector3();
 
 /** how far the look-mode orbit may go, and how far a drag has to go before the view stays there (otherwise it springs back) */
-const ORBIT = { maxYaw: 1.25, maxPitch: 1.35, stayYaw: 0.5, stayPitch: 0.4 };
+const ORBIT = { maxYaw: 1.25, maxPitch: 1.35, stayYaw: 0.6 * 1.25, stayPitch: 0.6 * 1.35 }; // it stays once dragged past 60% of the way
 
 export class CameraRig {
   mode: "front" | "toPov" | "pov" | "toFront" = "front";

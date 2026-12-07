@@ -152,6 +152,15 @@ export function createStage(container: HTMLElement): Stage {
   const skirtMesh = new Mesh(skirt, decorMat);
   skirtMesh.position.set(0, (TANK.sand + 0.25) / 2 - 0.15, D / 2 + 0.01);
   scene.add(skirtMesh);
+  // side skirts too, so the gravel bed is a solid layer when you look in from the side (lid off)
+  const sideSkirts = [-1, 1].map((sx) => {
+    const g = paint(new PlaneGeometry(D, TANK.sand + 0.25, 40, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
+    const m = new Mesh(g, decorMat);
+    m.rotation.y = sx * Math.PI / 2;
+    m.position.set(sx * (W / 2 + 0.01), (TANK.sand + 0.25) / 2 - 0.15, 0);
+    scene.add(m);
+    return g;
+  });
   const _col = new Color();
   function recolor(geo: BufferGeometry, fn: (x: number, y: number, z: number, o: Color) => void) {
     const pos = geo.getAttribute("position") as BufferAttribute;
@@ -213,6 +222,7 @@ export function createStage(container: HTMLElement): Stage {
       const def = substrateById(id);
       recolor(floor, (x, _y, z, o) => substrateColor(def, x, z, o));
       recolor(skirt, (x, y, _z, o) => skirtColor(def, x, y > 0, o));
+      for (const g of sideSkirts) recolor(g, (x, y, _z, o) => skirtColor(def, x, y > 0, o));
     },
     setPixelRatio(r) {
       renderer.setPixelRatio(r);
