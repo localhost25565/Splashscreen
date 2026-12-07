@@ -8,7 +8,7 @@ const OUT = "dist";
 const THEME = "#1d3b42";
 
 await rm(OUT, { recursive: true, force: true });
-const result = await Bun.build({ entrypoints: ["./index.html"], outdir: OUT, minify: true, sourcemap: "linked" });
+const result = await Bun.build({ entrypoints: ["./index.html"], outdir: OUT, minify: true, sourcemap: "none" });
 if (!result.success) {
   for (const log of result.logs) console.error(log);
   process.exit(1);
