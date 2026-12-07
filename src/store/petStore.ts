@@ -500,17 +500,6 @@ export class PetStore {
     if (!this.isOpen) return;
     const s = this.host.state;
     $("storeMoney").textContent = fmtMoney(s.cents);
-    const dots = $("storeDots");
-    dots.style.setProperty("--cols", String(COLS)); // the dots form a mini map of the shelves
-    if (dots.childElementCount !== this.tanks.length) {
-      dots.replaceChildren(...this.tanks.map((_, i) => {
-        const d = document.createElement("i");
-        d.addEventListener("click", () => this.goTo(i));
-        return d;
-      }));
-    }
-    [...dots.children].forEach((d, i) => d.classList.toggle("on", i === this.index));
-
     const tank = this.tanks[this.index];
     const saved = s.store?.find((t) => t.species === tank?.species);
     if (!tank || !saved) return;
