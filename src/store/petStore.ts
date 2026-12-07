@@ -195,7 +195,7 @@ function namePlate(name: string, sci: string) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 * (176 / 640)), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8 * (176 / 640)), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
   return m;
 }
 
@@ -314,10 +314,12 @@ export class PetStore {
     glass.position.set(0, H / 2, D / 2);
     glass.renderOrder = 5;
     g.add(glass);
-    // the tank's name: a small sign standing on the hood, at the front
+    // the tank's name: a label stuck on the front glass
     const sp = SPECIES[species];
     const plate = namePlate(sp.name, sp.scientific);
-    plate.position.set(0, H + 0.31 + (2.3 * (176 / 640)) / 2 - 0.02, D / 2 - 0.1);
+    plate.position.set(-W / 2 + 1.05, H - 0.34, D / 2 + 0.03); // top-left of the glass: clear of pets crawling on the gravel
+    plate.renderOrder = 6;
+    (plate.material as THREE.MeshBasicMaterial).depthWrite = false;
     g.add(plate);
     this.scene.add(g);
     return { species, group: g, fish: [] };
@@ -410,9 +412,9 @@ export class PetStore {
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     // portrait: the tank fills the width; landscape: neighbours peek in at the sides
     const wantW = aspect < 1 ? W + 0.5 : W + 2.6;
-    const wantH = H + (aspect < 1 ? 3.6 : 3.2); // room for the header and the info card
+    const wantH = H + (aspect < 1 ? 3.6 : 2.4); // room for the header and the info card
     this.dist = Math.max(wantH / (2 * t), wantW / (2 * t * aspect));
-    this.lookY = H / 2 - (aspect < 1 ? 0.9 : 0.2);
+    this.lookY = H / 2 - (aspect < 1 ? 0.9 : 0.45);
     this.camera.updateProjectionMatrix();
   }
 
