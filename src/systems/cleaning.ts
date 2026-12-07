@@ -10,6 +10,8 @@ const _s = new Vector3();
 const _p = new Vector3();
 const _v = new Vector3();
 const _c = new Color();
+const _r = new Quaternion();
+const _z = new Vector3(0, 0, 1);
 
 const WALL_Q = [
   new Quaternion(), // front (faces +z/-z, circle is in XY plane)
@@ -30,6 +32,8 @@ export class CleaningSystem {
   private aw = new Uint8Array(this.maxAlgae);
   private as = new Float32Array(this.maxAlgae); // target size
   private ag = new Float32Array(this.maxAlgae); // growth 0..1
+  private ar = new Float32Array(this.maxAlgae); // patch rotation on the glass
+  private aa = new Float32Array(this.maxAlgae); // patch stretch (width / height)
 
   readonly maxWaste = 70;
   readonly wasteMesh: InstancedMesh;
@@ -90,6 +94,8 @@ export class CleaningSystem {
     this.aw[i] = w;
     this.as[i] = 0.07 + Math.random() * 0.16;
     this.ag[i] = grown ? 1 : 0;
+    this.ar[i] = Math.random() * Math.PI * 2;
+    this.aa[i] = 0.55 + Math.random() * 0.9;
     this.dirty = true;
   }
 
@@ -97,6 +103,7 @@ export class CleaningSystem {
     const j = --this.algae;
     this.ax[i] = this.ax[j]; this.ay[i] = this.ay[j]; this.az[i] = this.az[j];
     this.aw[i] = this.aw[j]; this.as[i] = this.as[j]; this.ag[i] = this.ag[j];
+    this.ar[i] = this.ar[j]; this.aa[i] = this.aa[j];
     this.dirty = true;
   }
 
@@ -194,10 +201,10 @@ export class CleaningSystem {
     this.dirty = false;
     for (let i = 0; i < this.algae; i++) {
       const g = this.ag[i];
-      _s.set(1, 1, 1).multiplyScalar(this.as[i] * (0.25 + 0.75 * g));
-      _s.z = 1;
+      const k = this.as[i] * (0.25 + 0.75 * g);
+      _s.set(k * this.aa[i], k / this.aa[i], 1);
       _p.set(this.ax[i], this.ay[i], this.az[i]);
-      this.algaeMesh.setMatrixAt(i, _m.compose(_p, WALL_Q[this.aw[i]], _s));
+      this.algaeMesh.setMatrixAt(i, _m.compose(_p, _q.copy(WALL_Q[this.aw[i]]).multiply(_r.setFromAxisAngle(_z, this.ar[i])), _s));
       this.algaeMesh.setColorAt(i, _c.setHex(ALGAE_COLORS[(i * 7 + this.aw[i]) % ALGAE_COLORS.length]));
     }
     this.algaeMesh.count = this.algae;
