@@ -12,6 +12,7 @@ import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
 import { NightTint, clockInfo, isRestTime, isShopOpen, nightAmount } from "./systems/daynight";
 import { TankFx } from "./scene/fx";
+import { haptics } from "./haptics";
 import { graphics } from "./graphics";
 import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
@@ -158,6 +159,7 @@ function earn(cents: number, why: string | null, at: THREE.Vector3 | null, sx = 
   state.stats.earned += cents;
   hud.floatAt(`+$${fmtMoney(cents)}`, at, camera, sx, sy);
   sound.coin();
+  haptics.buzz("coin");
   if (why) hud.toast(why, ic);
 }
 
@@ -216,6 +218,7 @@ const panels = new Panels({
       refreshPlants();
     }
     sound.buy();
+    haptics.buzz("buy");
     hud.toast(`Bought ${c.name}!`);
     save();
     return null;
@@ -235,6 +238,7 @@ const panels = new Panels({
     state.medicine--;
     f.treated = 45;
     sound.buy();
+    haptics.buzz("buy");
     for (let i = 0; i < 8; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.15, 0.1, 0.8);
     hud.toast(`${f.name} took their medicine. Keep the water good!`, "pill");
     save();
@@ -878,6 +882,7 @@ const endPress = (e: PointerEvent) => {
         items.replant(hit.it);
         refreshPlants();
         sound.buy();
+        haptics.buzz("buy");
         hud.toast("Replanted!", "sprout");
         save();
       }
@@ -1039,7 +1044,7 @@ onResize();
 
 let pr = stage.maxPixelRatio;
 let prCeil = stage.maxPixelRatio; // highest ratio we are still willing to try
-let frameAcc = 0, frameN = 0, prCooldown = 4, goodWindows = 0, lastRaise = -99;
+let frameAcc = 0, frameN = 0, prCooldown = 4, goodWindows = 0, lastRaise = -99, slowWindows = 0;
 // Low / High graphics: each quality has its own resolution ceiling; the adaptive loop works below it
 graphics.onChange(() => {
   pr = prCeil = graphics.maxPixelRatio();
@@ -1053,7 +1058,12 @@ function adaptResolution(rawDt: number) {
   prCooldown -= rawDt;
   if (frameN >= 90) {
     const avg = frameAcc / frameN;
-    if (prCooldown <= 0 && avg > 1 / 50 && pr > 1) {
+    // already at the lowest resolution and still under ~40 fps for ~3 windows in a row: High is too heavy here (Auto only)
+    slowWindows = pr <= 1 && prCooldown <= 0 && avg > 1 / 40 ? slowWindows + 1 : 0;
+    if (slowWindows >= 3 && graphics.reportSlow()) {
+      slowWindows = 0;
+      hud.toast("Switched graphics to Low to keep things smooth", "sparkle");
+    } else if (prCooldown <= 0 && avg > 1 / 50 && pr > 1) {
       // dropped soon after a raise: that level is too heavy, stop trying it
       if (state.time - lastRaise < 30) prCeil = Math.max(1, pr - 0.25);
       pr = Math.max(1, pr - 0.25);
@@ -1085,7 +1095,7 @@ function frame(now: number) {
   last = now;
   const frameDt = Math.min(0.05, rawDt);
   let dt = frameDt;
-  if (!document.hidden) adaptResolution(rawDt);
+  if (!document.hidden) adaptResolution(Math.min(rawDt, 0.1));
 
   if (paused) {
     simAcc = 0;

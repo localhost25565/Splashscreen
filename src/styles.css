@@ -433,7 +433,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .row.stack > div:first-child { min-width: 0; }
 
 /* Low / High switch */
-.seg { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; background: #e6eef0; border-radius: 14px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; gap: 4px; background: #e6eef0; border-radius: 14px; }
 .seg button { padding: 10px 0; border-radius: 11px; font-weight: 800; font-size: 14px; color: var(--muted); transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
 .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(0, 30, 40, 0.18); }
 

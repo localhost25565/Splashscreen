@@ -15,7 +15,8 @@ import { $, fmtMoney } from "./hud";
 import { BACKGROUNDS, SUBSTRATES, backgroundTexture, substrateThumb } from "../scene/look";
 import { fishThumb, itemThumb } from "./thumbs";
 import { icon, iconText, type IconName } from "./icons";
-import { graphics } from "../graphics";
+import { graphics, type GfxMode } from "../graphics";
+import { haptics } from "../haptics";
 import { sound } from "../audio";
 
 export interface PanelHost {
@@ -174,29 +175,49 @@ export class Panels {
     gr.querySelector("label")!.innerHTML = iconText("sparkle", "Graphics");
     const sub = gr.querySelector("small")!;
     const seg = gr.querySelector(".seg")!;
-    const SUBS = { low: "Light and smooth: best for phones and older devices", high: "Prettier water: light shafts, floating motes, sharper caustics" };
+    const SUBS = {
+      auto: "Picks for your device and drops to Low if the game gets slow",
+      low: "Light and smooth: best for phones and older devices",
+      high: "Prettier water: light shafts, floating motes, sharper caustics",
+    };
     const sync = () => {
-      sub.textContent = SUBS[graphics.quality];
+      sub.textContent = SUBS[graphics.mode] + (graphics.mode === "auto" ? ` (now ${graphics.high ? "High" : "Low"})` : "");
       seg.querySelectorAll("button").forEach((b) => {
-        const on = b.dataset.q === graphics.quality;
+        const on = b.dataset.q === graphics.mode;
         b.classList.toggle("on", on);
         b.setAttribute("aria-checked", String(on));
       });
     };
-    for (const [q, label] of [["low", "Low"], ["high", "High"]] as const) {
+    for (const [q, label] of [["auto", "Auto"], ["low", "Low"], ["high", "High"]] as [GfxMode, string][]) {
       const b = document.createElement("button");
       b.dataset.q = q;
       b.textContent = label;
       b.setAttribute("role", "radio");
       b.addEventListener("click", () => {
-        graphics.set(q);
+        graphics.setMode(q);
         sound.click();
         sync();
       });
       seg.appendChild(b);
     }
     sync();
+    graphics.onChange(() => seg.isConnected && sync());
     body.appendChild(gr);
+    if (haptics.supported) {
+      const h = document.createElement("div");
+      h.className = "row";
+      h.innerHTML = `<div style="flex:1"><label></label><small>A short buzz when you feed, buy or earn</small></div><button class="toggle"></button>`;
+      h.querySelector("label")!.innerHTML = iconText("heart", "Haptics");
+      const t = h.querySelector<HTMLButtonElement>("button")!;
+      t.classList.toggle("on", haptics.enabled);
+      t.addEventListener("click", () => {
+        const on = !t.classList.contains("on");
+        t.classList.toggle("on", on);
+        haptics.set(on);
+        sound.click();
+      });
+      body.appendChild(h);
+    }
     group("sparkle", "Music", "Calm background tunes", "music", "musicVol");
     group("bubbles", "Sound effects", "Splashes, coins and clicks", "sfx", "sfxVol");
     const reset = document.createElement("button");

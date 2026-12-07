@@ -1,19 +1,40 @@
-// Graphics quality (Low / High): one saved preference plus the knobs the renderer reads.
+// Graphics quality (Auto / Low / High): one saved preference plus the knobs the renderer reads.
+//   Auto - picks Low or High for the device and drops to Low (for good) if the game runs slow.
 //   Low  - clean and light: grounding shadows, soft vignette, capped resolution. Easy on phones.
 //   High - adds light shafts, drifting motes, finer caustics, rim-lit fish and full resolution.
 // Everything stays procedural (no textures) and the adaptive resolution still guards the frame rate.
 export type Quality = "low" | "high";
+export type GfxMode = Quality | "auto";
 
 const KEY = "splashscreen.gfx.v1";
+const SLOW_KEY = "splashscreen.gfx.slow";
 
-function load(): Quality {
+function loadMode(): GfxMode {
   try {
     const v = localStorage.getItem(KEY);
-    if (v === "low" || v === "high") return v;
+    if (v === "low" || v === "high" || v === "auto") return v;
   } catch {
     /* private mode */
   }
-  // first run: phones start on Low, everything else on High (the player can switch any time)
+  return "auto"; // first run: let the game decide
+}
+function loadSlow(): boolean {
+  try {
+    return localStorage.getItem(SLOW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+const save = (k: string, v: string) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* ignore */
+  }
+};
+/** what Auto picks: phones start on Low, everything else on High, unless this device already proved slow */
+function autoPick(): Quality {
+  if (slow) return "low";
   return window.matchMedia?.("(pointer: coarse)").matches ? "low" : "high";
 }
 
@@ -27,7 +48,9 @@ export const gfxUniforms = {
 
 type Listener = (q: Quality) => void;
 const listeners = new Set<Listener>();
-let current: Quality = load();
+let slow = loadSlow();
+let mode: GfxMode = loadMode();
+let current: Quality = mode === "auto" ? autoPick() : mode;
 
 function apply() {
   const high = current === "high";
@@ -37,6 +60,13 @@ function apply() {
 }
 apply();
 
+function resolve(q: Quality) {
+  if (q === current) return;
+  current = q;
+  apply();
+  for (const l of listeners) l(q);
+}
+
 export const graphics = {
   get quality() {
     return current;
@@ -44,16 +74,26 @@ export const graphics = {
   get high() {
     return current === "high";
   },
-  set(q: Quality) {
-    if (q === current) return;
-    current = q;
-    try {
-      localStorage.setItem(KEY, q);
-    } catch {
-      /* ignore */
+  /** the player's choice: Auto, Low or High */
+  get mode() {
+    return mode;
+  },
+  setMode(m: GfxMode) {
+    mode = m;
+    save(KEY, m);
+    if (m === "auto") {
+      slow = false; // choosing Auto again gives the device a fresh try
+      save(SLOW_KEY, "0");
     }
-    apply();
-    for (const l of listeners) l(q);
+    resolve(m === "auto" ? autoPick() : m);
+  },
+  /** the frame loop calls this when High can't keep up: in Auto mode, step down to Low. Returns true if it did. */
+  reportSlow() {
+    if (mode !== "auto" || current !== "high") return false;
+    slow = true;
+    save(SLOW_KEY, "1");
+    resolve("low");
+    return true;
   },
   /** run `fn` now and whenever the quality changes */
   onChange(fn: Listener) {

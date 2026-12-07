@@ -65,7 +65,7 @@ src/
 
 The full file-by-file layout and how to add a species or shop item are in the [wiki](wiki.md#project-layout).
 
-## Graphics: Low / High
+## Graphics: Auto / Low / High
 
 **⚙️ Settings → Graphics** switches quality live (saved on the device; phones start on Low, everything else on High).
 
@@ -73,3 +73,7 @@ The full file-by-file layout and how to add a species or shop item are in the [w
 - **High**: everything in Low plus slow light shafts from the lid (dimmer at night and in dirty water), drifting motes, a finer second caustic layer on the gravel, rim-lit fish, a warm top glow and up to full device resolution.
 
 The adaptive resolution still lowers the pixel ratio if the frame rate dips, on either setting. All effects are generated in code (`src/graphics.ts`, `src/scene/fx.ts`).
+
+### Auto graphics & haptics
+
+Graphics defaults to **Auto**: phones start on Low, everything else on High, and if High can't hold the frame rate even at the lowest resolution the game drops to Low and remembers it (picking Auto again resets that). **Haptics** (Settings) gives a short vibration on feeding, buying and earning; it only shows on browsers that support vibration (Android).
