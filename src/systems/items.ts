@@ -300,6 +300,11 @@ export class ItemSystem {
     this.refreshObstacles();
   }
 
+  /** where a placed item stands (its mesh position), or null */
+  posOf(it: ItemSave) {
+    return this.meshes.get(it.uid)?.position ?? null;
+  }
+
   /** Remove a placed item (returns it) */
   remove(uid: number) {
     const i = this.s.items.findIndex((x) => x.uid === uid);

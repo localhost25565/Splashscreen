@@ -776,7 +776,7 @@ const HINTS: Record<Tool, [string, IconName]> = {
   look: ["Tap a fish to swim as it", "fish"],
   feed: ["Tap the water to sprinkle food · hold a fish to swim", "feed"],
   clean: ["Scrub algae off the glass & poop off the gravel", "clean"],
-  move: ["Drag to move · tap to rotate · drag up/down for back/front", "move"],
+  move: ["Drag to move · tap anywhere to rotate · drag up/down for back/front", "move"],
 };
 
 function setTool(t: Tool) {
@@ -797,10 +797,16 @@ function select(it: ItemSave | null) {
   $("rotLabel").textContent = it ? catalogById(it.id).name : "Tap a plant or decoration";
   ($("rotL") as HTMLButtonElement).disabled = ($("rotR") as HTMLButtonElement).disabled = !it;
 }
+/** a little cloud of bubbles & sand kicked up at the foot of an item being moved or turned */
+function stir(p: THREE.Vector3 | null, n: number) {
+  if (!p) return;
+  for (let i = 0; i < n; i++) bubbles.emit(p.x, p.y + 0.08, p.z, 0.035, 0.18, 0.35);
+}
 /** turn an item by 45° steps (+1 = clockwise from above) */
 function rotateItem(it: ItemSave, steps: number) {
   items.rotate(it, steps);
   select(it);
+  stir(items.posOf(it), 4);
   haptics.buzz("buy");
   save();
 }
@@ -831,6 +837,7 @@ const _pv = new THREE.Vector3();
 const brush = $("brush");
 const BRUSH_R = 42;
 
+let lastStir = 0;
 const press = { id: -1, x: 0, y: 0, t: 0, moved: false, dragAcc: 0, lx: 0, ly: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
 
 function toNdc(x: number, y: number) {
@@ -915,8 +922,8 @@ view.addEventListener("pointerdown", (e) => {
     if (items.beginDrag(toNdc(e.clientX, e.clientY), camera, e.clientY)) {
       press.consumed = true;
       const d = items.dragging!;
-      select(d.gear ? null : (d.it as ItemSave));
-    } else select(null);
+      if (!d.gear) select(d.it as ItemSave);
+    }
   } else {
     // long-press a fish to swim as it
     press.timer = setTimeout(() => {
@@ -949,7 +956,14 @@ view.addEventListener("pointermove", (e) => {
   press.lx = e.clientX;
   press.ly = e.clientY;
   if (tool === "clean") scrubAt(e.clientX, e.clientY);
-  else if (tool === "move" && items.dragging && press.moved) items.drag(toNdc(e.clientX, e.clientY), camera, e.clientY);
+  else if (tool === "move" && items.dragging && press.moved) {
+    items.drag(toNdc(e.clientX, e.clientY), camera, e.clientY);
+    const now = performance.now();
+    if (now - lastStir > 70) {
+      lastStir = now;
+      stir(items.dragging.mesh.position, 2);
+    }
+  }
 });
 
 const endPress = (e: PointerEvent) => {
@@ -957,12 +971,11 @@ const endPress = (e: PointerEvent) => {
   clearTimeout(press.timer);
   press.id = -1;
   if (tool === "move") {
-    if (items.dragging) {
-      const tapped = !press.moved && !items.dragging.gear;
-      items.endDrag();
-      if (tapped && selected) rotateItem(selected, 1); // a tap turns it one step clockwise
-      else save();
-    }
+    const dragged = items.dragging;
+    if (dragged) items.endDrag();
+    // a tap anywhere in the tank (on an item or not) turns the selected item one step clockwise
+    if (!press.moved && selected && !dragged?.gear) rotateItem(selected, 1);
+    else if (dragged) save();
     return;
   }
   if (press.consumed || press.moved || rig.inPov) return;
@@ -1018,7 +1031,6 @@ window.addEventListener("keydown", (e) => {
   if (rig.inPov || (e.target as HTMLElement)?.tagName === "INPUT") return;
   const map: Record<string, Tool> = { Digit1: "look", Digit2: "feed", Digit3: "clean", Digit4: "move" };
   if (map[e.code]) setTool(map[e.code]);
-  if (e.code === "KeyR" && tool === "move" && selected) rotateItem(selected, e.shiftKey ? -1 : 1);
   if (e.code === "KeyB") openStore();
   if (e.code === "KeyT") panels.openTank();
   if (e.code === "Escape") panels.close();
