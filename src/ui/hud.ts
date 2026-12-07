@@ -1,7 +1,6 @@
 // Heads-up display: money, environment gauges, toasts, floating "+$" text, 2D/3D layer switching.
 import { sound } from "../audio";
 import * as THREE from "three";
-import { CHECKIN_SECONDS } from "../config";
 import { icon, iconText, type IconName } from "./icons";
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -120,7 +119,8 @@ export class Hud {
     }
   }
 
-  setMoney(cents: number, checkinLeft: number) {
+  /** `checkin` is 0..1 progress toward the parents' next visit (the ring around $) */
+  setMoney(cents: number, checkin: number) {
     if (cents !== this.lastCents) {
       if (cents > this.lastCents && this.lastCents >= 0) {
         this.moneyPill.classList.remove("bump");
@@ -132,8 +132,7 @@ export class Hud {
       $("shopMoney").textContent = fmtMoney(cents);
       this.lastCents = cents;
     }
-    const frac = 1 - checkinLeft / CHECKIN_SECONDS;
-    this.ring.style.strokeDashoffset = String(94.2 * (1 - frac));
+    this.ring.style.strokeDashoffset = String(94.2 * (1 - checkin));
   }
 
   private toastAt = new Map<string, number>();

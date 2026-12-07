@@ -11,7 +11,6 @@ export const TANK = {
 
 export const MAX_FISH = 30; // all pets: fish, shrimp and snails
 export const MAX_ITEMS = 16; // plants + decor (gear is separate)
-export const CHECKIN_SECONDS = 120; // parents check the tank this often
 
 export type SpeciesId =
   | "betta" | "guppy" | "tetra" | "goldfish"

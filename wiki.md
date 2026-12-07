@@ -135,7 +135,7 @@ Money is shown beside the ring in the top-left. Ways to earn:
 | Scrubbing an algae spot | $0.02–$0.08 (about $0.05 for an average spot; bigger spots pay more) |
 | Vacuuming a poop | about $0.06–$0.17 (about $0.10 average; bigger fish leave bigger poop that pays more) |
 | Scrubbing up an empty snail shell | $0.20 |
-| **Parent check-in** every 2 minutes (the ring around `$`) | up to $2.50 |
+| **Parent check-in** at random times between 8 AM and 8 PM in-game (the ring around `$`) | up to $2.50 |
 
 Poop size follows the fish's size (species size times its own 0.85–1.15× variation), so a big goldfish leaves a
 big poop and a tetra a tiny one. Uneaten rotted food leaves small poop. Bigger poop and bigger algae spots also give
@@ -144,6 +144,11 @@ back more cleanliness when scrubbed.
 The check-in score combines cleanliness, oxygen, temperature comfort, fish happiness and hunger. Below roughly 45%
 the parent says the tank "needs some love" and pays nothing. Overcrowding cuts the payout. Only living fish count
 toward the check-in, and an empty tank earns no allowance.
+
+Mom or Dad drop by at random times, but only while they're up: **8 AM to 8 PM** on the in-game clock. Each visit
+comes 1 to 3½ in-game hours (30 to 105 seconds) after the last, so about 5 to 6 visits a day, never at night. A
+visit that would land after 8 PM moves to between 8 and 9:30 the next morning. The ring around `$` fills toward
+the next visit: faster when it's soon, slowly overnight. Pausing stops it, like the clock.
 
 ### Rehoming gifts
 

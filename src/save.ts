@@ -57,7 +57,11 @@ export interface GameState {
   };
   /** tank look: back-panel background + substrate colour ids (see scene/look.ts) */
   look: { background: string; substrate: string; /** owned look ids, "bg:ocean" / "sub:black" */ owned: string[] };
-  checkinTimer: number;
+  /** legacy (before random check-ins): seconds until the next one */
+  checkinTimer?: number;
+  /** play time (state.time) of the next parents' check-in, and of the last one (for the ring) */
+  checkinAt?: number;
+  checkinFrom?: number;
   nextId: number;
   time: number; // play seconds
   savedAt: number; // epoch ms
@@ -112,7 +116,6 @@ export function defaultState(): GameState {
       waste: [],
     },
     look: { background: "classic", substrate: "sand", owned: ["bg:classic", "sub:sand"] },
-    checkinTimer: 60,
     nextId: 10,
     time: 0,
     savedAt: Date.now(),

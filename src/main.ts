@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import * as THREE from "three";
-import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, sizeFromSeed } from "./config";
+import { FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, sizeFromSeed } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { Critter } from "./entities/critter";
 import { CameraRig, BOOST } from "./controls/player";
@@ -11,7 +11,7 @@ import { CleaningSystem } from "./systems/cleaning";
 import { ShellSystem } from "./systems/shells";
 import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
-import { NightTint, clockInfo, isRestTime, isShopOpen, nightAmount } from "./systems/daynight";
+import { GAME_HOUR, NightTint, clockInfo, isRestTime, isShopOpen, nextCheckinTime, nightAmount } from "./systems/daynight";
 import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
@@ -711,6 +711,19 @@ function tryHunt() {
 }
 
 // ------------------------------------------------------------------ parents' check-in
+// schedule the first visit (new game, or a save from before random visits)
+if (state.checkinAt == null || state.checkinAt < state.time || state.checkinAt - state.time > 24 * GAME_HOUR) {
+  state.checkinFrom = state.time;
+  state.checkinAt = nextCheckinTime(state.time);
+}
+delete state.checkinTimer;
+
+/** 0..1 toward the next visit, for the ring around $ (it fills more slowly when they come later) */
+function checkinProgress() {
+  const from = state.checkinFrom ?? state.time, to = state.checkinAt ?? state.time + 1;
+  return to > from ? THREE.MathUtils.clamp((state.time - from) / (to - from), 0, 1) : 0;
+}
+
 function checkin() {
   const inp = envInputs();
   const e = state.env;
@@ -1014,7 +1027,7 @@ function refreshHud() {
   const n = Math.max(1, fish.length);
   hud.setGauge("food", hunger / n / 100, `${Math.round(hunger / n)}%`, lvl(hunger / n, 25, 45));
   hud.setGauge("mood", happy / n / 100, `${Math.round(happy / n)}%`, lvl(happy / n, 35, 55));
-  hud.setMoney(state.cents, state.checkinTimer);
+  hud.setMoney(state.cents, checkinProgress());
   if (rig.fish) {
     ($("fcHunger") as HTMLElement).style.width = rig.fish.hunger + "%";
     ($("fcHappy") as HTMLElement).style.width = rig.fish.happiness + "%";
@@ -1214,10 +1227,10 @@ function frame(now: number) {
   bubbles.update(dt, state.time);
   if (graphics.high || ((surfTick = !surfTick))) stage.updateSurface(state.time); // Low: ripple at half rate
 
-  // parents' check-in
-  state.checkinTimer -= dt;
-  if (state.checkinTimer <= 0) {
-    state.checkinTimer = CHECKIN_SECONDS;
+  // parents' check-in: random visits between 8 AM and 8 PM in-game
+  if (state.time >= state.checkinAt!) {
+    state.checkinFrom = state.time;
+    state.checkinAt = nextCheckinTime(state.time);
     if (fish.length) checkin(); // parents don't pay allowance for an empty tank
   }
 
