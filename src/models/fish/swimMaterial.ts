@@ -20,11 +20,12 @@ const baseMaterial = new THREE.MeshStandardMaterial({
 });
 
 /** A per-fish material sharing one compiled program; uniforms are per fish. */
-export function swimMaterial(u: FishUniforms, seeThrough = false) {
+export function swimMaterial(u: FishUniforms, _seeThrough = false) {
   const m = baseMaterial.clone();
-  // fish with see-through fin edges render in the transparent pass (still writing depth);
-  // every other fish stays opaque, exactly as before
-  m.transparent = seeThrough;
+  // fish render in the transparent pass (fin rims / edge-on fins fade smoothly) but still write depth, so bodies
+  // and fins occlude correctly; only the faint fin rims of overlapping fish depend on draw order
+  m.transparent = true;
+  m.depthWrite = true;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.fragmentShader = shader.fragmentShader

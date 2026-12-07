@@ -165,7 +165,7 @@ function buildGeometry(d: FishDesign): Built {
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   const alpha = geo.getAttribute("aAlpha");
-  // every fish renders in the transparent pass now: fin rims and edge-on fins fade softly
+  // fin rims fade with a dither inside the opaque pass, so no fish needs sorting
   const seeThrough = alpha.count > 0;
   const built = { refs: 0, seeThrough, geo, len: half - tailEnd, z0: half * 0.35 + dz, z1: tailEnd + dz, nose: half + dz, box: geo.boundingBox!.clone() };
   geoCache.set(key, built);
