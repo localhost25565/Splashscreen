@@ -129,8 +129,11 @@ function buildGeometry(d: FishDesign): Built {
 
   // everything except pectorals gets aPec = 0, then merge into one geometry
   for (const g of parts) {
-    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && k !== "aAlpha") g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && k !== "aAlpha" && k !== "aMem") g.deleteAttribute(k);
     g.setAttribute("aPec", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
+  }
+  for (const g of [...parts, ...pecParts]) {
+    if (!g.getAttribute("aMem")) g.setAttribute("aMem", new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
   }
   // aAlpha: per-vertex opacity (clear Butterfly fin edges); everything else is opaque
   for (const g of [...parts, ...pecParts]) {
@@ -159,8 +162,8 @@ function buildGeometry(d: FishDesign): Built {
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   const alpha = geo.getAttribute("aAlpha");
-  let seeThrough = false;
-  for (let i = 0; i < alpha.count && !seeThrough; i++) seeThrough = alpha.getX(i) < 0.99;
+  // every fish renders in the transparent pass now: fin rims and edge-on fins fade softly
+  const seeThrough = alpha.count > 0;
   const built = { refs: 0, seeThrough, geo, len: half - tailEnd, z0: half * 0.35 + dz, z1: tailEnd + dz, nose: half + dz, box: geo.boundingBox!.clone() };
   geoCache.set(key, built);
   return built;

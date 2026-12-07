@@ -113,6 +113,8 @@ Stock is saved, so the same fish are still there when you come back before the n
   rise or dive), 💨 to boost (ring shows cooldown), ✕ to exit.
 - Desktop: `W/S` or `↑/↓` swim, `A/D` or `←/→` turn, mouse drag to look and tilt up/down,
   `Space`/`Shift` boost, `Esc` exit.
+- The tank's front is closed with an inward-facing wall (invisible from the 2D view), the 3D HUD fades
+  in during the camera swoop, and thin fins fade softly when seen edge-on (no hard slivers).
 
 **Allowance**: feeding hungry fish, scrubbing, and a parent check-in every 2 minutes (the ring
 around `$`). The check-in pays more when the tank is clean, oxygenated, the right temperature,
@@ -158,7 +160,9 @@ src/
   main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving
   config.ts              tank size, species, shop catalog, payouts
   save.ts                localStorage state
-  scene/stage.ts         renderer, camera fit, lights, room, tank, gravel, water surface, fog
+  scene/stage.ts         renderer, camera fit, soft lights, tank, gravel, water surface, fog
+  scene/room.ts          living-room backdrop: wallpaper, wainscot, window + curtains, prints, shelf,
+                         sofa, lamp, plant, rug; wall sits flush behind the tank stand (cabinet doors)
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-color painting & merge helpers
   models/fish/           one file per fish model

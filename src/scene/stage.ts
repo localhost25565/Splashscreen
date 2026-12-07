@@ -59,8 +59,8 @@ export function createStage(container: HTMLElement): Stage {
   const camera = new THREE.PerspectiveCamera(20, 1, 0.05, 200);
 
   // ---- lights: soft & even, like a studio box ----
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x6f97a6, 2.1));
-  const sun = new THREE.DirectionalLight(0xfff6e8, 1.0);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xa9c9d2, 2.4));
+  const sun = new THREE.DirectionalLight(0xfff6e8, 0.55);
   sun.position.set(2, 10, 6);
   scene.add(sun);
 

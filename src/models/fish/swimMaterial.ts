@@ -28,23 +28,26 @@ export function swimMaterial(u: FishUniforms, seeThrough = false) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vAlpha;")
+      .replace("#include <common>", "#include <common>\nvarying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;")
       // per-vertex opacity (clear Butterfly fin edges); only matters when the material is transparent
-      .replace("#include <alphatest_fragment>", "#include <alphatest_fragment>\ndiffuseColor.a *= vAlpha;");
+      .replace("#include <alphatest_fragment>", `#include <alphatest_fragment>
+        diffuseColor.a *= vAlpha;
+        // thin fin sheets fade out as they turn edge-on, so they never show as a hard sliver
+        if (vMem > 0.5) diffuseColor.a *= 0.15 + 0.85 * smoothstep(0.03, 0.4, abs(dot(normalize(vAxisV), normalize(vDirV))));`);
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
         uniform float uPhase; uniform float uAmp; uniform float uPec; uniform float uZ0; uniform float uZ1;
-        attribute float aPec; attribute float aFin; attribute float aAlpha;
-        varying float vAlpha;
+        attribute float aPec; attribute float aFin; attribute float aAlpha; attribute float aMem;
+        varying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;
         // travelling body wave: k = wave number along the body, envelope a*s + b*s^2
         const float K = 3.6; const float EA = 0.2; const float EB = 0.8;`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-        vAlpha = aAlpha;
+        vAlpha = aAlpha; vMem = aMem;
         // body wave: travels from just behind the head to the tail tip, growing as it goes
         float sw = clamp((uZ0 - position.z) / (uZ0 - uZ1), 0.0, 1.0);
         transformed.x += sin(uPhase - sw * K) * uAmp * (EA * sw + EB * sw * sw);
@@ -56,6 +59,12 @@ export function swimMaterial(u: FishUniforms, seeThrough = false) {
         transformed.y += sin(uPhase * 1.15 - aFin * 4.0 + position.z * 5.0) * (uAmp * 0.45 + 0.008) * lag;
         // pectoral flutter (sculling while hovering)
         transformed.x += aPec * uPec * (0.5 + 0.5 * sin(uPhase * 0.8)) * 0.05;`,
+      )
+      .replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+        vAxisV = mat3(modelViewMatrix) * vec3(1.0, 0.0, 0.0);
+        vDirV = -mvPosition.xyz;`,
       )
       .replace(
         "#include <beginnormal_vertex>",

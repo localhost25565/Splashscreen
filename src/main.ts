@@ -622,8 +622,8 @@ function adaptResolution(rawDt: number) {
   prCooldown -= rawDt;
   if (frameN >= 90) {
     const avg = frameAcc / frameN;
-    if (prCooldown <= 0 && avg > 1 / 50 && pr > 1) {
-      pr = Math.max(1, pr - 0.25);
+    if (prCooldown <= 0 && avg > 1 / 50 && pr > 1.25) {
+      pr = Math.max(1.25, pr - 0.25);
       stage.setPixelRatio(pr);
       prCooldown = 3;
     }
