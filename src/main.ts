@@ -578,6 +578,9 @@ document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((b) =>
 );
 $("btnShop").addEventListener("click", () => openStore());
 $("btnTank").addEventListener("click", () => panels.openTank());
+hud.onAlert = () => {
+  if (!store.isOpen && !rig.inPov) panels.openTank();
+};
 function updateFoodChips() {
   $("flakeCount").textContent = String(state.food.flake);
   $("pelletCount").textContent = String(state.food.pellet);

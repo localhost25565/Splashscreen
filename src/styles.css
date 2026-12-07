@@ -48,7 +48,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #money.bump { animation: bump 0.35s; }
 @keyframes bump { 50% { transform: scale(1.12); } }
 
-#gauges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-left: auto; width: min(236px, calc(100% - 140px)); }
+#gauges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-left: auto; width: auto; }
 .gauge {
   display: flex; align-items: center; gap: 5px;
   padding: 4px 9px 4px 6px; font-size: 12px; font-weight: 700;
@@ -135,7 +135,6 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #clock svg { width: 18px; height: 18px; }
 @media (max-width: 620px) {
   #clock { top: calc(112px + var(--safe-t)); left: 10px; transform: none; }
-  #gauges { width: 236px; }
 }
 #btnExit { position: absolute; top: calc(10px + var(--safe-t)); right: 10px; }
 #joy {
@@ -386,3 +385,18 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #confirmPopup p { margin: 0 0 16px; font-size: 14px; }
 #confirmPopup .actions { display: flex; gap: 10px; justify-content: center; }
 #nightTint { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; background: #fff; }
+
+/* gauges live in the Tank panel */
+#tankPanel #gauges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 16px 8px; margin: 0; width: auto; }
+#tankPanel .gauge { box-shadow: none; background: #eef6f8; padding: 7px 10px 7px 8px; font-size: 13px; }
+#tankPanel .gauge.warn { box-shadow: 0 0 0 2px var(--warn); }
+#tankPanel .gauge.bad { box-shadow: 0 0 0 2px var(--bad); }
+/* warning pills on the main screen: only shown when a gauge is in trouble */
+#alerts { position: absolute; right: 10px; top: calc(8px + var(--safe-t)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.alert { pointer-events: auto; display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border: 0; border-radius: 999px; background: var(--panel); font: inherit; font-size: 12px; font-weight: 800; color: inherit; box-shadow: 0 3px 10px rgba(0, 20, 30, 0.2); cursor: pointer; }
+.alert.hidden { display: none; }
+.alert i { display: inline-grid; place-items: center; font-style: normal; }
+.alert .ic { width: 16px; height: 16px; }
+.alert span { font-weight: 700; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.alert.warn { box-shadow: 0 0 0 2px var(--warn), 0 3px 10px rgba(0, 20, 30, 0.2); }
+.alert.bad { box-shadow: 0 0 0 2px var(--bad), 0 3px 10px rgba(0, 20, 30, 0.2); animation: pulse 1s infinite; }
