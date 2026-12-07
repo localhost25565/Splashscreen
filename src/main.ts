@@ -153,6 +153,9 @@ function loadWorld() {
   const w = state.env.waste;
   for (let i = 0; i + 1 < w.length; i += 2) cleaning.addWaste(w[i], floorHeight(w[i], w[i + 1]) + 0.03, w[i + 1], state.env.wasteK?.[i / 2] ?? 1);
   for (const sh of state.env.shells ?? []) shells.load(sh);
+  // food survives a reload; after a real break (a minute or more) it has all sunk, and some will have rotted into waste
+  const away = Math.max(0, (Date.now() - state.savedAt) / 1000);
+  food.load(state.env.food ?? [], away >= 60 ? away : 0);
   // older saves: a snail that died floats like a fish; leave its shell on the gravel instead (a dead shrimp is long gone)
   for (const f of [...corpses]) if (f.def.kind !== "fish") {
     corpses.splice(corpses.indexOf(f), 1);
@@ -1012,6 +1015,7 @@ function save() {
   state.env.waste = cleaning.wastePositions();
   state.env.wasteK = cleaning.wasteSizes();
   state.env.shells = shells.toSave();
+  state.env.food = food.toSave();
   writeState(state);
 }
 let saveTimer = 0;

@@ -75,6 +75,36 @@ export class FoodSystem {
     }
   }
 
+  /** every piece of food, flattened 7 numbers each: type (0 flake, 1 pellet), x, y, z, settled, age, float time left */
+  toSave(): number[] {
+    const out: number[] = [];
+    [this.flakes, this.pellets].forEach((pool, type) => {
+      for (let i = 0; i < pool.n; i++) {
+        out.push(type, +pool.x[i].toFixed(2), +pool.y[i].toFixed(2), +pool.z[i].toFixed(2), pool.settled[i], +pool.age[i].toFixed(1), +pool.float[i].toFixed(1));
+      }
+    });
+    return out;
+  }
+
+  /** put saved food back. `away` seconds passed while the game was closed: by then it has all sunk, and may have rotted */
+  load(data: number[], away = 0) {
+    for (let k = 0; k + 6 < data.length; k += 7) {
+      const pool = data[k] === 1 ? this.pellets : this.flakes;
+      if (pool.n >= pool.max) continue;
+      const i = pool.n++;
+      pool.x[i] = data[k + 1];
+      pool.z[i] = data[k + 3];
+      pool.vx[i] = pool.vz[i] = 0;
+      pool.spin[i] = Math.random() * 6;
+      const settled = data[k + 4] === 1 || away > 0;
+      pool.settled[i] = settled ? 1 : 0;
+      pool.y[i] = settled ? floorHeight(pool.x[i], pool.z[i]) + 0.03 : data[k + 2];
+      // food that had to sink while you were away starts rotting from when it landed (about now - away)
+      pool.age[i] = data[k + 4] === 1 ? data[k + 5] + away : away;
+      pool.float[i] = settled ? 0 : data[k + 6];
+    }
+  }
+
   private remove(pool: FoodPool, i: number) {
     const j = --pool.n;
     if (i !== j) {

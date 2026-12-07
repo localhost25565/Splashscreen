@@ -441,7 +441,7 @@ A betta is described by a tail type, a colour pattern and a colour. Variant ids 
 ## Saving and time away
 
 Everything saves to `localStorage`: money, fish (including dead ones), items, gear, food, medicine, water state and
-poop (with each poop's size), empty snail shells, the pet store's stock and your music/sound settings.
+poop (with each poop's size), empty snail shells, food in the water (floating, sinking or on the gravel; after a break of a minute or more it has all sunk, and anything that sat on the gravel over 30 seconds has rotted into poop), the pet store's stock and your music/sound settings.
 Saves from before v2.1, when every tank came with a Lv 1 filter, keep it: it's added to their gear on load.
 
 While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get a bit hungry. Fish can also
