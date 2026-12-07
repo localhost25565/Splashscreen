@@ -388,4 +388,5 @@ export const PAY = {
   algae: 5,
   waste: 10,
   checkinMax: 250,
+  rehomeShare: 0.5, // best-case thank-you gift when rehoming, as a share of the fish's price
 };
