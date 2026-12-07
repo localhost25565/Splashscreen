@@ -300,7 +300,9 @@ export const randomSeed = () => 1 + Math.floor(Math.random() * 999999);
 export const STORE = {
   /** tanks get a fresh batch of fish this often */
   restockMinutes: 8,
-  /** chance a tank is out of stock after a delivery… */
+  /** chance each unsold fish was "sold" while the delivery was away (the rest stay, and the tank is topped up) */
+  soldChance: 0.4,
+  /** chance a tank is out of stock after a delivery (only when every fish sold)… */
   outOfStockChance: 0.2,
   /** …and how soon an empty / sold-out tank gets its next delivery */
   emptyRestockMinutes: 3,
