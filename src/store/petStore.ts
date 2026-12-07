@@ -160,6 +160,45 @@ interface StoreTank {
   fish: StoreFish[];
 }
 
+/** a hanging wooden-look plaque with the tank's name, drawn on a canvas (no image files) */
+function namePlate(name: string, sci: string) {
+  const c = document.createElement("canvas");
+  c.width = 640;
+  c.height = 176;
+  const g = c.getContext("2d")!;
+  const round = (x: number, y: number, w: number, h: number, r: number) => {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  };
+  round(6, 6, 628, 164, 36);
+  g.fillStyle = "#fff4d6";
+  g.fill();
+  g.lineWidth = 10;
+  g.strokeStyle = "#c98f3a";
+  g.stroke();
+  g.fillStyle = "#17323a";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const font = (px: number, style = "800") => `${style} ${px}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
+  let px = 76;
+  g.font = font(px);
+  while (g.measureText(name).width > 540 && px > 36) g.font = font((px -= 4));
+  g.fillText(name, 320, 74);
+  g.fillStyle = "#6a7f86";
+  g.font = font(34, "italic 600");
+  g.fillText(sci, 320, 132);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 * (176 / 640)), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  return m;
+}
+
 export class PetStore {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
@@ -275,6 +314,11 @@ export class PetStore {
     glass.position.set(0, H / 2, D / 2);
     glass.renderOrder = 5;
     g.add(glass);
+    // the tank's name: a small sign standing on the hood, at the front
+    const sp = SPECIES[species];
+    const plate = namePlate(sp.name, sp.scientific);
+    plate.position.set(0, H + 0.31 + (2.3 * (176 / 640)) / 2 - 0.02, D / 2 - 0.1);
+    g.add(plate);
     this.scene.add(g);
     return { species, group: g, fish: [] };
   }
@@ -366,9 +410,9 @@ export class PetStore {
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     // portrait: the tank fills the width; landscape: neighbours peek in at the sides
     const wantW = aspect < 1 ? W + 0.5 : W + 2.6;
-    const wantH = H + (aspect < 1 ? 3.6 : 2.4); // room for the header and the info card
+    const wantH = H + (aspect < 1 ? 3.6 : 3.2); // room for the header and the info card
     this.dist = Math.max(wantH / (2 * t), wantW / (2 * t * aspect));
-    this.lookY = H / 2 - (aspect < 1 ? 0.9 : 0.45);
+    this.lookY = H / 2 - (aspect < 1 ? 0.9 : 0.2);
     this.camera.updateProjectionMatrix();
   }
 
