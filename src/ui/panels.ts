@@ -160,7 +160,7 @@ export class Panels {
         sheet.style.transition = "transform 0.18s ease-out";
         sheet.style.transform = "translate(-50%, 100%)";
         setTimeout(() => {
-          this.close(id);
+          this.close(id, true);
           sheet.style.transform = sheet.style.transition = sheet.style.animation = sheet.style.height = "";
         }, 170);
         return;
@@ -177,30 +177,50 @@ export class Panels {
   }
 
   isOpen() {
-    return ["shop", "tankPanel", "settingsPanel"].some((id) => !$(id).classList.contains("hidden"));
+    return ["shop", "tankPanel", "settingsPanel"].some((id) => { const c = $(id).classList; return !c.contains("hidden") && !c.contains("closing"); });
   }
 
-  close(id?: string) {
+  private closeTimers = new Map<string, number>();
+
+  /** hide a sheet; unless `instant`, it plays its slide-out first */
+  close(id?: string, instant = false) {
     for (const k of ["shop", "tankPanel", "settingsPanel"]) {
       if (id && id !== k) continue;
       const el = $(k);
-      el.classList.add("hidden");
-      el.style.animation = ""; // re-arm the slide-in (switched off while dragging) for the next open
+      if (el.classList.contains("hidden")) continue;
+      clearTimeout(this.closeTimers.get(k));
+      const done = () => {
+        el.classList.remove("closing");
+        el.classList.add("hidden");
+        el.style.animation = ""; // re-arm the slide-in (switched off while dragging) for the next open
+      };
+      if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) { done(); continue; }
+      el.style.animation = "";
+      el.classList.add("closing");
+      this.closeTimers.set(k, window.setTimeout(done, 200));
     }
+  }
+
+  /** show a sheet, cancelling any slide-out in flight */
+  private reveal(id: string) {
+    clearTimeout(this.closeTimers.get(id));
+    const el = $(id);
+    el.classList.remove("closing", "full");
+    if (el.classList.contains("hidden")) el.classList.remove("hidden");
   }
 
   /** the Supplies sheet (plants, decor, gear, food); fish are bought in the pet store */
   openShop(tab?: number) {
     if (tab !== undefined) this.shopTabs.index = tab;
     this.close("tankPanel");
-    $("shop").classList.remove("hidden", "full");
+    this.reveal("shop");
     this.renderShop();
     this.swipeHint();
   }
 
   openSettings() {
     this.close();
-    $("settingsPanel").classList.remove("hidden", "full");
+    this.reveal("settingsPanel");
     this.renderSettings();
   }
 
@@ -318,7 +338,7 @@ export class Panels {
 
   openTank() {
     this.close("shop");
-    $("tankPanel").classList.remove("hidden", "full");
+    this.reveal("tankPanel");
     this.renderTank();
   }
 
