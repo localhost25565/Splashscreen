@@ -105,13 +105,12 @@ export function createStage(container: HTMLElement): Stage {
   const backdropMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H + 0.4), backdropMat);
   backdropMesh.position.set(0, H / 2, -D / 2 - 0.02);
   scene.add(backdropMesh);
-  // side walls: lighter water-colored panels so the tank reads as a volume
-  const sideGeo = paint(new THREE.PlaneGeometry(D, H + 0.4, 1, 6), (_x, y, _z, o) => {
-    o.setHex(0x5fb0c4).lerp(new THREE.Color(0x2a7088), 1 - THREE.MathUtils.clamp((y + H / 2) / H, 0, 1));
-  });
+  // side panes: clear glass like the front, so you see the room through them (shares the glass material, so
+  // they also fog up with a dirty tank)
+  const sideGeo = new THREE.PlaneGeometry(D, H + 0.4);
   const sidePanels: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) {
-    const side = new THREE.Mesh(sideGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    const side = new THREE.Mesh(sideGeo, glassMat);
     side.rotation.y = sx * -Math.PI / 2;
     side.position.set(sx * (W / 2 + 0.02), H / 2, 0);
     scene.add(side);
