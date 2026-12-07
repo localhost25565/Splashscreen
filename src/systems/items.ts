@@ -56,10 +56,37 @@ export class ItemSystem {
   private addMesh(it: ItemSave) {
     const m = meshFor(it.id);
     m.position.set(it.x, floorHeight(it.x, it.z) - 0.05, it.z);
+    m.rotation.order = "YXZ";
     m.rotation.y = it.rot;
     m.userData.uid = it.uid;
+    this.poseUproot(it, m);
     this.group.add(m);
     this.meshes.set(it.uid, m);
+  }
+
+  /** lay an uprooted plant over and lift it off the gravel; an upright one stands normally */
+  private poseUproot(it: ItemSave, m: THREE.Mesh) {
+    m.rotation.z = it.up ? 1.35 : 0;
+    m.position.y = floorHeight(it.x, it.z) - 0.05 + (it.up ? 0.22 : 0);
+  }
+
+  /** A fish digs up the nearest standing plant within r of p. */
+  uprootNear(p: THREE.Vector3, r: number): ItemSave | null {
+    let best: ItemSave | null = null, bd = r * r;
+    for (const it of this.s.items) {
+      if (it.up || catalogById(it.id).kind !== "plant") continue;
+      const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = it; }
+    }
+    if (!best) return null;
+    best.up = true;
+    this.poseUproot(best, this.meshes.get(best.uid)!);
+    return best;
+  }
+
+  replant(it: ItemSave) {
+    it.up = false;
+    this.poseUproot(it, this.meshes.get(it.uid)!);
   }
 
   rebuildGear() {
@@ -95,7 +122,7 @@ export class ItemSystem {
   nearestPlant(p: THREE.Vector3, out: THREE.Vector3): boolean {
     let best: ItemSave | null = null, bd = 1e9;
     for (const it of this.s.items) {
-      if (catalogById(it.id).kind !== "plant") continue;
+      if (it.up || catalogById(it.id).kind !== "plant") continue;
       const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
       if (d2 < bd) { bd = d2; best = it; }
     }
@@ -166,7 +193,7 @@ export class ItemSystem {
     d.it.x = THREE.MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 - e.x0 + pad, TANK.w / 2 - e.x1 - pad);
     // dragging up pushes the item toward the back, down brings it forward
     d.it.z = THREE.MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 - e.z0 + pad, TANK.d / 2 - e.z1 - pad);
-    d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.05, d.it.z);
+    d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.05 + (d.it.up ? 0.22 : 0), d.it.z);
   }
 
   endDrag() {

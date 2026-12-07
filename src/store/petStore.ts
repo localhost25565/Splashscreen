@@ -519,6 +519,7 @@ export class PetStore {
       facts.push(`${pat.name}: ${pat.note}`);
     } else facts.push(sp.blurb);
     facts.push(`Likes ${sp.tempMin}–${sp.tempMax}°C`);
+    facts.push(`Needs: ${sp.needs}`);
     this.card.className = "store-card picked";
     this.card.innerHTML = `
       <div class="sc-head"><div><h3></h3><i class="sci"></i></div><span class="sc-price"></span></div>

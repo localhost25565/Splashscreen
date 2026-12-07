@@ -157,7 +157,7 @@ const panels = new Panels({
     save();
     return null;
   },
-  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick, treated: f.treated > 0 })),
+  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick, treated: f.treated > 0, note: f.note })),
   rename(id, name) {
     const f = fish.find((x) => x.id === id);
     if (!f || !name.trim()) return;
@@ -273,6 +273,24 @@ const world: FishWorld = {
     return true;
   },
   nearestPlant: (p, out) => items.nearestPlant(p, out),
+  fish,
+  puff(x, y, z) {
+    for (let i = 0; i < 3; i++) bubbles.emit(x, y, z, 0.12, 0.05, 0.5);
+  },
+  goldfishDig(f) {
+    // kicks up sand, leaves extra waste, and now and then digs up a plant
+    for (let i = 0; i < 4; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.18, 0.04, 0.25);
+    if (Math.random() < 0.22) cleaning.addWaste(f.pos.x, f.pos.y, f.pos.z);
+    if (Math.random() < 0.06) {
+      const it = items.uprootNear(f.pos, 1.0);
+      if (it) {
+        refreshPlants();
+        sound.nope();
+        hud.toast(`🌱 ${f.name} dug up a plant! Tap it to replant.`);
+        save();
+      }
+    }
+  },
 };
 const _nib = new THREE.Vector3();
 const nightOverride = new URLSearchParams(location.search).get("night");
@@ -299,6 +317,8 @@ function updateFish(dt: number) {
   const crowdScore = ratio <= 1 ? 1 : Math.max(0, 1 - (ratio - 1) * 1.5);
   const e = state.env;
   const cleanScore = e.cleanliness / 100;
+  const species = { betta: 0, guppy: 0, tetra: 0, goldfish: 0 } as Record<SpeciesId, number>;
+  for (const f of fish) species[f.def.id]++;
   const o2Score = THREE.MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
 
   const dying: Fish[] = [];
@@ -318,7 +338,9 @@ function updateFish(dt: number) {
     // stats
     f.hunger = Math.max(0, f.hunger - f.def.hungerRate * dt);
     const target = 100 * (0.3 * THREE.MathUtils.clamp(f.hunger / 60, 0, 1) + 0.2 * cleanScore + 0.2 * o2Score + 0.2 * env.tempScore(f.def.tempMin, f.def.tempMax) + 0.1 * crowdScore);
-    f.happiness += (target - f.happiness) * Math.min(1, dt * 0.06);
+    speciesNeeds(f, species, ratio);
+    // a fish whose species needs aren't met is less happy (up to 30%)
+    f.happiness += (target * (0.7 + 0.3 * f.need) - f.happiness) * Math.min(1, dt * 0.06);
     const suffering = f.happiness < 30 || f.hunger <= 0 || e.oxygen < 10;
     // a sick fish won't mend on its own: good care keeps it from getting worse, but it needs medicine
     const mend = f.sick ? (f.treated > 0 ? 0.8 : 0) : 0.25;
@@ -388,6 +410,32 @@ function removeCorpse(f: Fish) {
   save();
 }
 
+/** What each species needs from the tank (plants, friends, space, no bullies) → f.need 0..1 and a note for the info card. */
+function speciesNeeds(f: Fish, count: Record<SpeciesId, number>, crowd: number) {
+  let need = 1;
+  let note: string | null = null;
+  const plants = plantStats.count;
+  switch (f.def.id) {
+    case "betta":
+      if (plants < 1) { need -= 0.4; note = "Wants plants to hide in"; }
+      if (count.betta > 1) { need -= 0.4; note = "Stressed: another betta shares the tank"; }
+      break;
+    case "guppy":
+      if (plants < 1) { need -= 0.3; note = "Wants plants for cover"; }
+      if (count.betta > 0) { need -= 0.35; note = "Nervous: a betta keeps chasing it"; }
+      break;
+    case "tetra":
+      if (count.tetra < 2) { need = 0.3; note = "Lonely! Neon tetras need a school of 3 or more"; }
+      else if (count.tetra < 3) { need = 0.65; note = "Wants more tetra friends (3 or more)"; }
+      break;
+    case "goldfish":
+      if (crowd > 0.85) { need = Math.max(0.3, 1 - (crowd - 0.85) * 1.2); note = "Wants more room: the tank is crowded"; }
+      break;
+  }
+  f.need = Math.max(0.2, need);
+  f.note = f.need < 0.95 ? note : null;
+}
+
 const poopAt = new THREE.Vector3();
 
 /** Gently push overlapping fish apart so bodies don't pass through each other. */
@@ -423,7 +471,7 @@ function onEat(f: Fish, type: FoodType) {
     f.happiness = Math.min(100, f.happiness + 6);
   }
   state.stats.fed++;
-  if (Math.random() < (type === "flake" ? 0.3 : 0.8) * f.def.bioload) f.digest.push(8 + Math.random() * 10);
+  if (Math.random() < (type === "flake" ? 0.3 : 0.8) * f.def.bioload * (f.def.id === "goldfish" ? 1.4 : 1)) f.digest.push(8 + Math.random() * 10);
   if (wasHungry) earn(type === "flake" ? PAY.feedFlake : PAY.feedPellet, null, f.pos);
 }
 
@@ -608,6 +656,17 @@ const endPress = (e: PointerEvent) => {
     const f = pickFish(e.clientX, e.clientY);
     if (f?.dead) removeCorpse(f);
     else if (f) enterPov(f);
+    else {
+      // tap a plant a goldfish dug up to replant it
+      const hit = items.pick(toNdc(e.clientX, e.clientY), camera);
+      if (hit?.it.up) {
+        items.replant(hit.it);
+        refreshPlants();
+        sound.buy();
+        hud.toast("🌱 Replanted!");
+        save();
+      }
+    }
   } else if (tool === "feed" && e.type === "pointerup") {
     dropFood(e.clientX, e.clientY);
   }

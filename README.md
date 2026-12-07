@@ -134,6 +134,11 @@ fish are fed and happy, and **not overcrowded**.
   Overcrowding speeds up dirt, drains oxygen, lowers happiness and cuts allowance.
 - **Fish**: hunger, happiness and health. Neglected fish turn pale, list sideways and get sick
   (and stop earning). A sick fish won't mend on its own: fix the tank, then give it medicine (Supplies → Care, used from Tank Controls → Your fish). Fish can die: if health sits at zero for a few minutes (after a "very weak" warning) the fish floats belly-up. Tap it to say goodbye; left too long it fouls the water.
+- **Species behave differently**: bettas are territorial (they flare and chase other bettas and long-finned
+  guppies, and gulp air at the surface), neon tetras school tightly and scatter when startled, guppies
+  dart around and play tag, and goldfish peck the gravel (extra waste, and they sometimes dig up a plant:
+  tap it to replant). Each species also has needs (plants, friends, space, no bullies) shown on its info
+  card (ℹ️ in Tank Controls); unmet needs cost happiness.
 - Everything (money, fish, items, gear, food, water state, poop) saves to `localStorage`. While
   you're away (capped at 1 hour), the tank gets a bit dirty and the fish get a bit hungry.
 

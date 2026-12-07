@@ -37,6 +37,10 @@ export interface SpeciesDef {
   tempMax: number;
   depth: [number, number]; // preferred swim band, 0 = floor, 1 = surface
   schooling: boolean;
+  /** how this species behaves (shown on info cards) */
+  lore: string;
+  /** what it needs to be happy */
+  needs: string;
   variants: Variant[];
 }
 
@@ -56,6 +60,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 29,
     depth: [0.45, 0.95],
     schooling: false,
+    lore: "Territorial loner. Flares and chases other bettas (and long-finned guppies), and swims up to gulp air.",
+    needs: "Plants to hide in, and no other betta.",
     variants: [
       { id: "halfmoon-solid-red", name: "Red Halfmoon" },
     ],
@@ -75,6 +81,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 28,
     depth: [0.35, 0.9],
     schooling: false,
+    lore: "Playful and zippy: darts about and chases other guppies. Nervous around bettas.",
+    needs: "Plants for cover, and a betta-free tank.",
     variants: [
       { id: "sunset", name: "Red Delta" },
     ],
@@ -94,6 +102,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 27,
     depth: [0.25, 0.75],
     schooling: true,
+    lore: "Swims in a tight school and scatters when startled.",
+    needs: "A school of 3 or more neon tetras.",
     variants: [
       { id: "neon", name: "Neon" },
     ],
@@ -113,6 +123,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 24,
     depth: [0.15, 0.7],
     schooling: false,
+    lore: "Messy bottom-feeder: pecks the gravel, leaves extra waste and sometimes digs up plants.",
+    needs: "Lots of room (an uncrowded tank) and cool water.",
     variants: [
       { id: "classic", name: "Orange Fantail" },
     ],

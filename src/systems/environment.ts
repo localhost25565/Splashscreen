@@ -87,11 +87,11 @@ export class Environment {
     return Math.max(0, 1 - off / 5);
   }
 
-  plantO2(items: { id: string }[]) {
+  plantO2(items: { id: string; up?: boolean }[]) {
     let o = 0, n = 0;
     for (const it of items) {
       const c = catalogById(it.id);
-      if (c.kind === "plant") {
+      if (c.kind === "plant" && !it.up) {
         o += c.o2 ?? 0;
         n++;
       }

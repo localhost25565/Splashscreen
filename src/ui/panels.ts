@@ -18,7 +18,7 @@ export interface PanelHost {
   state: GameState;
   renderer: THREE.WebGLRenderer;
   buyItem(id: string): string | null;
-  fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean; treated: boolean }[];
+  fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean; treated: boolean; note: string | null }[];
   swimAs(id: number): void;
   rehome(id: number): void;
   rename(id: number, name: string): void;
@@ -237,13 +237,23 @@ export class Panels {
       r.className = "fishrow";
       r.innerHTML = `<img alt=""><div class="grow"><b></b> <small></small>
         <div class="mini"><span>🍤</span><div class="bar"><i style="width:${f.hunger}%"></i></div><span>💖</span><div class="bar"><i style="width:${f.happiness}%"></i></div></div></div>
-        <button class="btn primary">Swim</button><button class="btn" title="Rename">✏️</button><button class="btn" title="Give medicine">💊</button><button class="btn danger" title="Give to a friend">👋</button>`;
+        <button class="btn primary">Swim</button><button class="btn" title="Rename">✏️</button><button class="btn" title="Give medicine">💊</button><button class="btn" title="About this fish">ℹ️</button><button class="btn danger" title="Give to a friend">👋</button>`;
+      const info = document.createElement("div");
+      info.className = "sp-info";
+      info.hidden = true;
       (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant, false, f.seed);
       r.querySelector("b")!.textContent = f.name;
       r.querySelector("small")!.textContent =
         (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name + (f.treated ? " · 💊 treated" : f.sick ? " · 🤒 sick" : "");
       r.querySelector("small")!.after(sciLabel(SPECIES[f.species].scientific));
-      const [swim, ren, med, give] = r.querySelectorAll("button");
+      const [swim, ren, med, about, give] = r.querySelectorAll("button");
+      const sp = SPECIES[f.species];
+      info.innerHTML = "<p></p><p></p><p></p>";
+      const [p1, p2, p3] = info.querySelectorAll("p");
+      p1.textContent = sp.lore;
+      p2.textContent = "Needs: " + sp.needs;
+      p3.textContent = f.note ? "😟 " + f.note : "😊 Everything this fish needs is in the tank.";
+      about.addEventListener("click", () => (info.hidden = !info.hidden));
       med.hidden = !f.sick || f.treated;
       med.addEventListener("click", () => {
         this.host.treat(f.id);
@@ -267,6 +277,7 @@ export class Panels {
         }
       });
       body.appendChild(r);
+      body.appendChild(info);
     }
     const reset = document.createElement("button");
     reset.className = "btn danger";
