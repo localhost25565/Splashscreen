@@ -579,7 +579,7 @@ input[type="range"]:disabled { opacity: 0.4; }
 
 .pet-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .pet-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 12px; border-radius: 12px; font-size: 14px; white-space: nowrap; }
-.pet-actions .btn.primary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pet-actions .btn.primary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; justify-content: flex-start; gap: 8px; padding: 11px 14px; }
 .pet-actions .more-btn { flex: none; }
 .pet-actions .btn .ic, .pet-more-actions .btn .ic { width: 18px; height: 18px; color: inherit; }
 .more-btn .chev { font-style: normal; font-size: 14px; line-height: 1; transition: transform 0.2s; }
@@ -595,3 +595,4 @@ input[type="range"]:disabled { opacity: 0.4; }
 .pet-more-actions { display: flex; gap: 8px; margin-top: 10px; }
 .pet-more-actions .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 8px; border-radius: 12px; }
 .pstatus .ic { color: inherit; }
+.pet-actions .btn.primary .ic { width: 20px; height: 20px; }
