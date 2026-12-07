@@ -332,7 +332,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .sp-info p { margin: 2px 0; color: var(--ink); }
 
 /* ---------- drawn SVG icons (src/ui/icons.ts) ---------- */
-.ic { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; overflow: visible; }
+.ic { color: var(--tone, currentColor); display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; overflow: visible; }
 .tool i, .gauge i, .mini span, #btnBoost span, .round, .close, .chip i, .btn i { display: inline-grid; place-items: center; }
 .tool .ic { width: 26px; height: 26px; }
 .gauge .ic { width: 17px; height: 17px; }
@@ -352,3 +352,5 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .chip b { margin-left: 0; }
 .fishrow .btn[hidden] { display: none; }
+/* inside buttons and tabs the icon takes the label colour (grey idle, pink active, gold shop) */
+.tool .ic, .tab .ic, .btn .ic, .buy .ic, .close .ic, #btnSound .ic, #btnExit .ic, #storeClose .ic { color: inherit; }

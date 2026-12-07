@@ -335,7 +335,7 @@ src/
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move, uprooting
   ui/hud.ts              gauges, money, toasts, floating +$
-  ui/icons.ts            hand-drawn SVG icon set (all UI icons; no emoji)
+  ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
   ui/panels.ts           Supplies + Tank Controls (fish list, rename, medicine, info cards)
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models
