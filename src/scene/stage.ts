@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat } from "./materials";
+import { createRoom } from "./room";
 
 export interface Stage {
   renderer: THREE.WebGLRenderer;
@@ -20,6 +21,10 @@ export interface Stage {
   glassMat: THREE.MeshBasicMaterial;
   /** green murk overlay just inside the front glass (2D view only) */
   murk: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  /** things that should only exist while the fish POV camera is (blending) active */
+  povOnly: THREE.Object3D[];
+  /** opaque side panels of the tank, hidden in POV so the room shows through the glass */
+  sidePanels: THREE.Object3D[];
 }
 
 export const WATER_CLEAN = new THREE.Color(0x9fd8e8);
@@ -65,12 +70,8 @@ export function createStage(container: HTMLElement): Stage {
 
   // ---- room: back wall gradient + stand cabinet ----
   const W = TANK.w, H = TANK.h, D = TANK.d;
-  const wall = paint(new THREE.PlaneGeometry(80, 50, 1, 8), (_x, y, _z, o) => {
-    o.setHex(0x2a5560).lerp(new THREE.Color(0x15303a), THREE.MathUtils.clamp((y + 25) / 50, 0, 1));
-  });
-  const wallMesh = new THREE.Mesh(wall, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
-  wallMesh.position.set(0, H / 2, -D / 2 - 6);
-  scene.add(wallMesh);
+  const room = createRoom();
+  scene.add(room.group, room.povOnly);
 
   const wood = (hex: number) => (_x: number, y: number, _z: number, o: THREE.Color) => o.setHex(hex).offsetHSL(0, 0, y * 0.01);
   const standParts = [
@@ -111,11 +112,13 @@ export function createStage(container: HTMLElement): Stage {
   const sideGeo = paint(new THREE.PlaneGeometry(D, H + 0.4, 1, 6), (_x, y, _z, o) => {
     o.setHex(0x5fb0c4).lerp(new THREE.Color(0x2a7088), 1 - THREE.MathUtils.clamp((y + H / 2) / H, 0, 1));
   });
+  const sidePanels: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) {
     const side = new THREE.Mesh(sideGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
     side.rotation.y = sx * -Math.PI / 2;
     side.position.set(sx * (W / 2 + 0.02), H / 2, 0);
     scene.add(side);
+    sidePanels.push(side);
   }
   // front glass glare streaks
   const glare = new THREE.Mesh(
@@ -181,6 +184,8 @@ export function createStage(container: HTMLElement): Stage {
     maxPixelRatio,
     glassMat,
     murk,
+    povOnly: [room.povOnly],
+    sidePanels,
     floorHeight,
     setPixelRatio(r) {
       renderer.setPixelRatio(r);

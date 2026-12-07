@@ -604,6 +604,9 @@ function updateWater() {
   stage.murk.visible = b < 0.98 && dirt > 0.02;
   stage.glassMat.opacity = 0.06 + dirt * 0.12;
   renderer.setClearColor(b > 0.5 ? _water : 0x1d3b42);
+  const inPov = b > 0.02;
+  for (const o of stage.povOnly) o.visible = inPov;
+  for (const o of stage.sidePanels) o.visible = !inPov;
 }
 
 // ------------------------------------------------------------------ resize & adaptive resolution
