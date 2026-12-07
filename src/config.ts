@@ -658,6 +658,8 @@ export interface CatalogItem {
   /** footprint radius for fish avoidance */
   radius?: number;
   height?: number;
+  /** a plant that floats on the water surface instead of rooting in the gravel */
+  floating?: boolean;
   unique?: boolean;
   requires?: string;
   food?: { type: FoodType; amount: number };
@@ -673,6 +675,7 @@ export const CATALOG: CatalogItem[] = [
   { id: "sword", kind: "plant", name: "Sword Plant", scientific: "Echinodorus bleheri", price: 500, blurb: "Big broad leaves. ++O₂", o2: 0.26, radius: 0.55, height: 2.2 },
   { id: "moss", kind: "plant", name: "Java Moss Carpet", scientific: "Taxiphyllum barbieri", price: 350, blurb: "A soft green mat for the floor. +O₂", o2: 0.12, radius: 0.6, height: 0.25 },
   { id: "anubias", kind: "plant", name: "Anubias", scientific: "Anubias barteri", price: 450, blurb: "Thick, dark, rounded leaves. +O₂", o2: 0.18, radius: 0.4, height: 1.1 },
+  { id: "duckweed", kind: "plant", name: "Duckweed", scientific: "Lemna minor", price: 250, blurb: "Tiny leaves floating on the surface. +O₂", o2: 0.1, radius: 0.5, height: 0.05, floating: true },
   { id: "rocks", kind: "decor", name: "Pebble Rocks", price: 200, blurb: "A cozy rock pile.", radius: 0.55, height: 0.7 },
   { id: "arch", kind: "decor", name: "Stone Arch", price: 700, blurb: "Fish love to swim through it!", radius: 0.3, height: 1.6 },
   { id: "castle", kind: "decor", name: "Castle", price: 1000, blurb: "A tiny castle with towers.", radius: 0.75, height: 2.2 },

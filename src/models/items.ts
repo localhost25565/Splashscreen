@@ -1,5 +1,5 @@
 // Plant / decor / gear model registry. Each model lives in its own file:
-//   plants/  ribbonGrass · fernStem · swordPlant · javaMoss · anubias
+//   plants/  ribbonGrass · fernStem · swordPlant · javaMoss · anubias · duckweed
 //   decor/   pebbleRocks · stoneArch · castle · driftwood · treasureChest · shipwreck · clayPot · sunkenStatue
 //   gear/    bubbler · heater · chiller · filter · light · feeder
 // Every model is deterministic (same shape every time): smooth-shaded vertex colors, no textures.
@@ -21,6 +21,7 @@ import { lid } from "./gear/lid";
 import { light } from "./gear/light";
 import { tankKit } from "./gear/tankKit";
 import { anubias } from "./plants/anubias";
+import { duckweed } from "./plants/duckweed";
 import { fernStem } from "./plants/fernStem";
 import { javaMoss } from "./plants/javaMoss";
 import { ribbonGrass } from "./plants/ribbonGrass";
@@ -35,6 +36,7 @@ export const PLANT_MODELS: Record<string, Builder> = {
   sword: swordPlant,
   moss: javaMoss,
   anubias,
+  duckweed,
 };
 
 export const DECOR_MODELS: Record<string, Builder> = {

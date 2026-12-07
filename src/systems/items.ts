@@ -78,12 +78,19 @@ export class ItemSystem {
     this.refreshObstacles();
   }
 
+  /** where an item's mesh origin sits: on the gravel, or at the water line for floating plants */
+  private baseY(it: ItemSave) {
+    if (catalogById(it.id).floating) return TANK.h;
+    return floorHeight(it.x, it.z) - 0.05 + (it.up ? 0.22 : 0);
+  }
+
   private addMesh(it: ItemSave) {
     const m = meshFor(it.id);
-    m.position.set(it.x, floorHeight(it.x, it.z) - 0.05, it.z);
+    m.position.set(it.x, this.baseY(it), it.z);
     m.rotation.order = "YXZ";
     m.rotation.y = it.rot;
     m.userData.uid = it.uid;
+    m.userData.floating = !!catalogById(it.id).floating;
     this.poseUproot(it, m);
     this.group.add(m);
     this.meshes.set(it.uid, m);
@@ -92,14 +99,14 @@ export class ItemSystem {
   /** lay an uprooted plant over and lift it off the gravel; an upright one stands normally */
   private poseUproot(it: ItemSave, m: Mesh) {
     m.rotation.z = it.up ? 1.35 : 0;
-    m.position.y = floorHeight(it.x, it.z) - 0.05 + (it.up ? 0.22 : 0);
+    m.position.y = this.baseY(it);
   }
 
   /** A fish digs up the nearest standing plant within r of p. */
   uprootNear(p: Vector3, r: number): ItemSave | null {
     let best: ItemSave | null = null, bd = r * r;
     for (const it of this.s.items) {
-      if (it.up || catalogById(it.id).kind !== "plant") continue;
+      if (it.up || catalogById(it.id).kind !== "plant" || catalogById(it.id).floating) continue;
       const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
       if (d2 < bd) { bd = d2; best = it; }
     }
@@ -163,7 +170,7 @@ export class ItemSystem {
   nearestPlant(p: Vector3, out: Vector3): boolean {
     let best: ItemSave | null = null, bd = 1e9;
     for (const it of this.s.items) {
-      if (it.up || catalogById(it.id).kind !== "plant") continue;
+      if (it.up || catalogById(it.id).kind !== "plant" || catalogById(it.id).floating) continue;
       const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
       if (d2 < bd) { bd = d2; best = it; }
     }
@@ -275,7 +282,7 @@ export class ItemSystem {
     // dragging up pushes the item toward the back, down brings it forward
     d.it.z = MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 - e.z0 + pad, TANK.d / 2 - e.z1 - pad);
     if (d.gear) d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.04, d.it.z); // the bubbler stone
-    else d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.05 + (d.it.up ? 0.22 : 0), d.it.z);
+    else d.mesh.position.set(d.it.x, d.mesh.userData.floating ? TANK.h : floorHeight(d.it.x, d.it.z) - 0.05 + (d.it.up ? 0.22 : 0), d.it.z);
   }
 
   endDrag() {
@@ -301,7 +308,7 @@ export class ItemSystem {
     const z0 = box.min.z - m.position.z, z1 = box.max.z - m.position.z;
     it.x = +MathUtils.clamp(it.x, -TANK.w / 2 - x0 + pad, TANK.w / 2 - x1 - pad).toFixed(2);
     it.z = +MathUtils.clamp(it.z, -TANK.d / 2 - z0 + pad, TANK.d / 2 - z1 - pad).toFixed(2);
-    m.position.set(it.x, floorHeight(it.x, it.z) - 0.05 + (it.up ? 0.22 : 0), it.z);
+    m.position.set(it.x, this.baseY(it), it.z);
     this.refreshObstacles();
   }
 
