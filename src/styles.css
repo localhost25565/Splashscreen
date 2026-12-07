@@ -280,7 +280,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 }
 .toast-ic .ic { width: 22px; height: 22px; }
 .toast-txt { min-width: 0; flex: 1; }
-.toast-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11.5px; color: var(--muted); }
+.toast-top { font-size: 11.5px; color: var(--muted); }
 .toast-top b { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .toast p { margin: 1px 0 0; font-size: 14px; font-weight: 600; line-height: 1.3; color: var(--ink); }
 @keyframes notifIn { from { transform: translateY(-130%); opacity: 0; } }
