@@ -39,6 +39,8 @@ export interface FishWorld {
   puff(x: number, y: number, z: number): void;
   /** a goldfish pecks the gravel: kicks up sand, leaves waste, may dig up a plant */
   goldfishDig(f: Fish): void;
+  /** a silver dollar takes a bite of a plant: leaf bits, a little waste, may uproot it */
+  nibblePlant(f: Fish): void;
   /** nearest food lying on the gravel within reach (for crawlers) */
   nearestSettled(p: Vector3, out: Vector3): boolean;
   /** nearest algae spot on the front (+1) or back (-1) glass, or false when there is none */
@@ -141,6 +143,9 @@ export class Fish {
   private peckT = 0;
   private peckCool = 6 + Math.random() * 10;
   private peckTick = 0;
+  private nibT = 0;
+  private nibCool = 8 + Math.random() * 14;
+  private nibTick = 0;
   private dartT = 0;
   private dartCool = 4 + Math.random() * 8;
   private deadQ = new Quaternion();
@@ -282,7 +287,7 @@ export class Fish {
     if (dist > 0.0001) _desired.multiplyScalar(Math.min(speed, dist * 1.2 + 0.1) / dist);
     // walls & floor & obstacles
     this.avoid(w, _desired, speed);
-    if (d.schooling && urgency === 1 && this.fleeT <= 0 && !this.sick) this.flock(w, _desired, speed);
+    if (d.schooling && urgency === 1 && this.fleeT <= 0 && !this.sick && this.nibT <= 0) this.flock(w, _desired, speed);
     const k = Math.min(1, d.turn * urgency * dt);
     this.vel.lerp(_desired, k);
     this.integrate(w);
@@ -301,6 +306,7 @@ export class Fish {
     this.chaseCool -= dt;
     this.surfaceCool -= dt;
     this.peckCool -= dt;
+    this.nibCool -= dt;
     this.dartCool -= dt;
 
     // 0. frightened: bolt away from whatever scared us
@@ -546,6 +552,36 @@ export class Fish {
         const pl = w.player;
         if (pl && pl !== this && pl.vel.lengthSq() > 1.8 * 1.8 && pl.pos.distanceToSquared(this.pos) < 1.6 * 1.6 && Math.random() < dt * 2) {
           this.scare(pl.pos, 1.3);
+          return true;
+        }
+        return false;
+      }
+      case "silver": {
+        // peaceful shoaler with a taste for plants: hovers at a plant for a few seconds, taking bites
+        if (this.nibT > 0) {
+          this.nibT -= dt;
+          this.paceMul = 0.5;
+          if (this.pos.distanceToSquared(this.target) < 0.8 * 0.8) {
+            this.nibTick -= dt;
+            if (this.nibTick <= 0) {
+              this.nibTick = 0.8;
+              w.nibblePlant(this);
+            }
+          }
+          if (this.nibT <= 0) this.nibCool = 25 + Math.random() * 25;
+          return true;
+        }
+        if (this.nibCool <= 0 && this.hunger < 80 && Math.random() < dt * 0.15 && w.nearestPlant(this.pos, _tmp)) {
+          this.nibT = 6;
+          this.nibTick = 0.4;
+          this.target.set(_tmp.x + (Math.random() - 0.5) * 0.4, _tmp.y + 0.15, _tmp.z + (Math.random() - 0.5) * 0.3);
+          this.keepTargetInside(w);
+          return true;
+        }
+        // otherwise the pack-and-scatter flavour of a shoal: a fast fish swooping close startles it
+        const pl = w.player;
+        if (pl && pl !== this && pl.vel.lengthSq() > 1.8 * 1.8 && pl.pos.distanceToSquared(this.pos) < 1.6 * 1.6 && Math.random() < dt * 1.2) {
+          this.scare(pl.pos, 1.1);
           return true;
         }
         return false;

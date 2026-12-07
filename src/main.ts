@@ -501,6 +501,20 @@ const world: FishWorld = {
     for (let i = 0; i < 3; i++) bubbles.emit(x, y, z, 0.12, 0.05, 0.5);
     if (y > TANK.h - 0.8) ripples.emit(x, z, 0.45, 0.35); // a gulp at the surface
   },
+  nibblePlant(f) {
+    // a bite: a few leaf bits drift off, now and then it fouls the water, and a well-chewed plant can come up by the roots
+    for (let i = 0; i < 3; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.04, 0.06, 0.3);
+    if (Math.random() < 0.15) cleaning.addWaste(f.pos.x, f.pos.y - 0.2, f.pos.z);
+    if (Math.random() < 0.04) {
+      const it = items.uprootNear(f.pos, 0.8);
+      if (it) {
+        refreshPlants();
+        sound.nope();
+        hud.toast(`${f.name} chewed a plant loose! Tap it to replant.`, "sprout");
+        save();
+      }
+    }
+  },
   goldfishDig(f) {
     // kicks up sand, leaves extra waste, and now and then digs up a plant
     for (let i = 0; i < 4; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.045, 0.08, 0.3);

@@ -238,8 +238,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     tempMax: 28,
     depth: [0.25, 0.8],
     schooling: true,
-    lore: "Peaceful, flashy shoaler that cruises the middle of the tank in a group.",
-    needs: "A school of 3 or more silver dollars, and room to swim.",
+    lore: "Peaceful, flashy shoaler that cruises the middle of the tank in a group, and nibbles on plants now and then.",
+    needs: "A school of 3 or more silver dollars, and room to swim. Keep spare plants: they nibble them.",
     variants: [
       { id: "classic", name: "Silver" },
     ],
