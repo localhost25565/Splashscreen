@@ -117,6 +117,15 @@ export function createStage(container: HTMLElement): Stage {
     side.position.set(sx * (W / 2 + 0.02), H / 2, 0);
     scene.add(side);
   }
+  // front wall: same water-colored panel as the sides, facing inward. It is back-face culled
+  // from the 2D camera outside the tank, but closes the open front when the 3D fish cam turns around.
+  const frontGeo = paint(new THREE.PlaneGeometry(W, H + 0.4, 1, 6), (_x, y, _z, o) => {
+    o.setHex(0x5fb0c4).lerp(new THREE.Color(0x2a7088), 1 - THREE.MathUtils.clamp((y + H / 2) / H, 0, 1));
+  });
+  const frontWall = new THREE.Mesh(frontGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+  frontWall.rotation.y = Math.PI;
+  frontWall.position.set(0, H / 2, D / 2 + 0.02);
+  scene.add(frontWall);
   // front glass glare streaks
   const glare = new THREE.Mesh(
     merge([

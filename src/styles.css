@@ -298,3 +298,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .sc-actions .btn { padding: 11px 14px; font-size: 15px; }
 .sc-actions .buy { flex: 1; margin: 0; }
 #app.in-store #hud2d { display: none; }
+
+/* fade the 3D HUD in while the camera swoops toward the fish, instead of popping in as white boxes */
+#hud3d:not(.hidden) { animation: hudIn 0.45s ease-out 0.35s backwards; }
+@keyframes hudIn { from { opacity: 0; } }
