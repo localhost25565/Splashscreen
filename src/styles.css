@@ -147,6 +147,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #btnBoost.active { background: #d8efff; }
 .pov-hint { bottom: auto; top: calc(74px + var(--safe-t)); font-size: 11px; opacity: 0.85; }
 @media (pointer: coarse) { .pov-hint { display: none; } }
+/* mouse + keyboard: WASD / Esc do the job, so keep the 3D view clean */
+@media (pointer: fine) { #joy, #btnExit { display: none; } }
 
 /* ---------- sheets ---------- */
 .sheet {
