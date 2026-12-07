@@ -86,8 +86,8 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
     uJ.uSwim.value = swim;
     if (head) {
       // the head bobs along with the gliding foot and the feelers wave about
-      head.rotation.x = Math.sin(walk * 0.5) * 0.05 * (0.4 + move) + Math.sin(t * 0.7) * 0.03;
-      head.rotation.y = Math.sin(t * 0.9) * 0.1;
+      head.rotation.x = Math.sin(walk * 0.5) * 0.035 * (0.4 + move) + Math.sin(t * 0.7) * 0.02;
+      head.rotation.y = Math.sin(t * 0.9) * 0.05;
     }
   };
 

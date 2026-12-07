@@ -91,7 +91,8 @@ export function buildSnail(species: SpeciesId, variant: string): CritterParts {
   return {
     body: combine([shell, ...foot]),
     head: combine(head),
-    hip: [0, 0.12, hz - 0.3],
+    // pivot at the back of the head, where it joins the foot, so the head turns without sliding off it
+    hip: [0, 0.12, hz - 0.22],
   };
 }
 
