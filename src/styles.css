@@ -443,6 +443,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .row small { margin-top: 2px; line-height: 1.35; }
 .row.stack { flex-direction: column; align-items: stretch; gap: 10px; }
 .row.stack > div:first-child { min-width: 0; }
+.row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.row-head > div { min-width: 0; }
+.row.audio { gap: 12px; }
+.row.audio input[type="range"]:disabled { opacity: 0.4; }
 
 /* Low / High switch */
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; gap: 4px; background: #e6eef0; border-radius: 14px; }

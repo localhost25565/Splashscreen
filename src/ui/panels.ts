@@ -255,8 +255,9 @@ export class Panels {
     const group = (ic: IconName, label: string, sub: string, onKey: "music" | "sfx", volKey: "musicVol" | "sfxVol") => {
       const cur = sound.settings;
       const r = document.createElement("div");
-      r.className = "row";
-      r.innerHTML = `<div style="flex:1"><label></label><small></small><input type="range" min="0" max="100" step="5"></div><button class="toggle"></button>`;
+      // title + switch on one line, the description under it, then a full-width volume slider
+      r.className = "row stack audio";
+      r.innerHTML = `<div class="row-head"><div><label></label><small></small></div><button class="toggle"></button></div><input type="range" min="0" max="100" step="5">`;
       r.querySelector("label")!.innerHTML = iconText(ic, label);
       r.querySelector("small")!.textContent = sub;
       const t = r.querySelector<HTMLButtonElement>("button")!;
