@@ -564,31 +564,8 @@ export class Fish {
         return false;
       }
       case "silver": {
-        // peaceful shoaler with a taste for plants: hovers at a plant for a few seconds, taking bites
-        if (this.nibT > 0) {
-          this.nibT -= dt;
-          this.paceMul = 0.5;
-          if (this.pos.distanceToSquared(this.target) < 0.8 * 0.8) {
-            this.nibTick -= dt;
-            if (this.nibTick <= 0) {
-              this.nibTick = 0.8;
-              w.nibblePlant(this, this.nibFloat);
-            }
-          }
-          if (this.nibT <= 0) this.nibCool = 25 + Math.random() * 25;
-          return true;
-        }
-        if (this.nibCool <= 0 && this.hunger < 80 && Math.random() < dt * 0.15) {
-          // duckweed is a favourite when there is some; otherwise a rooted plant
-          const floater = w.nearestFloater(this.pos, _tmp) && (Math.random() < 0.6 || !w.nearestPlant(this.pos, _tmp2));
-          if (!floater && !w.nearestPlant(this.pos, _tmp)) return false;
-          this.nibFloat = floater;
-          this.nibT = 6;
-          this.nibTick = 0.4;
-          this.target.set(_tmp.x + (Math.random() - 0.5) * 0.4, _tmp.y + (floater ? 0 : 0.15), _tmp.z + (Math.random() - 0.5) * 0.3);
-          this.keepTargetInside(w);
-          return true;
-        }
+        // peaceful shoaler with a taste for plants: hovers at one for a few seconds, taking bites
+        if (this.nibbleRoutine(w, dt, false, 25, 25)) return true;
         // otherwise the pack-and-scatter flavour of a shoal: a fast fish swooping close startles it
         const pl = w.player;
         if (pl && pl !== this && pl.vel.lengthSq() > 1.8 * 1.8 && pl.pos.distanceToSquared(this.pos) < 1.6 * 1.6 && Math.random() < dt * 1.2) {
@@ -598,6 +575,8 @@ export class Fish {
         return false;
       }
       case "goldfish": {
+        // goldfish keep duckweed in check, too
+        if (this.nibbleRoutine(w, dt, true, 35, 40)) return true;
         if (this.peckT > 0) {
           this.peckT -= dt;
           this.paceMul = 0.6;
@@ -626,6 +605,39 @@ export class Fish {
       }
     }
     return false;
+  }
+
+  /**
+   * Nibbling a plant: swim to it, hover about 6 s and take a bite every 0.8 s. `floatOnly` = duckweed only.
+   * Returns true while it is busy (it set the swim target).
+   */
+  private nibbleRoutine(w: FishWorld, dt: number, floatOnly: boolean, coolMin: number, coolSpan: number): boolean {
+    if (this.nibT > 0) {
+      this.nibT -= dt;
+      this.paceMul = 0.5;
+      if (this.pos.distanceToSquared(this.target) < 0.8 * 0.8) {
+        this.nibTick -= dt;
+        if (this.nibTick <= 0) {
+          this.nibTick = 0.8;
+          w.nibblePlant(this, this.nibFloat);
+        }
+      }
+      if (this.nibT <= 0) this.nibCool = coolMin + Math.random() * coolSpan;
+      return true;
+    }
+    if (this.nibCool > 0 || this.hunger >= 80 || Math.random() >= dt * 0.15) return false;
+    // duckweed is a favourite when there is some; otherwise a rooted plant
+    const haveFloater = w.nearestFloater(this.pos, _tmp);
+    const floater = haveFloater && (floatOnly || Math.random() < 0.6 || !w.nearestPlant(this.pos, _tmp2));
+    if (!floater) {
+      if (floatOnly || !w.nearestPlant(this.pos, _tmp)) return false;
+    } else w.nearestFloater(this.pos, _tmp);
+    this.nibFloat = floater;
+    this.nibT = 6;
+    this.nibTick = 0.4;
+    this.target.set(_tmp.x + (Math.random() - 0.5) * 0.4, _tmp.y + (floater ? 0 : 0.15), _tmp.z + (Math.random() - 0.5) * 0.3);
+    this.keepTargetInside(w);
+    return true;
   }
 
   /** Schooling: match headings with neighbours, stay together, keep a little space. */

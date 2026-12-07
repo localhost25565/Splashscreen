@@ -10,6 +10,8 @@ export interface EnvInputs {
   wasteCount: number; // waste particles on the floor
   deadFish: number; // dead fish still floating in the tank
   rottingFood: number; // settled food
+  /** how much of the water surface floating plants cover (sum of raft sizes; ~2 is fine, more starts to smother) */
+  surfaceCover?: number;
 }
 
 export class Environment {
@@ -82,7 +84,9 @@ export class Environment {
     // ---- oxygen ----
     const hot = 1 + Math.max(0, e.temp - 26) * 0.15;
     const consume = inp.bioload * 0.11 * hot * over;
-    const surface = (100 - e.oxygen) * (0.006 + this.filterLevel * 0.0015) / (hot * 0.5 + 0.5);
+    // a thick mat of duckweed blocks the surface gas exchange
+    const smother = 1 - Math.min(0.6, Math.max(0, ((inp.surfaceCover ?? 0) - 2) * 0.2));
+    const surface = ((100 - e.oxygen) * (0.006 + this.filterLevel * 0.0015) / (hot * 0.5 + 0.5)) * smother;
     const produce = inp.plantO2 * (this.lightActive() ? 1.5 : 1) + (this.bubblerActive() ? 0.9 : 0);
     e.oxygen += (produce + surface - consume) * dt;
     e.oxygen = Math.max(0, Math.min(100, e.oxygen));
@@ -109,12 +113,12 @@ export class Environment {
     return Math.max(0, 1 - off / 5);
   }
 
-  plantO2(items: { id: string; up?: boolean }[]) {
+  plantO2(items: { id: string; up?: boolean; size?: number }[]) {
     let o = 0, n = 0;
     for (const it of items) {
       const c = catalogById(it.id);
       if (c.kind === "plant" && !it.up) {
-        o += c.o2 ?? 0;
+        o += (c.o2 ?? 0) * (c.floating ? Math.min(1.3, it.size ?? 1) : 1);
         n++;
       }
     }

@@ -25,6 +25,8 @@ export interface FishSave {
 export interface ItemSave {
   /** a goldfish dug this plant up: no oxygen until replanted */
   up?: boolean;
+  /** floating plants (duckweed): how big the raft has grown, 0.2 .. 1.6 (missing = 1) */
+  size?: number;
   uid: number;
   id: string; // catalog id
   x: number;

@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, DirectionalLight, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, sizeFromSeed } from "./config";
+import { FISH_NAMES, MAX_FISH, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, sizeFromSeed } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { Critter } from "./entities/critter";
 import { CameraRig, BOOST } from "./controls/player";
@@ -442,7 +442,7 @@ function openStore() {
 }
 
 // ------------------------------------------------------------------ simulation helpers
-const envIn = { bioload: 0, fishCount: 0, plantO2: 0, plantCount: 0, wasteCount: 0, rottingFood: 0, deadFish: 0 };
+const envIn = { bioload: 0, fishCount: 0, plantO2: 0, plantCount: 0, wasteCount: 0, rottingFood: 0, deadFish: 0, surfaceCover: 0 };
 function envInputs() {
   let b = 0;
   for (const f of fish) b += f.bioload;
@@ -450,6 +450,7 @@ function envInputs() {
   envIn.fishCount = fish.length;
   envIn.plantO2 = plantStats.o2;
   envIn.plantCount = plantStats.count;
+  envIn.surfaceCover = items.surfaceCover();
   envIn.wasteCount = cleaning.waste + shells.count * 2; // a shell fouls the water like a couple of poops
   envIn.rottingFood = food.settledCount();
   envIn.deadFish = corpses.length + (state.env.decay?.length ?? 0); // shrimp breaking down count like a floating corpse
@@ -506,7 +507,14 @@ const world: FishWorld = {
     // a bite: a few leaf bits drift off, now and then it fouls the water, and a well-chewed plant can come up by the roots
     for (let i = 0; i < 3; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.04, 0.06, 0.3);
     if (Math.random() < 0.15) cleaning.addWaste(f.pos.x, f.pos.y - 0.2, f.pos.z);
-    if (!floating && Math.random() < 0.04) {
+    if (floating) {
+      // the raft shrinks a little with every bite, and is gone when it's eaten up
+      if (items.nibbleFloater(f.pos, 1.2)) {
+        refreshPlants();
+        hud.toast(`${f.name} ate a whole raft of duckweed.`, "sprout");
+        save();
+      } else refreshPlants();
+    } else if (Math.random() < 0.04) {
       const it = items.uprootNear(f.pos, 0.8);
       if (it) {
         refreshPlants();
@@ -1086,10 +1094,36 @@ function dropFood(x: number, y: number, dragging = false) {
   for (const f of fish) f.notice(_hit.x, dz); // nearby fish drift over to look, even when not hungry
 }
 
+/** duckweed grows faster in clean, lit water, buds new rafts, and smothers the surface when left alone */
+let coverWarned = false;
+function growDuckweed(dt: number) {
+  if (!state.items.some((it) => catalogById(it.id).floating)) return;
+  const rate = (0.4 + 0.6 * (state.env.cleanliness / 100)) * (env.lightActive() ? 1.25 : 1);
+  const born = items.growFloaters(dt, rate, 6, MAX_ITEMS);
+  if (born) {
+    refreshPlants();
+    ripples.emit(born.x, born.z, 0.4, 0.3);
+    save();
+  }
+  const cover = items.surfaceCover();
+  if (cover > 3.2 && !coverWarned) {
+    coverWarned = true;
+    hud.toast("Duckweed is covering the surface and blocking air. Skim it with the Clean tool!", "sprout");
+  } else if (cover < 2.4) coverWarned = false;
+  // sizes feed the oxygen total, so keep it fresh now and then
+  if (Math.random() < dt * 0.2) refreshPlants();
+}
+
 let scrubAcc = 0;
 function scrubAt(x: number, y: number) {
   const r = cleaning.scrub(x, y, BRUSH_R, camera, appSize.w, appSize.h);
   const sh = shells.scrub(x, y, BRUSH_R, camera, appSize.w, appSize.h);
+  const sk = items.skim(x, y, BRUSH_R, camera, appSize.w, appSize.h);
+  if (sk.touched) {
+    refreshPlants();
+    sound.scrub();
+    if (sk.removed) save();
+  }
   if (!r.algae && !r.waste && !sh) return;
   const e = state.env;
   e.cleanliness = Math.min(100, e.cleanliness + r.algaeK * cleaning.cleanPerAlgae + r.wasteK * 1.2 + sh * 3);
@@ -1562,6 +1596,7 @@ function frame(now: number) {
   if (state.food.flake > 0) feederWarned = false;
   bubbles.update(dt, state.time);
   ripples.update(dt);
+  growDuckweed(dt);
   sound.setAmbience(!!fp, !!bp && env.bubblerActive());
   silt.update(dt);
   if (graphics.high || ((surfTick = !surfTick))) stage.updateSurface(state.time); // Low: ripple at half rate

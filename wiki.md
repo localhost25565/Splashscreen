@@ -311,6 +311,21 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
   - **What wakes them:** food (fish below 80% full; shrimp and snails only below 40% at night), low oxygen, being
     hungry enough to beg, or being chased. Sick pets don't sleep. The pet you're playing is always awake.
 
+### Duckweed growth
+
+Duckweed is the one plant that grows. Each raft swells from a small patch to full size in about 6 minutes in clean
+water (up to about 2.5× slower in dirty water, and 25% faster under the Tank Light). At full size it **buds** a small
+new raft nearby (up to 6 rafts, and only while there is a free item slot) and shrinks back a little. With no room to
+bud it keeps swelling, up to 1.6× size. Bigger rafts make more oxygen, but when the rafts cover more than about 2
+"rafts' worth" of the surface they smother the water's gas exchange (up to −60% surface oxygen), and a toast tells
+you to skim it. Keep it in check by:
+
+- **Skimming:** with the Clean tool, brush over a raft. Each pass shrinks it, and a raft that gets too small is removed.
+- **Fish:** silver dollars (and, less often, goldfish) swim up and nibble it. Each bite shrinks a raft, and one that is
+  eaten up disappears.
+
+Raft sizes are saved with the tank.
+
 ### Uprooted plants
 
 A goldfish digging near a plant can dig it up, and a silver dollar nibbling one can chew it loose. The plant lies on its side and makes no oxygen until you tap it with
@@ -385,7 +400,7 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Sword Plant (*Echinodorus bleheri*) | $5 | Big broad leaves, ++O₂ (fish can't swim through it) |
 | | Java Moss Carpet (*Taxiphyllum barbieri*) | $3.50 | A soft green mat for the floor, +O₂ |
 | | Anubias (*Anubias barteri*) | $4.50 | Thick, dark, rounded leaves, +O₂ |
-| | Duckweed (*Lemna minor*) | $2.50 | A raft of tiny leaves floating on the surface, +O₂. It floats at the water line (drag it sideways with the Move tool), so fish can't dig it up. Silver dollars love to nibble it (it never gets chewed loose), and with no standing plant in the tank fish sleep under it at night and bettas blow their bubble nest beneath it |
+| | Duckweed (*Lemna minor*) | $2.50 | A raft of tiny leaves floating on the surface, +O₂. It floats at the water line (drag it sideways with the Move tool), so fish can't dig it up. It **grows and spreads** (see below). Silver dollars love to nibble it (it never gets chewed loose), and with no standing plant in the tank fish sleep under it at night and bettas blow their bubble nest beneath it |
 | | Pebble Rocks | $2 | A cozy rock pile |
 | | Stone Arch | $7 | Fish swim through it |
 | | Castle | $10 | A tiny castle with towers |

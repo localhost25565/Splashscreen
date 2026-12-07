@@ -92,6 +92,7 @@ export class ItemSystem {
     m.userData.uid = it.uid;
     m.userData.floating = !!catalogById(it.id).floating;
     this.poseUproot(it, m);
+    this.applySize(it, m);
     this.group.add(m);
     this.meshes.set(it.uid, m);
   }
@@ -177,6 +178,93 @@ export class ItemSystem {
     if (!best) return false;
     out.set(best.x, floorHeight(best.x, best.z) + 0.6, best.z);
     return true;
+  }
+
+  private applySize(it: ItemSave, m: Mesh) {
+    if (!catalogById(it.id).floating) return;
+    const k = it.size ?? 1;
+    m.scale.set(k, 1, k);
+  }
+
+  private floaters() {
+    return this.s.items.filter((it) => catalogById(it.id).floating);
+  }
+
+  /** how much of the surface floating plants cover (sum of raft sizes) */
+  surfaceCover() {
+    let c = 0;
+    for (const it of this.floaters()) c += it.size ?? 1;
+    return c;
+  }
+
+  /**
+   * Duckweed grows: `rate` (0..1+) scales how fast. A raft that reaches full size buds a small new one nearby (while
+   * there is room), and keeps swelling up to 1.6 when there isn't. Returns a new raft when one buds.
+   */
+  growFloaters(dt: number, rate: number, maxRafts: number, maxItems: number): ItemSave | null {
+    let born: ItemSave | null = null;
+    for (const it of this.floaters()) {
+      const m = this.meshes.get(it.uid);
+      if (!m) continue;
+      const size = it.size ?? 1;
+      const next = Math.min(1.6, size + (dt / 360) * rate);
+      if (next >= 1 && size < 1 && !born && this.floaters().length < maxRafts && this.s.items.length < maxItems) {
+        // bud: parent shrinks back a bit, a small new raft appears beside it
+        const a = Math.random() * Math.PI * 2;
+        const nx = MathUtils.clamp(it.x + Math.cos(a) * 0.9, -TANK.w / 2 + 0.6, TANK.w / 2 - 0.6);
+        const nz = MathUtils.clamp(it.z + Math.sin(a) * 0.7, -TANK.d / 2 + 0.5, TANK.d / 2 - 0.5);
+        born = { uid: this.s.nextId++, id: it.id, x: +nx.toFixed(2), z: +nz.toFixed(2), rot: +(Math.random() * 6.28).toFixed(2), size: 0.35 };
+        this.s.items.push(born);
+        this.addMesh(born);
+        it.size = 0.7;
+      } else {
+        it.size = next;
+      }
+      this.applySize(it, m);
+    }
+    return born;
+  }
+
+  /** a fish takes a bite out of the nearest raft within r of p; a raft that is eaten up disappears (returns true then) */
+  nibbleFloater(p: Vector3, r: number): boolean {
+    let best: ItemSave | null = null, bd = r * r;
+    for (const it of this.floaters()) {
+      const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = it; }
+    }
+    if (!best) return false;
+    return this.shrinkRaft(best, 0.07);
+  }
+
+  /** skim rafts under a screen point with the brush; returns how many rafts it touched (and whether any vanished) */
+  skim(px: number, py: number, radius: number, camera: Camera, w: number, h: number): { touched: number; removed: boolean } {
+    let touched = 0, removed = false;
+    for (const it of [...this.floaters()]) {
+      const m = this.meshes.get(it.uid);
+      if (!m) continue;
+      this.tmpV.copy(m.position).project(camera);
+      const sx = (this.tmpV.x * 0.5 + 0.5) * w, sy = (-this.tmpV.y * 0.5 + 0.5) * h;
+      const rr = radius + 40 * (it.size ?? 1);
+      if ((sx - px) ** 2 + (sy - py) ** 2 < rr * rr) {
+        touched++;
+        if (this.shrinkRaft(it, 0.1)) removed = true;
+      }
+    }
+    return { touched, removed };
+  }
+
+  private tmpV = new Vector3();
+
+  private shrinkRaft(it: ItemSave, by: number): boolean {
+    const next = (it.size ?? 1) - by;
+    if (next < 0.2) {
+      this.remove(it.uid);
+      return true;
+    }
+    it.size = next;
+    const m = this.meshes.get(it.uid);
+    if (m) this.applySize(it, m);
+    return false;
   }
 
   /** Nearest floating plant (duckweed); writes a spot just under it to `out`. */
