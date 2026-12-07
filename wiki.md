@@ -79,15 +79,20 @@ Choices are saved on the device (`localStorage`).
 ### Tank → Pets
 
 At the top, chips show how many pets you have, how many need care, and your medicine. Pets that need you come first
-(sick, then getting better, then hungry or unhappy, then happy ones). Each pet has a card with its picture, name,
-species, a status badge (**Sick**, **Getting better**, **Hungry**, **Unhappy** or **Happy**) and colour-coded
-Fullness and Happiness bars (green, amber below 45%, red below 25%). Its buttons:
+(sick, then getting better, then hungry or unhappy, then happy ones). Each pet has a card with its picture, name
+(tap it, or the pencil, to rename; up to 16 characters), species, a status badge (**Sick**, **Getting better**,
+**Hungry**, **Unhappy** or **Happy**) and three colour-coded bars with percentages: **Health**, **Fullness** and
+**Happiness** (green, amber below 45%, red below 25%). If something is bothering the pet, an amber line under the
+bars says what (for example "Wants more room: the tank is crowded").
 
-- **Medicine** (red): only on a sick, untreated pet. Greyed out as "No medicine" when you have none.
-- **Swim** (or **Control** for the big shrimp and snails): enter 3D mode as that pet.
-- **About** (or tap the picture/name): opens the details: scientific name, the species' traits, what it needs and
-  what it's unhappy about right now, plus **Rename** (up to 16 characters) and **Give to a friend** (rehome it to
-  free up space; a well-cared-for pet may earn a [thank-you gift](#rehoming-gifts)).
+- **Give medicine · N left** (big red button): on a sick, untreated pet when you have medicine.
+- **Buy medicine · none left**: the same spot when you have none; it opens Supplies → Food & Care.
+- **Medicine working**: once treated, a blue bar fills as the pet heals. Keep the water clean meanwhile.
+- **Swim as {name}** (or **Control {name}** for the big shrimp and snails): enter 3D mode as that pet. Baby pets
+  that are too small show "Too tiny to control".
+- **More** (or tap the picture): opens the details: scientific name, the species' traits and what it needs, plus
+  **Rename** and **Give to a friend** (rehome it to free up space; a well-cared-for pet may earn a
+  [thank-you gift](#rehoming-gifts)). **Less** closes them.
 
 ### 3D fish cam
 
@@ -290,7 +295,7 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 1. **Getting sick.** When a fish's health falls below 30 it turns sick: pale, listing and slower. Health drops when a
    fish is suffering (very unhappy, starving or low oxygen).
 2. **Medicine.** A sick fish does **not** recover by waiting. Good care keeps it from getting worse, but it needs
-   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food & Care, then press the medicine (pill) button on the fish in Tank → Pets.
+   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food & Care, then press **Give medicine** on the fish's card in Tank → Pets.
    Treatment lasts 45 seconds and heals fast while the water is good. At 55% health the fish is well again. Bad
    water still hurts a medicated fish.
 3. **Very weak.** If health reaches zero you get a warning after 60 seconds.

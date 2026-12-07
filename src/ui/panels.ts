@@ -24,7 +24,9 @@ export interface PanelHost {
   state: GameState;
   renderer: THREE.WebGLRenderer;
   buyItem(id: string): string | null;
-  fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean; treated: boolean; note: string | null; grow?: number }[];
+  fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean; treated: boolean; treatLeft: number; health: number; note: string | null; grow?: number }[];
+  /** open the Pet Store's Supplies on Food & Care (if the store is open) */
+  buyMedicine(): void;
   swimAs(id: number): void;
   rehome(id: number): void;
   rename(id: number, name: string): void;
@@ -183,7 +185,8 @@ export class Panels {
   }
 
   /** the Supplies sheet (plants, decor, gear, food); fish are bought in the pet store */
-  openShop() {
+  openShop(tab?: number) {
+    if (tab !== undefined) this.shopTabs.index = tab;
     this.close("tankPanel");
     $("shop").classList.remove("hidden", "full");
     this.renderShop();
@@ -481,75 +484,110 @@ export class Panels {
       body.appendChild(empty);
     }
 
+    // a labelled stat bar with its value; green, amber below 45%, red below 25%
     const bar = (ic: IconName, label: string, v: number) => {
       const lvl = v < 25 ? "bad" : v < 45 ? "warn" : "good";
-      return `<div class="pbar ${lvl}" title="${label}">${icon(ic)}<span class="pbar-l">${label}</span><div class="bar"><i style="width:${Math.round(v)}%"></i></div></div>`;
+      return `<div class="pbar ${lvl}">${icon(ic)}<span class="pbar-l">${label}</span><div class="bar"><i style="width:${Math.round(v)}%"></i></div><span class="pbar-v">${Math.round(v)}%</span></div>`;
     };
     for (const { f, st } of sorted) {
       const sp = SPECIES[f.species];
       const open = this.openPets.has(f.id);
+      const needsMed = f.sick && !f.treated;
       const card = document.createElement("div");
       card.className = "petcard" + (st[0] === 0 ? " alert" : "") + (open ? " open" : "");
       card.innerHTML = `
         <div class="pet-main">
           <img alt="">
           <div class="pet-id">
-            <div class="pet-name"><b></b><span class="pstatus ${st[1]}">${iconText(st[2], st[3])}</span></div>
+            <div class="pet-name"><button class="pet-rename" title="Rename"><b></b>${icon("pencil")}</button><span class="pstatus ${st[1]}">${iconText(st[2], st[3])}</span></div>
             <small class="pet-sp"></small>
-            ${bar("feed", "Fullness", f.hunger)}${bar("heart", "Happiness", f.happiness)}
           </div>
         </div>
+        <div class="pet-stats">${bar("heart", "Health", f.health)}${bar("feed", "Fullness", f.hunger)}${bar("happy", "Happiness", f.happiness)}</div>
+        <div class="pet-note" hidden></div>
+        <div class="pet-care"></div>
         <div class="pet-actions"></div>
         <div class="pet-more"></div>`;
       (card.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant, false, f.seed);
       card.querySelector("b")!.textContent = f.name;
       card.querySelector(".pet-sp")!.textContent = (f.grow !== undefined && f.grow < 1 ? "Baby " : "") + petTitle(f.species, f.variant);
-      const actions = card.querySelector(".pet-actions")!;
-      const btn = (cls: string, ic: IconName, label: string, onClick: () => void) => {
+      // what's bothering them, right on the card (so you know what to fix without opening the details)
+      if (f.note && st[0] < 3) {
+        const n = card.querySelector<HTMLElement>(".pet-note")!;
+        n.hidden = false;
+        n.innerHTML = iconText("worried", f.note);
+      }
+      const rename = () =>
+        confirmPopup("Rename pet", `What should ${f.name} be called?`, "Save", (n) => {
+          this.host.rename(f.id, n);
+          this.renderTank();
+        }, f.name, false);
+      card.querySelector(".pet-rename")!.addEventListener("click", rename);
+
+      // ---- care: medicine for a sick pet, or how far along the treatment is
+      const care = card.querySelector<HTMLElement>(".pet-care")!;
+      if (needsMed) {
         const b = document.createElement("button");
-        b.className = "btn " + cls;
-        b.innerHTML = iconText(ic, label);
-        b.addEventListener("click", onClick);
-        actions.appendChild(b);
-        return b;
-      };
-      if (f.sick && !f.treated) {
-        const med = btn("medicine", "pill", s.medicine ? "Medicine" : "No medicine", () => {
+        b.className = "btn care-btn " + (s.medicine ? "medicine" : "buy-med");
+        b.innerHTML = s.medicine
+          ? `${icon("pill")}<span>Give medicine</span><small>${s.medicine} left</small>`
+          : `${icon("shop")}<span>Buy medicine</span><small>none left</small>`;
+        b.addEventListener("click", () => {
+          if (!s.medicine) return this.host.buyMedicine();
           this.host.treat(f.id);
           this.renderTank();
         });
-        if (!s.medicine) med.disabled = true;
+        care.appendChild(b);
+      } else if (f.treated) {
+        const pct = Math.max(8, Math.round(100 - (Math.min(45, f.treatLeft) / 45) * 100));
+        care.innerHTML = `<div class="healing">${iconText("pill", "Medicine working")}<div class="bar"><i style="width:${pct}%"></i></div><small>Keep the water clean while ${f.name} heals</small></div>`;
       }
-      if (sp.kind === "fish" || sp.rideable)
-        btn("primary", sp.kind === "fish" ? "look" : "move", sp.kind === "fish" ? "Swim" : "Control", () => {
+      if (!care.childElementCount) care.remove();
+
+      // ---- main actions: swim (or control) and the details toggle
+      const actions = card.querySelector(".pet-actions")!;
+      if (sp.kind === "fish" || sp.rideable) {
+        const swim = document.createElement("button");
+        swim.className = "btn primary";
+        swim.innerHTML = iconText(sp.kind === "fish" ? "look" : "move", sp.kind === "fish" ? "Swim as " + f.name : "Control " + f.name);
+        swim.addEventListener("click", () => {
           this.close();
           this.host.swimAs(f.id);
         });
-      const about = btn("ghost about", "info", open ? "Less" : "About", () => {
+        actions.appendChild(swim);
+      } else {
+        const tiny = document.createElement("small");
+        tiny.className = "pet-tiny";
+        tiny.textContent = "Too tiny to control";
+        actions.appendChild(tiny);
+      }
+      const more = document.createElement("button");
+      more.className = "btn ghost more-btn";
+      more.title = open ? "Hide details" : "Details";
+      more.setAttribute("aria-expanded", String(open));
+      more.innerHTML = `${iconText("info", open ? "Less" : "More")}<i class="chev">⌄</i>`;
+      const toggle = () => {
         if (this.openPets.has(f.id)) this.openPets.delete(f.id);
         else this.openPets.add(f.id);
         this.renderTank();
-      });
-      about.setAttribute("aria-expanded", String(open));
+      };
+      more.addEventListener("click", toggle);
+      actions.appendChild(more);
 
-      // the details drawer: who they are, what they need, and the rarely used actions
-      const more = card.querySelector<HTMLElement>(".pet-more")!;
-      more.hidden = !open;
+      // ---- details: who they are, what they need, and the rarely used actions
+      const det = card.querySelector<HTMLElement>(".pet-more")!;
+      det.hidden = !open;
       if (open) {
-        more.innerHTML = `<small class="sci"></small><p class="lore"></p><p class="needs"></p><p class="note"></p>
-          ${f.sick && !f.treated && !s.medicine ? `<p class="hintline">${iconText("pill", "Buy Fish Medicine at the Pet Store: Supplies → Food & Care.")}</p>` : ""}
+        det.innerHTML = `<small class="sci"></small><p class="lore"></p><p class="needs"></p><p class="note"></p>
           <div class="pet-more-actions"><button class="btn ghost ren">${iconText("pencil", "Rename")}</button><button class="btn danger give">${iconText("wave", "Give to a friend")}</button></div>`;
-        more.querySelector(".sci")!.textContent = sp.scientific;
-        more.querySelector(".lore")!.textContent = sp.lore;
-        more.querySelector(".needs")!.textContent = "Needs: " + sp.needs;
-        more.querySelector(".note")!.innerHTML = f.note ? iconText("worried", f.note) : iconText("happy", "Everything this pet needs is in the tank.");
-        more.querySelector(".ren")!.addEventListener("click", () => {
-          confirmPopup("Rename pet", `What should ${f.name} be called?`, "Save", (n) => {
-            this.host.rename(f.id, n);
-            this.renderTank();
-          }, f.name, false);
-        });
-        more.querySelector(".give")!.addEventListener("click", () => {
+        det.querySelector(".sci")!.textContent = sp.scientific;
+        det.querySelector(".lore")!.textContent = sp.lore;
+        det.querySelector(".needs")!.textContent = "Needs: " + sp.needs;
+        const noteEl = det.querySelector<HTMLElement>(".note")!;
+        if (f.note && st[0] < 3) noteEl.remove(); // already shown on the card
+        else noteEl.innerHTML = f.note ? iconText("worried", f.note) : iconText("happy", "Everything this pet needs is in the tank.");
+        det.querySelector(".ren")!.addEventListener("click", rename);
+        det.querySelector(".give")!.addEventListener("click", () => {
           confirmPopup(`Give ${f.name} away?`, `${f.name} will go live in a friend's tank. This frees up space.`, "Give away", () => {
             this.openPets.delete(f.id);
             this.host.rehome(f.id);
@@ -557,8 +595,8 @@ export class Panels {
           });
         });
       }
-      // tapping the picture or name also opens the details
-      card.querySelector(".pet-main")!.addEventListener("click", () => about.click());
+      // tapping the picture also opens the details
+      card.querySelector("img")!.addEventListener("click", toggle);
       body.appendChild(card);
     }
   done();

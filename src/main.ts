@@ -229,7 +229,12 @@ const panels = new Panels({
     save();
     return null;
   },
-  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick, treated: f.treated > 0, note: f.note, grow: f.grow })),
+  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick, treated: f.treated > 0, treatLeft: f.treated, health: f.health, note: f.note, grow: f.grow })),
+  buyMedicine() {
+    // through the Pet Store's door, so its opening hours still apply
+    openStore();
+    if (store.isOpen) panels.openShop(0);
+  },
   rename(id, name) {
     const f = fish.find((x) => x.id === id);
     if (!f || !name.trim()) return;
