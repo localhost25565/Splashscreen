@@ -926,11 +926,9 @@ view.addEventListener("pointerdown", (e) => {
       press.consumed = true;
       const d = items.dragging!;
       if (!d.gear) {
-        // touching a plant or decoration selects it and turns it one step right away (it can still be dragged on from there)
+        // the first touch only selects a plant or decoration (no turn yet); taps after that turn it
+        press.rotated = selected !== d.it; // this press just selected it: its release must not turn it
         select(d.it as ItemSave);
-        rotateItem(selected!, 1);
-        items.refreshDragExtents();
-        press.rotated = true;
       }
     }
   } else {

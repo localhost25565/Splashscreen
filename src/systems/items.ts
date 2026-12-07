@@ -257,15 +257,6 @@ export class ItemSystem {
     return { x0: box.min.x - mesh.position.x, x1: box.max.x - mesh.position.x, z0: box.min.z - mesh.position.z, z1: box.max.z - mesh.position.z };
   }
 
-  /** call after the dragged item was turned: its clamp extents changed */
-  refreshDragExtents() {
-    const d = this.dragging;
-    if (!d) return;
-    d.ext = this.extents(d.mesh);
-    this.plane.constant = -d.it.z;
-    d.startZ = d.it.z;
-  }
-
   drag(ndc: THREE.Vector2, camera: THREE.Camera, screenY: number) {
     const d = this.dragging;
     if (!d) return;
