@@ -420,9 +420,7 @@ plants and gear stay where they are and the tank grows around them.
   the tank with a red "!" over it. **Tap it** (with any tool) to drop it back in. It crawls slowly meanwhile, and dries out
   after about 2½ minutes if nobody puts it back. It stays outside through a reload, and it still counts as your pet, so the
   game isn't over while one is waiting there.
-- **An open tank is riskier:** it swaps heat with the room about twice as fast, and a stressed or startled fish (happiness
-  under 35%, or fleeing) may leap out. Most of the time it splashes back in; sometimes it is lost for good (never your last
-  fish). A lid stops it.
+- **An open tank also loses heat:** it swaps heat with the room about twice as fast as a lidded one.
 
 ### Backgrounds and substrates
 
@@ -627,6 +625,12 @@ before bettas are tackled.
 
 ### Other ideas
 
+- **Fish that jump out of an open tank** (built once, then removed for now). With the lid off, a stressed or startled fish
+  (happiness under 35%, or fleeing) was checked about every 14 seconds with a 35% chance to leap. Most of the time it splashed
+  back in with a toast, bubbles and a ring on the surface. About 30% of leaps, only when there was more than one fish,
+  lost the fish for good. The last fish always landed back in. It only had toasts and effects, no jump animation, so
+  bring it back with a proper arc over the rim, and perhaps make the fish land on the sideboard to be tapped back in like
+  the escaping snails.
 - **Algae-eater helpers:** built: see [Shrimp & snails](#shrimp--snails).
 - **Goals and achievements:** for example "tank clean for 10 minutes", "5 happy fish", "first baby fish", with
   allowance bonuses or decor as rewards.

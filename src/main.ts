@@ -1396,7 +1396,7 @@ function adaptResolution(rawDt: number) {
 // ------------------------------------------------------------------ main loop
 let last = performance.now();
 let bubblerAcc = 0, filterAcc = 0, simAcc = 0, surfTick = false;
-let feederCool = 20, feederWarned = false, lastLid = true, jumpCool = 15;
+let feederCool = 20, feederWarned = false, lastLid = true;
 
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -1495,27 +1495,6 @@ function frame(now: number) {
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
   updateEscaped(dt);
-  // open tank (no lid, or the lid switched off): a stressed or startled fish may leap out. Usually it splashes back in.
-  jumpCool -= dt;
-  if (jumpCool <= 0) {
-    jumpCool = 14;
-    if (!env.lidActive()) {
-      const real = fish.filter((f) => f.def.kind === "fish" && !f.dead);
-      const f = real.find((x) => !x.sick && (x.scared || x.happiness < 35) && Math.random() < 0.35);
-      if (f) {
-        for (let i = 0; i < 6; i++) bubbles.emit(f.pos.x, TANK.h - 0.2, f.pos.z, 0.05, 0.3, 0.6);
-        ripples.emit(f.pos.x, f.pos.z, 0.7, 0.55);
-        sound.plop();
-        // it only gets away for good if you have other fish (the last one always lands back in)
-        if (real.length > 1 && Math.random() < 0.3) {
-          f.dispose();
-          fish.splice(fish.indexOf(f), 1);
-          hud.toast(`${f.name} jumped out of the open tank! A lid would have kept them in.`, "warning");
-          save();
-        } else hud.toast(`${f.name} leapt out of the water and splashed back in! A lid keeps fish safe.`, "fish");
-      }
-    }
-  }
   // auto feeder: every N in-game hours (set in Tank → Equipment) it drops a pinch of flakes from your stock.
   // It waits for morning rather than feeding a sleeping tank.
   feederCool -= dt;

@@ -642,7 +642,7 @@ export const CATALOG: CatalogItem[] = [
   { id: "chiller", kind: "gear", name: "Chiller", price: 1200, blurb: "Cools water toward your target temp.", unique: true },
   { id: "light", kind: "gear", name: "Tank Light", price: 900, blurb: "LED bar: plants make +50% O₂, and the tank glows at night.", unique: true },
   { id: "feeder", kind: "gear", name: "Auto Feeder", price: 1500, blurb: "Drops a pinch of flakes on a timer you set. Uses your flake stock.", unique: true },
-  { id: "lid", kind: "gear", name: "Tank Lid", price: 600, blurb: "Keeps fish from jumping out and holds the heat in. Switch it on or off in Tank → Equipment. Off lets you look in from the side and top.", unique: true },
+  { id: "lid", kind: "gear", name: "Tank Lid", price: 600, blurb: "Keeps snails from climbing out and holds the heat in. Switch it on or off in Tank → Equipment. Off lets you look in from the side and top.", unique: true },
   { id: "tankM", kind: "gear", name: "Medium Tank", price: 1500, blurb: "A roomier tank: more pets, plants and decor. The game restarts once to set it up. Your pets and gear stay.", unique: true },
   { id: "tankL", kind: "gear", name: "Large Tank", price: 3500, blurb: "The biggest tank: room for lots of pets and a real underwater garden. Needs the Medium Tank.", unique: true, requires: "tankM" },
   { id: "filter1", kind: "gear", name: "Filter Lv 1", price: 400, blurb: "Keeps the water cleaner and makes room for more fish.", unique: true },
