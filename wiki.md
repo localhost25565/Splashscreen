@@ -286,7 +286,7 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 1. **Getting sick.** When a fish's health falls below 30 it turns sick: pale, listing and slower. Health drops when a
    fish is suffering (very unhappy, starving or low oxygen).
 2. **Medicine.** A sick fish does **not** recover by waiting. Good care keeps it from getting worse, but it needs
-   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food & Care, then press the medicine (pill) button on the fish in Tank Controls → Your fish.
+   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food, then press the medicine (pill) button on the fish in Tank Controls → Your fish.
    Treatment lasts 45 seconds and heals fast while the water is good. At 55% health the fish is well again. Bad
    water still hurts a medicated fish.
 3. **Very weak.** If health reaches zero you get a warning after 60 seconds.
@@ -321,12 +321,15 @@ Stock is saved, so the same fish are still there when you come back before the n
 
 ## Supplies
 
-The shop has five tabs, in this order: **Food & Care**, **Plants & Decor**, **Backgrounds**, **Substrate** and
-**Gear**. Plants show their scientific name on the card.
+The shop has five tabs, in this order: **Food** (food and medicine), **Plants** (plants and decor), **Backdrop**,
+**Substrate** and **Gear**. They sit side by side in one fixed row (icon over a short label) that always fits the
+screen. Tap a tab, or **swipe the items left or right** to move to the next one: the dark highlight follows your
+finger and the new page slides in from that side. The first time Supplies opens on a device, the items nudge
+sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on the card.
 
 | Tab | Item | Price | Effect |
 | --- | --- | --- | --- |
-| Plants & Decor | Ribbon Grass (*Vallisneria spiralis*) | $3 | Tall swaying ribbons, +O₂ |
+| Plants | Ribbon Grass (*Vallisneria spiralis*) | $3 | Tall swaying ribbons, +O₂ |
 | | Fern Stem (*Microsorum pteropus*) | $4 | Leafy stems, +O₂ |
 | | Sword Plant (*Echinodorus bleheri*) | $5 | Big broad leaves, ++O₂ (fish can't swim through it) |
 | | Java Moss Carpet (*Taxiphyllum barbieri*) | $3.50 | A soft green mat for the floor, +O₂ |
@@ -346,7 +349,7 @@ The shop has five tabs, in this order: **Food & Care**, **Plants & Decor**, **Ba
 | | Filter Lv 1 | $4 | Cleaner water, more capacity (you start without one) |
 | | Filter Lv 2 | $10 | Cleaner water, more capacity (needs Lv 1) |
 | | Filter Lv 3 | $20 | Best filter (needs Lv 2) |
-| Food & Care | Flake Food ×25 | $1.50 | Floats, then drifts down slowly |
+| Food | Flake Food ×25 | $1.50 | Floats, then drifts down slowly |
 | | Treat Pellets ×10 | $2.50 | Sinks fast, extra filling and happy |
 | | Fish Medicine ×2 | $4 | Cures a sick fish |
 
@@ -472,7 +475,7 @@ src/
   scene/room.ts          living room: striped wallpaper, mint wainscot, wood floor, rug, a wide drawer-and-door
                          sideboard the tank stands on (lamp, books, plant and photo on top), framed prints, plus
                          (3D view) a sofa, side lamp, plant and a distant room shell
-  scene/look.ts          tank backgrounds and substrate colours (the shop's Backgrounds and Substrate tabs)
+  scene/look.ts          tank backgrounds and substrate colours (the shop's Backdrop and Substrate tabs)
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,

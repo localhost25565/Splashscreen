@@ -36,13 +36,15 @@ export interface PanelHost {
 }
 
 type Tab = "plant" | "background" | "substrate" | "gear" | "food";
+// one short word each: all five sit side by side in a fixed row (no sideways scrolling)
 const TABS: [Tab, string, IconName][] = [
-  ["food", "Food & Care", "feed"],
-  ["plant", "Plants & Decor", "plant"],
-  ["background", "Backgrounds", "decor"],
+  ["food", "Food", "feed"],
+  ["plant", "Plants", "plant"],
+  ["background", "Backdrop", "decor"],
   ["substrate", "Substrate", "sprout"],
   ["gear", "Gear", "wrench"],
 ];
+const SWIPE_HINT_KEY = "splashscreen.swipeHint";
 /** which catalog kinds each shop tab lists */
 const TAB_KINDS: Record<Tab, string[]> = {
   plant: ["plant", "decor"],
@@ -60,17 +62,122 @@ export class Panels {
     );
     for (const id of ["shop", "tankPanel", "settingsPanel"]) this.swipeToClose($(id), id);
     const tabs = $("shopTabs");
-    for (const [id, label, ic] of TABS) {
+    TABS.forEach(([id, label, ic], i) => {
       const b = document.createElement("button");
       b.className = "tab";
       b.dataset.tab = id;
-      b.innerHTML = iconText(ic, label);
-      b.addEventListener("click", () => {
-        this.tab = id;
-        this.renderShop();
-      });
+      b.innerHTML = `${icon(ic)}<span></span>`;
+      b.querySelector("span")!.textContent = label;
+      b.addEventListener("click", () => this.goTab(i));
       tabs.appendChild(b);
+    });
+    // the highlight under the active tab: slides on tap and follows the finger while swiping
+    const ink = document.createElement("i");
+    ink.className = "tab-ink";
+    tabs.appendChild(ink);
+    this.swipeTabs($("shopGrid"));
+  }
+
+  private get tabIndex() {
+    return TABS.findIndex((t) => t[0] === this.tab);
+  }
+
+  /** move the tab highlight to a (fractional) tab position */
+  private setInk(pos: number, animate: boolean) {
+    const ink = $("shopTabs").querySelector<HTMLElement>(".tab-ink")!;
+    ink.style.transition = animate ? "" : "none";
+    ink.style.transform = `translateX(${pos * 100}%)`;
+  }
+
+  /** switch tab; the new page slides in from the side it lives on (from = where the old page was dragged to, px) */
+  private goTab(i: number, from = 0) {
+    const cur = this.tabIndex;
+    if (i === cur || i < 0 || i >= TABS.length) return;
+    const dir = Math.sign(i - cur);
+    this.tab = TABS[i][0];
+    this.renderShop();
+    const body = $("shopGrid");
+    body.scrollTop = 0;
+    const grid = body.firstElementChild as HTMLElement;
+    const w = body.clientWidth;
+    grid.style.transition = "none";
+    grid.style.transform = `translateX(${dir * w + from}px)`;
+    void grid.offsetWidth;
+    grid.style.transition = "transform 0.24s cubic-bezier(.2,.8,.3,1)";
+    grid.style.transform = "translateX(0)";
+  }
+
+  /** Swipe the item grid left/right to change tabs. Vertical drags still scroll the list. */
+  private swipeTabs(body: HTMLElement) {
+    let pid = -1, x0 = 0, y0 = 0, dx = 0, t0 = 0, mode: "" | "x" | "y" = "";
+    let grid: HTMLElement | null = null;
+    const reset = () => ((pid = -1), (mode = ""), (grid = null));
+    body.addEventListener("pointerdown", (e) => {
+      if (pid !== -1 || (e.pointerType === "mouse" && e.button !== 0)) return;
+      pid = e.pointerId;
+      x0 = e.clientX;
+      y0 = e.clientY;
+      dx = 0;
+      t0 = e.timeStamp;
+      mode = "";
+      grid = body.firstElementChild as HTMLElement;
+    });
+    body.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== pid || !grid) return;
+      const mx = e.clientX - x0, my = e.clientY - y0;
+      if (!mode) {
+        if (Math.hypot(mx, my) < 10) return;
+        mode = Math.abs(mx) > Math.abs(my) * 1.2 ? "x" : "y";
+        if (mode === "x") {
+          body.setPointerCapture(pid);
+          grid.style.transition = "none";
+        }
+      }
+      if (mode !== "x") return;
+      const i = this.tabIndex;
+      // rubber-band past the first / last tab
+      dx = (i === 0 && mx > 0) || (i === TABS.length - 1 && mx < 0) ? mx * 0.3 : mx;
+      grid.style.transform = `translateX(${dx}px)`;
+      this.setInk(i - dx / body.clientWidth, false);
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== pid) return;
+      const g = grid, wasX = mode === "x";
+      reset();
+      if (!wasX || !g) return;
+      const w = body.clientWidth;
+      const fast = Math.abs(dx) / Math.max(1, e.timeStamp - t0) > 0.5;
+      const i = this.tabIndex, next = i - Math.sign(dx);
+      if (e.type === "pointerup" && (Math.abs(dx) > w * 0.3 || (fast && Math.abs(dx) > 40)) && next >= 0 && next < TABS.length) {
+        this.goTab(next, dx);
+      } else {
+        g.style.transition = "transform 0.2s ease-out";
+        g.style.transform = "translateX(0)";
+        this.setInk(i, true);
+      }
+      // a drag is not a tap: don't let it press a Buy button
+      if (Math.abs(dx) > 6) body.addEventListener("click", (c) => (c.stopPropagation(), c.preventDefault()), { capture: true, once: true });
+    };
+    body.addEventListener("pointerup", end);
+    body.addEventListener("pointercancel", end);
+  }
+
+  /** first time Supplies opens on this device: nudge the grid sideways with a "swipe" tip */
+  private swipeHint() {
+    try {
+      if (localStorage.getItem(SWIPE_HINT_KEY)) return;
+      localStorage.setItem(SWIPE_HINT_KEY, "1");
+    } catch {
+      return;
     }
+    const sheet = $("shop");
+    const tip = document.createElement("div");
+    tip.className = "swipe-tip";
+    tip.innerHTML = iconText("wave", "Swipe to switch tabs");
+    sheet.appendChild(tip);
+    setTimeout(() => $("shopGrid").querySelector(".grid")?.classList.add("nudge"), 350);
+    setTimeout(() => tip.classList.add("out"), 3200);
+    setTimeout(() => tip.remove(), 3700);
   }
 
   /** Mobile drawer: drag the handle/header down to dismiss it (the desktop side sheet ignores this). */
@@ -132,6 +239,7 @@ export class Panels {
     this.close("tankPanel");
     $("shop").classList.remove("hidden");
     this.renderShop();
+    this.swipeHint();
   }
 
   openSettings() {
@@ -242,6 +350,7 @@ export class Panels {
   renderShop() {
     const s = this.host.state;
     document.querySelectorAll<HTMLElement>(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === this.tab));
+    this.setInk(this.tabIndex, true);
     const grid = document.createElement("div");
     grid.className = "grid";
     {
