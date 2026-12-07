@@ -1,5 +1,5 @@
 // localStorage persistence of the whole game state.
-import type { SpeciesId } from "./config";
+import { FISH_NAMES, SPECIES, type SpeciesId } from "./config";
 
 export interface FishSave {
   id: number;
@@ -73,13 +73,19 @@ const KEY = "splashscreen.save.v1";
 /** save key from before the rename to Splashscreen: still read so nobody loses their tank */
 const OLD_KEY = "fishtank.save.v1";
 
+/** the starter fish: a random species, never a betta */
+function starterFish(): FishSave {
+  const pool = (Object.keys(SPECIES) as SpeciesId[]).filter((id) => id !== "betta");
+  const species = pool[Math.floor(Math.random() * pool.length)];
+  const name = FISH_NAMES[Math.floor(Math.random() * FISH_NAMES.length)];
+  return { id: 1, species, variant: SPECIES[species].variants[0].id, name, hunger: 60, happiness: 75, health: 100, x: 0, y: 3, z: 0 };
+}
+
 export function defaultState(): GameState {
   return {
     version: 1,
     cents: 500,
-    fish: [
-      { id: 1, species: "betta", variant: "halfmoon-solid-red", name: "Bubbles", hunger: 60, happiness: 75, health: 100, x: 0, y: 3, z: 0 },
-    ],
+    fish: [starterFish()],
     items: [],
     gear: [],
     food: { flake: 25, pellet: 3 },
