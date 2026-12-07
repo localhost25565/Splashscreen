@@ -365,6 +365,8 @@ export interface CatalogItem {
   id: string;
   kind: ItemKind;
   name: string;
+  /** scientific (Latin) name, for plants */
+  scientific?: string;
   price: number; // cents
   blurb: string;
   /** plant oxygen production per second */
@@ -382,9 +384,9 @@ export interface CatalogItem {
 export type FoodType = "flake" | "pellet";
 
 export const CATALOG: CatalogItem[] = [
-  { id: "grass", kind: "plant", name: "Ribbon Grass", price: 300, blurb: "Tall swaying ribbons. +O₂", o2: 0.16, radius: 0.35, height: 3 },
-  { id: "fern", kind: "plant", name: "Fern Stem", price: 400, blurb: "Leafy stems with lots of leaves. +O₂", o2: 0.2, radius: 0.35, height: 2.6 },
-  { id: "sword", kind: "plant", name: "Sword Plant", price: 500, blurb: "Big broad leaves. ++O₂", o2: 0.26, radius: 0.55, height: 2.2 },
+  { id: "grass", kind: "plant", name: "Ribbon Grass", scientific: "Vallisneria spiralis", price: 300, blurb: "Tall swaying ribbons. +O₂", o2: 0.16, radius: 0.35, height: 3 },
+  { id: "fern", kind: "plant", name: "Fern Stem", scientific: "Microsorum pteropus", price: 400, blurb: "Leafy stems with lots of leaves. +O₂", o2: 0.2, radius: 0.35, height: 2.6 },
+  { id: "sword", kind: "plant", name: "Sword Plant", scientific: "Echinodorus bleheri", price: 500, blurb: "Big broad leaves. ++O₂", o2: 0.26, radius: 0.55, height: 2.2 },
   { id: "rocks", kind: "decor", name: "Pebble Rocks", price: 200, blurb: "A cozy rock pile.", radius: 0.55, height: 0.7 },
   { id: "arch", kind: "decor", name: "Stone Arch", price: 700, blurb: "Fish love to swim through it!", radius: 0.3, height: 1.6 },
   { id: "castle", kind: "decor", name: "Castle", price: 1000, blurb: "A tiny castle with towers.", radius: 0.75, height: 2.2 },

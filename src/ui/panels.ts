@@ -197,15 +197,16 @@ export class Panels {
     if (c.kind === "plant") meta = `+${(c.o2! * 60).toFixed(0)} O₂/min`;
     if (c.kind === "food") meta = `You have ${c.food!.type === "flake" ? s.food.flake : s.food.pellet}`;
     if (c.kind === "care") meta = `You have ${s.medicine}`;
-    return this.card(itemThumb(this.host.renderer, c.id), c.name, c.blurb, meta, c.price, block, () => this.host.buyItem(c.id));
+    return this.card(itemThumb(this.host.renderer, c.id), c.name, c.scientific, c.blurb, meta, c.price, block, () => this.host.buyItem(c.id));
   }
 
-  private card(img: string, name: string, blurb: string, meta: string, price: number, block: string | null, buy: () => string | null) {
+  private card(img: string, name: string, scientific: string | undefined, blurb: string, meta: string, price: number, block: string | null, buy: () => string | null) {
     const el = document.createElement("div");
     el.className = "card";
     const afford = this.host.state.cents >= price;
     el.innerHTML = `<img class="thumb" alt="" src="${img}"><h3></h3><p></p><div class="meta"></div><button class="buy"></button>`;
     el.querySelector("h3")!.textContent = name;
+    if (scientific) el.querySelector("h3")!.after(sciLabel(scientific));
     el.querySelector("p")!.textContent = blurb;
     el.querySelector(".meta")!.textContent = meta;
     const b = el.querySelector("button")!;
