@@ -117,6 +117,12 @@ function addEscapee(f: Critter, x: number, z: number, face: number, left: number
   $("hud2d").appendChild(mark);
   f.model.root.quaternion.identity();
   const e: Escapee = { f, left, spot: new Vector3(x, SIDEBOARD_Y + 0.01, z), face, mark };
+  // the marker is a button too: when the snail is off-screen (the other tools sit in the front view) it stays on the edge of the screen
+  mark.addEventListener("pointerdown", (ev) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    if (!paused && escaped.includes(e)) rescueEscapee(e);
+  });
   escaped.push(e);
   return e;
 }
@@ -1004,9 +1010,14 @@ function updateEscaped(dt: number) {
 function placeEscapeMarks() {
   for (const e of escaped) {
     _pv.set(e.spot.x, e.spot.y + 0.5, e.spot.z).project(camera);
-    const off = _pv.z > 1 || rig.inPov;
+    const off = rig.inPov;
     e.mark.style.display = off ? "none" : "";
-    e.mark.style.transform = `translate(${(_pv.x * 0.5 + 0.5) * appSize.w}px, ${(-_pv.y * 0.5 + 0.5) * appSize.h}px) translate(-50%, -100%)`;
+    let sx = (_pv.x * 0.5 + 0.5) * appSize.w, sy = (-_pv.y * 0.5 + 0.5) * appSize.h;
+    if (_pv.z > 1) { sx = appSize.w - sx; sy = appSize.h - sy; } // behind the camera: mirror it so it still points the right way
+    // off-screen (a phone's front view is narrower than the sideboard): park the marker on the nearest screen edge
+    sx = MathUtils.clamp(sx, 24, appSize.w - 24);
+    sy = MathUtils.clamp(sy, 100, appSize.h - 130);
+    e.mark.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
     e.mark.classList.toggle("urgent", e.left < 45);
   }
 }
