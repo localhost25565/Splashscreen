@@ -1,4 +1,4 @@
-// Procedural app icon: draws a low-poly-style goldfish in water, pixel by pixel,
+// Procedural app icon: draws a low-poly-style goldfish in a glass fish bowl, pixel by pixel,
 // and encodes it as PNG. No image files live in the repo; icons are generated at build time.
 import { deflateSync } from "node:zlib";
 
@@ -17,15 +17,8 @@ function inTri(px: number, py: number, a: number[], b: number[], c: number[]) {
   return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
 }
 
-/** colour at (u, v) in [0,1]², v down. Everything important sits inside the maskable safe circle. */
-function shade(u: number, v: number): RGB {
-  // water + light rays + sand
-  let c = mix(WATER_TOP, WATER_BOT, v);
-  const ray = Math.max(0, Math.sin((u + v * 0.35) * 18) * 0.5 + 0.5) ** 6 * (1 - v) * 0.12;
-  c = mix(c, WHITE, ray);
-  const sand = 0.86 + Math.sin(u * 9) * 0.015;
-  if (v > sand) c = mix(SAND, hex(0xc9ad72), clamp01((v - sand) * 6));
-
+/** Paint the goldfish (designed in a unit square) over colour c. */
+function fishLayer(u: number, v: number, c: RGB): RGB {
   const cx = 0.53, cy = 0.5;
   // tail: forked fan behind the body
   if (u > 0.15 && u < 0.37) {
@@ -55,11 +48,48 @@ function shade(u: number, v: number): RGB {
   if (er < 0.033) c = WHITE;
   if (er < 0.025) c = EYE;
   if (Math.hypot(ex + 0.008, ey + 0.008) < 0.008) c = WHITE;
-  // bubbles (rings)
-  for (const [x, y, r] of [[0.77, 0.36, 0.03], [0.74, 0.25, 0.02], [0.81, 0.29, 0.014]]) {
-    const d = Math.hypot(u - x, v - y);
-    if (d < r) c = mix(c, WHITE, d > r * 0.7 ? 0.85 : 0.18);
+  return c;
+}
+
+const BG0 = hex(0x7fd1d6), BG1 = hex(0x2a7f8c), GLASS = hex(0xeaf9fb);
+const BCX = 0.5, BCY = 0.56, BR = 0.36, RIM_Y = 0.27;
+
+/** colour at (u, v) in [0,1]², v down: a goldfish in a round glass bowl. Everything sits inside the maskable safe circle. */
+function shade(u: number, v: number): RGB {
+  let c = mix(BG0, BG1, v);
+  // soft shadow under the bowl
+  const sh = Math.hypot((u - 0.5) / 0.3, (v - 0.9) / 0.04);
+  if (sh < 1) c = mix(c, hex(0x14424c), 0.35 * (1 - sh));
+
+  const d = Math.hypot(u - BCX, v - BCY);
+  const inBowl = d < BR && v > RIM_Y;
+  if (inBowl) {
+    // water
+    const water = 0.33;
+    c = v > water ? mix(WATER_TOP, WATER_BOT, clamp01((v - water) / 0.6)) : mix(BG0, GLASS, 0.5);
+    if (v > water) {
+      const ray = Math.max(0, Math.sin((u + v * 0.35) * 18) * 0.5 + 0.5) ** 6 * (1 - v) * 0.12;
+      c = mix(c, WHITE, ray);
+      // sand at the bottom of the bowl
+      if (v > 0.82 - Math.sin(u * 9) * 0.01) c = mix(SAND, hex(0xc9ad72), clamp01((v - 0.82) * 5));
+      // fish, scaled down and placed in the water
+      const fu = (u - 0.5) / 0.62 + 0.5, fv = (v - 0.58) / 0.62 + 0.5;
+      c = fishLayer(fu, fv, c);
+      for (const [x, y, r] of [[0.64, 0.46, 0.022], [0.61, 0.39, 0.014]]) {
+        const bd = Math.hypot(u - x, v - y);
+        if (bd < r) c = mix(c, WHITE, bd > r * 0.7 ? 0.85 : 0.18);
+      }
+    }
+    // glass: darker edge ring + highlight arc on the upper left
+    c = mix(c, GLASS, clamp01((d - (BR - 0.025)) / 0.025) * 0.55);
+    const hl = Math.abs(Math.hypot(u - BCX, v - BCY) - (BR - 0.06));
+    if (hl < 0.014 && u < BCX - 0.12 && v < BCY - 0.02 && v > BCY - 0.24) c = mix(c, WHITE, 0.7);
   }
+  // rim: a lip across the opening
+  const rimHalf = Math.sqrt(Math.max(0, BR * BR - (RIM_Y - BCY) ** 2));
+  if (Math.abs(v - RIM_Y) < 0.016 && Math.abs(u - BCX) < rimHalf + 0.018) c = GLASS;
+  // bowl outline
+  if (d < BR + 0.012 && d > BR - 0.002 && v > RIM_Y) c = GLASS;
   return c;
 }
 
