@@ -727,6 +727,10 @@ view.addEventListener("contextmenu", (e) => e.preventDefault());
 
 // keyboard shortcuts in 2D
 window.addEventListener("keydown", (e) => {
+  if (paused) {
+    if (e.code === "Escape") setPaused(false);
+    return;
+  }
   if (store.isOpen) return;
   if (rig.inPov || (e.target as HTMLElement)?.tagName === "INPUT") return;
   const map: Record<string, Tool> = { Digit1: "look", Digit2: "feed", Digit3: "clean", Digit4: "move" };
