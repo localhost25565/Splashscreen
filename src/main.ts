@@ -547,7 +547,7 @@ const _pv = new THREE.Vector3();
 const brush = $("brush");
 const BRUSH_R = 42;
 
-const press = { id: -1, x: 0, y: 0, t: 0, moved: false, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
+const press = { id: -1, x: 0, y: 0, t: 0, moved: false, dragAcc: 0, lx: 0, ly: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
 
 function toNdc(x: number, y: number) {
   ndc.set((x / appSize.w) * 2 - 1, -(y / appSize.h) * 2 + 1);
@@ -570,10 +570,12 @@ function pickFish(x: number, y: number): Fish | null {
   return best;
 }
 
+/** screen px of finger travel per pinch while dragging in feed mode */
+const FEED_STEP = 34;
 let lastDrop = 0;
-function dropFood(x: number, y: number) {
+function dropFood(x: number, y: number, dragging = false) {
   const now = performance.now();
-  if (now - lastDrop < 130) return; // double-tap / mash guard: don't waste a pinch
+  if (!dragging && now - lastDrop < 130) return; // double-tap / mash guard: don't waste a pinch
   if (state.food[foodType] <= 0) {
     hud.toast(foodType === "flake" ? "Out of flakes! Buy more in the Shop" : "Out of treats! Buy more in the Shop", "shop");
     return;
@@ -618,7 +620,7 @@ view.addEventListener("pointerdown", (e) => {
   }
   if (press.id !== -1) return;
   view.setPointerCapture(e.pointerId);
-  Object.assign(press, { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false });
+  Object.assign(press, { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false, dragAcc: 0, lx: e.clientX, ly: e.clientY });
   if (tool === "clean") {
     moveBrush(e.clientX, e.clientY);
     scrubAt(e.clientX, e.clientY);
@@ -642,7 +644,19 @@ view.addEventListener("pointermove", (e) => {
   if (rig.inPov) return;
   if (tool === "clean") moveBrush(e.clientX, e.clientY);
   if (e.pointerId !== press.id) return;
+  const wasMoved = press.moved;
   if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) press.moved = true;
+  if (tool === "feed" && press.moved) {
+    // dragging sprinkles a trail of food: one pinch every FEED_STEP px, each costing food, so a long drag overfeeds
+    if (!wasMoved) dropFood(press.x, press.y, true);
+    press.dragAcc += Math.hypot(e.clientX - press.lx, e.clientY - press.ly);
+    while (press.dragAcc >= FEED_STEP) {
+      press.dragAcc -= FEED_STEP;
+      dropFood(e.clientX, e.clientY, true);
+    }
+  }
+  press.lx = e.clientX;
+  press.ly = e.clientY;
   if (tool === "clean") scrubAt(e.clientX, e.clientY);
   else if (tool === "move" && items.dragging) items.drag(toNdc(e.clientX, e.clientY), camera, e.clientY);
 });
