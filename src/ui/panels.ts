@@ -223,9 +223,9 @@ export class Panels {
     const zone = document.createElement("div");
     zone.className = "danger-zone";
     zone.innerHTML = `<h3></h3><p>Erases your fish, decorations, supplies, money and progress, then starts a brand new tank with the beginner kit. This can't be undone, and music, sound and graphics settings are kept.</p><button class="btn danger big"></button>`;
-    zone.querySelector("h3")!.innerHTML = iconText("sick", "Start over");
+    zone.querySelector("h3")!.innerHTML = iconText("sick", "Start Over");
     const reset = zone.querySelector<HTMLButtonElement>("button")!;
-    reset.textContent = "Start over (reset save)";
+    reset.textContent = "Start Over";
     reset.addEventListener("click", () => {
       confirmPopup("Reset tank?", "Everything will be erased and you'll start a brand new tank.", "Reset", () => this.host.resetGame());
     });
