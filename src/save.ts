@@ -73,9 +73,9 @@ const KEY = "splashscreen.save.v1";
 /** save key from before the rename to Splashscreen: still read so nobody loses their tank */
 const OLD_KEY = "fishtank.save.v1";
 
-/** the starter fish: a random species, never a betta */
+/** the starter fish: one random species */
 function starterFish(): FishSave {
-  const pool = (Object.keys(SPECIES) as SpeciesId[]).filter((id) => id !== "betta");
+  const pool = Object.keys(SPECIES) as SpeciesId[];
   const species = pool[Math.floor(Math.random() * pool.length)];
   const name = FISH_NAMES[Math.floor(Math.random() * FISH_NAMES.length)];
   return { id: 1, species, variant: SPECIES[species].variants[0].id, name, hunger: 60, happiness: 75, health: 100, x: 0, y: 3, z: 0 };
