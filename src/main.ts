@@ -237,6 +237,7 @@ const panels = new Panels({
     return { capacity: env.capacity(inp.plantCount), bioload: inp.bioload, filter: env.filterLevel, plants: inp.plantCount };
   },
   resetGame() {
+    resetting = true;
     clearState();
     state = defaultState();
     writeState(state);
@@ -247,6 +248,7 @@ const panels = new Panels({
 
 $("btnRestart").addEventListener("click", () => restartGame());
 function restartGame() {
+  resetting = true;
   clearState();
   state = defaultState();
   writeState(state);
@@ -784,7 +786,10 @@ function exitPov() {
 pov.onExit = exitPov;
 
 // ------------------------------------------------------------------ persistence
+/** set while wiping the save: the pagehide save would otherwise write the old tank back */
+let resetting = false;
 function save() {
+  if (resetting) return;
   state.fish = [...fish, ...corpses].map((f) => f.toSave());
   state.env.waste = cleaning.wastePositions();
   state.env.wasteK = cleaning.wasteSizes();
