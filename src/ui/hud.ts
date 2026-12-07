@@ -6,6 +6,29 @@ import { icon, iconText, type IconName } from "./icons";
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** Size of the game area in CSS px. Use this, not window.innerWidth/innerHeight (see fitApp). */
+export const appSize = { w: window.innerWidth, h: window.innerHeight };
+
+/**
+ * Size #app to the real screen. iOS home-screen apps with a see-through status bar report a
+ * viewport that is short by the status-bar height, which left an empty bar along the bottom.
+ * There, the screen size is the true size of the app.
+ */
+export function fitApp() {
+  let w = window.innerWidth, h = window.innerHeight;
+  const iosHomeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  if (iosHomeScreen) {
+    const portrait = w < h;
+    const sw = portrait ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+    const sh = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    // only a status-bar-sized gap; anything bigger is a real viewport change
+    if (Math.abs(sw - w) < 2 && sh > h && sh - h <= 80) h = sh;
+  }
+  appSize.w = w;
+  appSize.h = h;
+  document.documentElement.style.setProperty("--app-h", h + "px");
+}
+
 export const fmtMoney = (cents: number) => (cents / 100).toFixed(2);
 
 export type GaugeLevel = "ok" | "warn" | "bad";
@@ -92,8 +115,8 @@ export class Hud {
     if (world) {
       _v.copy(world).project(camera);
       if (_v.z > 1) return;
-      sx = (_v.x * 0.5 + 0.5) * window.innerWidth;
-      sy = (-_v.y * 0.5 + 0.5) * window.innerHeight;
+      sx = (_v.x * 0.5 + 0.5) * appSize.w;
+      sy = (-_v.y * 0.5 + 0.5) * appSize.h;
     }
     const el = document.createElement("div");
     el.className = "floater";

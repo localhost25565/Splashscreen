@@ -14,7 +14,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); overscroll-behavior: none; }
 body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#app { position: fixed; inset: 0; touch-action: manipulation; }
+#app { position: fixed; left: 0; top: 0; width: 100%; height: var(--app-h, 100%); touch-action: manipulation; }
 :where(#app *) { touch-action: manipulation; }
 #view { position: absolute; inset: 0; touch-action: none; }
 #view canvas { display: block; touch-action: none; }
@@ -354,3 +354,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .fishrow .btn[hidden] { display: none; }
 /* inside buttons and tabs the icon takes the label colour (grey idle, pink active, gold shop) */
 .tool .ic, .tab .ic, .btn .ic, .buy .ic, .close .ic, #btnSound .ic, #btnExit .ic, #storeClose .ic { color: inherit; }
+
+/* iOS home-screen app: the system blurs content under and just below the status bar,
+   so keep the top HUD clear of that band */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root { --safe-t: calc(env(safe-area-inset-top, 0px) * 1.5); }
+}

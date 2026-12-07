@@ -10,7 +10,7 @@ import { CleaningSystem } from "./systems/cleaning";
 import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
 import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
-import { $, Hud, fmtMoney, type GaugeLevel } from "./ui/hud";
+import { $, Hud, fitApp, fmtMoney, appSize, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
 import { Panels } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
@@ -23,6 +23,7 @@ import { initSound, sound } from "./audio";
 const bootStep = (name: string) => (window as unknown as { __bootSteps?: string[] }).__bootSteps?.push(name);
 bootStep("script");
 preventZoom();
+fitApp();
 hydrateIcons();
 initSound();
 const soundBtn = $("btnSound");
@@ -499,7 +500,7 @@ function checkin() {
   const who = Math.random() < 0.5 ? "Mom" : "Dad";
   const line = score > 0.85 ? "Amazing job!" : score > 0.65 ? "Nice work!" : "Not bad, keep it up!";
   const crowd = ratio > 1 ? " (a bit crowded…)" : "";
-  earn(pay, `${who} checked the tank: "${line}"${crowd}`, null, window.innerWidth / 2, 80, "money");
+  earn(pay, `${who} checked the tank: "${line}"${crowd}`, null, appSize.w / 2, 80, "money");
 }
 
 // ------------------------------------------------------------------ 2D tools & input
@@ -549,16 +550,16 @@ const BRUSH_R = 42;
 const press = { id: -1, x: 0, y: 0, t: 0, moved: false, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
 
 function toNdc(x: number, y: number) {
-  ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  ndc.set((x / appSize.w) * 2 - 1, -(y / appSize.h) * 2 + 1);
   return ndc;
 }
 
 function pickFish(x: number, y: number): Fish | null {
   let best: Fish | null = null, bestD = 1e9;
-  const pxPerUnit = window.innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(stage.front.target));
+  const pxPerUnit = appSize.h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(stage.front.target));
   for (const f of [...fish, ...corpses]) {
     _pv.copy(f.pos).project(camera);
-    const sx = (_pv.x * 0.5 + 0.5) * window.innerWidth, sy = (-_pv.y * 0.5 + 0.5) * window.innerHeight;
+    const sx = (_pv.x * 0.5 + 0.5) * appSize.w, sy = (-_pv.y * 0.5 + 0.5) * appSize.h;
     const d = Math.hypot(sx - x, sy - y);
     const r = Math.max(30, f.model.length * pxPerUnit * 0.75);
     if (d < r && d < bestD) {
@@ -585,7 +586,7 @@ function dropFood(x: number, y: number) {
 
 let scrubAcc = 0;
 function scrubAt(x: number, y: number) {
-  const r = cleaning.scrub(x, y, BRUSH_R, camera, window.innerWidth, window.innerHeight);
+  const r = cleaning.scrub(x, y, BRUSH_R, camera, appSize.w, appSize.h);
   if (!r.algae && !r.waste) return;
   const e = state.env;
   e.cleanliness = Math.min(100, e.cleanliness + r.algae * cleaning.cleanPerAlgae + r.waste * 1.2);
@@ -787,6 +788,7 @@ function updateWater() {
 
 // ------------------------------------------------------------------ resize & adaptive resolution
 function onResize() {
+  fitApp();
   stage.resize();
   store.resize();
 }
