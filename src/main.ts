@@ -12,7 +12,7 @@ import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
 import { NightTint, clockInfo, isRestTime, isShopOpen } from "./systems/daynight";
 import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
-import { $, Hud, fitApp, fmtMoney, appSize, type GaugeLevel } from "./ui/hud";
+import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
 import { backgroundById, substrateById } from "./scene/look";
 import { Panels } from "./ui/panels";
@@ -1031,6 +1031,7 @@ function onResize() {
   store.resize();
 }
 window.addEventListener("resize", onResize);
+watchViewport(onResize);
 onResize();
 
 let pr = stage.maxPixelRatio;

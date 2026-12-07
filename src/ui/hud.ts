@@ -10,23 +10,36 @@ export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.g
 export const appSize = { w: window.innerWidth, h: window.innerHeight };
 
 /**
- * Size #app to the real screen. iOS home-screen apps with a see-through status bar report a
- * viewport that is short by the status-bar height, which left an empty bar along the bottom.
- * There, the screen size is the true size of the app.
+ * Size #app to the viewport the page really has. iOS home-screen apps can report a viewport that is short
+ * by the status-bar height right after launch and correct it a moment later, so measure again a few times.
+ * (An earlier version stretched #app to the full screen height there, but iOS clips fixed content to the
+ * real viewport, which cut the bottom toolbar in half, so we only ever use the real size now.)
  */
 export function fitApp() {
-  let w = window.innerWidth, h = window.innerHeight;
-  const iosHomeScreen = (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  if (iosHomeScreen) {
-    const portrait = w < h;
-    const sw = portrait ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
-    const sh = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
-    // only a status-bar-sized gap; anything bigger is a real viewport change
-    if (Math.abs(sw - w) < 2 && sh > h && sh - h <= 80) h = sh;
-  }
+  const vv = window.visualViewport;
+  const w = Math.round(vv?.width ?? window.innerWidth);
+  const h = Math.round(Math.max(vv?.height ?? 0, window.innerHeight));
   appSize.w = w;
   appSize.h = h;
   document.documentElement.style.setProperty("--app-h", h + "px");
+}
+
+/** keep the app sized to the viewport as it settles or changes (rotation, returning to the app) */
+export function watchViewport(onChange: () => void) {
+  let last = "";
+  const run = () => {
+    fitApp();
+    const key = appSize.w + "x" + appSize.h;
+    if (key !== last) {
+      last = key;
+      onChange();
+    }
+  };
+  window.visualViewport?.addEventListener("resize", run);
+  window.addEventListener("orientationchange", () => setTimeout(run, 150));
+  window.addEventListener("pageshow", run);
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && run());
+  for (const ms of [100, 400, 1000, 2500]) setTimeout(run, ms);
 }
 
 export const fmtMoney = (cents: number) => (cents / 100).toFixed(2);
