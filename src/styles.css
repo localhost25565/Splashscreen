@@ -281,7 +281,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   pointer-events: none;
 }
 .store-bottom > * { pointer-events: auto; }
-.store-dots { display: flex; gap: 8px; }
+.store-dots { display: grid; grid-template-columns: repeat(var(--cols, 2), auto); gap: 7px; padding: 6px 8px; border-radius: 10px; background: rgba(20, 40, 45, 0.45); }
 .store-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.45); cursor: pointer; }
 .store-dots i.on { background: #fff; transform: scale(1.25); }
 .store-card {
