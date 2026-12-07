@@ -415,6 +415,11 @@ plants and gear stay where they are and the tank grows around them.
   it, and a **Front view** button appears to go back. The other tools, and the 3D fish cam, always start from the front.
 - **The Tank lid** is a $6 gear item. Once bought, **Tank → Equipment → Tank lid** turns it on and off. With the lid on, the
   dark hood is on the tank and the view is front-only. With it off (or before you buy it) you can look round the tank.
+- **Escaping snails:** with the lid off, nerite and mystery snails (the ones that really climb out of open tanks) may go over
+  the top, about 6% per 20 seconds each, or 12% when the water is under 50% clean. The snail turns up on the sideboard beside
+  the tank with a red "!" over it. **Tap it** (with any tool) to drop it back in. It crawls slowly meanwhile, and dries out
+  after about 2½ minutes if nobody puts it back. It stays outside through a reload, and it still counts as your pet, so the
+  game isn't over while one is waiting there.
 - **An open tank is riskier:** it swaps heat with the room about twice as fast, and a stressed or startled fish (happiness
   under 35%, or fleeing) may leap out. Most of the time it splashes back in; sometimes it is lost for good (never your last
   fish). A lid stops it.

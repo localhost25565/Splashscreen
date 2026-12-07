@@ -73,6 +73,8 @@ export interface GameState {
     /** seconds left for each shrimp that died: its remains break down unseen, fouling the water (algae grows) */
     decay?: number[];
   };
+  /** snails that climbed out of an open tank: waiting on the sideboard to be tapped back in, or they dry out */
+  escaped?: { s: FishSave; /** seconds before it dries out */ left: number; x: number; z: number; face: number }[];
   /** tank look: back-panel background + substrate colour ids (see scene/look.ts) */
   look: { background: string; substrate: string; /** owned look ids, "bg:ocean" / "sub:black" */ owned: string[] };
   /** legacy (before random check-ins): seconds until the next one */

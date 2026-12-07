@@ -65,6 +65,17 @@ export class Critter extends Fish {
     this.orient(1, null);
   }
 
+  /** put back in the tank from the top: plops down to the gravel */
+  dropIn(x: number, z: number) {
+    this.mode = "swim";
+    this.swimLeft = 0;
+    this.pos.set(x, TANK.h - 0.2, z);
+    this.vel.set(0, 0, 0);
+    this.clampToTank();
+    this.pos.y = TANK.h - 0.2;
+    this.pickGoal();
+  }
+
   // ------------------------------------------------------------ size
   private applyGrow() {
     const g = this.grow, b = this.base, m = this.model;

@@ -105,6 +105,21 @@ const fish: Fish[] = [];
 const fx = new TankFx(scene);
 /** fish that died of neglect: floating until the player taps them away (not part of the living tank) */
 const corpses: Fish[] = [];
+/** snails that climbed out of an open tank and are crawling on the sideboard: tap one to put it back (or it dries out) */
+interface Escapee { f: Critter; left: number; spot: Vector3; face: number; mark: HTMLElement }
+const escaped: Escapee[] = [];
+const ESCAPERS = new Set<SpeciesId>(["nerite", "mystery"]); // the snails that really do climb out of open tanks
+const SIDEBOARD_Y = -0.33; // top of the sideboard the tank stands on
+function addEscapee(f: Critter, x: number, z: number, face: number, left: number) {
+  const mark = document.createElement("div");
+  mark.className = "escape-mark";
+  mark.textContent = "!";
+  $("hud2d").appendChild(mark);
+  f.model.root.quaternion.identity();
+  const e: Escapee = { f, left, spot: new Vector3(x, SIDEBOARD_Y + 0.01, z), face, mark };
+  escaped.push(e);
+  return e;
+}
 function spawnFish(s: FishSave) {
   const f = SPECIES[s.species].kind === "fish" ? new Fish(s) : new Critter(s);
   (f.dead ? corpses : fish).push(f);
@@ -162,6 +177,11 @@ function applyOffline() {
 function loadWorld() {
   applyOffline();
   for (const s of state.fish) spawnFish(s);
+  for (const e of state.escaped ?? []) {
+    const f = new Critter(e.s);
+    scene.add(f.model.root);
+    addEscapee(f, e.x, e.z, e.face, Math.max(60, e.left));
+  }
   const w = state.env.waste;
   for (let i = 0; i + 1 < w.length; i += 2) cleaning.addWaste(w[i], floorHeight(w[i], w[i + 1]) + 0.03, w[i + 1], state.env.wasteK?.[i / 2] ?? 1);
   for (const sh of state.env.shells ?? []) shells.load(sh);
@@ -897,6 +917,92 @@ function toNdc(x: number, y: number) {
   return ndc;
 }
 
+// ---- escaped snails (open tank)
+function letEscape(f: Critter) {
+  fish.splice(fish.indexOf(f), 1);
+  f.sleeping = false;
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const x = side * (TANK.w / 2 + 0.9 + Math.random() * 0.7);
+  const z = 0.1 + Math.random() * (TANK.d / 2 - 0.3);
+  addEscapee(f, x, z, Math.random() * 6.28, 150);
+  hud.toast(`${f.name} the ${f.def.name.toLowerCase()} climbed out of the open tank! Find ${f.name} and tap to put them back.`, "warning");
+  sound.notify();
+  save();
+}
+
+function rescueEscapee(e: Escapee) {
+  escaped.splice(escaped.indexOf(e), 1);
+  e.mark.remove();
+  const f = e.f;
+  const x = (Math.random() - 0.5) * TANK.w * 0.6, z = (Math.random() - 0.5) * TANK.d * 0.4;
+  f.dropIn(x, z);
+  f.happiness = Math.max(0, f.happiness - 8);
+  fish.push(f);
+  ripples.emit(x, z, 0.6, 0.5);
+  for (let i = 0; i < 4; i++) bubbles.emit(x, TANK.h - 0.3, z, 0.05, 0.2, 0.6);
+  sound.plop();
+  haptics.buzz("buy");
+  hud.toast(`${f.name} is back in the tank. Phew!`, "fish");
+  save();
+}
+
+function pickEscaped(x: number, y: number): Escapee | null {
+  let best: Escapee | null = null, bestD = 1e9;
+  for (const e of escaped) {
+    _pv.copy(e.spot).project(camera);
+    const sx = (_pv.x * 0.5 + 0.5) * appSize.w, sy = (-_pv.y * 0.5 + 0.5) * appSize.h;
+    const d = Math.hypot(sx - x, sy - (y + 14)); // a bit generous: they're small
+    if (d < 44 && d < bestD) { bestD = d; best = e; }
+  }
+  return best;
+}
+
+let escapeCool = 25;
+function updateEscaped(dt: number) {
+  // an open tank: a snail that likes to climb may go over the top (more often when the water is dirty)
+  escapeCool -= dt;
+  if (escapeCool <= 0) {
+    escapeCool = 20;
+    if (!env.lidActive()) {
+      const p = state.env.cleanliness < 50 ? 0.12 : 0.06;
+      const f = fish.find((x) => x instanceof Critter && ESCAPERS.has(x.def.id) && !x.dead && !x.sick && x.grow >= 1 && rig.fish !== x && Math.random() < p);
+      if (f) letEscape(f as Critter);
+    }
+  }
+  // out of the water: crawl slowly along the sideboard, and dry out if nobody puts them back
+  for (let i = escaped.length - 1; i >= 0; i--) {
+    const e = escaped[i];
+    e.left -= dt;
+    if (e.left <= 0) {
+      e.mark.remove();
+      escaped.splice(i, 1);
+      e.f.dispose();
+      hud.toast(`${e.f.name} dried out on the sideboard. An open tank is risky: a lid keeps snails in.`, "sick");
+      save();
+      continue;
+    }
+    e.face += (Math.random() - 0.5) * dt * 1.2;
+    const side = Math.sign(e.spot.x) || 1;
+    e.spot.x += Math.sin(e.face) * 0.05 * dt;
+    e.spot.z += Math.cos(e.face) * 0.05 * dt;
+    e.spot.x = side * MathUtils.clamp(Math.abs(e.spot.x), TANK.w / 2 + 0.6, TANK.w / 2 + 2.4);
+    e.spot.z = MathUtils.clamp(e.spot.z, 0, TANK.d / 2 - 0.1);
+    e.f.model.root.position.copy(e.spot);
+    e.f.model.root.rotation.set(0, e.face, 0);
+    e.f.model.animate?.(dt, 0.7, 0, 0);
+  }
+}
+/** keep each "!" marker above its snail (every frame) */
+function placeEscapeMarks() {
+  for (const e of escaped) {
+    _pv.set(e.spot.x, e.spot.y + 0.5, e.spot.z).project(camera);
+    const off = _pv.z > 1 || rig.inPov;
+    e.mark.style.display = off ? "none" : "";
+    e.mark.style.transform = `translate(${(_pv.x * 0.5 + 0.5) * appSize.w}px, ${(-_pv.y * 0.5 + 0.5) * appSize.h}px) translate(-50%, -100%)`;
+    e.mark.classList.toggle("urgent", e.left < 45);
+  }
+}
+
 function pickFish(x: number, y: number): Fish | null {
   let best: Fish | null = null, bestD = 1e9;
   const pxPerUnit = appSize.h / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(stage.front.target));
@@ -970,6 +1076,13 @@ view.addEventListener("pointerdown", (e) => {
   if (press.id !== -1) return;
   view.setPointerCapture(e.pointerId);
   Object.assign(press, { rotated: false, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false, dragAcc: 0, lx: e.clientX, ly: e.clientY });
+  // a snail that climbed out of the tank: tap it to put it back (whatever tool is active)
+  const esc = pickEscaped(e.clientX, e.clientY);
+  if (esc) {
+    press.consumed = true;
+    rescueEscapee(esc);
+    return;
+  }
   if (tool === "clean") {
     moveBrush(e.clientX, e.clientY);
     scrubAt(e.clientX, e.clientY);
@@ -1131,6 +1244,7 @@ let resetting = false;
 function save() {
   if (resetting) return;
   state.fish = [...fish, ...corpses].map((f) => f.toSave());
+  state.escaped = escaped.map((e) => ({ s: e.f.toSave(), left: +e.left.toFixed(1), x: +e.spot.x.toFixed(2), z: +e.spot.z.toFixed(2), face: +e.face.toFixed(2) }));
   state.env.waste = cleaning.wastePositions();
   state.env.wasteK = cleaning.wasteSizes();
   state.env.shells = shells.toSave();
@@ -1380,6 +1494,7 @@ function frame(now: number) {
     filterAcc--;
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
+  updateEscaped(dt);
   // open tank (no lid, or the lid switched off): a stressed or startled fish may leap out. Usually it splashes back in.
   jumpCool -= dt;
   if (jumpCool <= 0) {
@@ -1436,7 +1551,7 @@ function frame(now: number) {
 
   // game over: nothing alive, the dead cleared out, and too little money for even the cheapest fish
   const cheapest = Math.min(...Object.values(SPECIES).map((d) => d.price));
-  if (!fish.length && !corpses.length && state.cents < cheapest) {
+  if (!fish.length && !corpses.length && !escaped.length && state.cents < cheapest) {
     $("gameOver").classList.remove("hidden");
   }
 
@@ -1461,11 +1576,15 @@ function frame(now: number) {
   if (store.isOpen) {
     store.update(frameDt);
     renderer.render(store.scene, store.camera);
-  } else renderer.render(scene, camera);
+  } else {
+    placeEscapeMarks();
+    renderer.render(scene, camera);
+  }
+  if (store.isOpen) for (const e of escaped) e.mark.style.display = "none";
 }
 
 // debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, floorHeight, camera };
+(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera };
 
 bootStep("loop");
 requestAnimationFrame((t) => {
