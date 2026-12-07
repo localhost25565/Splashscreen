@@ -499,8 +499,9 @@ export class Panels {
         <div class="pet-main">
           <img alt="">
           <div class="pet-id">
-            <div class="pet-name"><button class="pet-rename" title="Rename"><b></b>${icon("pencil")}</button><span class="pstatus ${st[1]}">${iconText(st[2], st[3])}</span></div>
+            <div class="pet-name"><button class="pet-rename" title="Rename"><b></b>${icon("pencil")}</button></div>
             <small class="pet-sp"></small>
+            <span class="pstatus ${st[1]}">${iconText(st[2], st[3])}</span>
           </div>
         </div>
         <div class="pet-stats">${bar("heart", "Health", f.health)}${bar("feed", "Fullness", f.hunger)}${bar("happy", "Happiness", f.happiness)}</div>

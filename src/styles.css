@@ -537,13 +537,14 @@ input[type="range"]:disabled { opacity: 0.4; }
 .petcard { background: #fff; border-radius: 18px; padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 10px rgba(0, 30, 40, 0.08); border: 2px solid transparent; }
 .petcard.alert { border-color: #ffc2c8; background: #fffafa; }
 .pet-main { display: flex; gap: 12px; align-items: center; }
-.pet-main img { width: 64px; height: 50px; flex: none; border-radius: 14px; background: #bfe8f2; object-fit: cover; cursor: pointer; }
+.pet-main img { width: 72px; height: 60px; flex: none; border-radius: 14px; background: #bfe8f2; object-fit: cover; cursor: pointer; }
 .pet-id { flex: 1; min-width: 0; }
-.pet-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pet-name { display: flex; align-items: center; gap: 8px; }
 .pet-rename { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 0; background: none; color: var(--ink); text-align: left; }
 .pet-rename b { font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pet-rename .ic { width: 14px; height: 14px; color: var(--muted); flex: none; }
 .pet-sp { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pet-id .pstatus { margin-top: 6px; }
 .pstatus { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; }
 .pstatus .ic { width: 14px; height: 14px; }
 .pstatus.good { background: #dcf6e8; color: #1e7a4b; }
