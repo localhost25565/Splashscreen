@@ -1290,7 +1290,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, THREE, floorHeight, camera };
+(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, THREE, floorHeight, camera };
 
 bootStep("loop");
 requestAnimationFrame((t) => {

@@ -23,6 +23,8 @@ class AudioEngine {
   private nextBar = 0;
   private bar = 0;
   private last = new Map<string, number>();
+  /** last time the "is it really playing?" check ran (performance.now ms) */
+  private checkedAt = 0;
 
   get muted() {
     return !this.pref.music && !this.pref.sfx;
@@ -30,6 +32,7 @@ class AudioEngine {
 
   /** Create / resume the audio context (call from a user gesture). */
   unlock() {
+    if (this.ctx?.state === "closed") this.rebuild();
     if (!this.ctx) {
       const AC = window.AudioContext ?? (window as any).webkitAudioContext;
       if (!AC) return;
@@ -48,15 +51,51 @@ class AudioEngine {
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       this.nextBar = ctx.currentTime + 0.2;
       this.timer = window.setInterval(() => this.schedule(), 400);
+      // the browser or OS can pause the audio (phone call, lock screen, another app's sound, a backgrounded tab).
+      // Try to get it back straight away; on phones that may need the next tap, which calls unlock() again.
+      ctx.onstatechange = () => {
+        if (this.ctx === ctx && ctx.state !== "running" && ctx.state !== "closed" && !document.hidden) void ctx.resume().catch(() => {});
+      };
     }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    // "suspended", or iOS's "interrupted": both need resuming (only "suspended" used to be handled, so sound could stay gone)
+    if (this.ctx.state !== "running") void this.ctx.resume().catch(() => {});
+    this.checkStuck();
+  }
+
+  /**
+   * iOS sometimes reports a resumed context as "running" while its clock stands still and nothing plays.
+   * After a tap, check the clock moved; if not, throw the context away and build a fresh one.
+   */
+  private checkStuck() {
+    const now = performance.now();
+    if (!this.ctx || now - this.checkedAt < 3000) return;
+    this.checkedAt = now;
+    const ctx = this.ctx, t = ctx.currentTime;
+    setTimeout(() => {
+      if (this.ctx !== ctx || document.hidden) return;
+      if (ctx.state === "running" && ctx.currentTime === t) {
+        this.rebuild();
+        this.unlock();
+      }
+    }, 500);
+  }
+
+  /** drop the audio context (a new one is made on the next unlock) */
+  private rebuild() {
+    clearInterval(this.timer);
+    const old = this.ctx;
+    this.ctx = null;
+    if (old) {
+      old.onstatechange = null;
+      if (old.state !== "closed") void old.close().catch(() => {});
+    }
   }
 
   /** Pause everything while the tab is hidden. */
   setActive(on: boolean) {
     if (!this.ctx) return;
-    if (on) void this.ctx.resume();
-    else void this.ctx.suspend();
+    if (on) void this.ctx.resume().catch(() => {});
+    else void this.ctx.suspend().catch(() => {});
   }
 
   /** Toggle all sound; returns true when sound is now ON. */
@@ -100,6 +139,9 @@ class AudioEngine {
 
   private schedule() {
     const ctx = this.ctx!;
+    if (ctx.state !== "running") return;
+    // after a pause the clock may have moved on: start from now instead of cramming in every missed bar at once
+    if (this.nextBar < ctx.currentTime) this.nextBar = ctx.currentTime + 0.1;
     if (!this.pref.music) {
       this.nextBar = Math.max(this.nextBar, ctx.currentTime + 0.2);
       return;

@@ -506,7 +506,7 @@ scripts/build.ts         production build + PWA manifest, icons and service work
 scripts/icon.ts          procedural app icon → PNG
 src/
   main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving, species needs
-  audio.ts               music and sound effects, generated in code
+  audio.ts               music and sound effects, generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
   config.ts              tank size, species, shop catalog, payouts
   save.ts                localStorage state
   scene/stage.ts         renderer, camera fit, soft lights, tank frame and lid, back panel, gravel, water surface, fog
