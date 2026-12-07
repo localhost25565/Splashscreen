@@ -1,4 +1,4 @@
-# Splashscreen Wiki 🐠
+# Splashscreen Wiki
 
 Everything about the game: how to play, how the tank works, the fish, the shop, and how the code is laid out.
 For setup and hosting, see the [README](README.md).
@@ -43,12 +43,12 @@ enough they can die.
 
 | Tool | Key | What it does |
 | --- | --- | --- |
-| 👀 **Look** | `1` | Tap a fish to swim as it (3D mode). Tap a dead fish to say goodbye. Tap an uprooted plant to replant it. |
-| 🍤 **Feed** | `2` | Tap the water to sprinkle flakes or drop treat pellets. Hold on a fish to swim as it. |
-| 🧽 **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
-| ✋ **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
-| ⚙️ **Tank** | `T` | Target temperature, heater/chiller/bubbler toggles, filter and population info, and your fish list. |
-| 🛒 **Shop** | `B` | Opens the Pet Store (swipe through fish tanks) with a button to Supplies. |
+| **Look** | `1` | Tap a fish to swim as it (3D mode). Tap a dead fish to say goodbye. Tap an uprooted plant to replant it. |
+| **Feed** | `2` | Tap the water to sprinkle flakes or drop treat pellets. Hold on a fish to swim as it. |
+| **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
+| **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
+| **Tank** | `T` | Target temperature, heater/chiller/bubbler toggles, filter and population info, and your fish list. |
+| **Shop** | `B` | Opens the Pet Store (swipe through fish tanks) with a button to Supplies. |
 
 `Esc` closes any open panel.
 
@@ -57,15 +57,15 @@ enough they can die.
 Each fish has a row with:
 
 - **Swim**: enter 3D mode as that fish.
-- **✏️ Rename**: give it a nickname (up to 16 characters).
-- **💊 Medicine**: appears when the fish is sick and untreated.
-- **ℹ️ About**: the species' traits, what it needs, and what it's unhappy about right now.
-- **👋 Give away**: rehome the fish to a friend's tank (frees up space).
+- **Rename**: give it a nickname (up to 16 characters).
+- **Medicine**: appears when the fish is sick and untreated.
+- **About**: the species' traits, what it needs, and what it's unhappy about right now.
+- **Give away**: rehome the fish to a friend's tank (frees up space).
 
 ### 3D fish cam
 
 - **Mobile:** left joystick to swim and turn, drag the screen to look around and tilt (swim forward to rise or dive),
-  💨 to boost (the ring shows the cooldown), ✕ to exit.
+  the wind button to boost (the ring shows the cooldown), the close (X) button to exit.
 - **Desktop:** `W`/`S` or `↑`/`↓` swim, `A`/`D` or `←`/`→` turn, mouse drag to look and tilt, `Space`/`Shift` boost,
   `Esc` exit.
 
@@ -160,7 +160,7 @@ Each species has a "needs score" from 0 to 1. Unmet needs reduce happiness by up
 - **Tetra:** drops to 0.3 if alone, 0.65 with only two tetras.
 - **Goldfish:** falls as the tank gets crowded past 85% of capacity.
 
-The ℹ️ button on a fish row shows its current complaint, for example "Lonely! Neon tetras need a school of 3 or more".
+The About (i) button on a fish row shows its current complaint, for example "Lonely! Neon tetras need a school of 3 or more".
 
 ### Everyday behaviours (all species)
 
@@ -183,7 +183,7 @@ the Look tool to replant it.
 1. **Getting sick.** When a fish's health falls below 30 it turns sick: pale, listing and slower. Health drops when a
    fish is suffering (very unhappy, starving or low oxygen).
 2. **Medicine.** A sick fish does **not** recover by waiting. Good care keeps it from getting worse, but it needs
-   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Care, then press 💊 on the fish in Tank Controls → Your fish.
+   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Care, then press the medicine (pill) button on the fish in Tank Controls → Your fish.
    Treatment lasts 45 seconds and heals fast while the water is good. At 55% health the fish is well again. Bad
    water still hurts a medicated fish.
 3. **Very weak.** If health reaches zero you get a warning after 60 seconds.
@@ -197,7 +197,7 @@ the Look tool to replant it.
 
 ## Pet Store
 
-The 🛒 Shop button opens the Pet Store: a row of real tanks, one per species, like in a shop.
+The Shop button opens the Pet Store: a row of real tanks, one per species, like in a shop.
 
 - **Browse:** swipe left/right on a phone (or use the `←` `→` keys, or the dots at the bottom).
 - **Pick:** tap a fish. It swims up to the front glass and turns side-on, and a card shows its look, scientific name,
@@ -206,7 +206,7 @@ The 🛒 Shop button opens the Pet Store: a row of real tanks, one per species, 
   Rarer looks cost more (Koi, Marble, Crowntail, clear band, Mustard Gas).
 - **Out of stock:** new fish arrive every 8 minutes, but sometimes a delivery brings none. An empty tank shows
   *Out of stock* and a countdown (3 minutes) to the next delivery.
-- **🌿 Supplies:** plants, decor, gear, food and care items, as cards.
+- **Supplies:** plants, decor, gear, food and care items, as cards.
 
 Stock is saved, so the same fish are still there when you come back before the next delivery.
 
@@ -216,23 +216,23 @@ Stock is saved, so the same fish are still there when you come back before the n
 
 | Tab | Item | Price | Effect |
 | --- | --- | --- | --- |
-| 🌿 Plants | Ribbon Grass | $3 | Tall swaying ribbons, +O₂ |
+| Plants | Ribbon Grass | $3 | Tall swaying ribbons, +O₂ |
 | | Fern Stem | $4 | Leafy stems, +O₂ |
 | | Sword Plant | $5 | Big broad leaves, ++O₂ (fish can't swim through it) |
-| 🏰 Decor | Pebble Rocks | $2 | A cozy rock pile |
+| Decor | Pebble Rocks | $2 | A cozy rock pile |
 | | Stone Arch | $7 | Fish swim through it |
 | | Castle | $10 | A tiny castle with towers |
 | | Driftwood | $5 | Twisty old branch |
-| 🔧 Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
+| Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
 | | Filter Lv 2 | $10 | Cleaner water, more capacity |
 | | Filter Lv 3 | $20 | Best filter (needs Lv 2) |
-| 🍤 Food | Flake Food ×25 | $1.50 | Floats, then drifts down slowly |
+| Food | Flake Food ×25 | $1.50 | Floats, then drifts down slowly |
 | | Treat Pellets ×10 | $2.50 | Sinks fast, extra filling and happy |
-| 💊 Care | Fish Medicine ×2 | $4 | Cures a sick fish |
+| Care | Fish Medicine ×2 | $4 | Cures a sick fish |
 
-Gear is one per kind (owned gear shows *Owned ✓*). Plants and decor can be bought repeatedly until the tank is full.
+Gear is one per kind (owned gear shows *Owned* with a tick). Plants and decor can be bought repeatedly until the tank is full.
 
 ---
 
@@ -283,7 +283,7 @@ countdown after a reload.
   - Desktop Chrome / Edge: the install icon in the address bar.
 - Updates install themselves: the service worker is versioned by the build's contents.
 - Double-tap and pinch zoom are disabled so fast taps always go to the game.
-- The joystick and ✕ button are hidden on desktop (keyboard and mouse do the job).
+- The joystick and close (X) button are hidden on desktop (keyboard and mouse do the job).
 - Scrollbars are thin and tinted to match the game.
 
 ---
@@ -335,6 +335,7 @@ src/
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move, uprooting
   ui/hud.ts              gauges, money, toasts, floating +$
+  ui/icons.ts            hand-drawn SVG icon set (all UI icons; no emoji)
   ui/panels.ts           Supplies + Tank Controls (fish list, rename, medicine, info cards)
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models

@@ -15,6 +15,7 @@ import { PetStore } from "./store/petStore";
 import { Panels } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
+import { hydrateIcons, icon, type IconName } from "./ui/icons";
 import { initSound, sound } from "./audio";
 
 // ------------------------------------------------------------------ state & world
@@ -22,9 +23,10 @@ import { initSound, sound } from "./audio";
 const bootStep = (name: string) => (window as unknown as { __bootSteps?: string[] }).__bootSteps?.push(name);
 bootStep("script");
 preventZoom();
+hydrateIcons();
 initSound();
 const soundBtn = $("btnSound");
-const showSound = () => (soundBtn.textContent = sound.muted ? "🔇" : "🔊");
+const showSound = () => (soundBtn.innerHTML = icon(sound.muted ? "soundOff" : "soundOn"));
 showSound();
 soundBtn.addEventListener("click", () => {
   sound.unlock();
@@ -71,7 +73,7 @@ function applyOffline() {
   e.cleanliness = Math.max(45, e.cleanliness - away * 0.008);
   for (const f of state.fish) f.hunger = Math.max(15, f.hunger - away * 0.05);
   e.temp += (22 - e.temp) * Math.min(1, away / 1800);
-  setTimeout(() => hud.toast(`Welcome back! You were away ${Math.round(away / 60)} min. The fish missed you 🐟`), 600);
+  setTimeout(() => hud.toast(`Welcome back! You were away ${Math.round(away / 60)} min. The fish missed you!`, "fish"), 600);
 }
 
 function loadWorld() {
@@ -89,13 +91,13 @@ let plantStats = env.plantO2(state.items);
 const refreshPlants = () => (plantStats = env.plantO2(state.items));
 
 // ------------------------------------------------------------------ economy
-function earn(cents: number, why: string | null, at: THREE.Vector3 | null, sx = 0, sy = 0) {
+function earn(cents: number, why: string | null, at: THREE.Vector3 | null, sx = 0, sy = 0, ic?: IconName) {
   if (cents <= 0) return;
   state.cents += cents;
   state.stats.earned += cents;
   hud.floatAt(`+$${fmtMoney(cents)}`, at, camera, sx, sy);
   sound.coin();
-  if (why) hud.toast(why);
+  if (why) hud.toast(why, ic);
 }
 
 function unusedName() {
@@ -126,9 +128,9 @@ function addFish(species: SpeciesId, variant: string, seed: number, price: numbe
   state.fish.push(s);
   const f = spawnFish(s);
   sound.welcome();
-  hud.toast(`Welcome home, ${f.name} the ${species === "betta" ? variantName(species, f.variant) + " " : ""}${def.name}! 🎉`);
+  hud.toast(`Welcome home, ${f.name} the ${species === "betta" ? variantName(species, f.variant) + " " : ""}${def.name}!`, "star");
   const ratio = env.crowd(envInputs());
-  if (ratio > 1) hud.toast("⚠️ The tank is overcrowded! Add plants or a better filter.");
+  if (ratio > 1) hud.toast("The tank is overcrowded! Add plants or a better filter.", "warning");
   save();
   return null;
 }
@@ -162,18 +164,18 @@ const panels = new Panels({
     const f = fish.find((x) => x.id === id);
     if (!f || !name.trim()) return;
     f.name = name.trim().slice(0, 16);
-    hud.toast(`${f.name} loves their new name! 💕`);
+    hud.toast(`${f.name} loves their new name!`, "heart");
     save();
   },
   treat(id) {
     const f = fish.find((x) => x.id === id);
     if (!f || !f.sick || f.treated > 0) return null;
-    if (state.medicine <= 0) return sound.nope(), hud.toast("No medicine left. Buy some in Supplies → Care 💊"), "No medicine";
+    if (state.medicine <= 0) return sound.nope(), hud.toast("No medicine left. Buy some in Supplies → Care", "pill"), "No medicine";
     state.medicine--;
     f.treated = 45;
     sound.buy();
     for (let i = 0; i < 8; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.15, 0.1, 0.8);
-    hud.toast(`💊 ${f.name} took their medicine. Keep the water good!`);
+    hud.toast(`${f.name} took their medicine. Keep the water good!`, "pill");
     save();
     return null;
   },
@@ -187,7 +189,7 @@ const panels = new Panels({
     const f = fish[i];
     f.dispose();
     fish.splice(i, 1);
-    hud.toast(`${f.name} went to live in a friend's tank. Bye ${f.name}! 👋`);
+    hud.toast(`${f.name} went to live in a friend's tank. Bye ${f.name}!`, "wave");
     save();
   },
   envInfo: () => {
@@ -286,7 +288,7 @@ const world: FishWorld = {
       if (it) {
         refreshPlants();
         sound.nope();
-        hud.toast(`🌱 ${f.name} dug up a plant! Tap it to replant.`);
+        hud.toast(`${f.name} dug up a plant! Tap it to replant.`, "sprout");
         save();
       }
     }
@@ -348,11 +350,11 @@ function updateFish(dt: number) {
     f.health = THREE.MathUtils.clamp(f.health + (suffering ? -0.35 : mend) * dt, 0, 100);
     if (!f.sick && f.health < 30) {
       f.sick = true;
-      hud.toast(`🤒 ${f.name} is sick! Fix the tank, then give medicine (Tank Controls → Your fish).`);
+      hud.toast(`${f.name} is sick! Fix the tank, then give medicine (Tank Controls → Your fish).`, "sick");
     } else if (f.sick && f.health > 55) {
       f.sick = false;
       f.treated = 0;
-      hud.toast(`😊 ${f.name} feels better!`);
+      hud.toast(`${f.name} feels better!`, "happy");
     }
     f.updateTint();
 
@@ -361,7 +363,7 @@ function updateFish(dt: number) {
       f.critical += dt;
       if (f.critical > 60 && !f.warned) {
         f.warned = true;
-        hud.toast(`⚠️ ${f.name} is very weak! Feed them and fix the water, quick!`);
+        hud.toast(`${f.name} is very weak! Feed them and fix the water, quick!`, "warning");
       }
       if (f.critical > 150) dying.push(f);
     } else {
@@ -390,7 +392,7 @@ function updateFish(dt: number) {
     corpses.push(f);
     f.die();
     sound.nope();
-    hud.toast(`💔 ${f.name} passed away from neglect. Tap ${f.name} to say goodbye.`);
+    hud.toast(`${f.name} passed away from neglect. Tap ${f.name} to say goodbye.`, "heartBroken");
     save();
   }
   // the departed float at the surface; left too long they foul the water
@@ -406,7 +408,7 @@ function removeCorpse(f: Fish) {
   if (i < 0) return;
   f.dispose();
   corpses.splice(i, 1);
-  hud.toast(`Goodbye ${f.name}. 🕊️ Take better care of the next one!`);
+  hud.toast(`Goodbye ${f.name}. Take better care of the next one!`, "flower");
   save();
 }
 
@@ -491,24 +493,24 @@ function checkin() {
   const crowdMult = ratio <= 1 ? 1 : Math.max(0.3, 1 - (ratio - 1));
   const pay = Math.round((PAY.checkinMax * score * crowdMult) / 5) * 5;
   if (score < 0.45 || pay <= 0) {
-    hud.toast("👀 Dad checked the tank: \"It needs some love before allowance!\"");
+    hud.toast("Dad checked the tank: \"It needs some love before allowance!\"", "look");
     return;
   }
   const who = Math.random() < 0.5 ? "Mom" : "Dad";
   const line = score > 0.85 ? "Amazing job!" : score > 0.65 ? "Nice work!" : "Not bad, keep it up!";
   const crowd = ratio > 1 ? " (a bit crowded…)" : "";
-  earn(pay, `💵 ${who} checked the tank: "${line}"${crowd}`, null, window.innerWidth / 2, 80);
+  earn(pay, `${who} checked the tank: "${line}"${crowd}`, null, window.innerWidth / 2, 80, "money");
 }
 
 // ------------------------------------------------------------------ 2D tools & input
 type Tool = "look" | "feed" | "clean" | "move";
 let tool: Tool = "look";
 let foodType: FoodType = "flake";
-const HINTS: Record<Tool, string> = {
-  look: "Tap a fish to swim as it 🐟",
-  feed: "Tap the water to sprinkle food · hold a fish to swim",
-  clean: "Scrub algae off the glass & poop off the gravel 🧽",
-  move: "Drag plants & decor · drag up/down to move back/front",
+const HINTS: Record<Tool, [string, IconName]> = {
+  look: ["Tap a fish to swim as it", "fish"],
+  feed: ["Tap the water to sprinkle food · hold a fish to swim", "feed"],
+  clean: ["Scrub algae off the glass & poop off the gravel", "clean"],
+  move: ["Drag plants & decor · drag up/down to move back/front", "move"],
 };
 
 function setTool(t: Tool) {
@@ -517,7 +519,7 @@ function setTool(t: Tool) {
   $("feedChooser").classList.toggle("hidden", t !== "feed");
   $("hud2d").classList.toggle("feeding", t === "feed");
   $("brush").classList.toggle("hidden", t !== "clean");
-  hud.hint(HINTS[t]);
+  hud.hint(...HINTS[t]);
 }
 document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool as Tool)));
 document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((b) =>
@@ -569,7 +571,7 @@ function pickFish(x: number, y: number): Fish | null {
 
 function dropFood(x: number, y: number) {
   if (state.food[foodType] <= 0) {
-    hud.toast(foodType === "flake" ? "Out of flakes! Buy more in the Shop 🛒" : "Out of treats! Buy more in the Shop 🛒");
+    hud.toast(foodType === "flake" ? "Out of flakes! Buy more in the Shop" : "Out of treats! Buy more in the Shop", "shop");
     return;
   }
   ray.setFromCamera(toNdc(x, y), camera);
@@ -663,7 +665,7 @@ const endPress = (e: PointerEvent) => {
         items.replant(hit.it);
         refreshPlants();
         sound.buy();
-        hud.toast("🌱 Replanted!");
+        hud.toast("Replanted!", "sprout");
         save();
       }
     }

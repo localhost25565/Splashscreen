@@ -1,4 +1,4 @@
-# Splashscreen 🐠: Pet Fish Tank
+# Splashscreen: Pet Fish Tank
 
 A mobile-friendly pet fish care game built with **Bun + Three.js only**. Every visual (fish, plants, decor,
 bubbles, water, even the app icon) is generated in code. There are **no image or texture files**.
@@ -7,7 +7,7 @@ You're a kid looking after a fish tank: feed your fish, scrub the glass and keep
 pay allowance for good care, and you spend it at the Pet Store on new fish, plants, decor, gear, food and medicine.
 Neglected fish get sick, and can die.
 
-📖 **Everything about the game is in the [wiki](wiki.md)**: how to play, the simulation, species behaviour,
+**Everything about the game is in the [wiki](wiki.md)**: how to play, the simulation, species behaviour,
 the shop, the code layout and the roadmap.
 
 ## Quick start
@@ -22,8 +22,8 @@ bun run typecheck    # TypeScript check
 
 ## Play
 
-- **Look** 👀 tap a fish to swim as it · **Feed** 🍤 tap the water · **Clean** 🧽 drag to scrub ·
-  **Move** ✋ drag decor · **Tank** ⚙️ controls and your fish · **Shop** 🛒 the Pet Store.
+- **Look** tap a fish to swim as it · **Feed** tap the water · **Clean** drag to scrub ·
+  **Move** drag decor · **Tank** controls and your fish · **Shop** the Pet Store.
 - Keyboard: `1`–`4` tools, `B` shop, `T` tank controls, `Esc` closes panels.
 - 3D fish cam: joystick on mobile, `WASD` / arrows on desktop, `Space` to boost, `Esc` to exit.
 
@@ -50,7 +50,7 @@ src/
   systems/        water simulation, particles, cleaning, placed items
   models/         procedural fish, plants, decor and gear
   store/          the Pet Store and its random stock
-  ui/             HUD, panels, 3D controls, thumbnails
+  ui/             HUD, panels, SVG icons, 3D controls, thumbnails
 ```
 
 The full file-by-file layout and how to add a species or shop item are in the [wiki](wiki.md#project-layout).

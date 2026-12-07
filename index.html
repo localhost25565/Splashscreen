@@ -20,7 +20,7 @@
             box.id = "bootError";
             box.style.cssText = "position:fixed;left:12px;right:12px;top:30%;z-index:99;background:#fff;color:#17323a;border-radius:16px;padding:16px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4);white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text";
             (document.body || document.documentElement).appendChild(box);
-            box.textContent = "😵 Splashscreen hit a problem while starting.\nPlease send a screenshot of this box:\n\n";
+            box.textContent = "Splashscreen hit a problem while starting.\nPlease send a screenshot of this box:\n\n";
           }
           box.textContent += msg + "\n" + navigator.userAgent + "\n\n";
         }
@@ -71,19 +71,19 @@
           </div>
           <div id="gauges"></div>
         </header>
-        <button id="btnSound" class="round" aria-label="Sound on/off" title="Sound on/off">🔊</button>
+        <button id="btnSound" class="round" aria-label="Sound on/off" title="Sound on/off"></button>
         <div id="hint" class="hint"></div>
         <div id="feedChooser" class="chooser hidden">
-          <button data-food="flake" class="chip active">🟠 Flakes <b id="flakeCount">0</b></button>
-          <button data-food="pellet" class="chip">🟤 Treats <b id="pelletCount">0</b></button>
+          <button data-food="flake" class="chip active"><i data-icon="flake"></i> Flakes <b id="flakeCount">0</b></button>
+          <button data-food="pellet" class="chip"><i data-icon="pellet"></i> Treats <b id="pelletCount">0</b></button>
         </div>
         <nav id="toolbar">
-          <button data-tool="look" class="tool active"><i>👀</i><span>Look</span></button>
-          <button data-tool="feed" class="tool"><i>🍤</i><span>Feed</span></button>
-          <button data-tool="clean" class="tool"><i>🧽</i><span>Clean</span></button>
-          <button data-tool="move" class="tool"><i>✋</i><span>Move</span></button>
-          <button id="btnTank" class="tool"><i>⚙️</i><span>Tank</span></button>
-          <button id="btnShop" class="tool shop"><i>🛒</i><span>Shop</span></button>
+          <button data-tool="look" class="tool active"><i data-icon="look"></i><span>Look</span></button>
+          <button data-tool="feed" class="tool"><i data-icon="feed"></i><span>Feed</span></button>
+          <button data-tool="clean" class="tool"><i data-icon="clean"></i><span>Clean</span></button>
+          <button data-tool="move" class="tool"><i data-icon="move"></i><span>Move</span></button>
+          <button id="btnTank" class="tool"><i data-icon="tank"></i><span>Tank</span></button>
+          <button id="btnShop" class="tool shop"><i data-icon="shop"></i><span>Shop</span></button>
         </nav>
         <div id="brush" class="hidden"></div>
       </div>
@@ -92,15 +92,15 @@
       <div id="hud3d" class="layer hidden">
         <div id="fishCard" class="pill">
           <b id="fcName">Fish</b><small id="fcSpecies"></small><small id="fcSci" class="sci"></small>
-          <div class="mini"><span>🍤</span><div class="bar"><i id="fcHunger"></i></div></div>
-          <div class="mini"><span>💖</span><div class="bar"><i id="fcHappy"></i></div></div>
+          <div class="mini"><span data-icon="feed"></span><div class="bar"><i id="fcHunger"></i></div></div>
+          <div class="mini"><span data-icon="heart"></span><div class="bar"><i id="fcHappy"></i></div></div>
         </div>
-        <button id="btnExit" class="round" aria-label="Exit 3D">✕</button>
+        <button id="btnExit" class="round" aria-label="Exit 3D" data-icon="close"></button>
         <div id="joy"><div id="joyKnob"></div></div>
         <div id="rightPad">
           <button id="btnBoost" class="round big" aria-label="Boost">
             <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" class="ring-bg" /><circle cx="18" cy="18" r="16" class="ring-fg" id="boostRing" /></svg>
-            <span>💨</span>
+            <span data-icon="boost"></span>
           </button>
         </div>
         <div class="hint pov-hint">Drag to look &amp; tilt up/down · WASD/Arrows · Space boost · Esc exit</div>
@@ -110,10 +110,10 @@
       <div id="store" class="layer hidden">
         <div id="storeTouch"></div>
         <header class="store-top">
-          <button id="storeClose" class="round" aria-label="Leave the store">✕</button>
+          <button id="storeClose" class="round" aria-label="Leave the store" data-icon="close"></button>
           <div class="store-title"><b>Pet Store</b><small>Swipe ← → for more tanks</small></div>
           <span class="pill small-money">$<b id="storeMoney">0.00</b></span>
-          <button id="storeSupplies" class="btn">🌿 Supplies</button>
+          <button id="storeSupplies" class="btn"><i data-icon="plant"></i> Supplies</button>
         </header>
         <div id="storeSign" class="store-sign hidden"></div>
         <div id="storeMarker" class="store-marker hidden"></div>
@@ -125,12 +125,12 @@
 
       <!-- ===== panels ===== -->
       <div id="tankPanel" class="sheet hidden">
-        <div class="sheet-head"><h2>Tank Controls</h2><button class="close" data-close="tankPanel">✕</button></div>
+        <div class="sheet-head"><h2>Tank Controls</h2><button class="close" data-close="tankPanel" data-icon="close"></button></div>
         <div class="sheet-body" id="tankBody"></div>
       </div>
 
       <div id="shop" class="sheet tall hidden">
-        <div class="sheet-head"><h2>Supplies</h2><button id="supToStore" class="btn">🐠 Fish tanks</button><span class="pill small-money">$<b id="shopMoney">0.00</b></span><button class="close" data-close="shop">✕</button></div>
+        <div class="sheet-head"><h2>Supplies</h2><button id="supToStore" class="btn"><i data-icon="fish"></i> Fish tanks</button><span class="pill small-money">$<b id="shopMoney">0.00</b></span><button class="close" data-close="shop" data-icon="close"></button></div>
         <div id="shopTabs" class="tabs"></div>
         <div class="sheet-body" id="shopGrid"></div>
       </div>

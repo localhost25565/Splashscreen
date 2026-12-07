@@ -2,6 +2,7 @@
 import { sound } from "../audio";
 import * as THREE from "three";
 import { CHECKIN_SECONDS } from "../config";
+import { icon, iconText, type IconName } from "./icons";
 
 export const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -29,19 +30,19 @@ export class Hud {
 
   constructor() {
     const g = $("gauges");
-    const defs: [string, string, string][] = [
-      ["clean", "🧼", "Cleanliness"],
-      ["o2", "🫧", "Oxygen"],
-      ["temp", "🌡️", "Temperature"],
-      ["pop", "🐟", "Population"],
-      ["food", "🍤", "Fish hunger (full = good)"],
-      ["mood", "💖", "Fish happiness"],
+    const defs: [string, IconName, string][] = [
+      ["clean", "sparkle", "Cleanliness"],
+      ["o2", "bubbles", "Oxygen"],
+      ["temp", "temp", "Temperature"],
+      ["pop", "fish", "Population"],
+      ["food", "feed", "Fish hunger (full = good)"],
+      ["mood", "heart", "Fish happiness"],
     ];
-    for (const [key, icon, title] of defs) {
+    for (const [key, ic, title] of defs) {
       const el = document.createElement("div");
       el.className = "gauge";
       el.title = title;
-      el.innerHTML = `<i>${icon}</i><div class="bar"><u></u></div><span></span>`;
+      el.innerHTML = `<i>${icon(ic)}</i><div class="bar"><u></u></div><span></span>`;
       g.appendChild(el);
       this.gauges.set(key, { el, bar: el.querySelector("u")!, val: el.querySelector("span")!, last: "", lastLvl: "ok" });
     }
@@ -76,11 +77,11 @@ export class Hud {
     this.ring.style.strokeDashoffset = String(94.2 * (1 - frac));
   }
 
-  toast(msg: string) {
+  toast(msg: string, ic?: IconName) {
     sound.notify();
     const t = document.createElement("div");
     t.className = "toast";
-    t.textContent = msg;
+    t.innerHTML = iconText(ic, msg);
     this.toasts.appendChild(t);
     while (this.toasts.children.length > 3) this.toasts.firstChild!.remove();
     setTimeout(() => t.remove(), 3300);
@@ -116,8 +117,11 @@ export class Hud {
     $("hud3d").classList.toggle("hidden", !on);
   }
 
-  hint(text: string) {
-    const h = $("hint");
-    if (h.textContent !== text) h.textContent = text;
+  private lastHint = "";
+  hint(text: string, ic?: IconName) {
+    const key = (ic ?? "") + "|" + text;
+    if (this.lastHint === key) return;
+    this.lastHint = key;
+    $("hint").innerHTML = iconText(ic, text);
   }
 }

@@ -13,6 +13,7 @@ import {
 import type { GameState } from "../save";
 import { $, fmtMoney } from "./hud";
 import { fishThumb, itemThumb } from "./thumbs";
+import { icon, iconText, type IconName } from "./icons";
 
 export interface PanelHost {
   state: GameState;
@@ -29,12 +30,12 @@ export interface PanelHost {
 }
 
 type Tab = "plant" | "decor" | "gear" | "food" | "care";
-const TABS: [Tab, string][] = [
-  ["plant", "🌿 Plants"],
-  ["decor", "🏰 Decor"],
-  ["gear", "🔧 Gear"],
-  ["food", "🍤 Food"],
-  ["care", "💊 Care"],
+const TABS: [Tab, string, IconName][] = [
+  ["plant", "Plants", "plant"],
+  ["decor", "Decor", "decor"],
+  ["gear", "Gear", "wrench"],
+  ["food", "Food", "feed"],
+  ["care", "Care", "pill"],
 ];
 
 export class Panels {
@@ -45,11 +46,11 @@ export class Panels {
     );
     for (const id of ["shop", "tankPanel"]) this.swipeToClose($(id), id);
     const tabs = $("shopTabs");
-    for (const [id, label] of TABS) {
+    for (const [id, label, ic] of TABS) {
       const b = document.createElement("button");
       b.className = "tab";
       b.dataset.tab = id;
-      b.textContent = label;
+      b.innerHTML = iconText(ic, label);
       b.addEventListener("click", () => {
         this.tab = id;
         this.renderShop();
@@ -142,7 +143,7 @@ export class Panels {
   private itemCard(c: CatalogItem) {
     const s = this.host.state;
     let block: string | null = null;
-    if (c.unique && s.gear.includes(c.id)) block = "Owned ✓";
+    if (c.unique && s.gear.includes(c.id)) block = "Owned";
     else if (c.requires && !s.gear.includes(c.requires)) block = "Needs " + catalogById(c.requires).name;
     else if ((c.kind === "plant" || c.kind === "decor") && s.items.length >= MAX_ITEMS) block = "No room";
     let meta = "";
@@ -164,7 +165,10 @@ export class Panels {
     if (block) {
       b.textContent = block;
       b.disabled = true;
-      if (block.startsWith("Owned")) b.classList.add("owned");
+      if (block === "Owned") {
+        b.classList.add("owned");
+        b.innerHTML = iconText("check", block);
+      }
     } else {
       b.textContent = "$" + fmtMoney(price);
       b.disabled = !afford;
@@ -195,9 +199,9 @@ export class Panels {
       body.appendChild(d);
       return d;
     };
-    const toggle = (label: string, sub: string, on: boolean, owned: boolean, set: (v: boolean) => void) => {
+    const toggle = (ic: IconName, label: string, sub: string, on: boolean, owned: boolean, set: (v: boolean) => void) => {
       const r = row(`<div><label></label><small></small></div><button class="toggle"></button>`);
-      r.querySelector("label")!.textContent = label;
+      r.querySelector("label")!.innerHTML = iconText(ic, label);
       r.querySelector("small")!.textContent = owned ? sub : "Buy it in the Shop → Gear";
       const t = r.querySelector("button")!;
       t.classList.toggle("on", on && owned);
@@ -218,16 +222,16 @@ export class Panels {
       e.targetTemp = +ttr.value;
       tt.textContent = e.targetTemp.toFixed(1) + "°C";
     });
-    toggle("🔥 Heater", "Warms the water", e.heaterOn, has("heater"), (v) => (e.heaterOn = v));
-    toggle("❄️ Chiller", "Cools the water", e.chillerOn, has("chiller"), (v) => (e.chillerOn = v));
-    toggle("🫧 Air bubbler", "Adds lots of oxygen", e.bubblerOn, has("bubbler"), (v) => (e.bubblerOn = v));
-    row(`<div><label>🌀 Filter level ${info.filter}</label><small>Slows dirt buildup. Upgrade in the Shop.</small></div>`);
-    row(`<div><label>🐟 Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more fish.</small></div>`);
+    toggle("flame", "Heater", "Warms the water", e.heaterOn, has("heater"), (v) => (e.heaterOn = v));
+    toggle("snowflake", "Chiller", "Cools the water", e.chillerOn, has("chiller"), (v) => (e.chillerOn = v));
+    toggle("bubbles", "Air bubbler", "Adds lots of oxygen", e.bubblerOn, has("bubbler"), (v) => (e.bubblerOn = v));
+    row(`<div><label>${icon("swirl")} Filter level ${info.filter}</label><small>Slows dirt buildup. Upgrade in the Shop.</small></div>`);
+    row(`<div><label>${icon("fish")} Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more fish.</small></div>`);
 
     const h = document.createElement("h3");
     h.textContent = "Your fish (tap to swim as them!)";
     const medRow = document.createElement("small");
-    medRow.textContent = `💊 Medicine: ${this.host.state.medicine}. Sick fish need it to get better; buy more in Supplies → Care.`;
+    medRow.innerHTML = iconText("pill", `Medicine: ${this.host.state.medicine}. Sick fish need it to get better; buy more in Supplies → Care.`);
     medRow.style.display = "block";
     h.style.margin = "14px 0 4px";
     body.appendChild(h);
@@ -236,15 +240,16 @@ export class Panels {
       const r = document.createElement("div");
       r.className = "fishrow";
       r.innerHTML = `<img alt=""><div class="grow"><b></b> <small></small>
-        <div class="mini"><span>🍤</span><div class="bar"><i style="width:${f.hunger}%"></i></div><span>💖</span><div class="bar"><i style="width:${f.happiness}%"></i></div></div></div>
-        <button class="btn primary">Swim</button><button class="btn" title="Rename">✏️</button><button class="btn" title="Give medicine">💊</button><button class="btn" title="About this fish">ℹ️</button><button class="btn danger" title="Give to a friend">👋</button>`;
+        <div class="mini"><span>${icon("feed")}</span><div class="bar"><i style="width:${f.hunger}%"></i></div><span>${icon("heart")}</span><div class="bar"><i style="width:${f.happiness}%"></i></div></div></div>
+        <button class="btn primary">Swim</button><button class="btn" title="Rename">${icon("pencil")}</button><button class="btn" title="Give medicine">${icon("pill")}</button><button class="btn" title="About this fish">${icon("info")}</button><button class="btn danger" title="Give to a friend">${icon("wave")}</button>`;
       const info = document.createElement("div");
       info.className = "sp-info";
       info.hidden = true;
       (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant, false, f.seed);
       r.querySelector("b")!.textContent = f.name;
-      r.querySelector("small")!.textContent =
-        (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name + (f.treated ? " · 💊 treated" : f.sick ? " · 🤒 sick" : "");
+      r.querySelector("small")!.innerHTML =
+        iconText(undefined, (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name) +
+        (f.treated ? " · " + iconText("pill", "treated") : f.sick ? " · " + iconText("sick", "sick") : "");
       r.querySelector("small")!.after(sciLabel(SPECIES[f.species].scientific));
       const [swim, ren, med, about, give] = r.querySelectorAll("button");
       const sp = SPECIES[f.species];
@@ -252,7 +257,7 @@ export class Panels {
       const [p1, p2, p3] = info.querySelectorAll("p");
       p1.textContent = sp.lore;
       p2.textContent = "Needs: " + sp.needs;
-      p3.textContent = f.note ? "😟 " + f.note : "😊 Everything this fish needs is in the tank.";
+      p3.innerHTML = f.note ? iconText("worried", f.note) : iconText("happy", "Everything this fish needs is in the tank.");
       about.addEventListener("click", () => (info.hidden = !info.hidden));
       med.hidden = !f.sick || f.treated;
       med.addEventListener("click", () => {
