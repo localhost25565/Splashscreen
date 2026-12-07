@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat } from "./materials";
+import { createRoom } from "./room";
 
 export interface Stage {
   renderer: THREE.WebGLRenderer;
@@ -65,12 +66,7 @@ export function createStage(container: HTMLElement): Stage {
 
   // ---- room: back wall gradient + stand cabinet ----
   const W = TANK.w, H = TANK.h, D = TANK.d;
-  const wall = paint(new THREE.PlaneGeometry(80, 50, 1, 8), (_x, y, _z, o) => {
-    o.setHex(0x2a5560).lerp(new THREE.Color(0x15303a), THREE.MathUtils.clamp((y + 25) / 50, 0, 1));
-  });
-  const wallMesh = new THREE.Mesh(wall, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
-  wallMesh.position.set(0, H / 2, -D / 2 - 6);
-  scene.add(wallMesh);
+  createRoom(scene);
 
   const wood = (hex: number) => (_x: number, y: number, _z: number, o: THREE.Color) => o.setHex(hex).offsetHSL(0, 0, y * 0.01);
   const standParts = [
