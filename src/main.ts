@@ -327,7 +327,7 @@ function updateFish(dt: number) {
   const dying: Fish[] = [];
   for (const f of fish) {
     const controlled = rig.fish === f && (rig.mode === "pov" || rig.mode === "toPov");
-    if (controlled) rig.drive(pov.input, world, (x, y, z) => bubbles.emit(x, y, z, 0.025, 0.2, 0.5));
+    if (controlled) rig.drive(pov.input, world, (x, y, z) => bubbles.emit(x, y, z, 0.03, 0.07, 0.25));
     else f.think(world);
 
     // eating
