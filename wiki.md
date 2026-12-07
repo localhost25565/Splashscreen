@@ -206,6 +206,7 @@ Each fish has **hunger**, **happiness** and **health**.
 | Fancy Guppy | *Poecilia reticulata* | $6 | 22–28 °C | 0.6 |
 | Neon Tetra | *Paracheirodon innesi* | $4 | 21–27 °C | 0.4 |
 | Fancy Goldfish | *Carassius auratus* | $15 | 18–24 °C | 2 |
+| Kuhli Loach | *Pangio kuhlii* | $7 | 24–30 °C | 0.5 |
 
 Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients. Bettas are the
 exception: every store betta has its own random look (see [Bettas in depth](#bettas-in-depth)).
@@ -222,6 +223,7 @@ behaves differently when nothing urgent is going on.
 | **Betta** | Territorial loner. Flares and chases other bettas first, and otherwise often goes after any tank mate that swims close; the victim bolts away, and each catch nips it (−7 health, −12 happiness). Swims up every 45–90 s to gulp air, over a plant when there is one, leaving a small bubble nest. | Plants to hide in, and no other betta. |
 | **Fancy Guppy** | Playful: quick darts in random directions and games of tag with other guppies. Nervous around bettas. | Plants for cover, and a betta-free tank. |
 | **Neon Tetra** | Swims in a tight school: matches headings, stays together, keeps a little space. Scatters when a betta flares nearby or a fast fish swoops past. | A school of 3 or more tetras. |
+| **Kuhli Loach** | Shy, slinky bottom dweller that wriggles along the gravel and between plants. | Plants to hide in, and 2 or more kuhli loaches. |
 | **Fancy Goldfish** | Messy bottom-feeder: pecks the gravel (kicks up sand), leaves extra waste, eats more, and sometimes digs up a plant. | An uncrowded tank, and cool water. |
 
 ### Shrimp & snails
@@ -547,7 +549,7 @@ src/
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,
-                         guppy.ts, neonTetra.ts, fancyGoldfish.ts, kit.ts, swimMaterial.ts, index.ts)
+                         guppy.ts, neonTetra.ts, fancyGoldfish.ts, kuhliLoach.ts, kit.ts, swimMaterial.ts, index.ts)
   models/critters/       shrimp & snail models: kit.ts (blobs, limbs, spiral shell loft) · shrimp.ts · snail.ts ·
                          index.ts (assembly + leg / feeler animation)
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts (+ kit.ts)

@@ -48,7 +48,7 @@ export interface FishWorld {
 }
 
 /** how readily each species investigates the player's fish */
-const CURIOSITY: Record<string, number> = { betta: 0.6, guppy: 1.2, tetra: 1.0, goldfish: 1.5 };
+const CURIOSITY: Record<string, number> = { betta: 0.6, guppy: 1.2, tetra: 1.0, goldfish: 1.5, kuhli: 0.7 };
 
 // scratch objects (shared, never allocated in the loop)
 const _desired = new Vector3();

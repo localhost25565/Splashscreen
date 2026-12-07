@@ -36,7 +36,7 @@ export const MAX_FISH = SIZE.maxPets; // all pets: fish, shrimp and snails
 export const MAX_ITEMS = SIZE.maxItems; // plants + decor (gear is separate)
 
 export type SpeciesId =
-  | "betta" | "guppy" | "tetra" | "goldfish"
+  | "betta" | "guppy" | "tetra" | "goldfish" | "kuhli"
   | "cherry" | "amano" | "bamboo" | "vampire" | "ghost" | "crystal"
   | "nerite" | "mystery" | "ramshorn" | "mts" | "assassin" | "pond";
 
@@ -198,6 +198,28 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     needs: "Lots of room (an uncrowded tank) and cool water.",
     variants: [
       { id: "classic", name: "Orange Fantail" },
+    ],
+  },
+  kuhli: {
+    id: "kuhli",
+    kind: "fish",
+    scientific: "Pangio kuhlii",
+    name: "Kuhli Loach",
+    price: 700,
+    blurb: "Shy striped eel-like bottom dweller. Likes friends.",
+    speed: 0.75,
+    turn: 3,
+    size: 0.9,
+    bioload: 0.5,
+    hungerRate: 0.3,
+    tempMin: 24,
+    tempMax: 30,
+    depth: [0.0, 0.2],
+    schooling: false,
+    lore: "Slinky night owl that wriggles along the bottom and slips between plants and decor.",
+    needs: "Plants to hide in, and 2 or more kuhli loaches for company.",
+    variants: [
+      { id: "banded", name: "Banded" },
     ],
   },
 
@@ -558,7 +580,7 @@ export const STORE = {
   emptyRestockMinutes: 3,
   /** fish per tank [min, max] */
   stock: {
-    betta: [2, 4], guppy: [2, 5], tetra: [3, 6], goldfish: [1, 3],
+    betta: [2, 4], guppy: [2, 5], tetra: [3, 6], goldfish: [1, 3], kuhli: [2, 5],
     cherry: [4, 8], amano: [2, 4], bamboo: [1, 2], vampire: [1, 2], ghost: [4, 8], crystal: [2, 4],
     nerite: [2, 4], mystery: [1, 3], ramshorn: [3, 6], mts: [4, 8], assassin: [2, 4], pond: [3, 6],
   } as Record<SpeciesId, [number, number]>,

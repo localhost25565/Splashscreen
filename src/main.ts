@@ -540,7 +540,7 @@ function updateFish(dt: number) {
   const crowdScore = ratio <= 1 ? 1 : Math.max(0, 1 - (ratio - 1) * 1.5);
   const e = state.env;
   const cleanScore = e.cleanliness / 100;
-  const species = { betta: 0, guppy: 0, tetra: 0, goldfish: 0 } as Record<SpeciesId, number>;
+  const species = { betta: 0, guppy: 0, tetra: 0, goldfish: 0, kuhli: 0 } as Record<SpeciesId, number>;
   for (const f of fish) species[f.def.id]++;
   const o2Score = MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
 
@@ -678,6 +678,10 @@ function speciesNeeds(f: Fish, count: Record<SpeciesId, number>, crowd: number) 
       if (count.tetra < 2) { need = 0.3; note = "Lonely! Neon tetras need a school of 3 or more"; }
       else if (count.tetra < 3) { need = 0.65; note = "Wants more tetra friends (3 or more)"; }
       if (count.betta > 0) { need -= 0.2; note ??= "Nervous: a betta nips at it"; }
+      break;
+    case "kuhli":
+      if (count.kuhli < 2) { need -= 0.4; note = "Shy and lonely: wants other kuhli loaches"; }
+      if (plants < 1) { need -= 0.25; note ??= "Wants plants to hide in"; }
       break;
     case "crystal": {
       // fussy: the dirtier the water, the unhappier it gets
