@@ -472,3 +472,4 @@ input[type="range"]:disabled { opacity: 0.4; }
 .tab { flex: none; }
 .tabs { flex: none; padding-bottom: 10px; }
 .pov-hint { max-width: calc(100vw - 24px); white-space: normal; text-align: center; border-radius: 16px; }
+#brush { transform: translate(-200px, -200px); } /* parked off screen until the pointer first moves */
