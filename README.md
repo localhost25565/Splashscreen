@@ -32,6 +32,13 @@ bun run typecheck    # TypeScript check
 - 3D fish cam: joystick on mobile, `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit. The HUD fades in during the swoop, thin fins fade softly edge-on, and the open-front tank looks out into a living room.
 - The tank stands on a sideboard in a bright living room, with a lamp, books, a plant and framed prints beside it.
 
+## Fish
+
+Betta, Fancy Guppy, Neon Tetra, Fancy Goldfish and Kuhli Loach, each with its own look, behaviour and needs (see the
+[species table](wiki.md#species-behaviour-and-needs)). The kuhli loach is a shy, eel-like bottom dweller that wants
+friends and plants to hide in. Water surface ripples and food (every flake and pellet has its own size and shade) are
+generated in code like everything else.
+
 ## Shrimp & snails
 
 Besides fish, the Pet Store sells freshwater shrimp (Cherry, Amano, Bamboo, Vampire, Ghost) and snails (Nerite,
@@ -60,7 +67,7 @@ src/
   main.ts         bootstrap, main loop, input, economy, saving
   config.ts       tank size, species, shop catalog, payouts
   entities/       fish stats and swim AI
-  systems/        water simulation, day/night, food and bubbles, cleaning, snail shells, placed items
+  systems/        water simulation, day/night, food and bubbles, surface ripples, cleaning, snail shells, placed items
   models/         procedural fish, plants, decor and gear
   store/          the Pet Store and its random stock
   ui/             HUD, panels, SVG icons, 3D controls, thumbnails

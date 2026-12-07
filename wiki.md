@@ -35,7 +35,7 @@ colors. There are **no image or texture files** in the project.
 You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep the water healthy. Your parents
 drop by at random times during the day (8 AM to 8 PM in-game) and pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
 plants, decor, tank backgrounds, substrates, gear, food and medicine from Supplies. Neglect has consequences: pets
-get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (betta, guppy, neon tetra or goldfish; never a
+get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (betta, guppy, neon tetra, goldfish or kuhli loach; never a
 shrimp or snail) in an empty tank with **no filter** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
 empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 
@@ -289,7 +289,10 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
 - **Feeding crowd:** when you drop food, fish within about 6 units may swim over to the spot and hover under it for
   a few seconds, even when they aren't hungry (guppies and goldfish more often than bettas). Sleeping and sick fish ignore it.
 - **Surface ripples:** food landing, a fish snapping food or gulping air at the top, and bubbles popping all leave a faint ring
-  on the water surface (`systems/ripples.ts`).
+  on the water surface (`systems/ripples.ts`). Each splash is a lead ring plus one or two smaller, fainter rings that
+  follow it (bubble pops get one), and the rings fade in and out smoothly.
+- **Food variety:** every flake and pellet gets its own size and shade (flakes vary more than pellets), picked from its
+  random seed, so a pinch of food never looks like identical copies (`systems/particles.ts`).
 - **Bubbler play:** fish dart around the stream when the air bubbler is running.
 - **Night rest:** between 9 PM and 7 AM on the [in-game clock](#day-and-night) pets settle down (the blue tint fades
   in from about 4:48 PM and is full by 6 PM). Add `?night=1` or `?night=0` to the URL to force night or day when testing.
@@ -540,12 +543,16 @@ src/
   main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving, species needs
   audio.ts               music and sound effects, generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
   config.ts              tank size, species, shop catalog, payouts
+  graphics.ts            Auto / Low / High quality switch and adaptive resolution
+  haptics.ts             vibration feedback on supported phones
+  styles.css             HUD and panel styles
   save.ts                localStorage state
   scene/stage.ts         renderer, camera fit, soft lights, tank frame and lid, back panel, gravel, water surface, fog
   scene/room.ts          living room: striped wallpaper, mint wainscot, wood floor, rug, a wide drawer-and-door
                          sideboard the tank stands on (lamp, books, plant and photo on top), framed prints, plus
                          (3D view) a sofa, side lamp, plant and a distant room shell
   scene/look.ts          tank backgrounds and substrate colours (the Backdrops and Substrates sections of the shop's Decor tab)
+  scene/fx.ts            light shafts, motes and other High-quality effects
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,
@@ -555,7 +562,7 @@ src/
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts (+ kit.ts)
   models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts · treasureChest.ts ·
                          shipwreck.ts · clayPot.ts · sunkenStatue.ts (+ kit.ts)
-  models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts · light.ts (+ kit.ts)
+  models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts · light.ts · feeder.ts · lid.ts (+ kit.ts, tankKit.ts)
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
   entities/fish.ts       fish stats + swim AI (wander, food, school, beg, gasp, curiosity,
@@ -567,8 +574,10 @@ src/
   systems/daynight.ts    6-minute day / 6-minute night cycle, night tint, in-game clock, parents' visit schedule
   systems/particles.ts   food + bubble instanced pools (food is saved)
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
+  systems/ripples.ts     surface rings: food landing, gulps, bubble pops (instanced, lead + trailing rings)
   systems/shells.ts      empty shells left by snails that died: sink, save, scrub for coins
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move (decor and gear), uprooting
+  ui/loader.ts           loading screen
   ui/hud.ts              gauges (shown in the Tank panel), gauge warnings, money, notification banners (tap or flick up to dismiss), floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
   ui/panels.ts           Supplies, Tank (Pets cards, Water gauges, Equipment) + Settings (graphics, sound, updates, start over)
