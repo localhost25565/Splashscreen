@@ -474,7 +474,7 @@ function updateFish(dt: number) {
     f.health = THREE.MathUtils.clamp(f.health + (suffering ? -0.35 : mend) * dt, 0, 100);
     if (!f.sick && f.health < 30) {
       f.sick = true;
-      hud.toast(`${f.name} is sick! Fix the tank, then give medicine (Tank Controls → Pets).`, "sick");
+      hud.toast(`${f.name} is sick! Fix the tank, then give medicine (Tank → Pets).`, "sick");
     } else if (f.sick && f.health > 55) {
       f.sick = false;
       f.treated = 0;

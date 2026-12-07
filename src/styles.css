@@ -348,7 +348,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 ::-webkit-scrollbar-thumb:hover { background: var(--accent); background-clip: content-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
 
-/* ---------- Supplies + Tank Controls: bottom drawer on mobile, side sheet on desktop ---------- */
+/* ---------- Supplies + Tank: bottom drawer on mobile, side sheet on desktop ---------- */
 #shop::before, #tankPanel::before, #settingsPanel::before {
   content: ""; align-self: center; flex: none; width: 40px; height: 5px; margin-top: 8px;
   border-radius: 999px; background: #c3d3d7;

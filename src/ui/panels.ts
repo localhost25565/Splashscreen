@@ -1,4 +1,4 @@
-// Supplies sheet (plants, decor, gear, food) + Tank Controls sheet.
+// Supplies sheet (plants, decor, gear, food) + Tank sheet.
 // Fish are bought by browsing the pet store tanks (store/petStore.ts).
 import type * as THREE from "three";
 import {
@@ -44,7 +44,7 @@ const TABS: [Tab, string, IconName][] = [
   ["gear", "Gear", "wrench"],
 ];
 const SWIPE_HINT_KEY = "splashscreen.swipeHint";
-// Tank Controls: how the water is doing, the equipment, and your pets
+// Tank: how the water is doing, the equipment, and your pets
 const TANK_TABS: [string, IconName][] = [
   ["Pets", "fish"],
   ["Water", "bubbles"],

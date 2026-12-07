@@ -51,7 +51,7 @@ empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 | **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
 | **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
-| **Tank** | `T` | Tank Controls, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature and the heater/chiller/bubbler/light switches). |
+| **Tank** | `T` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature and the heater/chiller/bubbler/light switches). |
 | **Shop** | `B` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 
 `Esc` closes any open panel.
@@ -76,7 +76,7 @@ The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
 
 Choices are saved on the device (`localStorage`).
 
-### Tank Controls → Pets
+### Tank → Pets
 
 Each fish has a row with:
 
@@ -108,7 +108,7 @@ you swoop past fast.
 
 ### Panels
 
-- **Desktop (mouse, 700px+):** Supplies and Tank Controls open as a side sheet docked to the right edge.
+- **Desktop (mouse, 700px+):** Supplies and Tank open as a side sheet docked to the right edge.
 - **Mobile:** they open as a bottom drawer covering half the screen, so the tank stays in view. Pull the handle or header up
   for full height, down to shrink it back to half, and down again (or flick down) to dismiss it. Tapping the handle or
   header toggles half and full.
@@ -288,7 +288,7 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 1. **Getting sick.** When a fish's health falls below 30 it turns sick: pale, listing and slower. Health drops when a
    fish is suffering (very unhappy, starving or low oxygen).
 2. **Medicine.** A sick fish does **not** recover by waiting. Good care keeps it from getting worse, but it needs
-   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food & Care, then press the medicine (pill) button on the fish in Tank Controls → Pets.
+   medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food & Care, then press the medicine (pill) button on the fish in Tank → Pets.
    Treatment lasts 45 seconds and heals fast while the water is good. At 55% health the fish is well again. Bad
    water still hurts a medicated fish.
 3. **Very weak.** If health reaches zero you get a warning after 60 seconds.
@@ -502,7 +502,7 @@ src/
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move, uprooting
   ui/hud.ts              gauges (shown in the Tank panel), gauge warnings, money, notification banners (tap or flick up to dismiss), floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
-  ui/panels.ts           Supplies, Tank Controls (gauges, fish list, rename, medicine, info cards) + Settings
+  ui/panels.ts           Supplies, Tank (gauges, fish list, rename, medicine, info cards) + Settings
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models
   ui/noZoom.ts           blocks double-tap / pinch zoom on phones
