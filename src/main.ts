@@ -979,9 +979,9 @@ function frame(now: number) {
     if (fish.length) checkin(); // parents don't pay allowance for an empty tank
   }
 
-  // game over: an empty tank and too little money for even the cheapest fish
+  // game over: nothing alive, the dead cleared out, and too little money for even the cheapest fish
   const cheapest = Math.min(...Object.values(SPECIES).map((d) => d.price));
-  if (!fish.length && state.cents < cheapest) {
+  if (!fish.length && !corpses.length && state.cents < cheapest) {
     $("gameOver").classList.remove("hidden");
   }
 
