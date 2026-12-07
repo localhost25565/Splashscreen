@@ -378,3 +378,4 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #confirmPopup h2 { margin: 0 0 8px; }
 #confirmPopup p { margin: 0 0 16px; font-size: 14px; }
 #confirmPopup .actions { display: flex; gap: 10px; justify-content: center; }
+#nightTint { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; background: #fff; }

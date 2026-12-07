@@ -1,0 +1,47 @@
+// Day/night cycle: 10 minutes of day, then 10 minutes of night, with a 1-minute dusk and dawn.
+// Driven by the saved play-time counter, so the cycle carries on where you left off.
+export const DAY_SECONDS = 600;
+export const NIGHT_SECONDS = 600;
+const FADE = 60;
+const CYCLE = DAY_SECONDS + NIGHT_SECONDS;
+
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
+/** 0 = full daylight, 1 = deep night. */
+export function nightAmount(time: number): number {
+  const t = ((time % CYCLE) + CYCLE) % CYCLE;
+  if (t < DAY_SECONDS - FADE) return 0;
+  if (t < DAY_SECONDS) return smooth((t - (DAY_SECONDS - FADE)) / FADE); // dusk
+  if (t < CYCLE - FADE) return 1;
+  return 1 - smooth((t - (CYCLE - FADE)) / FADE); // dawn
+}
+
+/** A moonlit-blue multiply tint laid over the 3D view. */
+export class NightTint {
+  private el: HTMLDivElement;
+  private last = -1;
+  private wasNight: boolean | null = null;
+
+  constructor(parent: HTMLElement) {
+    this.el = document.createElement("div");
+    this.el.id = "nightTint";
+    parent.appendChild(this.el);
+  }
+
+  /** returns "dusk" / "dawn" the moment the night crosses halfway, else null */
+  update(time: number): "dusk" | "dawn" | null {
+    const n = nightAmount(time);
+    if (Math.abs(n - this.last) > 0.004) {
+      this.last = n;
+      // multiply by white = unchanged; by a deep blue = night
+      const r = Math.round(255 - n * (255 - 70));
+      const g = Math.round(255 - n * (255 - 90));
+      const b = Math.round(255 - n * (255 - 150));
+      this.el.style.backgroundColor = `rgb(${r},${g},${b})`;
+    }
+    const night = n > 0.5;
+    const ev = this.wasNight === null || night === this.wasNight ? null : night ? "dusk" : "dawn";
+    this.wasNight = night;
+    return ev;
+  }
+}

@@ -9,6 +9,7 @@ import { FoodSystem, BubbleSystem } from "./systems/particles";
 import { CleaningSystem } from "./systems/cleaning";
 import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
+import { NightTint } from "./systems/daynight";
 import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
@@ -43,6 +44,7 @@ soundBtn.addEventListener("click", () => {
   if (!sound.muted) sound.click();
 });
 // pause: freezes the whole simulation (fish, hunger, water, timers) until resumed
+const nightTint = new NightTint($("view"));
 let paused = false;
 const pauseBtn = $("btnPause");
 const showPause = () => {
@@ -954,6 +956,9 @@ function frame(now: number) {
   world.oxygen = state.env.oxygen;
 
   env.update(dt, state.time, envInputs());
+  const dn = nightTint.update(state.time);
+  if (dn === "dusk") hud.toast("Night falls over the tank. Sweet dreams, fish!", "star");
+  else if (dn === "dawn") hud.toast("Good morning! The sun is up.", "star");
   food.update(dt, state.time);
   cleaning.update(dt, state.env.cleanliness);
   pov.poll();
