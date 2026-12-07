@@ -322,3 +322,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   .sheet-body { flex: 1; min-height: 0; }
 }
 @keyframes side { from { transform: translateX(40px); opacity: 0; } }
+
+/* drag-to-dismiss handle area on the mobile drawers */
+#shop .sheet-head, #tankPanel .sheet-head { touch-action: none; }
+#shop, #tankPanel { touch-action: pan-y; }

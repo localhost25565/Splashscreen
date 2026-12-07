@@ -99,6 +99,32 @@ export class CleaningSystem {
     this.dirty = true;
   }
 
+  /** Nearest grown algae spot within `range` of p; writes its position to `out`. */
+  nearestAlgae(p: THREE.Vector3, out: THREE.Vector3, range: number): boolean {
+    let best = -1, bd = range * range;
+    for (let i = 0; i < this.algae; i++) {
+      if (this.ag[i] < 0.5) continue;
+      const d2 = (this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2 + (this.az[i] - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = i; }
+    }
+    if (best < 0) return false;
+    out.set(this.ax[best], this.ay[best], this.az[best]);
+    return true;
+  }
+
+  /** A fish nibbles the closest algae spot within `r` of p. Returns where it was, or false. */
+  nibbleAlgae(p: THREE.Vector3, r: number, out: THREE.Vector3): boolean {
+    let best = -1, bd = r * r;
+    for (let i = 0; i < this.algae; i++) {
+      const d2 = (this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2 + (this.az[i] - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = i; }
+    }
+    if (best < 0) return false;
+    out.set(this.ax[best], this.ay[best], this.az[best]);
+    this.removeAlgae(best);
+    return true;
+  }
+
   /** Instantly set algae to match cleanliness (on load). */
   syncAlgae(cleanliness: number) {
     const t = this.targetAlgae(cleanliness);

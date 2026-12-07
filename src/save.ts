@@ -33,6 +33,8 @@ export interface GameState {
   items: ItemSave[];
   gear: string[]; // owned unique gear ids
   food: { flake: number; pellet: number };
+  /** medicine doses in the cabinet */
+  medicine: number;
   env: {
     cleanliness: number;
     oxygen: number;
@@ -83,6 +85,7 @@ export function defaultState(): GameState {
     ],
     gear: [],
     food: { flake: 25, pellet: 3 },
+    medicine: 0,
     env: {
       cleanliness: 88,
       oxygen: 80,

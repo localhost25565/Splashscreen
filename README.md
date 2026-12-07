@@ -133,7 +133,7 @@ fish are fed and happy, and **not overcrowded**.
 - **Population**: total fish bioload vs. capacity (grows with filter level and plants).
   Overcrowding speeds up dirt, drains oxygen, lowers happiness and cuts allowance.
 - **Fish**: hunger, happiness and health. Neglected fish turn pale, list sideways and get sick
-  (and stop earning) until conditions improve. Fish can die: if health sits at zero for a few minutes (after a "very weak" warning) the fish floats belly-up. Tap it to say goodbye; left too long it fouls the water.
+  (and stop earning). A sick fish won't mend on its own: fix the tank, then give it medicine (Supplies → Care, used from Tank Controls → Your fish). Fish can die: if health sits at zero for a few minutes (after a "very weak" warning) the fish floats belly-up. Tap it to say goodbye; left too long it fouls the water.
 - Everything (money, fish, items, gear, food, water state, poop) saves to `localStorage`. While
   you're away (capped at 1 hour), the tank gets a bit dirty and the fish get a bit hungry.
 

@@ -18,20 +18,23 @@ export interface PanelHost {
   state: GameState;
   renderer: THREE.WebGLRenderer;
   buyItem(id: string): string | null;
-  fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean }[];
+  fishList(): { id: number; name: string; species: SpeciesId; variant: string; seed: number; hunger: number; happiness: number; sick: boolean; treated: boolean }[];
   swimAs(id: number): void;
   rehome(id: number): void;
+  rename(id: number, name: string): void;
+  treat(id: number): string | null;
   envInfo(): { capacity: number; bioload: number; filter: number; plants: number };
   resetGame(): void;
   onChange(): void;
 }
 
-type Tab = "plant" | "decor" | "gear" | "food";
+type Tab = "plant" | "decor" | "gear" | "food" | "care";
 const TABS: [Tab, string][] = [
   ["plant", "🌿 Plants"],
   ["decor", "🏰 Decor"],
   ["gear", "🔧 Gear"],
   ["food", "🍤 Food"],
+  ["care", "💊 Care"],
 ];
 
 export class Panels {
@@ -40,6 +43,7 @@ export class Panels {
     document.querySelectorAll<HTMLButtonElement>("[data-close]").forEach((b) =>
       b.addEventListener("click", () => this.close(b.dataset.close!)),
     );
+    for (const id of ["shop", "tankPanel"]) this.swipeToClose($(id), id);
     const tabs = $("shopTabs");
     for (const [id, label] of TABS) {
       const b = document.createElement("button");
@@ -52,6 +56,50 @@ export class Panels {
       });
       tabs.appendChild(b);
     }
+  }
+
+  /** Mobile drawer: drag the handle/header down to dismiss it (the desktop side sheet ignores this). */
+  private swipeToClose(sheet: HTMLElement, id: string) {
+    const side = matchMedia("(min-width: 700px) and (pointer: fine)");
+    let startY = 0, dy = 0, pid = -1, t0 = 0;
+    sheet.addEventListener("pointerdown", (e) => {
+      if (side.matches || pid !== -1) return;
+      const t = e.target as HTMLElement;
+      // only the handle (the sheet's own top edge) and the header start a drag
+      const inHead = !!t.closest(".sheet-head") && !t.closest("button");
+      const onHandle = t === sheet && e.offsetY < 24;
+      if (!inHead && !onHandle) return;
+      pid = e.pointerId;
+      startY = e.clientY;
+      dy = 0;
+      t0 = e.timeStamp;
+      sheet.style.animation = "none";
+      sheet.style.transition = "none";
+      sheet.setPointerCapture(pid);
+    });
+    sheet.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== pid) return;
+      dy = Math.max(0, e.clientY - startY);
+      sheet.style.transform = `translate(-50%, ${dy}px)`;
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== pid) return;
+      pid = -1;
+      const fast = dy / Math.max(1, e.timeStamp - t0) > 0.6; // px per ms
+      sheet.style.transition = "transform 0.18s ease-out";
+      if (e.type === "pointerup" && (dy > 110 || (fast && dy > 30))) {
+        sheet.style.transform = "translate(-50%, 100%)";
+        setTimeout(() => {
+          this.close(id);
+          sheet.style.transform = sheet.style.transition = sheet.style.animation = "";
+        }, 170);
+      } else {
+        sheet.style.transform = "translate(-50%, 0)";
+        setTimeout(() => (sheet.style.transform = sheet.style.transition = sheet.style.animation = ""), 190);
+      }
+    };
+    sheet.addEventListener("pointerup", end);
+    sheet.addEventListener("pointercancel", end);
   }
 
   isOpen() {
@@ -100,6 +148,7 @@ export class Panels {
     let meta = "";
     if (c.kind === "plant") meta = `+${(c.o2! * 60).toFixed(0)} O₂/min`;
     if (c.kind === "food") meta = `You have ${c.food!.type === "flake" ? s.food.flake : s.food.pellet}`;
+    if (c.kind === "care") meta = `You have ${s.medicine}`;
     return this.card(itemThumb(this.host.renderer, c.id), c.name, c.blurb, meta, c.price, block, () => this.host.buyItem(c.id));
   }
 
@@ -177,20 +226,36 @@ export class Panels {
 
     const h = document.createElement("h3");
     h.textContent = "Your fish (tap to swim as them!)";
+    const medRow = document.createElement("small");
+    medRow.textContent = `💊 Medicine: ${this.host.state.medicine}. Sick fish need it to get better; buy more in Supplies → Care.`;
+    medRow.style.display = "block";
     h.style.margin = "14px 0 4px";
     body.appendChild(h);
+    body.appendChild(medRow);
     for (const f of this.host.fishList()) {
       const r = document.createElement("div");
       r.className = "fishrow";
       r.innerHTML = `<img alt=""><div class="grow"><b></b> <small></small>
         <div class="mini"><span>🍤</span><div class="bar"><i style="width:${f.hunger}%"></i></div><span>💖</span><div class="bar"><i style="width:${f.happiness}%"></i></div></div></div>
-        <button class="btn primary">Swim</button><button class="btn danger" title="Give to a friend">👋</button>`;
+        <button class="btn primary">Swim</button><button class="btn" title="Rename">✏️</button><button class="btn" title="Give medicine">💊</button><button class="btn danger" title="Give to a friend">👋</button>`;
       (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant, false, f.seed);
       r.querySelector("b")!.textContent = f.name;
       r.querySelector("small")!.textContent =
-        (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name + (f.sick ? " · 🤒 sick" : "");
+        (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name + (f.treated ? " · 💊 treated" : f.sick ? " · 🤒 sick" : "");
       r.querySelector("small")!.after(sciLabel(SPECIES[f.species].scientific));
-      const [swim, give] = r.querySelectorAll("button");
+      const [swim, ren, med, give] = r.querySelectorAll("button");
+      med.hidden = !f.sick || f.treated;
+      med.addEventListener("click", () => {
+        this.host.treat(f.id);
+        this.renderTank();
+      });
+      ren.addEventListener("click", () => {
+        const n = prompt(`Rename ${f.name}:`, f.name)?.trim().slice(0, 16);
+        if (n) {
+          this.host.rename(f.id, n);
+          this.renderTank();
+        }
+      });
       swim.addEventListener("click", () => {
         this.close();
         this.host.swimAs(f.id);

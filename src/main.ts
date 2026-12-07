@@ -143,6 +143,8 @@ const panels = new Panels({
     if (c.kind === "food") {
       state.food[c.food!.type] += c.food!.amount;
       updateFoodChips();
+    } else if (c.kind === "care") {
+      state.medicine += c.care!.amount;
     } else if (c.kind === "gear") {
       state.gear.push(id);
       items.rebuildGear();
@@ -155,7 +157,26 @@ const panels = new Panels({
     save();
     return null;
   },
-  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick })),
+  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick, treated: f.treated > 0 })),
+  rename(id, name) {
+    const f = fish.find((x) => x.id === id);
+    if (!f || !name.trim()) return;
+    f.name = name.trim().slice(0, 16);
+    hud.toast(`${f.name} loves their new name! 💕`);
+    save();
+  },
+  treat(id) {
+    const f = fish.find((x) => x.id === id);
+    if (!f || !f.sick || f.treated > 0) return null;
+    if (state.medicine <= 0) return sound.nope(), hud.toast("No medicine left. Buy some in Supplies → Care 💊"), "No medicine";
+    state.medicine--;
+    f.treated = 45;
+    sound.buy();
+    for (let i = 0; i < 8; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.15, 0.1, 0.8);
+    hud.toast(`💊 ${f.name} took their medicine. Keep the water good!`);
+    save();
+    return null;
+  },
   swimAs(id) {
     const f = fish.find((x) => x.id === id);
     if (f) enterPov(f);
@@ -235,7 +256,32 @@ const world: FishWorld = {
     if (s.n) out.set(s.x / s.n, s.y / s.n, s.z / s.n);
     return s.n;
   },
+  night: false,
+  player: null,
+  nearestAlgae: (p, out) => cleaning.nearestAlgae(p, out, 7),
+  nibbleAlgae(p) {
+    if (!cleaning.nibbleAlgae(p, 1.2, _nib)) return false;
+    // a happy little crunch: a few bubbles, and the glass is a touch cleaner
+    bubbles.emit(p.x, p.y, p.z, 0.03, 0.02, 0.4);
+    state.env.cleanliness = Math.min(100, state.env.cleanliness + cleaning.cleanPerAlgae);
+    return true;
+  },
+  bubblerSpot(out) {
+    const bp = items.bubblerPos();
+    if (!bp || !env.bubblerActive()) return false;
+    out.copy(bp);
+    return true;
+  },
+  nearestPlant: (p, out) => items.nearestPlant(p, out),
 };
+const _nib = new THREE.Vector3();
+const nightOverride = new URLSearchParams(location.search).get("night");
+/** local 9pm–7am (or ?night=1 / ?night=0 to test) */
+function isNight() {
+  if (nightOverride) return nightOverride === "1";
+  const h = new Date().getHours();
+  return h >= 21 || h < 7;
+}
 
 const _fwd = new THREE.Vector3();
 const _mouth = new THREE.Vector3();
@@ -246,6 +292,8 @@ function updateFish(dt: number) {
     const s = schoolSum.get(f.def.id)!;
     s.x += f.pos.x; s.y += f.pos.y; s.z += f.pos.z; s.n++;
   }
+  world.night = isNight();
+  world.player = rig.inPov && rig.fish && !rig.fish.dead ? rig.fish : null;
   const inp = envInputs();
   const ratio = env.crowd(inp);
   const crowdScore = ratio <= 1 ? 1 : Math.max(0, 1 - (ratio - 1) * 1.5);
@@ -272,12 +320,16 @@ function updateFish(dt: number) {
     const target = 100 * (0.3 * THREE.MathUtils.clamp(f.hunger / 60, 0, 1) + 0.2 * cleanScore + 0.2 * o2Score + 0.2 * env.tempScore(f.def.tempMin, f.def.tempMax) + 0.1 * crowdScore);
     f.happiness += (target - f.happiness) * Math.min(1, dt * 0.06);
     const suffering = f.happiness < 30 || f.hunger <= 0 || e.oxygen < 10;
-    f.health = THREE.MathUtils.clamp(f.health + (suffering ? -0.35 : 0.25) * dt, 0, 100);
+    // a sick fish won't mend on its own: good care keeps it from getting worse, but it needs medicine
+    const mend = f.sick ? (f.treated > 0 ? 0.8 : 0) : 0.25;
+    if (f.treated > 0) f.treated = Math.max(0, f.treated - dt);
+    f.health = THREE.MathUtils.clamp(f.health + (suffering ? -0.35 : mend) * dt, 0, 100);
     if (!f.sick && f.health < 30) {
       f.sick = true;
-      hud.toast(`🤒 ${f.name} is feeling sick! Check food, water & temperature.`);
+      hud.toast(`🤒 ${f.name} is sick! Fix the tank, then give medicine (Tank Controls → Your fish).`);
     } else if (f.sick && f.health > 55) {
       f.sick = false;
+      f.treated = 0;
       hud.toast(`😊 ${f.name} feels better!`);
     }
     f.updateTint();

@@ -347,7 +347,7 @@ export function stockPrice(species: SpeciesId, variant: string) {
   return p;
 }
 
-export type ItemKind = "plant" | "decor" | "gear" | "food";
+export type ItemKind = "plant" | "decor" | "gear" | "food" | "care";
 
 export interface CatalogItem {
   id: string;
@@ -363,6 +363,8 @@ export interface CatalogItem {
   unique?: boolean;
   requires?: string;
   food?: { type: FoodType; amount: number };
+  /** fish care supplies (medicine doses) */
+  care?: { type: "medicine"; amount: number };
 }
 
 export type FoodType = "flake" | "pellet";
@@ -382,6 +384,7 @@ export const CATALOG: CatalogItem[] = [
   { id: "filter3", kind: "gear", name: "Filter Lv 3", price: 2000, blurb: "Best filter. Even more room.", unique: true, requires: "filter2" },
   { id: "flakes", kind: "food", name: "Flake Food ×25", price: 150, blurb: "Floats, then drifts down slowly.", food: { type: "flake", amount: 25 } },
   { id: "pellets", kind: "food", name: "Treat Pellets ×10", price: 250, blurb: "Sinks fast. Extra filling + happy!", food: { type: "pellet", amount: 10 } },
+  { id: "medicine", kind: "care", name: "Fish Medicine ×2", price: 400, blurb: "Cures a sick fish. Treat from Tank Controls → Your fish.", care: { type: "medicine", amount: 2 } },
 ];
 
 export const catalogById = (id: string) => CATALOG.find((c) => c.id === id)!;

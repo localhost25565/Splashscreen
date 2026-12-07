@@ -21,7 +21,22 @@ export interface FishWorld {
   /** nearest food position within range, or null */
   nearestFood(p: THREE.Vector3, out: THREE.Vector3): boolean;
   schoolCenter(species: SpeciesId, out: THREE.Vector3): number;
+  /** after dark fish rest by plants */
+  night: boolean;
+  /** the fish the player is swimming as in 3D mode (others get curious about it) */
+  player: Fish | null;
+  /** nearest grown algae spot within range (position written to out) */
+  nearestAlgae(p: THREE.Vector3, out: THREE.Vector3): boolean;
+  /** nibble algae near p; true if a spot was eaten */
+  nibbleAlgae(p: THREE.Vector3): boolean;
+  /** position of a running bubbler, or false */
+  bubblerSpot(out: THREE.Vector3): boolean;
+  /** nearest plant to rest in */
+  nearestPlant(p: THREE.Vector3, out: THREE.Vector3): boolean;
 }
+
+/** how readily each species investigates the player's fish */
+const CURIOSITY: Record<string, number> = { betta: 0.6, guppy: 1.2, tetra: 1.0, goldfish: 1.5 };
 
 // scratch objects (shared, never allocated in the loop)
 const _desired = new THREE.Vector3();
@@ -65,6 +80,16 @@ export class Fish {
   critical = 0;
   warned = false;
   deadFor = 0;
+  /** seconds of medicine left (sick fish only heal while treated) */
+  treated = 0;
+  /** curious about the player's fish for a moment */
+  private curiousT = 0;
+  private curiousCool = Math.random() * 6;
+  /** gentle idle activity: nibbling algae or playing by the bubbler */
+  private idleKind: "" | "nibble" | "bubbler" = "";
+  private idleT = 0;
+  private idleCool = 8 + Math.random() * 10;
+  private idleSpot = new THREE.Vector3();
   private deadQ = new THREE.Quaternion();
   begging = false;
   private paleTint = new THREE.Color(1, 1, 1);
@@ -168,11 +193,8 @@ export class Fish {
         this.wanderTimer = 2 + Math.random() * 2;
       }
     } else {
-      if (this.wanderTimer <= 0 || this.pos.distanceToSquared(this.target) < 0.25) this.pickWander();
-      if (d.schooling) {
-        const n = w.schoolCenter(d.id, _tmp);
-        if (n > 1) this.target.lerp(_tmp, 0.35 * dt * 3);
-      }
+      this.relaxed(w, d, dt);
+      speed *= this.paceMul;
     }
 
     // seek
@@ -186,8 +208,105 @@ export class Fish {
     this.integrate(w);
   }
 
+  /** speed multiplier chosen by the relaxed-time behaviour this frame */
+  private paceMul = 1;
+
+  /** Calm-time behaviour: curiosity, night rest, idle play, else wander. Returns true when it set paceMul. */
+  private relaxed(w: FishWorld, d: SpeciesDef, dt: number): boolean {
+    this.paceMul = 1;
+    this.idleCool -= dt;
+    this.curiousCool -= dt;
+    const sleepy = w.night && !this.sick;
+    const pl = w.player;
+
+    // 1. curiosity: for a moment, loosely trail the player's fish
+    if (!pl || pl === this || pl.dead || this.sick) this.curiousT = 0;
+    else if (this.curiousT <= 0 && this.curiousCool <= 0 && !sleepy && this.pos.distanceToSquared(pl.pos) < 2.8 * 2.8 && Math.random() < dt * 0.5 * (CURIOSITY[d.id] ?? 1)) {
+      this.curiousT = 4 + Math.random() * 5;
+      this.curiousCool = 12 + Math.random() * 12;
+      this.idleKind = "";
+    }
+    if (this.curiousT > 0 && pl) {
+      this.curiousT -= dt;
+      const a = w.time * 0.8 + this.beatSeed * 6.28;
+      const r = 0.6 + pl.radius * 0.5 + this.radius * 0.5;
+      this.target.set(pl.pos.x + Math.cos(a) * r, pl.pos.y + Math.sin(a * 1.3) * 0.25, pl.pos.z + Math.sin(a) * r);
+      this.keepTargetInside(w);
+      this.paceMul = 1.15;
+      return true;
+    }
+
+    // 2. current idle activity
+    if (this.idleKind) {
+      this.idleT -= dt;
+      let done = this.idleT <= 0;
+      if (this.idleKind === "nibble" && this.pos.distanceTo(this.idleSpot) < this.wallMargin + 0.35) {
+        w.nibbleAlgae(this.pos);
+        done = true;
+      }
+      if (this.idleKind === "bubbler" && this.wanderTimer <= 0 && w.bubblerSpot(_tmp)) {
+        // dart around the stream
+        this.target.set(_tmp.x + (Math.random() - 0.5) * 0.8, _tmp.y + 0.5 + Math.random() * 1.6, _tmp.z + (Math.random() - 0.5) * 0.6);
+        this.keepTargetInside(w);
+        this.wanderTimer = 0.8 + Math.random() * 0.8;
+      }
+      if (done) {
+        this.idleKind = "";
+        this.idleCool = 18 + Math.random() * 20;
+        this.wanderTimer = 0;
+      }
+      return false;
+    }
+
+    // 3. night: settle down and rest among the plants
+    if (sleepy && w.nearestPlant(this.pos, _tmp)) {
+      if (this.wanderTimer <= 0 || this.pos.distanceToSquared(this.target) < 0.04) {
+        this.target.set(_tmp.x + (Math.random() - 0.5) * 0.7, _tmp.y + (Math.random() - 0.5) * 0.5, _tmp.z + (Math.random() - 0.5) * 0.5);
+        this.keepTargetInside(w);
+        this.wanderTimer = 5 + Math.random() * 5;
+      }
+      this.paceMul = 0.25;
+      return true;
+    }
+
+    // 4. ordinary wandering (+ schooling)
+    if (this.wanderTimer <= 0 || this.pos.distanceToSquared(this.target) < 0.25) this.pickWander();
+    if (d.schooling) {
+      const n = w.schoolCenter(d.id, _tmp);
+      if (n > 1) this.target.lerp(_tmp, 0.35 * dt * 3);
+    }
+
+    // maybe start something to do
+    if (this.idleCool <= 0 && this.hunger > 40 && !this.sick && Math.random() < dt * 0.06) {
+      if (w.bubblerSpot(_tmp) && Math.random() < 0.5) {
+        this.idleKind = "bubbler";
+        this.idleT = 6 + Math.random() * 4;
+        this.wanderTimer = 0;
+      } else if (w.nearestAlgae(this.pos, this.idleSpot)) {
+        this.idleKind = "nibble";
+        this.idleT = 9;
+        // swim to the glass beside the spot
+        const hw = TANK.w / 2, hd = TANK.d / 2, m = this.wallMargin + 0.05;
+        this.target.copy(this.idleSpot);
+        if (Math.abs(this.idleSpot.z) > hd - 0.1) this.target.z = Math.sign(this.idleSpot.z) * (hd - m);
+        else this.target.x = Math.sign(this.idleSpot.x) * (hw - m);
+        this.keepTargetInside(w);
+      } else this.idleCool = 12;
+    }
+    return false;
+  }
+
+  /** Keep a swim target inside the water, off the glass and floor. */
+  private keepTargetInside(w: FishWorld) {
+    const m = this.wallMargin;
+    const t = this.target;
+    t.x = THREE.MathUtils.clamp(t.x, -TANK.w / 2 + m, TANK.w / 2 - m);
+    t.z = THREE.MathUtils.clamp(t.z, -TANK.d / 2 + m, TANK.d / 2 - m);
+    t.y = THREE.MathUtils.clamp(t.y, w.floorAt(t.x, t.z) + this.model.down + 0.3, TANK.h - this.model.up - 0.2);
+  }
+
   avoid(w: FishWorld, desired: THREE.Vector3, speed: number) {
-    const m = this.wallMargin + 0.4;
+    const m = this.wallMargin + (this.idleKind === "nibble" ? 0.02 : 0.4);
     const p = this.pos;
     const hw = TANK.w / 2, hd = TANK.d / 2;
     if (p.x > hw - m) desired.x -= ((p.x - (hw - m)) / m) * speed * 2;
