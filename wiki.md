@@ -94,6 +94,10 @@ Each fish has a row with:
 - **Desktop:** `W`/`S` or `↑`/`↓` swim, `A`/`D` or `←`/`→` turn, mouse drag to look and tilt, `Space`/`Shift` dash (holding the key doesn't repeat it),
   `Esc` exit.
 
+**Look and feel.** The 3D HUD fades in while the camera swoops toward the fish (no white boxes popping in). Thin fins fade
+softly when seen edge-on and have soft rims, so they never show as hard slivers. Lighting is soft and even. Looking out of
+the tank shows the living room (a distant room shell is drawn only in 3D view), not a void.
+
 **Dashing costs energy.** Each dash uses 7 points of the fish's hunger meter, and a fish below 35 hunger (the
 point where fish start looking for food) is too weak to dash: the dash button greys out and is disabled until you feed
 it. A dash leaves a steady stream of small soap-bubble-shaded bubbles behind the tail.
@@ -429,7 +433,10 @@ src/
   main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving, species needs
   config.ts              tank size, species, shop catalog, payouts
   save.ts                localStorage state
-  scene/stage.ts         renderer, camera fit, lights, room, tank, gravel, water surface, fog
+  scene/stage.ts         renderer, camera fit, soft lights, tank, gravel, water surface, fog
+  scene/room.ts          living-room backdrop (wallpaper, wainscot, window + curtains, prints, shelf, sofa,
+                         lamp, plant, rug); the wall sits flush behind the tank stand, which has cabinet doors;
+                         a distant room shell is drawn only in the 3D fish view
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,

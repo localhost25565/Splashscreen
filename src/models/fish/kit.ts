@@ -150,7 +150,9 @@ export function fin(root: P2, outline: P2[], c0: number, c1: number, segs = 40, 
     if (shade) a = shade(y, z, u, ang, c);
     else lerpHex(c0, c1, Math.pow(u, gamma), c);
     col.push(c.r, c.g, c.b);
-    alpha.push(typeof a === "number" ? a : 1);
+    // soften the rim so fin edges and tips fade out instead of ending in a hard line
+    const rim = 1 - 0.6 * THREE.MathUtils.smoothstep(u, 0.8, 1);
+    alpha.push((typeof a === "number" ? a : 1) * rim);
   };
   const angOf = (q: THREE.Vector2) => Math.atan2(q.y - root[0], root[1] - q.x);
   // a point a fraction f of the way from the root out to edge point q
@@ -192,6 +194,8 @@ function membrane(pos: number[], col: number[], alpha: number[]) {
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
   g.setAttribute("aAlpha", new THREE.Float32BufferAttribute(alpha, 1));
+  // marks thin fin sheets so the shader can fade them out when seen edge-on
+  g.setAttribute("aMem", new THREE.BufferAttribute(new Float32Array(pos.length / 3).fill(1), 1));
   return g;
 }
 

@@ -26,7 +26,7 @@ bun run typecheck    # TypeScript check
 - **Look** tap a fish to swim as it · **Feed** tap or drag over the water · **Clean** drag to scrub ·
   **Move** drag decor · **Tank** gauges, controls and your fish · **Shop** the Pet Store (tanks on shelves) and Supplies.
 - Keyboard: `1`–`4` tools, `B` shop, `T` tank controls, `Esc` closes panels or resumes a paused game.
-- 3D fish cam: joystick on mobile, `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit.
+- 3D fish cam: joystick on mobile, `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit. The HUD fades in during the swoop, thin fins fade softly edge-on, and the open-front tank looks out into a living room.
 
 ## Shrimp & snails
 

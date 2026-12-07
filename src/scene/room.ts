@@ -1,147 +1,228 @@
-// A simple low-detail room around the tank so the 3D fish view isn't looking into a void.
-// Everything is flat-colored boxes/cylinders merged into a couple of meshes.
+// The room around the tank: striped wallpaper, wainscot, wood floor, window, shelf, picture frames, rug, lamp.
+// All flat vertex-colored geometry built in code (no textures).
 import * as THREE from "three";
 import { TANK } from "../config";
-import { paint, solid, merge } from "../models/geo";
+import { paint, merge } from "../models/geo";
 import { decorMat } from "./materials";
 
-const FLOOR_Y = -6.7; // underside of the stand
-const BACK_Z = -TANK.d / 2 - 6;
-const SIDE_X = 16;
-const FRONT_Z = 14;
-const CEIL_Y = 14;
-
-const box = (w: number, h: number, d: number, hex: number, x: number, y: number, z: number) =>
-  solid(new THREE.BoxGeometry(w, h, d), hex).translate(x, y, z);
-const cyl = (rt: number, rb: number, h: number, hex: number, x: number, y: number, z: number, seg = 10) =>
-  solid(new THREE.CylinderGeometry(rt, rb, h, seg), hex).translate(x, y, z);
-const ball = (r: number, hex: number, x: number, y: number, z: number) =>
-  solid(new THREE.SphereGeometry(r, 10, 8), hex).translate(x, y, z);
-
-function pottedPlant(x: number, z: number, scale = 1): THREE.BufferGeometry[] {
-  const y0 = FLOOR_Y;
-  return [
-    cyl(0.7 * scale, 0.55 * scale, 1.2 * scale, 0xc9774d, x, y0 + 0.6 * scale, z),
-    ball(1.0 * scale, 0x4f9a55, x, y0 + 2.0 * scale, z),
-    ball(0.7 * scale, 0x6ab86b, x + 0.5 * scale, y0 + 2.6 * scale, z + 0.2 * scale),
-    ball(0.65 * scale, 0x3f8a4c, x - 0.5 * scale, y0 + 2.5 * scale, z - 0.2 * scale),
-  ];
-}
+const col = (hex: number) => (_x: number, _y: number, _z: number, o: THREE.Color) => o.setHex(hex);
+const basic = (extra: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, ...extra });
 
 export interface Room {
-  /** always visible (back + side walls, floor, ceiling and their furniture) */
+  /** everything in the room (always visible) */
   group: THREE.Group;
-  /** only needed while looking out from inside the tank (front wall + sofa etc.) */
+  /** kept for the stage API: nothing is POV-only in the open living room */
   povOnly: THREE.Group;
 }
 
 export function createRoom(): Room {
-  const group = new THREE.Group();
-  const povOnly = new THREE.Group();
-  const H = FRONT_Z - BACK_Z;
+  const scene = new THREE.Group();
+  const wallZ = -TANK.d / 2 - 0.5; // tank stand sits flush against the wall
+  const floorY = -6.7;
+  const wallTop = 22;
 
-  // ---- shell ----
-  const wallCol = (top: number, bottom: number) => (_x: number, y: number, _z: number, o: THREE.Color) =>
-    o.setHex(top).lerp(new THREE.Color(bottom), THREE.MathUtils.clamp((CEIL_Y - y) / (CEIL_Y - FLOOR_Y), 0, 1));
-  const shellMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const wallH = CEIL_Y - FLOOR_Y;
-  const wallY = (CEIL_Y + FLOOR_Y) / 2;
-
-  // back wall keeps the original dark-teal look (a plain gradient is all the front view needs)
-  const back = new THREE.Mesh(paint(new THREE.PlaneGeometry(SIDE_X * 2, wallH, 1, 8), wallCol(0x2a5560, 0x1b3d48)), shellMat);
-  back.geometry.translate(0, wallY, BACK_Z);
-  group.add(back);
-  for (const s of [-1, 1]) {
-    const g = paint(new THREE.PlaneGeometry(H, wallH, 1, 8), wallCol(0x2d5a66, 0x1d424d));
-    g.rotateY(-s * Math.PI / 2).translate(s * SIDE_X, wallY, (BACK_Z + FRONT_Z) / 2);
-    group.add(new THREE.Mesh(g, shellMat));
-  }
-  const ceil = paint(new THREE.PlaneGeometry(SIDE_X * 2, H), (_x, _y, _z, o) => o.setHex(0xcfe3e6));
-  ceil.rotateX(Math.PI / 2).translate(0, CEIL_Y, (BACK_Z + FRONT_Z) / 2);
-  group.add(new THREE.Mesh(ceil, new THREE.MeshBasicMaterial({ vertexColors: true })));
-
-  const floor = paint(new THREE.PlaneGeometry(SIDE_X * 2, H, 16, 1), (x, _y, _z, o) => {
-    o.setHex(Math.floor((x + SIDE_X) / 2) % 2 ? 0xb98a5d : 0xa97b50);
+  // ---- wallpaper: soft vertical stripes, darker toward the floor ----
+  const wallW = 70, wallBottom = floorY, wallH = wallTop - wallBottom;
+  const wall = paint(new THREE.PlaneGeometry(wallW, wallH, 70, 1), (x, y, _z, o) => {
+    const stripe = Math.floor((x + 40) / 1.6) % 2 === 0;
+    o.setHex(stripe ? 0xcdbb98 : 0xc4b28f);
+    o.multiplyScalar(THREE.MathUtils.lerp(0.55, 0.9, THREE.MathUtils.clamp((y - wallBottom) / 14, 0, 1)));
   });
-  floor.rotateX(-Math.PI / 2).translate(0, FLOOR_Y, (BACK_Z + FRONT_Z) / 2);
-  group.add(new THREE.Mesh(floor, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
+  const wallMesh = new THREE.Mesh(wall, basic());
+  wallMesh.position.set(0, (wallTop + wallBottom) / 2, wallZ);
+  scene.add(wallMesh);
 
-  // front wall: only matters when the fish turns around (camera sits outside it in the 2D view)
-  const frontWall = paint(new THREE.PlaneGeometry(SIDE_X * 2, wallH, 1, 8), wallCol(0x2d5a66, 0x1d424d));
-  frontWall.rotateY(Math.PI).translate(0, wallY, FRONT_Z);
-  povOnly.add(new THREE.Mesh(frontWall, shellMat));
-
-  // ---- furniture / props ----
-  const parts: THREE.BufferGeometry[] = [];
-  const pov: THREE.BufferGeometry[] = [];
-
-  // baseboards
-  parts.push(box(SIDE_X * 2, 0.5, 0.15, 0xe8e2d4, 0, FLOOR_Y + 0.25, BACK_Z + 0.08));
-  for (const s of [-1, 1]) parts.push(box(0.15, 0.5, H, 0xe8e2d4, s * (SIDE_X - 0.08), FLOOR_Y + 0.25, (BACK_Z + FRONT_Z) / 2));
-
-  // round rug in front of the stand
-  parts.push(cyl(6, 6, 0.06, 0xd9695f, 0, FLOOR_Y + 0.03, 1.5, 24));
-  parts.push(cyl(4.4, 4.4, 0.08, 0xf2d9a0, 0, FLOOR_Y + 0.04, 1.5, 24));
-
-  // plants either side of the stand
-  parts.push(...pottedPlant(-8.5, -4.5, 1.3), ...pottedPlant(9.5, -3.5, 1.0));
-
-  // shelf on the back wall (right) with books + a jar
-  const shelfY = 3.2, shelfX = 9.5;
-  parts.push(box(6, 0.25, 1.2, 0x8a5a3a, shelfX, shelfY, BACK_Z + 0.7));
-  parts.push(box(0.3, 0.35, 0.2, 0x5a3a28, shelfX - 2.4, shelfY - 0.3, BACK_Z + 0.3));
-  parts.push(box(0.3, 0.35, 0.2, 0x5a3a28, shelfX + 2.4, shelfY - 0.3, BACK_Z + 0.3));
-  const books = [0xd9695f, 0x4a87b8, 0xe0b94f, 0x5aa36b, 0x8d6bb5];
-  books.forEach((c, i) => parts.push(box(0.35, 1.2 + (i % 3) * 0.25, 0.9, c, shelfX - 2.4 + i * 0.4, shelfY + 0.62 + (i % 3) * 0.12, BACK_Z + 0.7)));
-  parts.push(cyl(0.45, 0.45, 1.0, 0xcfeaf2, shelfX + 1.2, shelfY + 0.62, BACK_Z + 0.7));
-  parts.push(ball(0.35, 0x5aa36b, shelfX + 1.2, shelfY + 1.35, BACK_Z + 0.7));
-  parts.push(cyl(0.5, 0.4, 0.7, 0xc9774d, shelfX + 2.3, shelfY + 0.48, BACK_Z + 0.7));
-  parts.push(ball(0.5, 0x6ab86b, shelfX + 2.3, shelfY + 1.0, BACK_Z + 0.7));
-
-  // picture frames
-  parts.push(box(2.6, 1.9, 0.12, 0xe8e2d4, -3.5, 7.5, BACK_Z + 0.07));
-  parts.push(box(2.2, 1.5, 0.14, 0xf2c97d, -3.5, 7.5, BACK_Z + 0.08));
-  parts.push(box(1.6, 2.2, 0.12, 0x23313a, 3.5, 8.2, BACK_Z + 0.07));
-  parts.push(box(1.3, 1.9, 0.14, 0x7fb6c9, 3.5, 8.2, BACK_Z + 0.08));
-  parts.push(box(0.12, 2.4, 3.2, 0xe8e2d4, -SIDE_X + 0.07, 6.5, -1));
-  parts.push(box(0.14, 2.0, 2.8, 0xd9a4b5, -SIDE_X + 0.08, 6.5, -1));
-
-  // side table + lamp on the right
-  parts.push(box(2.6, 0.2, 2.6, 0x8a5a3a, SIDE_X - 2.2, FLOOR_Y + 2.3, 1));
-  for (const dx of [-1, 1]) for (const dz of [-1, 1]) parts.push(box(0.2, 2.3, 0.2, 0x6f4a30, SIDE_X - 2.2 + dx * 1.1, FLOOR_Y + 1.15, 1 + dz * 1.1));
-  parts.push(cyl(0.12, 0.3, 1.4, 0x23313a, SIDE_X - 2.2, FLOOR_Y + 3.1, 1));
-
-  // sofa against the front wall + big pillow cushions (only seen when the fish turns around)
-  const sofaZ = FRONT_Z - 1.6;
-  pov.push(box(10, 1.6, 3, 0x4a7f94, 0, FLOOR_Y + 0.8, sofaZ));
-  pov.push(box(10, 2.2, 0.9, 0x3d6d82, 0, FLOOR_Y + 2.2, sofaZ + 1.0));
-  for (const s of [-1, 1]) pov.push(box(0.9, 2.4, 3, 0x3d6d82, s * 4.8, FLOOR_Y + 1.3, sofaZ));
-  pov.push(box(1.6, 1.4, 0.5, 0xe0b94f, -2.5, FLOOR_Y + 2.1, sofaZ + 0.1));
-  pov.push(box(1.6, 1.4, 0.5, 0xd9695f, 2.5, FLOOR_Y + 2.1, sofaZ + 0.1));
-  pov.push(box(2.8, 1.8, 0.12, 0xe8e2d4, 0, 3, FRONT_Z - 0.08));
-  pov.push(box(2.4, 1.4, 0.14, 0xf2c97d, 0, 3, FRONT_Z - 0.1));
-  pov.push(...pottedPlant(-9, FRONT_Z - 2.5, 1.2), ...pottedPlant(9, FRONT_Z - 2.5, 1.2));
-
-  group.add(new THREE.Mesh(merge(parts), decorMat));
-  povOnly.add(new THREE.Mesh(merge(pov), decorMat));
-
-  // ---- window with a soft daylight glow on the back wall (left) ----
-  const wx = -10, wy = 5.5, wz = BACK_Z + 0.05;
-  const glow = paint(new THREE.PlaneGeometry(4.2, 5.2), (_x, y, _z, o) => o.setHex(0xdff3ff).lerp(new THREE.Color(0xa7d8f0), THREE.MathUtils.clamp((5.2 / 2 - y) / 5.2, 0, 1)));
-  glow.translate(wx, wy, wz);
-  group.add(new THREE.Mesh(glow, new THREE.MeshBasicMaterial({ vertexColors: true })));
-  const frame = [
-    box(4.8, 0.3, 0.2, 0xe8e2d4, wx, wy + 2.7, wz + 0.1),
-    box(4.8, 0.3, 0.2, 0xe8e2d4, wx, wy - 2.7, wz + 0.1),
-    box(0.3, 5.7, 0.2, 0xe8e2d4, wx - 2.25, wy, wz + 0.1),
-    box(0.3, 5.7, 0.2, 0xe8e2d4, wx + 2.25, wy, wz + 0.1),
-    box(0.15, 5.2, 0.15, 0xe8e2d4, wx, wy, wz + 0.1),
-    box(4.2, 0.15, 0.15, 0xe8e2d4, wx, wy, wz + 0.1),
-    // curtains
-    box(1.0, 5.8, 0.4, 0xf2c97d, wx - 3.1, wy, wz + 0.25),
-    box(1.0, 5.8, 0.4, 0xf2c97d, wx + 3.1, wy, wz + 0.25),
+  // ---- wainscot panel + baseboard + chair rail ----
+  const wainH = 4.2;
+  const wain = paint(new THREE.PlaneGeometry(wallW, wainH, 1, 1), (_x, y, _z, o) => o.setHex(0x8fb09a).multiplyScalar(0.8 + 0.12 * (y / wainH + 0.5)));
+  const wainMesh = new THREE.Mesh(wain, basic());
+  wainMesh.position.set(0, floorY + wainH / 2, wallZ + 0.01);
+  scene.add(wainMesh);
+  const trimParts: THREE.BufferGeometry[] = [
+    paint(new THREE.BoxGeometry(wallW, 0.5, 0.25), col(0xf1e8d4)).translate(0, floorY + 0.25, wallZ + 0.12),
+    paint(new THREE.BoxGeometry(wallW, 0.28, 0.3), col(0xf1e8d4)).translate(0, floorY + wainH + 0.1, wallZ + 0.15),
   ];
-  group.add(new THREE.Mesh(merge(frame), decorMat));
+  // wainscot panel grooves
+  for (let x = -32; x <= 32; x += 4.4) trimParts.push(paint(new THREE.BoxGeometry(0.1, wainH - 1.4, 0.06), col(0xcfc2a6)).translate(x, floorY + wainH / 2 + 0.1, wallZ + 0.04));
+  scene.add(new THREE.Mesh(merge(trimParts), decorMat));
 
-  return { group, povOnly };
+  // ---- wooden floor planks (the stand sits on it) ----
+  const floor = paint(new THREE.PlaneGeometry(70, 26, 70, 1), (x, _y, z, o) => {
+    const plank = Math.floor((x + 40) / 1.3);
+    const v = ((plank * 7919) % 13) / 13;
+    o.setHex(0x8a5f3c).lerp(new THREE.Color(0xa87a50), v * 0.8);
+    o.multiplyScalar(THREE.MathUtils.lerp(1, 0.55, THREE.MathUtils.clamp((-z + 8) / 22, 0, 1) * 0.5));
+    if (Math.abs(((x + 40) / 1.3) % 1) < 0.03) o.multiplyScalar(0.6);
+  });
+  floor.rotateX(-Math.PI / 2);
+  const floorMesh = new THREE.Mesh(floor, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  floorMesh.position.set(0, floorY - 0.01, wallZ + 12);
+  scene.add(floorMesh);
+
+  // ---- rug under the stand ----
+  const rug = paint(new THREE.CircleGeometry(11, 48), (x, y, _z, o) => {
+    const r = Math.hypot(x, y) / 11;
+    o.setHex(r > 0.9 ? 0xd9b66a : r > 0.78 ? 0x2d4f6b : r > 0.7 ? 0xe8dcc4 : 0xb5523f);
+  });
+  rug.rotateX(-Math.PI / 2).scale(1.35, 1, 0.55);
+  const rugMesh = new THREE.Mesh(rug, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  rugMesh.position.set(0, floorY + 0.01, 1.2);
+  scene.add(rugMesh);
+
+  // ---- window with daylight (right side of the wall) ----
+  const wx = 0, wy = 9.4, ww = 3.4, wh = 3.0;
+  const sky = paint(new THREE.PlaneGeometry(ww, wh, 1, 6), (_x, y, _z, o) => {
+    o.setHex(0xffe9b0).lerp(new THREE.Color(0x86c9ee), THREE.MathUtils.clamp((y + wh / 2) / wh, 0, 1) * 1.0);
+  });
+  const skyMesh = new THREE.Mesh(sky, basic());
+  skyMesh.position.set(wx, wy, wallZ + 0.03);
+  scene.add(skyMesh);
+  const winParts: THREE.BufferGeometry[] = [];
+  const t = 0.28, fz = wallZ + 0.1;
+  winParts.push(paint(new THREE.BoxGeometry(ww + t * 2, t, 0.3), col(0xf1e8d4)).translate(wx, wy + wh / 2 + t / 2, fz));
+  winParts.push(paint(new THREE.BoxGeometry(ww + t * 2, t * 1.4, 0.45), col(0xf1e8d4)).translate(wx, wy - wh / 2 - t * 0.7, fz + 0.1));
+  winParts.push(paint(new THREE.BoxGeometry(t, wh, 0.3), col(0xf1e8d4)).translate(wx - ww / 2 - t / 2, wy, fz));
+  winParts.push(paint(new THREE.BoxGeometry(t, wh, 0.3), col(0xf1e8d4)).translate(wx + ww / 2 + t / 2, wy, fz));
+  winParts.push(paint(new THREE.BoxGeometry(t * 0.6, wh, 0.2), col(0xf1e8d4)).translate(wx, wy, fz));
+  winParts.push(paint(new THREE.BoxGeometry(ww, t * 0.6, 0.2), col(0xf1e8d4)).translate(wx, wy + 0.4, fz));
+  scene.add(new THREE.Mesh(merge(winParts), decorMat));
+  // curtains + rod
+  const curtains: THREE.BufferGeometry[] = [paint(new THREE.CylinderGeometry(0.1, 0.1, ww + 2.6, 8), col(0x5a3b26)).rotateZ(Math.PI / 2).translate(wx, wy + wh / 2 + 0.9, fz + 0.5)];
+  for (const sx of [-1, 1]) {
+    const c = paint(new THREE.PlaneGeometry(1.0, wh + 1.0, 6, 1), (x, y, _z, o) => {
+      o.setHex(0xd9855a).multiplyScalar(0.85 + 0.15 * Math.sin(x * 9));
+    });
+    const cp = c.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < cp.count; i++) cp.setZ(i, Math.sin(cp.getX(i) * 9) * 0.1);
+    c.computeVertexNormals();
+    c.translate(wx + sx * (ww / 2 + 0.55), wy - 0.1, fz + 0.4);
+    curtains.push(c);
+  }
+  scene.add(new THREE.Mesh(merge(curtains), decorMat));
+  // little clouds in the sky
+  const clouds = merge([
+    paint(new THREE.CircleGeometry(0.55, 14), col(0xffffff)).scale(1.6, 0.7, 1).translate(wx - 1.2, wy + 1.9, 0),
+    paint(new THREE.CircleGeometry(0.4, 14), col(0xffffff)).scale(1.7, 0.7, 1).translate(wx + 1.2, wy + 0.9, 0),
+  ]);
+  const cloudMesh = new THREE.Mesh(clouds, basic({ opacity: 0.9, transparent: true }));
+  cloudMesh.position.z = wallZ + 0.05;
+  scene.add(cloudMesh);
+  // light shaft on the floor under the window
+  const shaft = paint(new THREE.PlaneGeometry(4.2, 7, 1, 1), (_x, y, _z, o) => o.setHex(0xfff2c8).multiplyScalar(THREE.MathUtils.clamp((y + 3.5) / 7, 0.2, 1)));
+  shaft.rotateX(-Math.PI / 2).translate(wx - 4.2, 0, 0);
+  const shaftMesh = new THREE.Mesh(shaft, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.12, depthWrite: false }));
+  shaftMesh.position.set(0, floorY + 0.02, wallZ + 4);
+  scene.add(shaftMesh);
+
+  // ---- wall shelf with a potted plant, books and a small frame (left side) ----
+  const sx = -11, sy = 6.6;
+  const shelf: THREE.BufferGeometry[] = [
+    paint(new THREE.BoxGeometry(6.6, 0.28, 1.1), col(0xa87a50)).translate(sx, sy, wallZ + 0.6),
+    paint(new THREE.BoxGeometry(0.2, 0.7, 0.8), col(0x7a5236)).translate(sx - 2.6, sy - 0.45, wallZ + 0.45),
+    paint(new THREE.BoxGeometry(0.2, 0.7, 0.8), col(0x7a5236)).translate(sx + 2.6, sy - 0.45, wallZ + 0.45),
+  ];
+  // books
+  const bookCols = [0xc9503f, 0xe8b64a, 0x3f7fa8, 0x5f9a5a, 0xd98a5a];
+  bookCols.forEach((c, i) => shelf.push(paint(new THREE.BoxGeometry(0.32, 1.1 + (i % 3) * 0.25, 0.8), col(c)).translate(sx - 2.4 + i * 0.36, sy + 0.14 + (0.55 + (i % 3) * 0.125), wallZ + 0.6)));
+  // pot + leaves
+  shelf.push(paint(new THREE.CylinderGeometry(0.55, 0.4, 0.8, 12), col(0xd2744e)).translate(sx + 1.4, sy + 0.54, wallZ + 0.6));
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const leaf = paint(new THREE.SphereGeometry(0.4, 8, 6), col(i % 2 ? 0x4f9a55 : 0x3f8548)).scale(0.5, 1.5, 0.3);
+    leaf.rotateZ(Math.cos(a) * 0.7).rotateX(Math.sin(a) * 0.5).translate(sx + 1.4 + Math.cos(a) * 0.4, sy + 1.45, wallZ + 0.6 + Math.sin(a) * 0.3);
+    shelf.push(leaf);
+  }
+  // framed picture leaning on the shelf
+  shelf.push(paint(new THREE.BoxGeometry(1.5, 1.2, 0.1), col(0xf1e8d4)).translate(sx + 0.1, sy + 0.9, wallZ + 0.3));
+  shelf.push(paint(new THREE.BoxGeometry(1.2, 0.9, 0.12), col(0x86c9ee)).translate(sx + 0.1, sy + 0.9, wallZ + 0.32));
+  shelf.push(paint(new THREE.ConeGeometry(0.35, 0.5, 4), col(0x4f9a55)).translate(sx - 0.1, sy + 0.8, wallZ + 0.4));
+  scene.add(new THREE.Mesh(merge(shelf), decorMat));
+
+  // ---- two framed prints on the wall (a fish and a wave) ----
+  const frames: THREE.BufferGeometry[] = [];
+  for (const [fx, fy, w, h] of [[-5.2, 12.2, 2.4, 3.2], [-1.2, 12.8, 3.6, 2.4], [3.6, 12.2, 2.4, 3.2]] as const) {
+    frames.push(paint(new THREE.BoxGeometry(w + 0.35, h + 0.35, 0.12), col(0x5a3b26)).translate(fx, fy, wallZ + 0.1));
+    frames.push(paint(new THREE.BoxGeometry(w, h, 0.14), col(0xf3ead6)).translate(fx, fy, wallZ + 0.11));
+  }
+  frames.push(paint(new THREE.SphereGeometry(0.7, 12, 8), col(0xe8734a)).scale(1.5, 0.8, 0.1).translate(-5.2, 12.2, wallZ + 0.2));
+  frames.push(paint(new THREE.ConeGeometry(0.4, 0.7, 3), col(0xe8734a)).rotateZ(Math.PI / 2).translate(-3.9, 12.2, wallZ + 0.2));
+  frames.push(paint(new THREE.CircleGeometry(0.9, 24), col(0xf0c24a)).translate(3.6, 12.6, wallZ + 0.2));
+  frames.push(paint(new THREE.PlaneGeometry(2.0, 0.9), col(0x4f9ec4)).translate(3.6, 11.4, wallZ + 0.2));
+  frames.push(paint(new THREE.PlaneGeometry(3.2, 0.9), col(0x3f7fa8)).translate(-1.2, 12.1, wallZ + 0.2));
+  frames.push(paint(new THREE.PlaneGeometry(3.2, 0.9), col(0xa9d8ec)).translate(-1.2, 13.1, wallZ + 0.2));
+  const framesMesh = new THREE.Mesh(merge(frames), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  framesMesh.position.set(9.5, -3.2, 0);
+  scene.add(framesMesh);
+
+  // ---- living-room furniture at different depths, so the room reads as a home, not a box ----
+  const sofaCol = 0x4f7f8f, sofaDark = 0x3f6a79;
+  const sofa: THREE.BufferGeometry[] = [];
+  const sfx = 13, sfz = wallZ + 3.2;
+  sofa.push(paint(new THREE.BoxGeometry(7.2, 1.2, 3), col(sofaCol)).translate(sfx, floorY + 0.9, sfz));            // seat base
+  sofa.push(paint(new THREE.BoxGeometry(7.2, 2.6, 0.9), col(sofaDark)).translate(sfx, floorY + 2.1, sfz - 1.05));   // back
+  for (const sx of [-1, 1]) sofa.push(paint(new THREE.BoxGeometry(0.9, 1.9, 3), col(sofaDark)).translate(sfx + sx * 3.15, floorY + 1.45, sfz)); // arms
+  for (const dx of [-1.55, 1.55]) sofa.push(paint(new THREE.BoxGeometry(2.8, 0.55, 2.2), col(0x5d93a4)).translate(sfx + dx, floorY + 1.7, sfz + 0.1)); // cushions
+  sofa.push(paint(new THREE.BoxGeometry(1.1, 1.1, 0.4), col(0xe8b64a)).rotateZ(0.2).translate(sfx - 2.2, floorY + 2.6, sfz + 0.2)); // pillow
+  for (const dx of [-3.2, 3.2]) for (const dz of [-1.2, 1.2]) sofa.push(paint(new THREE.CylinderGeometry(0.14, 0.1, 0.4, 8), col(0x5a3b26)).translate(sfx + dx, floorY + 0.2, sfz + dz));
+  scene.add(new THREE.Mesh(merge(sofa), decorMat));
+
+  // side table + table lamp (left)
+  const tx = -12.5, tz = wallZ + 3;
+  const table: THREE.BufferGeometry[] = [
+    paint(new THREE.CylinderGeometry(1.5, 1.5, 0.2, 20), col(0xa87a50)).translate(tx, floorY + 3.1, tz),
+    paint(new THREE.CylinderGeometry(0.14, 0.2, 3, 8), col(0x5a3b26)).translate(tx, floorY + 1.5, tz),
+    paint(new THREE.CylinderGeometry(0.8, 0.9, 0.12, 14), col(0x5a3b26)).translate(tx, floorY + 0.06, tz),
+    paint(new THREE.CylinderGeometry(0.4, 0.5, 0.7, 12), col(0xe8dcc4)).translate(tx, floorY + 3.65, tz),
+    paint(new THREE.CylinderGeometry(0.08, 0.08, 0.8, 6), col(0x2a2f36)).translate(tx, floorY + 4.3, tz),
+  ];
+  scene.add(new THREE.Mesh(merge(table), decorMat));
+  const shade = new THREE.Mesh(
+    paint(new THREE.CylinderGeometry(0.7, 1.05, 1.1, 18, 1, true), col(0xffe2a0)),
+    new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }),
+  );
+  shade.position.set(tx, floorY + 4.9, tz);
+  scene.add(shade);
+  const glow = new THREE.Mesh(
+    paint(new THREE.CircleGeometry(2.6, 32), (x, y, _z, o) => o.setHex(0xffd88a).multiplyScalar(Math.max(0, 1 - Math.hypot(x, y) / 2.6))),
+    new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  glow.position.set(tx, floorY + 4.9, tz - 0.5);
+  scene.add(glow);
+
+  // big floor plant in a pot (right of the window)
+  const plant: THREE.BufferGeometry[] = [paint(new THREE.CylinderGeometry(0.9, 0.65, 1.4, 14), col(0xd2744e)).translate(-16, floorY + 0.7, wallZ + 1.2)];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const leaf = paint(new THREE.SphereGeometry(0.5, 8, 6), col(i % 2 ? 0x4f9a55 : 0x3f8548)).scale(0.5, 2.6, 0.25);
+    leaf.rotateZ(Math.cos(a) * 0.55).rotateX(Math.sin(a) * 0.55).translate(-16 + Math.cos(a) * 0.6, floorY + 2.7, wallZ + 1.2 + Math.sin(a) * 0.6);
+    plant.push(leaf);
+  }
+  scene.add(new THREE.Mesh(merge(plant), decorMat));
+
+  // cabinet doors + handles on the tank stand
+  const dz = TANK.d / 2 + 0.4 + 0.04;
+  const doors: THREE.BufferGeometry[] = [];
+  for (const dx of [-2.05, 2.05]) {
+    doors.push(paint(new THREE.BoxGeometry(3.8, 4.6, 0.1), (_x, y, _z, o) => o.setHex(0x9a6a44).offsetHSL(0, 0, y * 0.008)).translate(dx, floorY + 3.0, dz));
+    doors.push(paint(new THREE.BoxGeometry(3.2, 4.0, 0.06), col(0x84583a)).translate(dx, floorY + 3.0, dz + 0.05));
+    doors.push(paint(new THREE.SphereGeometry(0.17, 10, 8), col(0xe6c36a)).translate(dx > 0 ? dx - 1.5 : dx + 1.5, floorY + 3.3, dz + 0.16));
+  }
+  scene.add(new THREE.Mesh(merge(doors), decorMat));
+  // distant room shell, only drawn from inside the tank (3D view) so looking out the front shows a room, not a void
+  const povOnly = new THREE.Group();
+  const frontZ = wallZ + 34, sideX = 26, ceilY = 22;
+  const paper = (_x: number, y: number, _z: number, o: THREE.Color) => o.setHex(0xc4b28f).multiplyScalar(THREE.MathUtils.lerp(0.6, 0.95, THREE.MathUtils.clamp((y - floorY) / 14, 0, 1)));
+  const shellMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  const frontW = paint(new THREE.PlaneGeometry(sideX * 2, ceilY - floorY), paper);
+  frontW.rotateY(Math.PI).translate(0, (ceilY + floorY) / 2, frontZ);
+  povOnly.add(new THREE.Mesh(frontW, shellMat));
+  for (const sx of [-1, 1]) {
+    const sw = paint(new THREE.PlaneGeometry(frontZ - wallZ, ceilY - floorY), paper);
+    sw.rotateY(-sx * Math.PI / 2).translate(sx * sideX, (ceilY + floorY) / 2, (frontZ + wallZ) / 2);
+    povOnly.add(new THREE.Mesh(sw, shellMat));
+  }
+  const ceil = paint(new THREE.PlaneGeometry(sideX * 2, frontZ - wallZ), col(0xeee4d0));
+  ceil.rotateX(Math.PI / 2).translate(0, ceilY, (frontZ + wallZ) / 2);
+  povOnly.add(new THREE.Mesh(ceil, shellMat));
+  return { group: scene, povOnly };
 }
