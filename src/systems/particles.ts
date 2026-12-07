@@ -295,10 +295,40 @@ export class SiltSystem {
   private r = new Float32Array(this.max);
   private age = new Float32Array(this.max);
   private life = new Float32Array(this.max);
-  private mat = new THREE.MeshBasicMaterial({ color: 0xe8d3a2, transparent: true, opacity: 0.6, depthWrite: false });
+  private alpha = new Float32Array(this.max);
+  private alphaAttr = new THREE.InstancedBufferAttribute(this.alpha, 1);
+  // soft camera-facing puffs: a radial falloff, no hard edge (so it reads as a cloud of sand, not a bubble)
+  private mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uColor: { value: new THREE.Color(0xe8d3a2) } },
+    vertexShader: `
+      attribute float aAlpha;
+      varying vec2 vUv;
+      varying float vA;
+      void main() {
+        vUv = uv;
+        vA = aAlpha;
+        vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        c.xy += position.xy * length(instanceMatrix[0].xyz);
+        gl_Position = projectionMatrix * c;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      varying float vA;
+      void main() {
+        float d = length(vUv - 0.5) * 2.0;
+        float a = 1.0 - smoothstep(0.0, 1.0, d);
+        a *= a;
+        gl_FragColor = vec4(uColor, a * vA);
+      }`,
+  });
 
   constructor() {
-    this.mesh = new THREE.InstancedMesh(SHARED.bubble, this.mat, this.max);
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), this.mat, this.max);
+    this.mesh.geometry.setAttribute("aAlpha", this.alphaAttr);
+    this.alphaAttr.setUsage(THREE.DynamicDrawUsage);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
@@ -307,16 +337,16 @@ export class SiltSystem {
 
   /** tint the cloud (the substrate colour) */
   setColor(hex: number) {
-    this.mat.color.setHex(hex).lerp(_c.setHex(0xffffff), 0.12);
+    (this.mat.uniforms.uColor.value as THREE.Color).setHex(hex).lerp(_c.setHex(0xffffff), 0.1);
   }
 
   /** a soft puff at (x, y, z): drifts outward, then settles back down */
-  emit(x: number, y: number, z: number, count = 2, size = 0.14) {
+  emit(x: number, y: number, z: number, count = 2, size = 0.3) {
     for (let k = 0; k < count && this.n < this.max; k++) {
       const i = this.n++;
       const a = Math.random() * Math.PI * 2, sp = 0.1 + Math.random() * 0.25;
       this.x[i] = x + (Math.random() - 0.5) * 0.2;
-      this.y[i] = y + Math.random() * 0.08;
+      this.y[i] = y + 0.05 + Math.random() * 0.2;
       this.z[i] = z + (Math.random() - 0.5) * 0.2;
       this.vx[i] = Math.cos(a) * sp;
       this.vz[i] = Math.sin(a) * sp * 0.6;
@@ -350,12 +380,14 @@ export class SiltSystem {
       const u = this.age[i] / this.life[i];
       // grows into a cloud, then thins away
       _p.set(this.x[i], this.y[i], this.z[i]);
-      _s.setScalar(this.r[i] * (0.6 + u * 1.2) * (1 - u * u));
+      _s.setScalar(this.r[i] * 2 * (0.7 + u * 1.1));
       _q.identity();
       this.mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
+      this.alpha[i] = 0.85 * Math.min(1, u * 10) * (1 - u) * (1 - u);
     }
     this.mesh.count = this.n;
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.alphaAttr.needsUpdate = true;
   }
 }
 
