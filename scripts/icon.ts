@@ -1,4 +1,4 @@
-// Procedural app icon: draws a low-poly-style goldfish in a glass fish bowl, pixel by pixel,
+// Procedural app icon: draws a low-poly-style betta in a glass fish bowl, pixel by pixel,
 // and encodes it as PNG. No image files live in the repo; icons are generated at build time.
 import { deflateSync } from "node:zlib";
 
@@ -17,44 +17,55 @@ function inTri(px: number, py: number, a: number[], b: number[], c: number[]) {
   return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
 }
 
-/** Paint the goldfish (designed in a unit square) over colour c. */
+/** Paint a red halfmoon betta (side view, nose to the right) over colour c; designed in a unit square. */
 function fishLayer(u: number, v: number, c: RGB): RGB {
-  const cx = 0.53, cy = 0.5;
-  // tail: forked fan behind the body
-  if (u > 0.15 && u < 0.37) {
-    const half = 0.035 + (0.37 - u) * 0.85;
-    const dy = Math.abs(v - cy);
-    const notch = u < 0.25 ? (0.25 - u) * 1.3 : 0;
-    if (dy < half && dy > notch) c = mix(FIN0, FIN1, clamp01((0.37 - u) / 0.22));
+  const cy = 0.5;
+  // fins are slightly see-through: blend over what is behind, with fine rays
+  const finMix = (base: RGB, t: number, ray: number): RGB => {
+    const f = mix(FIN_DARK, FIN_LIGHT, clamp01(t));
+    return mix(mix(c, f, 0.88), WHITE, ray * 0.14);
+  };
+  // halfmoon tail: a full 180° "D" fanned out behind the body
+  const tx = 0.43, tr = Math.hypot(u - tx, v - cy);
+  if (u < tx + 0.02 && tr < 0.36) {
+    const ang = Math.atan2(v - cy, tx - u);
+    const ray = Math.max(0, Math.sin(ang * 26)) ** 2;
+    const edge = clamp01((tr - 0.1) / 0.26);
+    c = finMix(c, edge * 0.85, ray);
+    if (tr > 0.34) c = mix(c, FIN_DARK, 0.5); // darker rim
   }
-  // dorsal + ventral fins
-  if (inTri(u, v, [0.42, 0.4], [0.62, 0.38], [0.46, 0.25])) c = mix(FIN1, FIN0, clamp01((v - 0.25) / 0.15));
-  if (inTri(u, v, [0.46, 0.6], [0.58, 0.6], [0.47, 0.7])) c = mix(FIN0, FIN1, clamp01((v - 0.6) / 0.1));
-  // body: egg-shaped ellipse, gold back → orange flank → cream belly
-  const bx = (u - cx) / 0.215, by = (v - cy) / (0.155 - (u - cx) * 0.12);
-  if (bx * bx + by * by < 1) {
-    c = mix(GOLD, ORANGE, clamp01(by * 0.5 + 0.55));
-    c = mix(c, CREAM, clamp01((by - 0.35) * 1.4) * 0.8);
-    // soft facet highlight on the shoulder
-    c = mix(c, WHITE, clamp01(1 - Math.hypot(bx - 0.25, by + 0.5) * 2.2) * 0.35);
-    // gill line
-    if (Math.abs(Math.hypot(bx - 0.25, by * 0.8) - 0.62) < 0.035 && bx > 0.4) c = mix(c, ORANGE, 0.55);
+  // dorsal + anal fins
+  if (inTri(u, v, [0.46, 0.43], [0.62, 0.43], [0.56, 0.17]) || inTri(u, v, [0.46, 0.43], [0.56, 0.17], [0.4, 0.27]))
+    c = finMix(c, (0.43 - v) / 0.28, Math.max(0, Math.sin((u - 0.5) * 80 + v * 20)) ** 2);
+  if (inTri(u, v, [0.44, 0.58], [0.62, 0.58], [0.52, 0.8]) || inTri(u, v, [0.44, 0.58], [0.52, 0.8], [0.36, 0.72]))
+    c = finMix(c, (v - 0.58) / 0.22, Math.max(0, Math.sin((u - 0.5) * 80 - v * 20)) ** 2);
+  // ventral streamers
+  if (inTri(u, v, [0.64, 0.58], [0.69, 0.58], [0.62, 0.83])) c = finMix(c, (v - 0.58) / 0.25, 0.3);
+  // body: slim torpedo, brighter on the back, darker belly
+  const bx = (u - 0.58) / 0.21;
+  const hh = 0.088 * Math.sqrt(Math.max(0, 1 - bx * bx)) * (bx < 0 ? 0.85 + 0.15 * (bx + 1) : 1);
+  const dy = (v - cy) / (hh || 1e-6);
+  if (Math.abs(bx) < 1 && Math.abs(dy) < 1) {
+    c = mix(BODY_LIGHT, BODY_DARK, clamp01(dy * 0.5 + 0.5));
+    c = mix(c, WHITE, clamp01(1 - Math.hypot(bx - 0.2, dy + 0.55) * 2) * 0.28);
+    if (Math.abs(Math.hypot(bx - 0.35, dy * 0.9) - 0.7) < 0.04 && bx > 0.25) c = mix(c, BODY_DARK, 0.5); // gill line
   }
   // pectoral fin
-  if (inTri(u, v, [0.56, 0.54], [0.5, 0.62], [0.6, 0.6])) c = mix(FIN1, FIN0, 0.4);
+  if (inTri(u, v, [0.62, 0.52], [0.55, 0.6], [0.66, 0.59])) c = mix(c, FIN_LIGHT, 0.55);
   // eye
-  const ex = u - 0.665, ey = v - 0.47;
-  const er = Math.hypot(ex, ey);
-  if (er < 0.033) c = WHITE;
-  if (er < 0.025) c = EYE;
-  if (Math.hypot(ex + 0.008, ey + 0.008) < 0.008) c = WHITE;
+  const ex = u - 0.7, ey = v - 0.49, er = Math.hypot(ex, ey);
+  if (er < 0.03) c = WHITE;
+  if (er < 0.022) c = EYE;
+  if (Math.hypot(ex + 0.007, ey + 0.007) < 0.007) c = WHITE;
   return c;
 }
 
+const BODY_LIGHT = hex(0xf0453c), BODY_DARK = hex(0x8e1226);
+const FIN_DARK = hex(0x9c1428), FIN_LIGHT = hex(0xff6a58);
 const BG0 = hex(0x7fd1d6), BG1 = hex(0x2a7f8c), GLASS = hex(0xeaf9fb);
 const BCX = 0.5, BCY = 0.56, BR = 0.36, RIM_Y = 0.27;
 
-/** colour at (u, v) in [0,1]², v down: a goldfish in a round glass bowl. Everything sits inside the maskable safe circle. */
+/** colour at (u, v) in [0,1]², v down: a betta in a round glass bowl. Everything sits inside the maskable safe circle. */
 function shade(u: number, v: number): RGB {
   let c = mix(BG0, BG1, v);
   // soft shadow under the bowl
@@ -73,7 +84,7 @@ function shade(u: number, v: number): RGB {
       // sand at the bottom of the bowl
       if (v > 0.82 - Math.sin(u * 9) * 0.01) c = mix(SAND, hex(0xc9ad72), clamp01((v - 0.82) * 5));
       // fish, scaled down and placed in the water
-      const fu = (u - 0.5) / 0.62 + 0.5, fv = (v - 0.58) / 0.62 + 0.5;
+      const fu = (u - 0.5) / 0.7 + 0.5 - 0.03, fv = (v - 0.58) / 0.7 + 0.5;
       c = fishLayer(fu, fv, c);
       for (const [x, y, r] of [[0.64, 0.46, 0.022], [0.61, 0.39, 0.014]]) {
         const bd = Math.hypot(u - x, v - y);

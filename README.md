@@ -32,7 +32,7 @@ at `https://<owner>.github.io/<repo>/`.
 ## Install as an app (PWA)
 
 The built game is a Progressive Web App: it runs full screen, works offline after the first
-visit, and has a home-screen icon (drawn in code by `scripts/icon.ts`, so there are still no image files in the repo).
+visit, and has a home-screen icon (a betta in a bowl, drawn in code by `scripts/icon.ts`, so there are still no image files in the repo).
 
 - **iPhone / iPad:** open the game in Safari → **Share** → **Add to Home Screen**.
   (iOS 16.4+ also offers this from Chrome's share menu.)
