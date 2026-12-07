@@ -387,8 +387,6 @@ export class PetStore {
     };
     touch.addEventListener("pointerup", end);
     touch.addEventListener("pointercancel", end);
-    $("storePrev").addEventListener("click", () => this.go(-1));
-    $("storeNext").addEventListener("click", () => this.go(1));
     $("storeClose").addEventListener("click", () => this.close());
     $("storeSupplies").addEventListener("click", () => this.host.openSupplies());
     window.addEventListener("keydown", (e) => {
@@ -444,8 +442,6 @@ export class PetStore {
     if (!this.isOpen) return;
     const s = this.host.state;
     $("storeMoney").textContent = fmtMoney(s.cents);
-    $("storePrev").classList.toggle("off", this.index === 0);
-    $("storeNext").classList.toggle("off", this.index >= this.tanks.length - 1);
     const dots = $("storeDots");
     if (dots.childElementCount !== this.tanks.length) {
       dots.replaceChildren(...this.tanks.map((_, i) => {
