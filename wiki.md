@@ -136,6 +136,7 @@ Money is shown beside the ring in the top-left. Ways to earn:
 | Scrubbing an algae spot | $0.02–$0.08 (about $0.05 for an average spot; bigger spots pay more) |
 | Vacuuming a poop | about $0.06–$0.17 (about $0.10 average; bigger fish leave bigger poop that pays more) |
 | Scrubbing up an empty snail shell | $0.20 |
+| Skimming duckweed | $0.08 per full raft's worth skimmed off (paid in small steps as you brush) |
 | **Parent check-in** at random times between 8 AM and 8 PM in-game (the ring around `$`) | up to $2.50 |
 
 Poop size follows the fish's size (species size times its own 0.85–1.15× variation), so a big goldfish leaves a
@@ -320,7 +321,7 @@ bud it keeps swelling, up to 1.6× size. Bigger rafts make more oxygen, but when
 "rafts' worth" of the surface they smother the water's gas exchange (up to −60% surface oxygen), and a toast tells
 you to skim it. Keep it in check by:
 
-- **Skimming:** with the Clean tool, brush over a raft. Each pass shrinks it, and a raft that gets too small is removed.
+- **Skimming:** with the Clean tool, brush over a raft. Each pass shrinks it, and a raft that gets too small is removed. It pays a little (see [Money](#money-allowance)) but doesn't add cleanliness.
 - **Fish:** silver dollars (and, less often, goldfish) swim up and nibble it. Each bite shrinks a raft, and one that is
   eaten up disappears.
 

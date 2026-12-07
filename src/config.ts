@@ -715,6 +715,7 @@ export const PAY = {
   algae: 5,
   waste: 10,
   shell: 20, // an empty snail shell scrubbed off the gravel
+  duckweed: 8, // per full raft's worth of duckweed skimmed off (small, so growing it to skim isn't a money printer)
   checkinMax: 250,
   rehomeShare: 0.15, // best-case thank-you gift when rehoming, as a share of the fish's price
   rehomeBredShare: 0.05, // same, for pets bred in your own tank (not bought), so breeding isn't a money printer

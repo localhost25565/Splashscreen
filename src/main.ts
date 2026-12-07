@@ -1123,6 +1123,12 @@ function scrubAt(x: number, y: number) {
     refreshPlants();
     sound.scrub();
     if (sk.removed) save();
+    // skimming duckweed pays a little, in proportion to how much came off
+    scrubAcc += sk.amount * PAY.duckweed;
+    if (scrubAcc >= 5) {
+      earn(Math.round(scrubAcc), null, null, x, y - 30);
+      scrubAcc = 0;
+    }
   }
   if (!r.algae && !r.waste && !sh) return;
   const e = state.env;

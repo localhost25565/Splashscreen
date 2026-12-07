@@ -237,8 +237,8 @@ export class ItemSystem {
   }
 
   /** skim rafts under a screen point with the brush; returns how many rafts it touched (and whether any vanished) */
-  skim(px: number, py: number, radius: number, camera: Camera, w: number, h: number): { touched: number; removed: boolean } {
-    let touched = 0, removed = false;
+  skim(px: number, py: number, radius: number, camera: Camera, w: number, h: number): { touched: number; removed: boolean; amount: number } {
+    let touched = 0, removed = false, amount = 0;
     for (const it of [...this.floaters()]) {
       const m = this.meshes.get(it.uid);
       if (!m) continue;
@@ -247,10 +247,11 @@ export class ItemSystem {
       const rr = radius + 40 * (it.size ?? 1);
       if ((sx - px) ** 2 + (sy - py) ** 2 < rr * rr) {
         touched++;
+        amount += Math.min(0.1, (it.size ?? 1) - 0.1); // what actually comes off (a raft near the end gives less)
         if (this.shrinkRaft(it, 0.1)) removed = true;
       }
     }
-    return { touched, removed };
+    return { touched, removed, amount: Math.max(0, amount) };
   }
 
   private tmpV = new Vector3();
