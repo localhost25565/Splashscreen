@@ -1,5 +1,6 @@
 // Shared materials + small shader patches (sway for plants, caustics for the floor).
 import * as THREE from "three";
+import { gfxUniforms } from "../graphics";
 
 export const timeUniform = { value: 0 };
 
@@ -40,16 +41,21 @@ export const causticStrength = { value: 0.2 };
 floorMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTime = timeUniform;
   shader.uniforms.uCaustic = causticStrength;
+  shader.uniforms.uC2 = gfxUniforms.caustic2;
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", "#include <common>\nvarying vec3 vWPos;")
     .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed,1.0)).xyz;");
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", "#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform float uCaustic;")
+    .replace("#include <common>", "#include <common>\nvarying vec3 vWPos;\nuniform float uTime;\nuniform float uCaustic;\nuniform float uC2;")
     .replace(
       "#include <dithering_fragment>",
       `float c1 = sin(vWPos.x * 3.1 + uTime * 0.9 + sin(vWPos.z * 2.3 + uTime * 0.6));
        float c2 = sin(vWPos.z * 3.7 - uTime * 0.7 + sin(vWPos.x * 2.1 - uTime * 0.5));
        float c = pow(clamp(1.0 - abs(c1 + c2) * 0.5, 0.0, 1.0), 6.0);
+       // High graphics: a finer, faster second layer so the light net looks like real caustics
+       float d1 = sin(vWPos.x * 7.3 - uTime * 1.4 + sin(vWPos.z * 5.1 + uTime * 1.1));
+       float d2 = sin(vWPos.z * 8.1 + uTime * 1.2 + sin(vWPos.x * 4.7 - uTime * 0.9));
+       c += uC2 * 0.55 * pow(clamp(1.0 - abs(d1 + d2) * 0.5, 0.0, 1.0), 8.0);
        gl_FragColor.rgb += c * uCaustic * vec3(0.75, 0.95, 1.0);
        #include <dithering_fragment>`,
     );

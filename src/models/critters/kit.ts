@@ -66,11 +66,29 @@ export function tube(pts: V3[], r0: number, r1: number, paint: Paint, seg = 5) {
   return out;
 }
 
-/** Merge parts into one mesh geometry (position / normal / color only). */
+/**
+ * Tag parts as a moving joint for the critter shader: rotate about (py, pz) with a phase offset.
+ * kind 1 = walking leg, 2 = swimmeret paddle, 3 = antenna (sways about the vertical axis at pz).
+ * Untagged parts get kind 0 and never move, so a whole animal merges into ONE mesh and its
+ * limbs stay attached to the body (no detached or floor-clipping pieces).
+ */
+export function joint(parts: THREE.BufferGeometry[], kind: number, py: number, pz: number, phase = 0) {
+  for (const g of parts) {
+    const n = g.getAttribute("position").count;
+    const a = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) a.set([py, pz, phase, kind], i * 4);
+    g.setAttribute("aJ", new THREE.BufferAttribute(a, 4));
+  }
+  return parts;
+}
+
+/** Merge parts into one mesh geometry (position / normal / color, plus joint tags when used). */
 export function combine(parts: THREE.BufferGeometry[]) {
+  const tagged = parts.some((g) => g.getAttribute("aJ"));
   const list = parts.map((g) => {
     const n = g.index ? g.toNonIndexed() : g;
-    for (const k of Object.keys(n.attributes)) if (k !== "position" && k !== "normal" && k !== "color") n.deleteAttribute(k);
+    for (const k of Object.keys(n.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && k !== "aJ") n.deleteAttribute(k);
+    if (tagged && !n.getAttribute("aJ")) n.setAttribute("aJ", new THREE.BufferAttribute(new Float32Array(n.getAttribute("position").count * 4), 4));
     return n;
   });
   const m = mergeGeometries(list, false)!;

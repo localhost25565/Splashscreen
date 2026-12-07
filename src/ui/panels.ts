@@ -15,6 +15,7 @@ import { $, fmtMoney } from "./hud";
 import { BACKGROUNDS, SUBSTRATES, backgroundTexture, substrateThumb } from "../scene/look";
 import { fishThumb, itemThumb } from "./thumbs";
 import { icon, iconText, type IconName } from "./icons";
+import { graphics } from "../graphics";
 import { sound } from "../audio";
 
 export interface PanelHost {
@@ -153,6 +154,7 @@ export class Panels {
       const v = r.querySelector<HTMLInputElement>("input")!;
       t.classList.toggle("on", cur[onKey]);
       v.value = String(Math.round(cur[volKey] * 100));
+      fillRange(v);
       v.disabled = !cur[onKey];
       t.addEventListener("click", () => {
         const on = !t.classList.contains("on");
@@ -165,6 +167,36 @@ export class Panels {
       v.addEventListener("change", () => sound.click());
       body.appendChild(r);
     };
+    // graphics quality: Low is light on phones, High adds light shafts, motes, caustics and rim-lit fish
+    const gr = document.createElement("div");
+    gr.className = "row stack";
+    gr.innerHTML = `<div><label></label><small></small></div><div class="seg" role="radiogroup" aria-label="Graphics quality"></div>`;
+    gr.querySelector("label")!.innerHTML = iconText("sparkle", "Graphics");
+    const sub = gr.querySelector("small")!;
+    const seg = gr.querySelector(".seg")!;
+    const SUBS = { low: "Light and smooth: best for phones and older devices", high: "Prettier water: light shafts, floating motes, sharper caustics" };
+    const sync = () => {
+      sub.textContent = SUBS[graphics.quality];
+      seg.querySelectorAll("button").forEach((b) => {
+        const on = b.dataset.q === graphics.quality;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-checked", String(on));
+      });
+    };
+    for (const [q, label] of [["low", "Low"], ["high", "High"]] as const) {
+      const b = document.createElement("button");
+      b.dataset.q = q;
+      b.textContent = label;
+      b.setAttribute("role", "radio");
+      b.addEventListener("click", () => {
+        graphics.set(q);
+        sound.click();
+        sync();
+      });
+      seg.appendChild(b);
+    }
+    sync();
+    body.appendChild(gr);
     group("sparkle", "Music", "Calm background tunes", "music", "musicVol");
     group("bubbles", "Sound effects", "Splashes, coins and clicks", "sfx", "sfxVol");
     const reset = document.createElement("button");
@@ -290,6 +322,7 @@ export class Panels {
     const tt = tr.querySelector<HTMLElement>("#tt")!;
     const ttr = tr.querySelector<HTMLInputElement>("#ttr")!;
     ttr.value = String(e.targetTemp);
+    fillRange(ttr);
     tt.textContent = e.targetTemp.toFixed(1) + "°C";
     ttr.addEventListener("input", () => {
       e.targetTemp = +ttr.value;
@@ -396,6 +429,13 @@ function confirmPopup(title: string, text: string, okLabel: string, onOk: (value
     field.focus();
     field.select();
   }
+}
+
+/** keep a range input's pink fill in step with its value (the track is painted from --fill) */
+function fillRange(input: HTMLInputElement) {
+  const paint = () => input.style.setProperty("--fill", ((+input.value - +input.min) / (+input.max - +input.min)) * 100 + "%");
+  input.addEventListener("input", paint);
+  paint();
 }
 
 /** italic scientific-name label */

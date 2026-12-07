@@ -1,6 +1,7 @@
 // Fish material: smooth vertex-colored standard material with a swim-wave vertex shader.
 // The whole fish bends as one piece (no hinged tail), and pectoral fins flutter.
 import * as THREE from "three";
+import { gfxUniforms } from "../../graphics";
 
 export interface FishUniforms {
   uPhase: { value: number };
@@ -28,8 +29,12 @@ export function swimMaterial(u: FishUniforms, _seeThrough = false) {
   m.depthWrite = true;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
+    shader.uniforms.uRim = gfxUniforms.rim;
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;")
+      // High graphics: a soft rim light so fish pop off the water (uRim is 0 on Low)
+      .replace("#include <opaque_fragment>", `#include <opaque_fragment>
+        gl_FragColor.rgb += diffuseColor.rgb * pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0) * uRim * (1.0 - step(0.5, vMem));`)
+      .replace("#include <common>", "#include <common>\nuniform float uRim;\nvarying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;")
       // per-vertex opacity (clear Butterfly fin edges); only matters when the material is transparent
       .replace("#include <alphatest_fragment>", `#include <alphatest_fragment>
         diffuseColor.a *= vAlpha;

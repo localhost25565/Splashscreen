@@ -5,6 +5,7 @@ import { paint, merge } from "../models/geo";
 import { floorMat, decorMat } from "./materials";
 import { backgroundTexture, skirtColor, substrateById, substrateColor } from "./look";
 import { createRoom } from "./room";
+import { graphics } from "../graphics";
 
 export interface Stage {
   renderer: THREE.WebGLRenderer;
@@ -39,9 +40,7 @@ export function floorHeight(x: number, z: number) {
 }
 
 export function createStage(container: HTMLElement): Stage {
-  // phones: 1.5 looks nearly as sharp as 2 with ~45% fewer pixels to fill
-  const coarse = window.matchMedia?.("(pointer: coarse)").matches;
-  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
+  const maxPixelRatio = graphics.maxPixelRatio();
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({

@@ -10,7 +10,9 @@ import { FoodSystem, BubbleSystem } from "./systems/particles";
 import { CleaningSystem } from "./systems/cleaning";
 import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
-import { NightTint, clockInfo, isRestTime, isShopOpen } from "./systems/daynight";
+import { NightTint, clockInfo, isRestTime, isShopOpen, nightAmount } from "./systems/daynight";
+import { TankFx } from "./scene/fx";
+import { graphics } from "./graphics";
 import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
@@ -78,6 +80,7 @@ const cleaning = new CleaningSystem();
 scene.add(items.group, food.group, bubbles.mesh, cleaning.algaeMesh, cleaning.wasteMesh);
 
 const fish: Fish[] = [];
+const fx = new TankFx(scene);
 /** fish that died of neglect: floating until the player taps them away (not part of the living tank) */
 const corpses: Fish[] = [];
 function spawnFish(s: FishSave) {
@@ -1037,6 +1040,13 @@ onResize();
 let pr = stage.maxPixelRatio;
 let prCeil = stage.maxPixelRatio; // highest ratio we are still willing to try
 let frameAcc = 0, frameN = 0, prCooldown = 4, goodWindows = 0, lastRaise = -99;
+// Low / High graphics: each quality has its own resolution ceiling; the adaptive loop works below it
+graphics.onChange(() => {
+  pr = prCeil = graphics.maxPixelRatio();
+  stage.setPixelRatio(pr);
+  prCooldown = 4;
+  goodWindows = 0;
+});
 function adaptResolution(rawDt: number) {
   frameAcc += rawDt;
   frameN++;
@@ -1067,7 +1077,7 @@ function adaptResolution(rawDt: number) {
 
 // ------------------------------------------------------------------ main loop
 let last = performance.now();
-let bubblerAcc = 0, filterAcc = 0, simAcc = 0;
+let bubblerAcc = 0, filterAcc = 0, simAcc = 0, surfTick = false;
 
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -1145,7 +1155,7 @@ function frame(now: number) {
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
   bubbles.update(dt, state.time);
-  stage.updateSurface(state.time);
+  if (graphics.high || ((surfTick = !surfTick))) stage.updateSurface(state.time); // Low: ripple at half rate
 
   // parents' check-in
   state.checkinTimer -= dt;
@@ -1163,6 +1173,7 @@ function frame(now: number) {
   rig.update(dt);
   noclip?.update(dt);
   updateWater();
+  fx.update(dt, state.time, fish, { night: nightAmount(state.time), dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
 
   hudTimer -= dt;
   if (hudTimer <= 0) {

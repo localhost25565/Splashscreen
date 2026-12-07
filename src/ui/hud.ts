@@ -74,8 +74,8 @@ export class Hud {
       ["o2", "bubbles", "Oxygen", "Oxygen is running low. Add plants or an air bubbler."],
       ["temp", "temp", "Temperature", "The water temperature isn't right for your fish."],
       ["pop", "fish", "Population", "The tank is overcrowded. Add plants or a filter, or rehome a fish."],
-      ["food", "feed", "Fish hunger (full = good)", "Your fish are getting hungry. Time to feed them!"],
-      ["mood", "heart", "Fish happiness", "Your fish are unhappy. Check the Tank panel for what they need."],
+      ["food", "feed", "Fullness", "Your fish are getting hungry. Time to feed them!"],
+      ["mood", "heart", "Happiness", "Your fish are unhappy. Check the Tank panel for what they need."],
     ];
     for (const [key, ic, title, warning] of defs) {
       const el = document.createElement("div");

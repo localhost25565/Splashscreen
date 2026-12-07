@@ -4,7 +4,7 @@
 // Body length is 1 (rostrum → tail fan); the species' `size` scales it to the tank.
 import * as THREE from "three";
 import type { SpeciesId } from "../../config";
-import { blob, combine, hash3, lerpColor, limb, pair, tube, type Paint, type V3 } from "./kit";
+import { blob, combine, hash3, joint, lerpColor, limb, pair, tube, type Paint, type V3 } from "./kit";
 import type { CritterParts } from "./index";
 
 interface ShrimpLook {
@@ -97,16 +97,18 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
   // gentle belly plate between the legs
   body.push(blob([0, 0.14, 0.12], [0.07 * th, 0.05, 0.26], L.belly, [0, 0, 0], [8, 5]));
 
-  // ---------------------------------------------------------------- walking legs (two alternating sets)
-  const legSets: THREE.BufferGeometry[][] = [[], []];
+  // ---------------------------------------------------------------- walking legs
+  // each leg is tagged with its own hip pivot, so it swings from the body (alternating gait)
+  // and the shader keeps the feet from sinking into the gravel
+  const legs: THREE.BufferGeometry[] = [];
   const legZ = [0.3, 0.19, 0.08, -0.03];
   legZ.forEach((z, i) => {
     for (const s of [1, -1] as const) {
-      const set = (i + (s > 0 ? 0 : 1)) % 2;
       const hip: V3 = [s * 0.07 * th, 0.15, z];
       const knee: V3 = [s * 0.15 * th, 0.2, z + 0.03];
       const foot: V3 = [s * 0.19 * th, 0.005, z + 0.07 * (i % 2 ? -1 : 1)];
-      legSets[set].push(limb(hip, knee, 0.013, 0.01, L.leg, 4), limb(knee, foot, 0.01, 0.005, L.leg, 4));
+      const phase = ((i + (s > 0 ? 0 : 1)) % 2) * Math.PI + i * 0.25;
+      legs.push(...joint([limb(hip, knee, 0.013, 0.01, L.leg, 4), limb(knee, foot, 0.01, 0.005, L.leg, 4)], 1, hip[1], hip[2], phase));
     }
   });
   // front claws (small chelipeds, or the big fans of the filter feeders)
@@ -127,11 +129,12 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
   body.push(...arms);
 
   // ---------------------------------------------------------------- swimmerets (little paddles under the tail)
+  // one pivot per abdomen plate, beating in a wave from front to back
   const paddles: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) {
     const p = curve(i / (segs - 1));
     for (const s of [1, -1] as const) {
-      paddles.push(limb([s * 0.03, p[1] - 0.09, p[2]], [s * 0.065, p[1] - 0.17, p[2] - 0.04], 0.012, 0.006, L.belly, 4));
+      paddles.push(...joint([limb([s * 0.03, p[1] - 0.09, p[2]], [s * 0.065, p[1] - 0.17, p[2] - 0.04], 0.012, 0.006, L.belly, 4)], 2, p[1] - 0.08, p[2], -i * 0.7));
     }
   }
 
@@ -145,15 +148,11 @@ export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
     );
   }
 
-  return {
-    body: combine(body),
-    legsA: combine(legSets[0]),
-    legsB: combine(legSets[1]),
-    paddles: combine(paddles),
-    feelers: combine(ant),
-    // pivots for the animated parts
-    hip: [0, 0.15, 0.1],
-    tail: [0, 0.3, -0.1],
-  };
+  // the core body decides how big the animal is; legs and antennae are extras
+  const core = combine(body);
+  core.computeBoundingBox();
+  const coreBox = core.boundingBox!.clone();
+  joint(ant, 3, 0.34, 0.42);
+  return { body: combine([core, ...legs, ...paddles, ...ant]), core: coreBox, hip: [0, 0.15, 0.1] };
 }
 

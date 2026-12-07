@@ -9,16 +9,12 @@ import { buildSnail } from "./snail";
 /** geometry pieces a builder returns (all in the animal's frame: +Z forward, origin on the ground) */
 export interface CritterParts {
   body: THREE.BufferGeometry;
-  /** shrimp: two alternating leg sets, tail paddles and antennae */
-  legsA?: THREE.BufferGeometry;
-  legsB?: THREE.BufferGeometry;
-  paddles?: THREE.BufferGeometry;
-  feelers?: THREE.BufferGeometry;
+  /** shrimp: bounding box of the core body (legs and antennae are tagged joints inside `body`) */
+  core?: THREE.Box3;
   /** snail: head with its tentacles (bobs and sways) */
   head?: THREE.BufferGeometry;
   /** pivot the legs / head swing around */
   hip: [number, number, number];
-  tail?: [number, number, number];
 }
 
 interface Cached {
@@ -40,9 +36,9 @@ function cached(species: SpeciesId, variant: string): Cached {
   let c = cache.get(key);
   if (c) return c;
   const parts = SPECIES[species].kind === "shrimp" ? buildShrimp(species, variant) : buildSnail(species, variant);
-  const bodyBox = boxOf(parts.body);
-  const box = bodyBox.clone();
-  for (const g of [parts.legsA, parts.legsB, parts.paddles, parts.feelers, parts.head]) if (g) box.union(boxOf(g));
+  const box = boxOf(parts.body);
+  const bodyBox = parts.core ?? box.clone();
+  if (parts.head) box.union(boxOf(parts.head));
   c = { parts, ready: false, box, bodyBox };
   cache.set(key, c);
   return c;
@@ -58,11 +54,12 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
   const hip = new THREE.Vector3(...p.hip);
   // animated pieces swing around their own pivot
   if (!c.ready) {
-    for (const g of [p.legsA, p.legsB, p.head]) g?.translate(-hip.x, -hip.y, -hip.z);
-    if (p.paddles && p.tail) p.paddles.translate(-p.tail[0], -p.tail[1], -p.tail[2]);
+    p.head?.translate(-hip.x, -hip.y, -hip.z);
     c.ready = true;
   }
+  const uJ = { uWalk: { value: Math.random() * 10 }, uMove: { value: 0 }, uSwim: { value: 0 }, uT: { value: Math.random() * 10 } };
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: def.kind === "snail" ? 0.42 : 0.55, metalness: 0 });
+  if (p.body.getAttribute("aJ")) jointShader(material, uJ);
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -74,28 +71,19 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
     return m;
   };
   mesh(p.body, body);
-  const legsA = p.legsA ? mesh(p.legsA, body, hip) : null;
-  const legsB = p.legsB ? mesh(p.legsB, body, hip) : null;
-  const paddles = p.paddles ? mesh(p.paddles, body, p.tail) : null;
-  const feelers = p.feelers ? mesh(p.feelers, body) : null;
   const head = p.head ? mesh(p.head, body, hip) : null;
 
   // animation: `move` 0..1 how busy it is walking, `swim` 0..1 swimming (shrimp)
-  let t = Math.random() * 10;
-  let walk = Math.random() * 10;
+  let t = uJ.uT.value;
+  let walk = uJ.uWalk.value;
   const animate = (dt: number, move: number, swim: number) => {
     t += dt;
     walk += dt * (3 + move * 9);
-    if (legsA && legsB) {
-      const a = Math.sin(walk) * 0.45 * (0.15 + move) * (1 - swim);
-      legsA.rotation.x = a;
-      legsB.rotation.x = -a;
-    }
-    if (paddles) paddles.rotation.x = Math.sin(t * (8 + swim * 14)) * (0.18 + swim * 0.45);
-    if (feelers) {
-      feelers.rotation.y = Math.sin(t * 1.6) * 0.07 + Math.sin(t * 4.3) * 0.02;
-      feelers.rotation.x = Math.sin(t * 1.1) * 0.03;
-    }
+    // shrimp limbs are animated on the GPU (see jointShader)
+    uJ.uT.value = t;
+    uJ.uWalk.value = walk;
+    uJ.uMove.value = move;
+    uJ.uSwim.value = swim;
     if (head) {
       // the head bobs along with the gliding foot and the feelers wave about
       head.rotation.x = Math.sin(walk * 0.5) * 0.05 * (0.4 + move) + Math.sin(t * 0.7) * 0.03;
@@ -119,4 +107,60 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
     down: Math.max(0, -bb.min.y) * s,
     animate,
   };
+}
+
+/**
+ * Shrimp limb animation in the vertex shader. Every limb vertex carries its own pivot (aJ):
+ * legs swing from the hip (alternating gait, lifted when stepping forward, never below the ground),
+ * swimmerets beat in a wave along the tail, antennae sway from their base, and while swimming the legs tuck back.
+ */
+function jointShader(m: THREE.MeshStandardMaterial, u: Record<string, { value: number }>) {
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec4 aJ; uniform float uWalk; uniform float uMove; uniform float uSwim; uniform float uT;")
+      .replace(
+        "#include <beginnormal_vertex>",
+        `#include <beginnormal_vertex>
+        // normals are left as authored: limbs are thin, rotations small
+        `,
+      )
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        float jk = aJ.w;
+        if (jk > 0.5) {
+          vec2 pv = aJ.xy; // pivot (y, z)
+          float ang = 0.0;
+          float lift = 0.0;
+          if (jk < 1.5) {
+            float ph = uWalk + aJ.z;
+            ang = sin(ph) * 0.34 * (0.1 + uMove) * (1.0 - uSwim) + uSwim * 0.55;
+            lift = max(0.0, -cos(ph)) * 0.03 * uMove * (1.0 - uSwim);
+          } else if (jk < 2.5) {
+            float rate = 7.0 + uSwim * 14.0;
+            ang = sin(uT * rate + aJ.z) * (0.22 + uSwim * 0.5);
+          }
+          if (jk < 2.5) {
+            float dy = transformed.y - pv.x, dz = transformed.z - pv.y;
+            float c = cos(ang), s = sin(ang);
+            transformed.y = pv.x + dy * c - dz * s;
+            transformed.z = pv.y + dy * s + dz * c;
+            if (jk < 1.5) {
+              // only the part below the hip steps; the foot never digs into the ground
+              transformed.y += lift * clamp(-dy / 0.14, 0.0, 1.0);
+              transformed.y = max(transformed.y, mix(0.004, -10.0, uSwim));
+            }
+          } else {
+            float a = sin(uT * 1.6) * 0.08 + sin(uT * 4.3) * 0.025;
+            float dx = transformed.x, dz = transformed.z - aJ.y;
+            float c = cos(a), s = sin(a);
+            transformed.x = dx * c + dz * s;
+            transformed.z = aJ.y - dx * s + dz * c;
+            transformed.y += sin(uT * 1.1 + transformed.x * 3.0) * 0.012 * clamp(dz, 0.0, 1.0);
+          }
+        }`,
+      );
+  };
+  m.customProgramCacheKey = () => "critterJoints";
 }
