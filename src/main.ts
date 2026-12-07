@@ -294,9 +294,16 @@ const panels = new Panels({
     hud.toast(`Bought ${c.name}!`);
     save();
     if (id === "tankM" || id === "tankL") {
-      // the tank is built when the page loads, so restart once to set up the new size (everything is already saved)
-      hud.toast("Setting up your new tank…");
+      // the tank is built when the page loads, so restart once to set up the new size (everything is already saved).
+      // The loading screen fades in first, and the reloaded page picks it up from the same place.
       paused = true;
+      const loader = document.createElement("div");
+      loader.id = "loader";
+      loader.setAttribute("aria-label", "Loading");
+      loader.style.opacity = "0";
+      loader.innerHTML = `<span>Setting up your new tank…</span><div class="bubbles"><i></i><i></i><i></i></div>`;
+      document.body.appendChild(loader);
+      requestAnimationFrame(() => requestAnimationFrame(() => (loader.style.opacity = "1")));
       setTimeout(() => location.reload(), 900);
     }
     return null;
