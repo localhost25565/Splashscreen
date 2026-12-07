@@ -121,7 +121,7 @@ function addEscapee(f: Critter, x: number, z: number, face: number, left: number
   mark.addEventListener("pointerdown", (ev) => {
     ev.stopPropagation();
     ev.preventDefault();
-    if (!paused && escaped.includes(e)) rescueEscapee(e);
+    if (!paused && tool === "look" && escaped.includes(e)) rescueEscapee(e);
   });
   escaped.push(e);
   return e;
@@ -862,6 +862,7 @@ function setTool(t: Tool) {
   document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === t));
   $("feedChooser").classList.toggle("hidden", t !== "feed");
   $("hud2d").classList.toggle("feeding", t === "feed");
+  $("hud2d").classList.toggle("look-tool", t === "look");
   $("brush").classList.toggle("hidden", t !== "clean");
   $("rotateBar").classList.toggle("hidden", t !== "move");
   $("hud2d").classList.toggle("moving", t === "move");
@@ -939,7 +940,7 @@ function letEscape(f: Critter) {
   const x = side * (TANK.w / 2 + 0.9 + Math.random() * 0.7);
   const z = 0.1 + Math.random() * (TANK.d / 2 - 0.3);
   addEscapee(f, x, z, Math.random() * 6.28, 150);
-  hud.toast(`${f.name} the ${f.def.name.toLowerCase()} climbed out of the open tank! Find ${f.name} and tap to put them back.`, "warning");
+  hud.toast(`${f.name} the ${f.def.name.toLowerCase()} climbed out of the open tank! Switch to the Look tool and tap ${f.name} to put them back.`, "warning");
   sound.notify();
   save();
 }
@@ -1095,8 +1096,8 @@ view.addEventListener("pointerdown", (e) => {
   if (press.id !== -1) return;
   view.setPointerCapture(e.pointerId);
   Object.assign(press, { rotated: false, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false, dragAcc: 0, lx: e.clientX, ly: e.clientY });
-  // a snail that climbed out of the tank: tap it to put it back (whatever tool is active)
-  const esc = pickEscaped(e.clientX, e.clientY);
+  // a snail that climbed out of the tank: tap it to put it back (Look tool only)
+  const esc = tool === "look" ? pickEscaped(e.clientX, e.clientY) : null;
   if (esc) {
     press.consumed = true;
     rescueEscapee(esc);
