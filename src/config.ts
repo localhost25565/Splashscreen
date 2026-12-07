@@ -248,7 +248,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     facts: ["Cleans algae off the glass", "Won't take over the tank"],
     speed: 0.1, turn: 2.5, size: 0.2, bioload: 0.35, hungerRate: 0.1, tempMin: 21, tempMax: 28, depth: [0, 0], schooling: false,
     variants: [{ id: "zebra", name: "Zebra" }, { id: "tiger", name: "Tiger", extra: 50 }],
-    crawl: { speed: 0.1, turn: 2.5, climb: 0.5, hop: 0, tidy: 0.003, graze: 0.06 },
+    crawl: { speed: 0.055, turn: 2.5, climb: 0.5, hop: 0, tidy: 0.003, graze: 0.06 },
   },
   mystery: {
     lore: "Big and slow: eats algae and leftovers and holds a breathing tube up toward the surface.",
@@ -263,7 +263,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       { id: "blue", name: "Blue", extra: 100, weight: 2 },
       { id: "purple", name: "Purple", extra: 150, weight: 1 },
     ],
-    crawl: { speed: 0.12, turn: 2, climb: 0.4, hop: 0, tidy: 0.002, graze: 0.06 },
+    crawl: { speed: 0.066, turn: 2, climb: 0.4, hop: 0, tidy: 0.002, graze: 0.06 },
     rideable: true,
   },
   ramshorn: {
@@ -279,7 +279,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
       { id: "pink", name: "Pink", extra: 50, weight: 2 },
       { id: "blue", name: "Blue", extra: 100, weight: 1 },
     ],
-    crawl: { speed: 0.1, turn: 2.5, climb: 0.5, hop: 0, tidy: 0.002, graze: 0.06 },
+    crawl: { speed: 0.055, turn: 2.5, climb: 0.5, hop: 0, tidy: 0.002, graze: 0.06 },
     breeds: { when: "dirty", max: 8, need: 1 },
   },
   mts: {
@@ -290,7 +290,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     facts: ["Stirs and airs out the gravel", "Gives live birth, fast, if there's lots of food"],
     speed: 0.08, turn: 2.5, size: 0.24, bioload: 0.25, hungerRate: 0.1, tempMin: 20, tempMax: 28, depth: [0, 0], schooling: false,
     variants: [{ id: "trumpet", name: "Trumpet" }],
-    crawl: { speed: 0.09, turn: 2.5, climb: 0.1, hop: 0, tidy: 0.0015, graze: 0.06 },
+    crawl: { speed: 0.05, turn: 2.5, climb: 0.1, hop: 0, tidy: 0.0015, graze: 0.06 },
     breeds: { when: "dirty", max: 8, need: 1 },
   },
   assassin: {
@@ -301,7 +301,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     facts: ["Eats pest snails (ramshorn, trumpet, pond)", "Leaves your nerites and mysteries alone"],
     speed: 0.1, turn: 2.5, size: 0.24, bioload: 0.3, hungerRate: 0.1, tempMin: 22, tempMax: 28, depth: [0, 0], schooling: false,
     variants: [{ id: "assassin", name: "Assassin" }],
-    crawl: { speed: 0.12, turn: 2.5, climb: 0.15, hop: 0, tidy: 0.0006, graze: 0.06 },
+    crawl: { speed: 0.066, turn: 2.5, climb: 0.15, hop: 0, tidy: 0.0006, graze: 0.06 },
     hunts: true,
   },
   pond: {
@@ -312,7 +312,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     facts: ["Often sneak in on live plants", "Overfeeding makes them boom"],
     speed: 0.1, turn: 2.5, size: 0.2, bioload: 0.25, hungerRate: 0.1, tempMin: 18, tempMax: 26, depth: [0, 0], schooling: false,
     variants: [{ id: "pond", name: "Pond" }],
-    crawl: { speed: 0.11, turn: 2.5, climb: 0.5, hop: 0, tidy: 0.002, graze: 0.06 },
+    crawl: { speed: 0.061, turn: 2.5, climb: 0.5, hop: 0, tidy: 0.002, graze: 0.06 },
     breeds: { when: "dirty", max: 8, need: 1 },
   },
 };

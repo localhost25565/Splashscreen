@@ -396,7 +396,8 @@ export class Critter extends Fish {
       return;
     }
     this.hd = yaw;
-    const sp = Math.max(0.4, c.speed * 3.2) * vig * boost;
+    // snails plod; shrimp scuttle
+    const sp = (c.hop > 0 ? Math.max(0.4, c.speed * 3.2) : c.speed * 2.4) * vig * boost;
     _d.set(Math.sin(yaw) * sp * mv, 0, Math.cos(yaw) * sp * mv);
     this.vel.lerp(_d, Math.min(1, dt * 5));
     p.addScaledVector(this.vel, dt);
