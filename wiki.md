@@ -277,7 +277,7 @@ buttons and gauges stay bright), and a toast announces dusk and dawn. The top-ri
 day from 6 AM to 6 PM and night from 6 PM to 6 AM. The cycle runs off the saved play time, so it continues where you
 left off, a new game starts in daytime, and it stops while paused.
 
-The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Shop button shows a "closed" message instead of opening it.
+The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Shop button is grayed out, and tapping it shows a "closed" message instead of opening it.
 
 ---
 
@@ -342,7 +342,7 @@ The shop has five tabs, in this order: **Food & Care**, **Plants & Decor**, **Ba
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
-| | Tank Light | $9 | LED bar under the lid: plants make +50% O₂, and the night tint is softer while it's on |
+| | Tank Light | $9 | LED bar under the lid: plants make +50% O₂, and the night tint is softer while it's on. Without it the tank has no light at all: no lit lid strip and no light shafts |
 | | Filter Lv 1 | $4 | Cleaner water, more capacity (you start without one) |
 | | Filter Lv 2 | $10 | Cleaner water, more capacity (needs Lv 1) |
 | | Filter Lv 3 | $20 | Best filter (needs Lv 2) |

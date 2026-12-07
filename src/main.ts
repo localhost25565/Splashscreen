@@ -84,6 +84,7 @@ const tankLamp = new THREE.DirectionalLight(0xeaf6ff, 0);
 tankLamp.position.set(0, TANK.h + 6, 1);
 scene.add(tankLamp);
 let lampK = env.lightActive() ? 1 : 0;
+const LID_ON = new THREE.Color(0xfff0c0);
 
 const fish: Fish[] = [];
 const fx = new TankFx(scene);
@@ -1130,11 +1131,13 @@ function frame(now: number) {
   env.update(dt, state.time, envInputs());
   lampK += ((env.lightActive() ? 1 : 0) - lampK) * Math.min(1, dt * 3);
   tankLamp.intensity = lampK * 0.45;
+  (stage.lidStrip.material as THREE.MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
   const nightDim = 1 - lampK * 0.45;
   const dn = nightTint.update(state.time, nightDim);
   const ck = clockInfo(state.time);
   if (ck.text !== lastClock) {
     lastClock = ck.text;
+    $("btnShop").classList.toggle("closed", !isShopOpen(state.time));
     $("clockText").textContent = ck.text;
     $("clockIcon").innerHTML = ck.night ? MOON : SUN;
   }
@@ -1191,7 +1194,7 @@ function frame(now: number) {
   rig.update(dt);
   noclip?.update(dt);
   updateWater();
-  fx.update(dt, state.time, fish, { night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
+  fx.update(dt, state.time, fish, { lamp: lampK, night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
 
   hudTimer -= dt;
   if (hudTimer <= 0) {

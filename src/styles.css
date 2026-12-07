@@ -91,6 +91,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .tool:active { transform: scale(0.92); }
 .tool.active { background: #ffe4ef; color: #d6336c; }
 .tool.shop { background: #fff2c7; color: #9a6a00; }
+/* the Pet Store is closed (outside 8 AM to 8 PM): still tappable, to say when it opens */
+.tool.shop.closed { background: #e6e9ec; color: #8a949c; filter: grayscale(1); opacity: 0.7; }
 @media (max-width: 380px) { .tool { width: 50px; } .tool i { font-size: 21px; } }
 
 .chooser {

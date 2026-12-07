@@ -13,6 +13,8 @@ export interface Stage {
   camera: THREE.PerspectiveCamera;
   fog: THREE.Fog;
   surface: THREE.Mesh;
+  /** the warm strip on the lid's front edge: lit only while the bought Tank Light is on */
+  lidStrip: THREE.Mesh;
   /** 2D front-view camera pose, recomputed on resize */
   front: { pos: THREE.Vector3; target: THREE.Vector3; fov: number };
   setPixelRatio(r: number): void;
@@ -88,9 +90,11 @@ export function createStage(container: HTMLElement): Stage {
   }
   for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2])
     for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new THREE.BoxGeometry(trim, H + 0.5, trim), fc).translate(x, H / 2, z));
-  // lid: a dark hood with a slim warm light strip along its front edge
+  // lid: a dark hood; its slim front strip only lights up with the Tank Light (gear) on
   frameParts.push(paint(new THREE.BoxGeometry(W + 0.4, 0.5, D + 0.4), (_x, y, _z, o) => o.setHex(0x34454f).offsetHSL(0, 0, y * 0.08)).translate(0, H + 0.6, 0));
-  frameParts.push(paint(new THREE.BoxGeometry(W + 0.2, 0.06, 0.05), col(0xfff0c0)).translate(0, H + 0.4, D / 2 + 0.21));
+  const lidStrip = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: 0x2a3840 }));
+  lidStrip.position.set(0, H + 0.4, D / 2 + 0.21);
+  scene.add(lidStrip);
   const frame = new THREE.Mesh(merge(frameParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
   scene.add(frame);
 
@@ -180,6 +184,7 @@ export function createStage(container: HTMLElement): Stage {
     camera,
     fog,
     surface,
+    lidStrip,
     front,
     maxPixelRatio,
     glassMat,

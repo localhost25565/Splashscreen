@@ -57,6 +57,8 @@ function shaftGeometry(topW: number, botW: number, h: number) {
 }
 
 export interface FxMood {
+  /** 0 … 1: how far the bought Tank Light is on (no light, no light shafts) */
+  lamp: number;
   /** 0 day … 1 night */
   night: number;
   /** 0 clean … 1 filthy */
@@ -185,7 +187,7 @@ export class TankFx {
 
     if (!this.high) return;
     // ---- shafts: slow sway and a gentle breathing glow; dimmer at night and in dirty water
-    const sun = (1 - mood.night * 0.88) * (1 - mood.dirt * 0.7);
+    const sun = mood.lamp * (1 - mood.night * 0.88) * (1 - mood.dirt * 0.7);
     for (let i = 0; i < this.shafts.length; i++) {
       const b = this.shaftBase[i];
       const m = this.shafts[i];
