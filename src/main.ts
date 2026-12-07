@@ -1156,7 +1156,8 @@ view.addEventListener("pointermove", (e) => {
     if (now - lastStir > 70) {
       lastStir = now;
       const d = items.dragging;
-      stir(d.mesh.position, 2, d.gear ? undefined : (d.it as ItemSave).id);
+      // only things that rest on the gravel kick up sand: the feeder, filter, heater and chiller hang on the back glass or rim
+      if (!d.gear || d.gear.free) stir(d.mesh.position, 2, d.gear ? undefined : (d.it as ItemSave).id);
     }
   }
 });
