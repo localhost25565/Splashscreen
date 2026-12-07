@@ -1364,4 +1364,13 @@ requestAnimationFrame((t) => {
     throw err;
   }
   (window as unknown as { __booted: boolean }).__booted = true;
+  // lift the loading screen once a couple of frames have really been drawn (shaders compiled, tank visible)
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const el = document.getElementById("loader");
+      if (!el) return;
+      el.classList.add("done");
+      setTimeout(() => el.remove(), 600);
+    }),
+  );
 });
