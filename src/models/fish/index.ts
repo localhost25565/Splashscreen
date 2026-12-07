@@ -3,7 +3,7 @@
 // This file turns a FishDesign into one merged, swimming mesh.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { SPECIES, type SpeciesId } from "../../config";
+import { BASE_FISH_SCALE, SPECIES, sizeFromSeed, type SpeciesId } from "../../config";
 import { paint } from "../geo";
 import { betta, bettaDesign } from "./betta";
 import { fancyGoldfish } from "./fancyGoldfish";
@@ -189,7 +189,7 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
   // the wave displaces vertices a little beyond the static bounds
   body.frustumCulled = false;
   root.add(body);
-  const s = SPECIES[species].size * 1.2;
+  const s = SPECIES[species].size * BASE_FISH_SCALE * sizeFromSeed(seed ?? 0);
   root.scale.setScalar(s);
   const bx = b.box;
   return {

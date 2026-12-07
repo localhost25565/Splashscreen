@@ -34,7 +34,9 @@ export function floorHeight(x: number, z: number) {
 }
 
 export function createStage(container: HTMLElement): Stage {
-  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  // phones: 1.5 looks nearly as sharp as 2 with ~45% fewer pixels to fill
+  const coarse = window.matchMedia?.("(pointer: coarse)").matches;
+  const maxPixelRatio = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({

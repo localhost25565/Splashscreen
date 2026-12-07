@@ -2,7 +2,7 @@
 import * as THREE from "three";
 
 export const SHARED = {
-  bubble: new THREE.IcosahedronGeometry(1, 1),
+  bubble: new THREE.IcosahedronGeometry(1, 3),
   pellet: new THREE.IcosahedronGeometry(1, 1),
   flake: new THREE.CircleGeometry(1, 6),
   algae: new THREE.CircleGeometry(1, 9),
