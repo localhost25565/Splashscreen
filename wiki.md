@@ -109,7 +109,9 @@ you swoop past fast.
 ### Panels
 
 - **Desktop (mouse, 700px+):** Supplies and Tank Controls open as a side sheet docked to the right edge.
-- **Mobile:** they open as a bottom drawer with a grab handle. Drag the handle or header down to dismiss it.
+- **Mobile:** they open as a bottom drawer covering half the screen, so the tank stays in view. Pull the handle or header up
+  for full height, down to shrink it back to half, and down again (or flick down) to dismiss it. Tapping the handle or
+  header toggles half and full.
 
 ---
 

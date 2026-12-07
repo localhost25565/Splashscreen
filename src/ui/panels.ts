@@ -87,10 +87,23 @@ export class Panels {
     setTimeout(() => tip.remove(), 3700);
   }
 
-  /** Mobile drawer: drag the handle/header down to dismiss it (the desktop side sheet ignores this). */
+  /**
+   * Mobile drawer: opens at half height. Drag the handle/header up to pull it to full height, down to
+   * shrink it back or (from half) dismiss it; a tap on the handle/header toggles half / full.
+   * The desktop side sheet ignores all of this.
+   */
   private swipeToClose(sheet: HTMLElement, id: string) {
     const side = matchMedia("(min-width: 700px) and (pointer: fine)");
-    let startY = 0, dy = 0, pid = -1, t0 = 0;
+    let startY = 0, dy = 0, pid = -1, t0 = 0, h0 = 0, half = 0, full = 0;
+    /** heights of the two resting states, measured from the CSS */
+    const measure = () => {
+      const was = sheet.classList.contains("full");
+      sheet.classList.remove("full");
+      half = sheet.offsetHeight;
+      sheet.classList.add("full");
+      full = sheet.offsetHeight;
+      sheet.classList.toggle("full", was);
+    };
     sheet.addEventListener("pointerdown", (e) => {
       if (side.matches || pid !== -1) return;
       const t = e.target as HTMLElement;
@@ -104,28 +117,54 @@ export class Panels {
       t0 = e.timeStamp;
       sheet.style.animation = "none";
       sheet.style.transition = "none";
+      measure();
+      h0 = sheet.offsetHeight;
+      sheet.style.height = h0 + "px";
       sheet.setPointerCapture(pid);
     });
     sheet.addEventListener("pointermove", (e) => {
       if (e.pointerId !== pid) return;
-      dy = Math.max(0, e.clientY - startY);
-      sheet.style.transform = `translate(-50%, ${dy}px)`;
+      dy = e.clientY - startY;
+      let h = h0 - dy;
+      if (h > full) h = full + (h - full) * 0.2; // stretch a little past full
+      if (h >= half) {
+        sheet.style.height = h + "px";
+        sheet.style.transform = "";
+      } else {
+        // below half: keep the half sheet and slide it away
+        sheet.style.height = half + "px";
+        sheet.style.transform = `translate(-50%, ${half - h}px)`;
+      }
     });
     const end = (e: PointerEvent) => {
       if (e.pointerId !== pid) return;
       pid = -1;
-      const fast = dy / Math.max(1, e.timeStamp - t0) > 0.6; // px per ms
-      sheet.style.transition = "transform 0.18s ease-out";
-      if (e.type === "pointerup" && (dy > 110 || (fast && dy > 30))) {
+      const v = dy / Math.max(1, e.timeStamp - t0); // px per ms, + is down
+      const h = h0 - dy;
+      const wasFull = sheet.classList.contains("full");
+      let to: "full" | "half" | "close";
+      if (e.type !== "pointerup") to = wasFull ? "full" : "half";
+      else if (Math.abs(dy) < 6) to = wasFull ? "half" : "full"; // a tap toggles
+      else if (v < -0.5) to = "full";
+      else if (v > 0.6) to = wasFull && h > half * 0.8 ? "half" : "close";
+      else if (h < half - 110) to = "close";
+      else to = h > (half + full) / 2 ? "full" : "half";
+
+      sheet.style.transition = "";
+      if (to === "close") {
+        sheet.style.transition = "transform 0.18s ease-out";
         sheet.style.transform = "translate(-50%, 100%)";
         setTimeout(() => {
           this.close(id);
-          sheet.style.transform = sheet.style.transition = sheet.style.animation = "";
+          sheet.style.transform = sheet.style.transition = sheet.style.animation = sheet.style.height = "";
         }, 170);
-      } else {
-        sheet.style.transform = "translate(-50%, 0)";
-        setTimeout(() => (sheet.style.transform = sheet.style.transition = sheet.style.animation = ""), 190);
+        return;
       }
+      sheet.classList.toggle("full", to === "full");
+      sheet.style.transform = "";
+      void sheet.offsetHeight;
+      sheet.style.height = ""; // the CSS transition glides to the class's height
+      setTimeout(() => (sheet.style.animation = ""), 300);
     };
     sheet.addEventListener("pointerup", end);
     sheet.addEventListener("pointercancel", end);
@@ -144,14 +183,14 @@ export class Panels {
   /** the Supplies sheet (plants, decor, gear, food); fish are bought in the pet store */
   openShop() {
     this.close("tankPanel");
-    $("shop").classList.remove("hidden");
+    $("shop").classList.remove("hidden", "full");
     this.renderShop();
     this.swipeHint();
   }
 
   openSettings() {
     this.close();
-    $("settingsPanel").classList.remove("hidden");
+    $("settingsPanel").classList.remove("hidden", "full");
     this.renderSettings();
   }
 
@@ -250,7 +289,7 @@ export class Panels {
 
   openTank() {
     this.close("shop");
-    $("tankPanel").classList.remove("hidden");
+    $("tankPanel").classList.remove("hidden", "full");
     this.renderTank();
   }
 

@@ -366,6 +366,13 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 }
 @keyframes side { from { transform: translateX(40px); opacity: 0; } }
 
+/* mobile drawers open at half the screen; pull the handle up for full height (.full) */
+@media not all and (min-width: 700px) and (pointer: fine) {
+  #shop, #tankPanel, #settingsPanel { height: 52%; max-height: none; transition: height 0.3s cubic-bezier(.2, .9, .3, 1); }
+  #shop.full, #tankPanel.full, #settingsPanel.full { height: calc(100% - 56px - var(--safe-t)); }
+  #shop::before, #tankPanel::before, #settingsPanel::before { width: 44px; height: 5px; margin-top: 8px; margin-bottom: 2px; }
+  .sheet-body { flex: 1; min-height: 0; }
+}
 /* drag-to-dismiss handle area on the mobile drawers */
 #shop .sheet-head, #tankPanel .sheet-head, #settingsPanel .sheet-head { touch-action: none; }
 #shop, #tankPanel, #settingsPanel { touch-action: pan-y; }
