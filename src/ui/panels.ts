@@ -313,21 +313,20 @@ export class Panels {
         this.renderTank();
       });
       ren.addEventListener("click", () => {
-        const n = prompt(`Rename ${f.name}:`, f.name)?.trim().slice(0, 16);
-        if (n) {
+        confirmPopup("Rename fish", `What should ${f.name} be called?`, "Save", (n) => {
           this.host.rename(f.id, n);
           this.renderTank();
-        }
+        }, f.name, false);
       });
       swim.addEventListener("click", () => {
         this.close();
         this.host.swimAs(f.id);
       });
       give.addEventListener("click", () => {
-        if (confirm(`Give ${f.name} to a friend's tank? (frees up space)`)) {
+        confirmPopup(`Give ${f.name} away?`, `${f.name} will go live in a friend's tank. This frees up space.`, "Give away", () => {
           this.host.rehome(f.id);
           this.renderTank();
-        }
+        });
       });
       body.appendChild(r);
       body.appendChild(info);
@@ -335,23 +334,41 @@ export class Panels {
   }
 }
 
-/** in-game confirm popup (instead of the browser's confirm box) */
-function confirmPopup(title: string, text: string, okLabel: string, onOk: () => void) {
+/**
+ * In-game popup (instead of the browser's confirm/prompt boxes).
+ * With `input`, it shows a text field (prefilled, max 16 chars) and passes the typed text to `onOk`.
+ */
+function confirmPopup(title: string, text: string, okLabel: string, onOk: (value: string) => void, input?: string, danger = true) {
   const wrap = document.createElement("div");
   wrap.id = "confirmPopup";
-  wrap.innerHTML = `<div class="pill"><h2></h2><p></p><div class="actions"><button class="btn">Cancel</button><button class="btn danger"></button></div></div>`;
+  wrap.innerHTML = `<div class="pill"><h2></h2><p></p>${input !== undefined ? '<input type="text" maxlength="16" autocomplete="off" spellcheck="false">' : ""}<div class="actions"><button class="btn">Cancel</button><button class="btn"></button></div></div>`;
   wrap.querySelector("h2")!.textContent = title;
   wrap.querySelector("p")!.textContent = text;
+  const field = wrap.querySelector<HTMLInputElement>("input");
+  if (field) field.value = input!;
   const [cancel, ok] = wrap.querySelectorAll<HTMLButtonElement>("button");
   ok.textContent = okLabel;
+  ok.classList.add(danger ? "danger" : "primary");
   const close = () => wrap.remove();
+  const accept = () => {
+    const v = field ? field.value.trim().slice(0, 16) : "";
+    if (field && !v) return;
+    close();
+    onOk(v);
+  };
   cancel.addEventListener("click", close);
   wrap.addEventListener("click", (e) => e.target === wrap && close());
-  ok.addEventListener("click", () => {
-    close();
-    onOk();
+  ok.addEventListener("click", accept);
+  field?.addEventListener("keydown", (e) => {
+    e.stopPropagation(); // typing must not trigger game shortcuts
+    if (e.key === "Enter") accept();
+    if (e.key === "Escape") close();
   });
   document.getElementById("app")!.appendChild(wrap);
+  if (field) {
+    field.focus();
+    field.select();
+  }
 }
 
 /** italic scientific-name label */

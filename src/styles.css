@@ -387,3 +387,5 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #tankPanel .gauge.bad { box-shadow: 0 0 0 2px var(--bad); }
 
 .tab { padding: 8px 11px; font-size: 13px; }
+#confirmPopup input { width: 100%; box-sizing: border-box; margin: 0 0 16px; padding: 10px 12px; border: 2px solid #cfe0e4; border-radius: 12px; font: inherit; font-size: 16px; text-align: center; }
+#confirmPopup input:focus { outline: none; border-color: #2fc27a; }
