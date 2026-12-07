@@ -9,7 +9,8 @@ const _p = new Vector3();
 const _c = new Color();
 
 export class RippleSystem {
-  readonly max = 40;
+  readonly max = 120;
+  private cursor = 0;
   readonly mesh: InstancedMesh;
   private n = 0;
   private x = new Float32Array(this.max);
@@ -20,7 +21,7 @@ export class RippleSystem {
   private power = new Float32Array(this.max);
 
   constructor() {
-    const g = new RingGeometry(0.86, 1, 40);
+    const g = new RingGeometry(0.88, 1, 64);
     g.rotateX(-Math.PI / 2);
     // additive and colour-faded, so a ring melts into the water instead of popping out
     const mat = new MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide });
@@ -32,13 +33,20 @@ export class RippleSystem {
     this.mesh.setColorAt(0, _c.setScalar(0)); // allocate the colour buffer
   }
 
-  /** a ring at (x, z) on the surface; `size` is its final radius, `power` its brightness (0..1) */
+  /** a splash at (x, z) on the surface: a lead ring plus two smaller, fainter rings that follow it.
+   *  `size` is the lead ring's final radius, `power` its brightness (0..1) */
   emit(x: number, z: number, size = 0.5, power = 0.5) {
-    const i = this.n < this.max ? this.n++ : 0; // when full, reuse the oldest slot
+    this.ring(x, z, size, power, 0);
+    this.ring(x, z, size * 0.68, power * 0.6, 0.16 + size * 0.2);
+    if (size > 0.25) this.ring(x, z, size * 0.4, power * 0.35, 0.34 + size * 0.4);
+  }
+
+  private ring(x: number, z: number, size: number, power: number, delay: number) {
+    const i = this.n < this.max ? this.n++ : this.cursor++ % this.max; // when full, recycle slots in turn
     this.x[i] = x;
     this.z[i] = z;
-    this.age[i] = 0;
-    this.life[i] = 1.1 + size * 1.2;
+    this.age[i] = -delay; // negative age = waiting its turn, invisible
+    this.life[i] = 1.2 + size * 1.5;
     this.size[i] = size;
     this.power[i] = power;
   }
@@ -55,12 +63,13 @@ export class RippleSystem {
       }
     }
     for (let i = 0; i < this.n; i++) {
-      const k = this.age[i] / this.life[i];
-      const r = this.size[i] * (1 - Math.pow(1 - k, 2.2)); // fast at first, then slows
+      const k = Math.max(0, this.age[i]) / this.life[i];
+      const waiting = this.age[i] < 0;
+      const r = waiting ? 0 : this.size[i] * (1 - Math.pow(1 - k, 2.2)); // fast at first, then slows
       _p.set(this.x[i], TANK.h + 0.012, this.z[i]);
       _s.set(Math.max(r, 0.001), 1, Math.max(r, 0.001));
       this.mesh.setMatrixAt(i, _m.compose(_p, _q.identity(), _s));
-      this.mesh.setColorAt(i, _c.setScalar(this.power[i] * Math.pow(1 - k, 1.6) * Math.min(1, k * 14)));
+      this.mesh.setColorAt(i, _c.setScalar(waiting ? 0 : this.power[i] * Math.pow(1 - k, 1.8) * Math.min(1, k * 10)));
     }
     this.mesh.count = this.n;
     this.mesh.instanceMatrix.needsUpdate = true;
