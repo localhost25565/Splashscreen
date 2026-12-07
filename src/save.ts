@@ -46,6 +46,7 @@ export interface GameState {
     heaterOn: boolean;
     chillerOn: boolean;
     waste: number[]; // flattened x,z pairs
+    wasteK?: number[]; // size factor per waste piece (older saves: all average)
   };
   checkinTimer: number;
   nextId: number;

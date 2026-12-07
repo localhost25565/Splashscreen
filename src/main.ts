@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import * as THREE from "three";
-import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, variantName } from "./config";
+import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, sizeFromSeed, variantName } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { CameraRig, BOOST } from "./controls/player";
 import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -64,7 +64,7 @@ bootStep("hud");
 const rig = new CameraRig(stage);
 const pov = new PovControls($("view"));
 
-food.onRot = (x, z) => cleaning.addWaste(x, floorHeight(x, z) + 0.05, z);
+food.onRot = (x, z) => cleaning.addWaste(x, floorHeight(x, z) + 0.05, z, 0.6);
 
 // ------------------------------------------------------------------ offline catch-up
 function applyOffline() {
@@ -81,7 +81,7 @@ function loadWorld() {
   applyOffline();
   for (const s of state.fish) spawnFish(s);
   const w = state.env.waste;
-  for (let i = 0; i + 1 < w.length; i += 2) cleaning.addWaste(w[i], floorHeight(w[i], w[i + 1]) + 0.03, w[i + 1]);
+  for (let i = 0; i + 1 < w.length; i += 2) cleaning.addWaste(w[i], floorHeight(w[i], w[i + 1]) + 0.03, w[i + 1], state.env.wasteK?.[i / 2] ?? 1);
   cleaning.syncAlgae(state.env.cleanliness);
 }
 loadWorld();
@@ -381,7 +381,7 @@ function updateFish(dt: number) {
         poopAt.set(0, -f.model.down * 0.3, f.model.noseZ - f.model.length * 0.95);
         f.model.root.updateWorldMatrix(true, false);
         f.model.root.localToWorld(poopAt);
-        cleaning.addWaste(poopAt.x, poopAt.y, poopAt.z);
+        cleaning.addWaste(poopAt.x, poopAt.y, poopAt.z, THREE.MathUtils.clamp((f.def.size * sizeFromSeed(f.seed)) / 0.8, 0.55, 1.7));
       }
     }
     // idle bubbles
@@ -589,12 +589,12 @@ function scrubAt(x: number, y: number) {
   const r = cleaning.scrub(x, y, BRUSH_R, camera, appSize.w, appSize.h);
   if (!r.algae && !r.waste) return;
   const e = state.env;
-  e.cleanliness = Math.min(100, e.cleanliness + r.algae * cleaning.cleanPerAlgae + r.waste * 1.2);
+  e.cleanliness = Math.min(100, e.cleanliness + r.algaeK * cleaning.cleanPerAlgae + r.wasteK * 1.2);
   state.stats.scrubbed += r.algae + r.waste;
   sound.scrub();
-  scrubAcc += r.algae * PAY.algae + r.waste * PAY.waste;
+  scrubAcc += r.algaeK * PAY.algae + r.wasteK * PAY.waste; // bigger spots / poops pay more
   if (scrubAcc >= 5) {
-    earn(scrubAcc, null, null, x, y - 30);
+    earn(Math.round(scrubAcc), null, null, x, y - 30);
     scrubAcc = 0;
   }
   if (Math.random() < 0.6) {
@@ -715,6 +715,7 @@ pov.onExit = exitPov;
 function save() {
   state.fish = [...fish, ...corpses].map((f) => f.toSave());
   state.env.waste = cleaning.wastePositions();
+  state.env.wasteK = cleaning.wasteSizes();
   writeState(state);
 }
 let saveTimer = 0;
