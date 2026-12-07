@@ -42,7 +42,7 @@ export interface GameState {
     waste: number[]; // flattened x,z pairs
   };
   /** tank look: back-panel background + substrate colour ids (see scene/look.ts) */
-  look: { background: string; substrate: string };
+  look: { background: string; substrate: string; /** owned look ids, "bg:ocean" / "sub:black" */ owned: string[] };
   checkinTimer: number;
   nextId: number;
   time: number; // play seconds
@@ -93,7 +93,7 @@ export function defaultState(): GameState {
       chillerOn: true,
       waste: [],
     },
-    look: { background: "classic", substrate: "sand" },
+    look: { background: "classic", substrate: "sand", owned: ["bg:classic", "sub:sand"] },
     checkinTimer: 60,
     nextId: 10,
     time: 0,
@@ -110,7 +110,7 @@ export function loadState(): GameState {
     if (!s || s.version !== 1) return defaultState();
     // fill any keys added later
     const d = defaultState();
-    return { ...d, ...s, env: { ...d.env, ...s.env }, food: { ...d.food, ...s.food }, stats: { ...d.stats, ...s.stats }, look: { ...d.look, ...s.look } };
+    return { ...d, ...s, env: { ...d.env, ...s.env }, food: { ...d.food, ...s.food }, stats: { ...d.stats, ...s.stats }, look: { ...d.look, ...s.look, owned: [...new Set([...d.look.owned, ...(s.look?.owned ?? [])])] } };
   } catch {
     return defaultState();
   }

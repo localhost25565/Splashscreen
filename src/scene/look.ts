@@ -6,6 +6,9 @@ export interface BackgroundDef {
   name: string;
   /** swatch gradient for the picker (top, bottom) */
   swatch: [string, string];
+  /** shop price in cents (0 = owned from the start) */
+  price: number;
+  blurb: string;
   paint(c: CanvasRenderingContext2D, w: number, h: number): void;
 }
 
@@ -42,6 +45,8 @@ export const BACKGROUNDS: BackgroundDef[] = [
     id: "classic",
     name: "Classic Blue",
     swatch: ["#3c8fa6", "#15546a"],
+    price: 0,
+    blurb: "The original blue.",
     paint(c, w, h) {
       c.fillStyle = gradient(c, h, [[0, "#3c8fa6"], [1, "#15546a"]]);
       c.fillRect(0, 0, w, h);
@@ -51,6 +56,8 @@ export const BACKGROUNDS: BackgroundDef[] = [
     id: "ocean",
     name: "Deep Ocean",
     swatch: ["#2d86d0", "#06204a"],
+    price: 400,
+    blurb: "Deep blue with light rays.",
     paint(c, w, h) {
       c.fillStyle = gradient(c, h, [[0, "#2d86d0"], [0.55, "#0f4a8c"], [1, "#06204a"]]);
       c.fillRect(0, 0, w, h);
@@ -80,6 +87,8 @@ export const BACKGROUNDS: BackgroundDef[] = [
     id: "reef",
     name: "Coral Reef",
     swatch: ["#2aa6b8", "#d86a8a"],
+    price: 600,
+    blurb: "A painted coral garden.",
     paint(c, w, h) {
       c.fillStyle = gradient(c, h, [[0, "#3aa9c0"], [0.7, "#1f7e94"], [1, "#165f74"]]);
       c.fillRect(0, 0, w, h);
@@ -127,6 +136,8 @@ export const BACKGROUNDS: BackgroundDef[] = [
     id: "lava",
     name: "Lava Cave",
     swatch: ["#3a3030", "#e8541c"],
+    price: 600,
+    blurb: "Dark rock with glowing lava cracks.",
     paint(c, w, h) {
       c.fillStyle = "#231c1c";
       c.fillRect(0, 0, w, h);
@@ -173,6 +184,8 @@ export const BACKGROUNDS: BackgroundDef[] = [
     id: "sunset",
     name: "Sunset",
     swatch: ["#6a3fa0", "#ff9a4a"],
+    price: 500,
+    blurb: "A warm sunset sky.",
     paint(c, w, h) {
       c.fillStyle = gradient(c, h, [[0, "#3c2a78"], [0.35, "#a8467f"], [0.65, "#ff7a55"], [1, "#ffc36a"]]);
       c.fillRect(0, 0, w, h);
@@ -197,6 +210,8 @@ export const BACKGROUNDS: BackgroundDef[] = [
     id: "night",
     name: "Night Sky",
     swatch: ["#0a1030", "#2a3a80"],
+    price: 500,
+    blurb: "Stars and a full moon.",
     paint(c, w, h) {
       c.fillStyle = gradient(c, h, [[0, "#050818"], [0.6, "#101c4a"], [1, "#27408a"]]);
       c.fillRect(0, 0, w, h);
@@ -258,17 +273,19 @@ export interface SubstrateDef {
   grain?: number;
   skirtTop: number;
   skirtBottom: number;
+  price: number;
+  blurb: string;
 }
 
 export const SUBSTRATES: SubstrateDef[] = [
-  { id: "sand", name: "Sand", a: 0xe8d3a2, b: 0xc9a978, accent: 0xa7c1c4, skirtTop: 0xd6bb88, skirtBottom: 0xae8c5e },
-  { id: "black", name: "Black Sand", a: 0x2b2b30, b: 0x141418, accent: 0x4a4a55, speck: [0x5a5a66, 0x3a3a44], speckAmt: 0.5, grain: 12, skirtTop: 0x2a2a2e, skirtBottom: 0x111114 },
-  { id: "white", name: "White Sand", a: 0xf4efe3, b: 0xdcd5c4, accent: 0xcfe3ea, skirtTop: 0xeae4d4, skirtBottom: 0xc9c1ae },
-  { id: "gravel", name: "Gravel", a: 0x9a8268, b: 0x6e5a48, accent: 0xb9b2a3, speck: [0xd9cfc0, 0x4a3d32, 0xa08a6f, 0x7d8080, 0xb59a74], speckAmt: 0.85, grain: 11, skirtTop: 0x8a7560, skirtBottom: 0x5b4a3b },
-  { id: "river", name: "River Pebbles", a: 0x7d8a8c, b: 0x5c6a6e, accent: 0x9bb0b0, speck: [0xa8b4b0, 0x6b6460, 0xc9bfae, 0x4f5d63, 0x8a9a8e, 0xb08f70], speckAmt: 0.9, grain: 4.5, skirtTop: 0x76827f, skirtBottom: 0x4c5a5c },
-  { id: "neon", name: "Neon Beads", a: 0x303050, b: 0x20203a, accent: 0x6060a0, speck: [0xff4fa3, 0x35d6ff, 0x7dff5a, 0xffe14a, 0xb06bff], speckAmt: 1, grain: 14, skirtTop: 0x9a5fd0, skirtBottom: 0x4a68c0 },
-  { id: "volcanic", name: "Volcanic Red", a: 0x8f2a1c, b: 0x5a1610, accent: 0xff7a3a, speck: [0x2a0f0c, 0xc0402a, 0x6a1c12], speckAmt: 0.6, grain: 9, skirtTop: 0x7a2418, skirtBottom: 0x3e0f0b },
-  { id: "blue", name: "Ocean Blue", a: 0x2f6fb8, b: 0x1a4a8a, accent: 0x7fc8ff, speck: [0x5fb0f0, 0x153e78], speckAmt: 0.4, grain: 9, skirtTop: 0x2a64a8, skirtBottom: 0x153f78 },
+  { id: "sand", name: "Sand", price: 0, blurb: "Soft natural sand.", a: 0xe8d3a2, b: 0xc9a978, accent: 0xa7c1c4, skirtTop: 0xd6bb88, skirtBottom: 0xae8c5e },
+  { id: "black", name: "Black Sand", price: 300, blurb: "Dark sand that makes colours pop.", a: 0x2b2b30, b: 0x141418, accent: 0x4a4a55, speck: [0x5a5a66, 0x3a3a44], speckAmt: 0.5, grain: 12, skirtTop: 0x2a2a2e, skirtBottom: 0x111114 },
+  { id: "white", name: "White Sand", price: 300, blurb: "Bright white sand.", a: 0xf4efe3, b: 0xdcd5c4, accent: 0xcfe3ea, skirtTop: 0xeae4d4, skirtBottom: 0xc9c1ae },
+  { id: "gravel", name: "Gravel", price: 400, blurb: "Mixed brown gravel.", a: 0x9a8268, b: 0x6e5a48, accent: 0xb9b2a3, speck: [0xd9cfc0, 0x4a3d32, 0xa08a6f, 0x7d8080, 0xb59a74], speckAmt: 0.85, grain: 11, skirtTop: 0x8a7560, skirtBottom: 0x5b4a3b },
+  { id: "river", name: "River Pebbles", price: 500, blurb: "Smooth river stones.", a: 0x7d8a8c, b: 0x5c6a6e, accent: 0x9bb0b0, speck: [0xa8b4b0, 0x6b6460, 0xc9bfae, 0x4f5d63, 0x8a9a8e, 0xb08f70], speckAmt: 0.9, grain: 4.5, skirtTop: 0x76827f, skirtBottom: 0x4c5a5c },
+  { id: "neon", name: "Neon Beads", price: 600, blurb: "Glowing pink, blue and green beads.", a: 0x303050, b: 0x20203a, accent: 0x6060a0, speck: [0xff4fa3, 0x35d6ff, 0x7dff5a, 0xffe14a, 0xb06bff], speckAmt: 1, grain: 14, skirtTop: 0x9a5fd0, skirtBottom: 0x4a68c0 },
+  { id: "volcanic", name: "Volcanic Red", price: 400, blurb: "Deep red volcanic sand.", a: 0x8f2a1c, b: 0x5a1610, accent: 0xff7a3a, speck: [0x2a0f0c, 0xc0402a, 0x6a1c12], speckAmt: 0.6, grain: 9, skirtTop: 0x7a2418, skirtBottom: 0x3e0f0b },
+  { id: "blue", name: "Ocean Blue", price: 400, blurb: "Ocean blue sand.", a: 0x2f6fb8, b: 0x1a4a8a, accent: 0x7fc8ff, speck: [0x5fb0f0, 0x153e78], speckAmt: 0.4, grain: 9, skirtTop: 0x2a64a8, skirtBottom: 0x153f78 },
 ];
 
 export const substrateById = (id: string) => SUBSTRATES.find((s) => s.id === id) ?? SUBSTRATES[0];
@@ -301,3 +318,19 @@ export function skirtColor(def: SubstrateDef, x: number, top: boolean, out: THRE
   return out;
 }
 const _t = new THREE.Color();
+
+/** Shop thumbnail data-URL for a substrate (a patch of its floor colours). */
+export function substrateThumb(def: SubstrateDef) {
+  const cv = document.createElement("canvas");
+  cv.width = 160;
+  cv.height = 120;
+  const c = cv.getContext("2d")!;
+  const col = new THREE.Color();
+  for (let y = 0; y < 120; y += 2)
+    for (let x = 0; x < 160; x += 2) {
+      substrateColor(def, x / 40, y / 40, col);
+      c.fillStyle = "#" + col.getHexString();
+      c.fillRect(x, y, 2, 2);
+    }
+  return cv.toDataURL();
+}

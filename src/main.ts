@@ -12,6 +12,7 @@ import { ItemSystem } from "./systems/items";
 import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
 import { $, Hud, fmtMoney, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
+import { backgroundById, substrateById } from "./scene/look";
 import { Panels } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
@@ -164,6 +165,15 @@ const panels = new Panels({
     state = defaultState();
     writeState(state);
     location.reload();
+  },
+  buyLook(kind, id) {
+    const def = kind === "background" ? backgroundById(id) : substrateById(id);
+    if (state.cents < def.price) return "Not enough";
+    state.cents -= def.price;
+    state.look.owned.push((kind === "background" ? "bg:" : "sub:") + id);
+    this.setLook(kind, id);
+    hud.toast(`Bought ${def.name}!`);
+    return null;
   },
   setLook(kind, id) {
     if (kind === "background") {
