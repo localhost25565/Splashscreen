@@ -283,7 +283,7 @@ export class BubbleSystem {
 
 // ---------------------------------------------------------------- silt (sand & debris kicked up by moving things)
 export class SiltSystem {
-  readonly max = 160;
+  readonly max = 320;
   readonly mesh: THREE.InstancedMesh;
   n = 0;
   private x = new Float32Array(this.max);
@@ -341,16 +341,17 @@ export class SiltSystem {
   }
 
   /** a soft puff at (x, y, z): drifts outward, then settles back down */
-  emit(x: number, y: number, z: number, count = 2, size = 0.3) {
+  /** `spread` = footprint radius to puff out of, `power` scales the outward/upward kick (bigger things throw more sand) */
+  emit(x: number, y: number, z: number, count = 2, size = 0.3, spread = 0.1, power = 1) {
     for (let k = 0; k < count && this.n < this.max; k++) {
       const i = this.n++;
-      const a = Math.random() * Math.PI * 2, sp = 0.1 + Math.random() * 0.25;
-      this.x[i] = x + (Math.random() - 0.5) * 0.2;
-      this.y[i] = y + 0.05 + Math.random() * 0.2;
-      this.z[i] = z + (Math.random() - 0.5) * 0.2;
+      const a = Math.random() * Math.PI * 2, sp = (0.1 + Math.random() * 0.25) * power;
+      this.x[i] = x + (Math.random() - 0.5) * 2 * spread;
+      this.y[i] = y + 0.05 + Math.random() * 0.2 * power;
+      this.z[i] = z + (Math.random() - 0.5) * 2 * spread * 0.6;
       this.vx[i] = Math.cos(a) * sp;
       this.vz[i] = Math.sin(a) * sp * 0.6;
-      this.vy[i] = 0.1 + Math.random() * 0.25;
+      this.vy[i] = (0.1 + Math.random() * 0.25) * power;
       this.r[i] = size * (0.6 + Math.random() * 0.9);
       this.age[i] = 0;
       this.life[i] = 1.4 + Math.random() * 0.9;

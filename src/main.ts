@@ -798,18 +798,22 @@ function select(it: ItemSave | null) {
   $("rotLabel").textContent = it ? catalogById(it.id).name : "Tap a plant or decoration";
   ($("rotL") as HTMLButtonElement).disabled = ($("rotR") as HTMLButtonElement).disabled = !it;
 }
-/** sand kicked up at the foot of an item being moved or turned (plants also shake loose a few bubbles) */
-function stir(p: THREE.Vector3 | null, n: number, plant = false) {
+/** sand kicked up at the foot of an item being moved or turned: a bigger, wider cloud for a bigger item (plants also shake loose a few bubbles) */
+function stir(p: THREE.Vector3 | null, n: number, itemId?: string) {
   if (!p) return;
+  const c = itemId ? catalogById(itemId) : null;
+  const r = c?.radius ?? 0.3, h = c?.height ?? 0.6;
+  // bulk: footprint and height together (a shipwreck ≫ a pebble pile), 1 ≈ a typical item
+  const k = THREE.MathUtils.clamp(Math.sqrt(r * (0.4 + h * 0.3)) / 0.4, 0.7, 2.4);
   silt.setColor(substrateById(state.look.substrate).a);
-  silt.emit(p.x, p.y + 0.05, p.z, n + 1);
-  if (plant) for (let i = 0; i < Math.ceil(n / 2); i++) bubbles.emit(p.x, p.y + 0.3, p.z, 0.03, 0.18, 0.35);
+  silt.emit(p.x, p.y + 0.05, p.z, Math.round((n + 1) * k), 0.3 * Math.sqrt(k), r * 1.4, 0.6 + 0.4 * k);
+  if (c?.kind === "plant") for (let i = 0; i < Math.ceil((n * k) / 2); i++) bubbles.emit(p.x, p.y + 0.3, p.z, 0.03, r * 0.8, 0.35);
 }
 /** turn an item by 45° steps (+1 = clockwise from above) */
 function rotateItem(it: ItemSave, steps: number) {
   items.rotate(it, steps);
   select(it);
-  stir(items.posOf(it), 7, catalogById(it.id).kind === "plant");
+  stir(items.posOf(it), 7, it.id);
   haptics.buzz("buy");
   save();
 }
@@ -969,7 +973,7 @@ view.addEventListener("pointermove", (e) => {
     if (now - lastStir > 70) {
       lastStir = now;
       const d = items.dragging;
-      stir(d.mesh.position, 2, !d.gear && catalogById((d.it as ItemSave).id).kind === "plant");
+      stir(d.mesh.position, 2, d.gear ? undefined : (d.it as ItemSave).id);
     }
   }
 });
