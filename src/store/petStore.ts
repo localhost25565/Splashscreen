@@ -17,7 +17,7 @@ const GRAVEL = 0.22;
 /** distance between neighbouring tanks on a shelf */
 const SPACING = 5.6;
 /** tanks per shelf, and the vertical distance between shelves */
-const COLS = 2;
+const COLS = 4;
 const ROW_H = H + 1.7;
 const tankX = (i: number) => (i % COLS) * SPACING;
 const tankY = (i: number) => -Math.floor(i / COLS) * ROW_H;

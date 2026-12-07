@@ -300,7 +300,7 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 
 ## Pet Store
 
-The Shop button opens the Pet Store: real tanks standing on wooden shelves, two per shelf, one per species (fish,
+The Shop button opens the Pet Store: real tanks standing on wooden shelves, four per shelf, one per species (fish,
 shrimp and snails). It is open 8 AM to 8 PM in-game; when it is closed the Shop button shows a message instead.
 
 - **Browse:** swipe left/right to move along a shelf and up/down to change shelf (or use the arrow keys).
