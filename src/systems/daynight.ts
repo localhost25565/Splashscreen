@@ -1,7 +1,7 @@
-// Day/night cycle: 10 minutes of day, then 10 minutes of night, with a 1-minute dusk and dawn.
+// Day/night cycle: 6 minutes of day, then 6 minutes of night, with a 1-minute dusk and dawn.
 // Driven by the saved play-time counter, so the cycle carries on where you left off.
-export const DAY_SECONDS = 600;
-export const NIGHT_SECONDS = 600;
+export const DAY_SECONDS = 360;
+export const NIGHT_SECONDS = 360;
 const FADE = 60;
 const CYCLE = DAY_SECONDS + NIGHT_SECONDS;
 
@@ -58,9 +58,11 @@ export class NightTint {
     parent.appendChild(this.el);
   }
 
-  /** returns "dusk" / "dawn" the moment the night crosses halfway, else null */
-  update(time: number): "dusk" | "dawn" | null {
-    const n = nightAmount(time);
+  /** returns "dusk" / "dawn" the moment the night crosses halfway, else null.
+   *  `dim` (0..1) scales how dark the tint gets: the tank light keeps the view brighter at night. */
+  update(time: number, dim = 1): "dusk" | "dawn" | null {
+    const raw = nightAmount(time);
+    const n = raw * dim;
     if (Math.abs(n - this.last) > 0.004) {
       this.last = n;
       // multiply by white = unchanged; by a deep blue = night
@@ -69,7 +71,7 @@ export class NightTint {
       const b = Math.round(255 - n * (255 - 150));
       this.el.style.backgroundColor = `rgb(${r},${g},${b})`;
     }
-    const night = n > 0.5;
+    const night = raw > 0.5;
     const ev = this.wasNight === null || night === this.wasNight ? null : night ? "dusk" : "dawn";
     this.wasNight = night;
     return ev;

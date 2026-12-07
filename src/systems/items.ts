@@ -30,6 +30,7 @@ export const GEAR_SPOTS: Record<string, THREE.Vector3> = {
   heater: new THREE.Vector3(-TANK.w / 2 + 0.35, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
   chiller: new THREE.Vector3(-TANK.w / 2 + 0.75, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
   bubbler: new THREE.Vector3(TANK.w / 2 - 1.6, 0, -TANK.d / 2 + 0.55),
+  light: new THREE.Vector3(0, TANK.h + 0.14, 0),
 };
 
 export class ItemSystem {
@@ -92,15 +93,16 @@ export class ItemSystem {
   rebuildGear() {
     for (const m of this.gearMeshes.values()) m.removeFromParent();
     this.gearMeshes.clear();
-    const filterId = this.s.gear.includes("filter3") ? "filter3" : this.s.gear.includes("filter2") ? "filter2" : "filter1";
+    const has = (g: string) => this.s.gear.includes(g);
+    const filterId = has("filter3") ? "filter3" : has("filter2") ? "filter2" : has("filter1") ? "filter1" : null;
     const add = (key: string, geoId: string, spot: THREE.Vector3) => {
       const m = new THREE.Mesh(gearGeometry(geoId), decorMat);
       m.position.copy(spot);
       this.group.add(m);
       this.gearMeshes.set(key, m);
     };
-    add("filter", filterId, GEAR_SPOTS.filter);
-    for (const g of ["heater", "chiller", "bubbler"]) {
+    if (filterId) add("filter", filterId, GEAR_SPOTS.filter);
+    for (const g of ["heater", "chiller", "bubbler", "light"]) {
       if (this.s.gear.includes(g)) {
         const spot = GEAR_SPOTS[g].clone();
         if (g === "bubbler") spot.y = floorHeight(spot.x, spot.z) - 0.04;
@@ -219,8 +221,9 @@ export class ItemSystem {
   bubblerPos() {
     return this.gearMeshes.get("bubbler")?.position ?? null;
   }
+  /** world position of the filter, or null before one is bought */
   filterPos() {
-    return this.gearMeshes.get("filter")!.position;
+    return this.gearMeshes.get("filter")?.position ?? null;
   }
   gearMesh(id: string) {
     return this.gearMeshes.get(id);

@@ -36,7 +36,7 @@ You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep
 pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
 plants, decor, tank backgrounds, substrates, gear, food and medicine from Supplies. Neglect has consequences: pets
 get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (betta, guppy, neon tetra or goldfish; never a
-shrimp or snail) in an empty tank and $5.00, so every plant and decor piece is something you buy. If your tank is
+shrimp or snail) in an empty tank with **no filter** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
 empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 
 ---
@@ -51,7 +51,7 @@ empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 | **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop off the gravel. |
 | **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. |
-| **Tank** | `T` | The six gauges, target temperature, heater/chiller/bubbler toggles, filter and population info, and your fish list. |
+| **Tank** | `T` | The six gauges, target temperature, heater/chiller/bubbler/light toggles, filter and population info, and your fish list. |
 | **Shop** | `B` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 
 `Esc` closes any open panel.
@@ -157,14 +157,14 @@ panel. They aren't on the main screen: instead a **warning toast** appears when 
 are getting hungry. Time to feed them!"), at most once every 90 seconds per gauge.
 
 - **Cleanliness** drains from fish waste (bioload), poop on the gravel and rotting food, and faster when overcrowded
-  or when a dead fish is still in the tank. The filter slows it. Algae spots on the glass and a green water tint
+  or when a dead fish is still in the tank. A filter slows it (with none, the water gets dirty noticeably faster). Algae spots on the glass and a green water tint
   follow it (algae only starts below 90%; a starter tank takes about an hour to get really dirty). Scrubbing
   restores it, and so does a fish nibbling algae.
 - **Oxygen** is used by fish (more when hot or crowded). It returns from surface exchange (better with a stronger
-  filter), live plants and the air bubbler. When oxygen is low, fish gasp at the surface and move sluggishly.
+  filter), live plants (×1.5 with the Tank Light on) and the air bubbler. When oxygen is low, fish gasp at the surface and move sluggishly.
 - **Temperature** drifts with the room's day cycle. The heater and chiller pull it toward your target. Cold makes
   fish slow. Hot makes them jittery and stressed, and uses more oxygen. Each species has its own comfort range.
-- **Population** is total fish bioload against capacity. Capacity is `4 + 2.5 × (filter level − 1) + 0.5 × plants`
+- **Population** is total fish bioload against capacity. Capacity is `4 + 2.5 × (filter level − 1) + 0.5 × plants`, or `3 + 0.5 × plants` with no filter
   (up to 8 plants count). Overcrowding speeds up dirt, drains oxygen, lowers happiness and cuts allowance.
 - **Food** that isn't eaten sinks, rots on the gravel and turns into waste.
 
@@ -271,9 +271,9 @@ the Look tool to replant it.
 
 ## Day and night
 
-The tank has its own day/night cycle: **10 minutes of day, then 10 minutes of night**. The last minute of each
+The tank has its own day/night cycle: **6 minutes of day, then 6 minutes of night**. The last minute of each
 period is a dusk (or dawn) that fades the blue night tint in (or out). At night the tint covers the 3D view (the
-buttons and gauges stay bright), and a toast announces dusk and dawn. The top-right **clock** shows the in-game time: the 20-minute cycle is a 24-hour day, with
+buttons and gauges stay bright), and a toast announces dusk and dawn. The top-right **clock** shows the in-game time: the 12-minute cycle is a 24-hour day, with
 day from 6 AM to 6 PM and night from 6 PM to 6 AM. The cycle runs off the saved play time, so it continues where you
 left off, a new game starts in daytime, and it stops while paused.
 
@@ -342,7 +342,9 @@ The shop has five tabs, in this order: **Food & Care**, **Plants & Decor**, **Ba
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
-| | Filter Lv 2 | $10 | Cleaner water, more capacity |
+| | Tank Light | $9 | LED bar under the lid: plants make +50% O₂, and the night tint is softer while it's on |
+| | Filter Lv 1 | $4 | Cleaner water, more capacity (you start without one) |
+| | Filter Lv 2 | $10 | Cleaner water, more capacity (needs Lv 1) |
 | | Filter Lv 3 | $20 | Best filter (needs Lv 2) |
 | Food & Care | Flake Food ×25 | $1.50 | Floats, then drifts down slowly |
 | | Treat Pellets ×10 | $2.50 | Sinks fast, extra filling and happy |
@@ -399,6 +401,7 @@ A betta is described by a tail type, a colour pattern and a colour. Variant ids 
 
 Everything saves to `localStorage`: money, fish (including dead ones), items, gear, food, medicine, water state and
 poop (with each poop's size), the pet store's stock and your music/sound settings.
+Saves from before v2.1, when every tank came with a Lv 1 filter, keep it: it's added to their gear on load.
 
 While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get a bit hungry. Fish can also
 **sicken** while you're gone, within sensible limits:
@@ -479,7 +482,7 @@ src/
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts (+ kit.ts)
   models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts · treasureChest.ts ·
                          shipwreck.ts · clayPot.ts · sunkenStatue.ts (+ kit.ts)
-  models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts (+ kit.ts)
+  models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts · light.ts (+ kit.ts)
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
   entities/fish.ts       fish stats + swim AI (wander, food, school, beg, gasp, curiosity,
@@ -488,7 +491,7 @@ src/
   controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger)
   controls/noclip.ts     debug free-fly camera, enabled with ?noclip=true
   systems/environment.ts water simulation
-  systems/daynight.ts    10-minute day / 10-minute night cycle, night tint, in-game clock
+  systems/daynight.ts    6-minute day / 6-minute night cycle, night tint, in-game clock
   systems/particles.ts   food + bubble instanced pools
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move, uprooting

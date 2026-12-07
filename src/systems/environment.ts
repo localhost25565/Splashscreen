@@ -24,12 +24,13 @@ export class Environment {
   }
 
   get filterLevel() {
-    return this.has("filter3") ? 3 : this.has("filter2") ? 2 : 1;
+    return this.has("filter3") ? 3 : this.has("filter2") ? 2 : this.has("filter1") ? 1 : 0;
   }
 
   /** Healthy bioload this tank supports. */
   capacity(plantCount: number) {
-    return 4 + (this.filterLevel - 1) * 2.5 + Math.min(plantCount, 8) * 0.5;
+    const f = this.filterLevel;
+    return (f === 0 ? 3 : 4 + (f - 1) * 2.5) + Math.min(plantCount, 8) * 0.5;
   }
 
   /** ambient room temperature drifts slowly through the "day" */
@@ -45,6 +46,9 @@ export class Environment {
   }
   bubblerActive() {
     return this.has("bubbler") && this.e.bubblerOn;
+  }
+  lightActive() {
+    return this.has("light") && this.e.lightOn;
   }
 
   /** 1 = at capacity; >1 overpopulated */
@@ -67,7 +71,7 @@ export class Environment {
     const hot = 1 + Math.max(0, e.temp - 26) * 0.15;
     const consume = inp.bioload * 0.11 * hot * over;
     const surface = (100 - e.oxygen) * (0.006 + this.filterLevel * 0.0015) / (hot * 0.5 + 0.5);
-    const produce = inp.plantO2 + (this.bubblerActive() ? 0.9 : 0);
+    const produce = inp.plantO2 * (this.lightActive() ? 1.5 : 1) + (this.bubblerActive() ? 0.9 : 0);
     e.oxygen += (produce + surface - consume) * dt;
     e.oxygen = Math.max(0, Math.min(100, e.oxygen));
 

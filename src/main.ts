@@ -79,6 +79,11 @@ const food = new FoodSystem();
 const bubbles = new BubbleSystem();
 const cleaning = new CleaningSystem();
 scene.add(items.group, food.group, bubbles.mesh, cleaning.algaeMesh, cleaning.wasteMesh);
+// the Tank Light gear: a cool downlight that fades in/out, and softens the night tint while on
+const tankLamp = new THREE.DirectionalLight(0xeaf6ff, 0);
+tankLamp.position.set(0, TANK.h + 6, 1);
+scene.add(tankLamp);
+let lampK = env.lightActive() ? 1 : 0;
 
 const fish: Fish[] = [];
 const fx = new TankFx(scene);
@@ -1123,7 +1128,10 @@ function frame(now: number) {
   world.oxygen = state.env.oxygen;
 
   env.update(dt, state.time, envInputs());
-  const dn = nightTint.update(state.time);
+  lampK += ((env.lightActive() ? 1 : 0) - lampK) * Math.min(1, dt * 3);
+  tankLamp.intensity = lampK * 0.45;
+  const nightDim = 1 - lampK * 0.45;
+  const dn = nightTint.update(state.time, nightDim);
   const ck = clockInfo(state.time);
   if (ck.text !== lastClock) {
     lastClock = ck.text;
@@ -1158,10 +1166,10 @@ function frame(now: number) {
       bubbles.emit(bp.x, bp.y + 0.18, bp.z, 0.055, 0.3, 1);
     }
   }
-  filterAcc += dt * (2 + env.filterLevel * 2);
-  while (filterAcc > 1) {
+  const fp = items.filterPos();
+  if (fp) filterAcc += dt * (2 + env.filterLevel * 2);
+  while (fp && filterAcc > 1) {
     filterAcc--;
-    const fp = items.filterPos();
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
   bubbles.update(dt, state.time);
@@ -1183,7 +1191,7 @@ function frame(now: number) {
   rig.update(dt);
   noclip?.update(dt);
   updateWater();
-  fx.update(dt, state.time, fish, { night: nightAmount(state.time), dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
+  fx.update(dt, state.time, fish, { night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
 
   hudTimer -= dt;
   if (hudTimer <= 0) {

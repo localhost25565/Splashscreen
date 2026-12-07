@@ -36,6 +36,8 @@ export interface GameState {
   fish: FishSave[];
   items: ItemSave[];
   gear: string[]; // owned unique gear ids
+  /** 2 = the Lv 1 filter is bought gear (v2.1); older saves came with it free */
+  gearV?: number;
   food: { flake: number; pellet: number };
   /** medicine doses in the cabinet */
   medicine: number;
@@ -47,6 +49,7 @@ export interface GameState {
     bubblerOn: boolean;
     heaterOn: boolean;
     chillerOn: boolean;
+    lightOn: boolean;
     waste: number[]; // flattened x,z pairs
     wasteK?: number[]; // size factor per waste piece (older saves: all average)
   };
@@ -92,6 +95,7 @@ export function defaultState(): GameState {
     fish: [starterFish()],
     items: [],
     gear: [],
+    gearV: 2,
     food: { flake: 25, pellet: 3 },
     medicine: 0,
     env: {
@@ -102,6 +106,7 @@ export function defaultState(): GameState {
       bubblerOn: true,
       heaterOn: true,
       chillerOn: true,
+      lightOn: true,
       waste: [],
     },
     look: { background: "classic", substrate: "sand", owned: ["bg:classic", "sub:sand"] },
@@ -121,6 +126,12 @@ export function loadState(): GameState {
     if (!s || s.version !== 1) return defaultState();
     // fill any keys added later
     const d = defaultState();
+    // saves from before v2.1 had the Lv 1 filter built in: keep it as owned gear
+    if (!s.gearV) {
+      s.gear = s.gear ?? [];
+      if (!s.gear.includes("filter1")) s.gear.unshift("filter1");
+      s.gearV = 2;
+    }
     return { ...d, ...s, env: { ...d.env, ...s.env }, food: { ...d.food, ...s.food }, stats: { ...d.stats, ...s.stats }, look: { ...d.look, ...s.look, owned: [...new Set([...d.look.owned, ...(s.look?.owned ?? [])])] } };
   } catch {
     return defaultState();

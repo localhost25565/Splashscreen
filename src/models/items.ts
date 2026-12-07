@@ -1,7 +1,7 @@
 // Plant / decor / gear model registry. Each model lives in its own file:
 //   plants/  ribbonGrass · fernStem · swordPlant · javaMoss · anubias
 //   decor/   pebbleRocks · stoneArch · castle · driftwood · treasureChest · shipwreck · clayPot · sunkenStatue
-//   gear/    bubbler · heater · chiller · filter
+//   gear/    bubbler · heater · chiller · filter · light
 // Every model is deterministic (same shape every time): smooth-shaded vertex colors, no textures.
 import type * as THREE from "three";
 import { castle } from "./decor/castle";
@@ -16,6 +16,7 @@ import { bubbler } from "./gear/bubbler";
 import { chiller } from "./gear/chiller";
 import { filter } from "./gear/filter";
 import { heater } from "./gear/heater";
+import { light } from "./gear/light";
 import { anubias } from "./plants/anubias";
 import { fernStem } from "./plants/fernStem";
 import { javaMoss } from "./plants/javaMoss";
@@ -48,6 +49,7 @@ export const GEAR_MODELS: Record<string, Builder> = {
   bubbler,
   heater,
   chiller,
+  light,
   filter1: () => filter(1),
   filter2: () => filter(2),
   filter3: () => filter(3),

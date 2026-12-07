@@ -94,6 +94,7 @@ const ICONS: Record<string, [Tone, string]> = {
   pill: ["pink", `<g transform="rotate(-45 12 12)"><path d="M12 7.5H8.5a4.5 4.5 0 0 0 0 9H12z" ${T2}/><path d="M12 7.5h3.5a4.5 4.5 0 0 1 0 9H12z" ${T}/></g>`],
   flame: ["orange", `<path d="M12 21.5c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.3-5.4 3.6-8 .9 1.4 1.5 2.8 1.6 4.2C12.6 9.8 13.5 6 12.6 2.5c3.7 2 6.9 6.5 6.9 11.6 0 4.3-3.1 7.4-7.5 7.4z" ${T}/>
     <path d="M12 21.5c-1.9 0-3.2-1.3-3.2-3.1 0-1.8 1.3-3 2.3-4.6.9 1.1 1.4 1.7 1.8 2.8.5-.8.8-1.6.9-2.6 1.2 1.2 1.9 2.6 1.9 4.2 0 1.9-1.6 3.3-3.7 3.3z" ${T2} stroke="none"/>`],
+  bulb: ["amber", `<path d="M9 17.2v-1.6c0-1.3-.6-2.3-1.6-3.3A5.6 5.6 0 0 1 12 3a5.6 5.6 0 0 1 4.6 9.3c-1 1-1.6 2-1.6 3.3v1.6z" ${T}/><path d="M9.4 19.6h5.2M10.4 21.8h3.2M12 17v-4"/>`],
   snowflake: ["blue", `<path d="${snowflake()}"/>`],
   swirl: ["blue", `<path d="M12 12a1.5 1.5 0 0 1 3 0 3 3 0 0 1-3 3 4.5 4.5 0 0 1-4.5-4.5 6 6 0 0 1 6-6 7.5 7.5 0 0 1 7.5 7.5"/>`],
   pencil: ["amber", `<g transform="rotate(45 12 12)"><path d="M9.5 3.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V16L12 21l-2.5-5z" ${T}/><path d="M9.5 5.5h5M9.5 16h5"/></g>`],
@@ -115,7 +116,7 @@ const ICONS: Record<string, [Tone, string]> = {
 export type IconName =
   | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
   | "heart" | "heartBroken" | "sparkle" | "bubbles" | "temp" | "fish" | "boost" | "close" | "check" | "plant"
-  | "sprout" | "decor" | "wrench" | "pill" | "flame" | "snowflake" | "swirl" | "pencil" | "info" | "happy"
+  | "sprout" | "decor" | "wrench" | "pill" | "flame" | "bulb" | "snowflake" | "swirl" | "pencil" | "info" | "happy"
   | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear";
 
 /** inline SVG markup for an icon (coloured with its default tone unless the context overrides it) */

@@ -354,7 +354,10 @@ export class Panels {
     toggle("flame", "Heater", "Warms the water", e.heaterOn, has("heater"), (v) => (e.heaterOn = v));
     toggle("snowflake", "Chiller", "Cools the water", e.chillerOn, has("chiller"), (v) => (e.chillerOn = v));
     toggle("bubbles", "Air bubbler", "Adds lots of oxygen", e.bubblerOn, has("bubbler"), (v) => (e.bubblerOn = v));
-    row(`<div><label>${icon("swirl")} Filter level ${info.filter}</label><small>Slows dirt buildup. Upgrade in the Shop.</small></div>`);
+    toggle("bulb", "Tank light", "Plants make more oxygen; glows at night", e.lightOn, has("light"), (v) => (e.lightOn = v));
+    row(info.filter
+      ? `<div><label>${icon("swirl")} Filter level ${info.filter}</label><small>Slows dirt buildup. Upgrade in the Shop.</small></div>`
+      : `<div><label>${icon("swirl")} No filter</label><small>The water gets dirty fast. Buy a filter in the Shop → Gear.</small></div>`);
     row(`<div><label>${icon("fish")} Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more pets.</small></div>`);
 
     const h = document.createElement("h3");

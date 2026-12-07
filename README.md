@@ -6,8 +6,8 @@ bubbles, water, even the app icon) is generated in code. There are **no image or
 You're a kid looking after a fish tank: feed your fish, scrub the glass and keep the water healthy. Your parents
 pay allowance for good care, and you spend it at the Pet Store on new fish, shrimp and snails, and in Supplies on plants,
 decor, tank backgrounds, substrates, gear, food and medicine.
-Neglected fish get sick, and can die. The tank has a day/night cycle (10 minutes each), and you start with one
-random fish in an empty tank. Lose every fish and can't afford another, and it's game over.
+Neglected fish get sick, and can die. The tank has a day/night cycle (6 minutes each), and you start with one
+random fish in an empty tank, with no filter (the Lv 1 filter is your first gear to buy). Lose every fish and can't afford another, and it's game over.
 
 **Everything about the game is in the [wiki](wiki.md)**: how to play, the simulation, species behaviour,
 the shop, the code layout and the roadmap.
