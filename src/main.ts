@@ -15,7 +15,7 @@ import { GAME_HOUR, NightTint, clockInfo, isRestTime, isShopOpen, nextCheckinTim
 import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
-import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
+import { clearState, defaultState, loadState, writeState, type FishSave, type ItemSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
 import { backgroundById, substrateById } from "./scene/look";
@@ -776,7 +776,7 @@ const HINTS: Record<Tool, [string, IconName]> = {
   look: ["Tap a fish to swim as it", "fish"],
   feed: ["Tap the water to sprinkle food · hold a fish to swim", "feed"],
   clean: ["Scrub algae off the glass & poop off the gravel", "clean"],
-  move: ["Drag plants, decor & gear · drag up/down to move back/front", "move"],
+  move: ["Drag to move · tap to rotate · drag up/down for back/front", "move"],
 };
 
 function setTool(t: Tool) {
@@ -785,8 +785,27 @@ function setTool(t: Tool) {
   $("feedChooser").classList.toggle("hidden", t !== "feed");
   $("hud2d").classList.toggle("feeding", t === "feed");
   $("brush").classList.toggle("hidden", t !== "clean");
+  $("rotateBar").classList.toggle("hidden", t !== "move");
+  $("hud2d").classList.toggle("moving", t === "move");
+  select(null);
   hud.hint(...HINTS[t]);
 }
+// Move tool: the item last tapped or dragged is "selected" for the rotate buttons, R key and mouse wheel
+let selected: ItemSave | null = null;
+function select(it: ItemSave | null) {
+  selected = it;
+  $("rotLabel").textContent = it ? catalogById(it.id).name : "Tap a plant or decoration";
+  ($("rotL") as HTMLButtonElement).disabled = ($("rotR") as HTMLButtonElement).disabled = !it;
+}
+/** turn an item by 45° steps (+1 = clockwise from above) */
+function rotateItem(it: ItemSave, steps: number) {
+  items.rotate(it, steps);
+  select(it);
+  haptics.buzz("buy");
+  save();
+}
+$("rotL").addEventListener("click", () => selected && rotateItem(selected, -1));
+$("rotR").addEventListener("click", () => selected && rotateItem(selected, 1));
 document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool as Tool)));
 document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((b) =>
   b.addEventListener("click", () => {
@@ -893,7 +912,11 @@ view.addEventListener("pointerdown", (e) => {
     moveBrush(e.clientX, e.clientY);
     scrubAt(e.clientX, e.clientY);
   } else if (tool === "move") {
-    if (items.beginDrag(toNdc(e.clientX, e.clientY), camera, e.clientY)) press.consumed = true;
+    if (items.beginDrag(toNdc(e.clientX, e.clientY), camera, e.clientY)) {
+      press.consumed = true;
+      const d = items.dragging!;
+      select(d.gear ? null : (d.it as ItemSave));
+    } else select(null);
   } else {
     // long-press a fish to swim as it
     press.timer = setTimeout(() => {
@@ -926,7 +949,7 @@ view.addEventListener("pointermove", (e) => {
   press.lx = e.clientX;
   press.ly = e.clientY;
   if (tool === "clean") scrubAt(e.clientX, e.clientY);
-  else if (tool === "move" && items.dragging) items.drag(toNdc(e.clientX, e.clientY), camera, e.clientY);
+  else if (tool === "move" && items.dragging && press.moved) items.drag(toNdc(e.clientX, e.clientY), camera, e.clientY);
 });
 
 const endPress = (e: PointerEvent) => {
@@ -935,8 +958,10 @@ const endPress = (e: PointerEvent) => {
   press.id = -1;
   if (tool === "move") {
     if (items.dragging) {
+      const tapped = !press.moved && !items.dragging.gear;
       items.endDrag();
-      save();
+      if (tapped && selected) rotateItem(selected, 1); // a tap turns it one step clockwise
+      else save();
     }
     return;
   }
@@ -965,6 +990,24 @@ view.addEventListener("pointerup", endPress);
 view.addEventListener("pointercancel", endPress);
 view.addEventListener("contextmenu", (e) => e.preventDefault());
 
+// mouse wheel over an item turns it, one 45° step per notch (trackpad scrolling is accumulated)
+let wheelAcc = 0, wheelTimer = 0 as unknown as ReturnType<typeof setTimeout>;
+view.addEventListener("wheel", (e) => {
+  if (tool !== "move" || paused || rig.inPov || panels.isOpen() || items.dragging) return;
+  const hit = items.pick(toNdc(e.clientX, e.clientY), camera);
+  const target = hit?.it ?? selected;
+  if (!target) return;
+  e.preventDefault();
+  if (hit) select(hit.it);
+  wheelAcc += e.deltaMode === 0 ? e.deltaY : e.deltaY * 40;
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => (wheelAcc = 0), 250);
+  if (Math.abs(wheelAcc) >= 50) {
+    rotateItem(target, Math.sign(wheelAcc));
+    wheelAcc = 0;
+  }
+}, { passive: false });
+
 // keyboard shortcuts in 2D
 window.addEventListener("keydown", (e) => {
   if (paused) {
@@ -975,6 +1018,7 @@ window.addEventListener("keydown", (e) => {
   if (rig.inPov || (e.target as HTMLElement)?.tagName === "INPUT") return;
   const map: Record<string, Tool> = { Digit1: "look", Digit2: "feed", Digit3: "clean", Digit4: "move" };
   if (map[e.code]) setTool(map[e.code]);
+  if (e.code === "KeyR" && tool === "move" && selected) rotateItem(selected, e.shiftKey ? -1 : 1);
   if (e.code === "KeyB") openStore();
   if (e.code === "KeyT") panels.openTank();
   if (e.code === "Escape") panels.close();

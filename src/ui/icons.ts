@@ -65,6 +65,8 @@ const ICONS: Record<string, [Tone, string]> = {
   clean: ["teal", `<rect x="3" y="10.2" width="14" height="8.8" rx="2.6" ${T}/><path d="M3 14h14"/>
     <circle cx="18.4" cy="6.4" r="2.4"/><circle cx="13" cy="4.6" r="1.5"/><circle cx="21" cy="11" r="1.2"/>`],
   move: ["slate", `<path d="${HAND}" ${T}/>`],
+  rotateCw: ["slate", `<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v4.6h-4.6"/>`],
+  rotateCcw: ["slate", `<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 3.5v4.6h4.6"/>`],
   wave: ["slate", `<g transform="rotate(-14 12 13)"><path d="${HAND}" ${T}/></g><path d="M3.2 6.5a5 5 0 0 1 2.5-3.2M20.2 15.5a5 5 0 0 1-1.6 3.4"/>`],
   tank: ["slate", `<path d="${cog(8, 7.2, 9.6)}" ${T}/><circle cx="12" cy="12" r="2.8"/>`],
   shop: ["amber", `<path d="M6.2 7h14.3l-2.3 8.3H7.8z" ${T}/><path d="M2.5 4h2.6l2.6 11.8h11"/><circle cx="9" cy="19.4" r="1.5" ${S}/><circle cx="17" cy="19.4" r="1.5" ${S}/>`],
@@ -117,7 +119,7 @@ export type IconName =
   | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
   | "heart" | "heartBroken" | "sparkle" | "bubbles" | "temp" | "fish" | "boost" | "close" | "check" | "plant"
   | "sprout" | "decor" | "wrench" | "pill" | "flame" | "bulb" | "snowflake" | "swirl" | "pencil" | "info" | "happy"
-  | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear";
+  | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear" | "rotateCw" | "rotateCcw";
 
 /** inline SVG markup for an icon (coloured with its default tone unless the context overrides it) */
 export function icon(name: IconName, cls = "") {

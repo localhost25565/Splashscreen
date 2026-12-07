@@ -41,6 +41,10 @@ const MOVABLE_GEAR: Record<string, { free: boolean }> = {
   bubbler: { free: true },
 };
 
+/** items turn in 45° steps: 8 directions, north to north-east and so on all the way round */
+const ROT_STEPS = 8;
+const ROT_STEP = (Math.PI * 2) / ROT_STEPS;
+
 /** never drawn, only hit by the Move tool's ray */
 const GRAB_MAT = new THREE.MeshBasicMaterial({ visible: false });
 
@@ -275,6 +279,24 @@ export class ItemSystem {
     it.x = +it.x.toFixed(2);
     it.z = +it.z.toFixed(2);
     this.dragging = null;
+    this.refreshObstacles();
+  }
+
+  /** Turn a placed item by whole 45° steps (+1 = clockwise seen from above), snapping to the 8 compass directions. */
+  rotate(it: ItemSave, steps: number) {
+    const m = this.meshes.get(it.uid);
+    if (!m) return;
+    const n = ((Math.round(it.rot / ROT_STEP) - steps) % ROT_STEPS + ROT_STEPS) % ROT_STEPS;
+    it.rot = +(n * ROT_STEP).toFixed(4);
+    m.rotation.y = it.rot;
+    // a wide piece turned side-on must not poke through the glass
+    const box = new THREE.Box3().setFromObject(m);
+    const pad = 0.04;
+    const x0 = box.min.x - m.position.x, x1 = box.max.x - m.position.x;
+    const z0 = box.min.z - m.position.z, z1 = box.max.z - m.position.z;
+    it.x = +THREE.MathUtils.clamp(it.x, -TANK.w / 2 - x0 + pad, TANK.w / 2 - x1 - pad).toFixed(2);
+    it.z = +THREE.MathUtils.clamp(it.z, -TANK.d / 2 - z0 + pad, TANK.d / 2 - z1 - pad).toFixed(2);
+    m.position.set(it.x, floorHeight(it.x, it.z) - 0.05 + (it.up ? 0.22 : 0), it.z);
     this.refreshObstacles();
   }
 
