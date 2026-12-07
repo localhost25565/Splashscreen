@@ -281,4 +281,82 @@ export class BubbleSystem {
   }
 }
 
+// ---------------------------------------------------------------- silt (sand & debris kicked up by moving things)
+export class SiltSystem {
+  readonly max = 160;
+  readonly mesh: THREE.InstancedMesh;
+  n = 0;
+  private x = new Float32Array(this.max);
+  private y = new Float32Array(this.max);
+  private z = new Float32Array(this.max);
+  private vx = new Float32Array(this.max);
+  private vy = new Float32Array(this.max);
+  private vz = new Float32Array(this.max);
+  private r = new Float32Array(this.max);
+  private age = new Float32Array(this.max);
+  private life = new Float32Array(this.max);
+  private mat = new THREE.MeshBasicMaterial({ color: 0xe8d3a2, transparent: true, opacity: 0.6, depthWrite: false });
+
+  constructor() {
+    this.mesh = new THREE.InstancedMesh(SHARED.bubble, this.mat, this.max);
+    this.mesh.count = 0;
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 3;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  }
+
+  /** tint the cloud (the substrate colour) */
+  setColor(hex: number) {
+    this.mat.color.setHex(hex).lerp(_c.setHex(0xffffff), 0.12);
+  }
+
+  /** a soft puff at (x, y, z): drifts outward, then settles back down */
+  emit(x: number, y: number, z: number, count = 2, size = 0.14) {
+    for (let k = 0; k < count && this.n < this.max; k++) {
+      const i = this.n++;
+      const a = Math.random() * Math.PI * 2, sp = 0.1 + Math.random() * 0.25;
+      this.x[i] = x + (Math.random() - 0.5) * 0.2;
+      this.y[i] = y + Math.random() * 0.08;
+      this.z[i] = z + (Math.random() - 0.5) * 0.2;
+      this.vx[i] = Math.cos(a) * sp;
+      this.vz[i] = Math.sin(a) * sp * 0.6;
+      this.vy[i] = 0.1 + Math.random() * 0.25;
+      this.r[i] = size * (0.6 + Math.random() * 0.9);
+      this.age[i] = 0;
+      this.life[i] = 1.4 + Math.random() * 0.9;
+    }
+  }
+
+  update(dt: number) {
+    const drag = Math.max(0, 1 - dt * 2.2);
+    for (let i = this.n - 1; i >= 0; i--) {
+      this.age[i] += dt;
+      this.vx[i] *= drag;
+      this.vz[i] *= drag;
+      this.vy[i] += (-0.12 - this.vy[i]) * Math.min(1, dt * 1.8); // rises a touch, then sinks slowly
+      this.x[i] += this.vx[i] * dt;
+      this.y[i] += this.vy[i] * dt;
+      this.z[i] += this.vz[i] * dt;
+      const floor = floorHeight(this.x[i], this.z[i]);
+      if (this.y[i] < floor) this.y[i] = floor;
+      if (this.age[i] >= this.life[i]) {
+        const j = --this.n;
+        this.x[i] = this.x[j]; this.y[i] = this.y[j]; this.z[i] = this.z[j];
+        this.vx[i] = this.vx[j]; this.vy[i] = this.vy[j]; this.vz[i] = this.vz[j];
+        this.r[i] = this.r[j]; this.age[i] = this.age[j]; this.life[i] = this.life[j];
+      }
+    }
+    for (let i = 0; i < this.n; i++) {
+      const u = this.age[i] / this.life[i];
+      // grows into a cloud, then thins away
+      _p.set(this.x[i], this.y[i], this.z[i]);
+      _s.setScalar(this.r[i] * (0.6 + u * 1.2) * (1 - u * u));
+      _q.identity();
+      this.mesh.setMatrixAt(i, _m.compose(_p, _q, _s));
+    }
+    this.mesh.count = this.n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 export { _c };

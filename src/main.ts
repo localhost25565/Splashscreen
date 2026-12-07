@@ -6,7 +6,7 @@ import { Critter } from "./entities/critter";
 import { CameraRig, BOOST } from "./controls/player";
 import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
 import { timeUniform, causticStrength } from "./scene/materials";
-import { FoodSystem, BubbleSystem } from "./systems/particles";
+import { FoodSystem, BubbleSystem, SiltSystem } from "./systems/particles";
 import { CleaningSystem } from "./systems/cleaning";
 import { ShellSystem } from "./systems/shells";
 import { Environment } from "./systems/environment";
@@ -78,10 +78,11 @@ const env = new Environment(state);
 const items = new ItemSystem(state);
 const food = new FoodSystem();
 const bubbles = new BubbleSystem();
+const silt = new SiltSystem();
 const cleaning = new CleaningSystem();
 /** empty shells left by snails that died: scrub them up like waste */
 const shells = new ShellSystem();
-scene.add(items.group, food.group, bubbles.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
+scene.add(items.group, food.group, bubbles.mesh, silt.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
 // the Tank Light gear: a cool downlight that fades in/out, and softens the night tint while on
 const tankLamp = new THREE.DirectionalLight(0xeaf6ff, 0);
 tankLamp.position.set(0, TANK.h + 6, 1);
@@ -797,16 +798,18 @@ function select(it: ItemSave | null) {
   $("rotLabel").textContent = it ? catalogById(it.id).name : "Tap a plant or decoration";
   ($("rotL") as HTMLButtonElement).disabled = ($("rotR") as HTMLButtonElement).disabled = !it;
 }
-/** a little cloud of bubbles & sand kicked up at the foot of an item being moved or turned */
-function stir(p: THREE.Vector3 | null, n: number) {
+/** sand kicked up at the foot of an item being moved or turned (plants also shake loose a few bubbles) */
+function stir(p: THREE.Vector3 | null, n: number, plant = false) {
   if (!p) return;
-  for (let i = 0; i < n; i++) bubbles.emit(p.x, p.y + 0.08, p.z, 0.035, 0.18, 0.35);
+  silt.setColor(substrateById(state.look.substrate).a);
+  silt.emit(p.x, p.y + 0.05, p.z, n + 1);
+  if (plant) for (let i = 0; i < Math.ceil(n / 2); i++) bubbles.emit(p.x, p.y + 0.3, p.z, 0.03, 0.18, 0.35);
 }
 /** turn an item by 45° steps (+1 = clockwise from above) */
 function rotateItem(it: ItemSave, steps: number) {
   items.rotate(it, steps);
   select(it);
-  stir(items.posOf(it), 4);
+  stir(items.posOf(it), 7, catalogById(it.id).kind === "plant");
   haptics.buzz("buy");
   save();
 }
@@ -961,7 +964,8 @@ view.addEventListener("pointermove", (e) => {
     const now = performance.now();
     if (now - lastStir > 70) {
       lastStir = now;
-      stir(items.dragging.mesh.position, 2);
+      const d = items.dragging;
+      stir(d.mesh.position, 2, !d.gear && catalogById((d.it as ItemSave).id).kind === "plant");
     }
   }
 });
@@ -1306,6 +1310,7 @@ function frame(now: number) {
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
   bubbles.update(dt, state.time);
+  silt.update(dt);
   if (graphics.high || ((surfTick = !surfTick))) stage.updateSurface(state.time); // Low: ripple at half rate
 
   // parents' check-in: random visits between 8 AM and 8 PM in-game
