@@ -366,3 +366,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 @media (display-mode: standalone), (display-mode: fullscreen) {
   :root { --safe-t: calc(env(safe-area-inset-top, 0px) * 1.5); }
 }
+
+#gameOver { position: absolute; inset: 0; z-index: 100; display: grid; place-items: center; pointer-events: auto; background: rgba(10, 30, 40, 0.6); }
+#gameOver.hidden { display: none; }
+#gameOver .pill { display: block; max-width: 300px; padding: 22px 26px; text-align: center; }
+#gameOver h2 { margin: 0 0 8px; }
+#gameOver p { margin: 0 0 16px; font-size: 14px; }

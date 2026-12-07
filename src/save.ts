@@ -79,13 +79,8 @@ export function defaultState(): GameState {
     cents: 500,
     fish: [
       { id: 1, species: "betta", variant: "halfmoon-solid-red", name: "Bubbles", hunger: 60, happiness: 75, health: 100, x: 0, y: 3, z: 0 },
-      { id: 2, species: "tetra", variant: "neon", name: "Zoom", hunger: 60, happiness: 75, health: 100, x: -2, y: 2, z: 0.5 },
-      { id: 3, species: "tetra", variant: "neon", name: "Pip", hunger: 60, happiness: 75, health: 100, x: -1.6, y: 2.2, z: -0.4 },
     ],
-    items: [
-      { uid: 4, id: "grass", x: -2.8, z: -1.2, rot: 0.3 },
-      { uid: 5, id: "rocks", x: 2.4, z: -0.6, rot: 1.2 },
-    ],
+    items: [],
     gear: [],
     food: { flake: 25, pellet: 3 },
     medicine: 0,

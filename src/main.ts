@@ -245,6 +245,14 @@ const panels = new Panels({
   onChange: () => save(),
 });
 
+$("btnRestart").addEventListener("click", () => restartGame());
+function restartGame() {
+  clearState();
+  state = defaultState();
+  writeState(state);
+  location.reload();
+}
+
 // ------------------------------------------------------------------ pet store
 const store = new PetStore(
   {
@@ -968,7 +976,13 @@ function frame(now: number) {
   state.checkinTimer -= dt;
   if (state.checkinTimer <= 0) {
     state.checkinTimer = CHECKIN_SECONDS;
-    checkin();
+    if (fish.length) checkin(); // parents don't pay allowance for an empty tank
+  }
+
+  // game over: an empty tank and too little money for even the cheapest fish
+  const cheapest = Math.min(...Object.values(SPECIES).map((d) => d.price));
+  if (!fish.length && state.cents < cheapest) {
+    $("gameOver").classList.remove("hidden");
   }
 
   rig.update(dt);
