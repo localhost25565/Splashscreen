@@ -120,7 +120,7 @@ export class ItemSystem {
   // ---- drag to move (2D "Move" tool) ----
   private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
   private hit = new THREE.Vector3();
-  dragging: { it: ItemSave; mesh: THREE.Mesh; offX: number; startZ: number; startY: number } | null = null;
+  dragging: { it: ItemSave; mesh: THREE.Mesh; offX: number; startZ: number; startY: number; ext: { x0: number; x1: number; z0: number; z1: number } } | null = null;
 
   pick(ndc: THREE.Vector2, camera: THREE.Camera) {
     this.ray.setFromCamera(ndc, camera);
@@ -136,7 +136,10 @@ export class ItemSystem {
     const p = this.pick(ndc, camera);
     if (!p) return false;
     this.plane.constant = -p.it.z;
-    this.dragging = { it: p.it, mesh: p.mesh, offX: p.it.x - p.point.x, startZ: p.it.z, startY: screenY };
+    // real model extents relative to its origin, so wide decor never pokes through the glass
+    const box = new THREE.Box3().setFromObject(p.mesh);
+    const ext = { x0: box.min.x - p.mesh.position.x, x1: box.max.x - p.mesh.position.x, z0: box.min.z - p.mesh.position.z, z1: box.max.z - p.mesh.position.z };
+    this.dragging = { it: p.it, mesh: p.mesh, offX: p.it.x - p.point.x, startZ: p.it.z, startY: screenY, ext };
     return true;
   }
 
@@ -145,10 +148,11 @@ export class ItemSystem {
     if (!d) return;
     this.ray.setFromCamera(ndc, camera);
     if (!this.ray.ray.intersectPlane(this.plane, this.hit)) return;
-    const r = catalogById(d.it.id).radius ?? 0.4;
-    d.it.x = THREE.MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 + r * 0.6, TANK.w / 2 - r * 0.6);
+    const e = d.ext;
+    const pad = 0.04;
+    d.it.x = THREE.MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 - e.x0 + pad, TANK.w / 2 - e.x1 - pad);
     // dragging up pushes the item toward the back, down brings it forward
-    d.it.z = THREE.MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 + r * 0.6, TANK.d / 2 - r * 0.6);
+    d.it.z = THREE.MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 - e.z0 + pad, TANK.d / 2 - e.z1 - pad);
     d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.05, d.it.z);
   }
 
