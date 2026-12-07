@@ -147,7 +147,7 @@ export class Hud {
     sound.notify();
     const n = document.createElement("div");
     n.className = "toast";
-    n.innerHTML = `<div class="toast-ic">${icon(ic)}</div><div class="toast-txt"><div class="toast-top"><b>Splashscreen</b></div><p></p></div>`;
+    n.innerHTML = `<div class="toast-ic">${icon(ic)}</div><div class="toast-txt"><p></p></div>`;
     n.querySelector("p")!.textContent = msg;
     // tint the icon tile with the icon's own colour
     const tone = /--tone:([^;"]+)/.exec(icon(ic))?.[1];
