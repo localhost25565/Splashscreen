@@ -395,7 +395,7 @@ const panels = new Panels({
     const err = importSave(raw);
     if (err) return err;
     resetting = true; // the pagehide save would otherwise write the old tank back
-    setTimeout(() => location.reload(), 400); // a moment for the clipboard to be cleared first
+    location.reload();
     return null;
   },
   resetGame() {

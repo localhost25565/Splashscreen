@@ -197,20 +197,20 @@ export function clearState() {
   localStorage.removeItem(OLD_KEY);
 }
 
-/** the saved game as text, for copying out of the game */
+/** the saved game as text, for saving to a file */
 export function exportSave(): string {
   return localStorage.getItem(KEY) ?? JSON.stringify(defaultState());
 }
 
-/** check pasted text is a saved game and store it; returns an error message, or null when it worked */
+/** check imported text is a saved game and store it; returns an error message, or null when it worked */
 export function importSave(raw: string): string | null {
   let s: GameState;
   try {
     s = JSON.parse(raw.trim());
   } catch {
-    return "The clipboard doesn't hold saved game data";
+    return "That file isn't saved game data";
   }
-  if (!s || typeof s !== "object" || s.version !== 1 || !Array.isArray(s.fish)) return "The clipboard doesn't hold saved game data";
+  if (!s || typeof s !== "object" || s.version !== 1 || !Array.isArray(s.fish)) return "That file isn't saved game data";
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {

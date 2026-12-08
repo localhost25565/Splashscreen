@@ -42,7 +42,7 @@ export interface PanelHost {
   toast(msg: string): void;
   /** the saved game as text */
   exportSave(): string;
-  /** replace the saved game with pasted text and reload; returns an error message, or null */
+  /** replace the saved game with imported text and reload; returns an error message, or null */
   importSave(raw: string): string | null;
   setLook(kind: "background" | "substrate", id: string): void;
   buyLook(kind: "background" | "substrate", id: string): string | null;
@@ -329,39 +329,43 @@ export class Panels {
     body.appendChild(zone);
   }
 
-  /** Settings → Saved data: Export copies the save to the clipboard, Import reads it back and clears the clipboard. */
+  /** Settings → Saved data: Export downloads the save as a file, Import loads one back. */
   private dataRow() {
     const r = document.createElement("div");
     r.className = "row stack";
-    r.innerHTML = `<div><label></label><small>Export copies your tank to the clipboard. Import replaces this tank with the data on the clipboard, then clears it.</small></div><div class="data-btns"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div>`;
+    r.innerHTML = `<div><label></label><small>Export downloads your tank as a file. Import replaces this tank with a file you choose.</small></div><div class="data-btns"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div><input type="file" accept=".json,application/json" hidden>`;
     r.querySelector("label")!.innerHTML = iconText("swirl", "Saved data");
     const say = (m: string) => this.host.toast(m);
-    r.querySelector('[data-act="export"]')!.addEventListener("click", async () => {
+    const file = r.querySelector<HTMLInputElement>('input[type="file"]')!;
+    r.querySelector('[data-act="export"]')!.addEventListener("click", () => {
       sound.click();
-      try {
-        await navigator.clipboard.writeText(this.host.exportSave());
-        say("Saved data copied to the clipboard");
-      } catch {
-        say("Couldn't copy: allow clipboard access");
-      }
+      const url = URL.createObjectURL(new Blob([this.host.exportSave()], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `splashscreen-save-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      say("Saved data downloaded");
     });
-    r.querySelector('[data-act="import"]')!.addEventListener("click", async () => {
+    r.querySelector('[data-act="import"]')!.addEventListener("click", () => {
       sound.click();
+      file.value = "";
+      file.click();
+    });
+    file.addEventListener("change", async () => {
+      const f = file.files?.[0];
+      if (!f) return;
       let text = "";
       try {
-        text = await navigator.clipboard.readText();
+        text = await f.text();
       } catch {
-        say("Couldn't read the clipboard: allow clipboard access");
-        return;
+        return say("Couldn't read that file");
       }
-      confirmPopup("Import saved data?", "This replaces your current tank with the data on the clipboard.", "Import", async () => {
+      confirmPopup("Import saved data?", `This replaces your current tank with the data in ${f.name}.`, "Import", () => {
         const err = this.host.importSave(text);
-        if (err) return say(err);
-        try {
-          await navigator.clipboard.writeText("");
-        } catch {
-          /* ignore */
-        }
+        if (err) say(err);
       });
     });
     return r;
