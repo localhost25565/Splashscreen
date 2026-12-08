@@ -112,7 +112,7 @@ bars says what (for example "Wants more room: the tank is crowded").
 **Look and feel.** The 3D HUD fades in while the camera swoops toward the fish (no white boxes popping in). Thin fins fade
 softly when seen edge-on and have soft rims, so they never show as hard slivers. Lighting is soft and even. Looking out of
 the tank shows the living room (sideboard, lamp, rug, sofa, side lamp and a plant; a distant room shell is drawn only
-in 3D view), not a void.
+in 3D view), not a void. The room's hanging ceiling light disappears while the orbiting camera swings right past it, so it never gets sliced by the camera.
 
 **Dashing costs energy.** Each dash uses 6 points of the fish's hunger meter, and a fish below 35 hunger (the
 point where fish start looking for food) is too weak to dash: the dash button greys out and is disabled until you feed
@@ -420,7 +420,7 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
-| | Tank Light Lv 1 | $9 | LED bar hanging in the air gap under the lid, clear of the water. **3 brightness levels** (Low / Medium / High, set in Tank → Equipment): plants make +30% / +50% / +70% O₂, the night tint is softer, and the light shafts and the water's glow get stronger. The glow is a soft wash over the water only, so a brighter light lights the tank without brightening the whole room. **Too much light for your plants lets algae bloom**: the light "wants" about 1.5 / 2.5 / 3.5 plants (Low / Medium / High; duckweed rafts count), and each plant it is short of makes the water get dirty a little faster. A note in Tank → Equipment tells you when it is too bright. Without it the tank has no light at all: no lit lid strip and no light shafts |
+| | Tank Light Lv 1 | $9 | LED bar hanging in the air gap under the lid, clear of the water (it shrinks to fit the Small tank). **3 brightness levels** (Low / Medium / High, set in Tank → Equipment): plants make +30% / +50% / +70% O₂, the night tint is softer, and the light shafts and the water's glow get stronger. The glow is a soft wash over the water only, so a brighter light lights the tank without brightening the whole room. **Too much light for your plants lets algae bloom**: the light "wants" about 1.5 / 2.5 / 3.5 plants (Low / Medium / High; duckweed rafts count), and each plant it is short of makes the water get dirty a little faster. A note in Tank → Equipment tells you when it is too bright. Without it the tank has no light at all: no lit lid strip and no light shafts |
 | | Tank Light Lv 2 | $15 | Adds **RGB**: pick one of 8 preset colours or any colour with the picker. The bar's face, the lid strip, the light shafts and the tank's glow take the colour. **Plants use some colours better than others**: red and blue (and mixes like magenta) boost the plant oxygen up to ×1.2, white is ×1, and green is poor (down to ×0.55), as in real life |
 | | Tank Light Lv 3 | $25 | Adds **Auto day / night**: with it on, the light shines by day and fades out over dusk, then fades back in at dawn, so you never have to switch it. A **Moonlight** option makes it glow a dim blue at night instead of switching off (no oxygen or algae effect) |
 | | Tank Lid | $6 | Starts the game without one. Switch it on/off in Tank → Equipment (see [Tank sizes and the lid](#tank-sizes-and-the-lid)) |
@@ -602,7 +602,7 @@ src/
   save.ts                localStorage state
   scene/stage.ts         renderer, camera fit, soft lights, tank frame and lid, back panel, gravel, water surface, fog
   scene/room.ts          living room: striped wallpaper, mint wainscot, wood floor, rug, a wide drawer-and-door
-                         sideboard the tank stands on (lamp, books, plant and photo on top), framed prints, plus
+                         sideboard the tank stands on (lamp, books, plant and photo on top, spaced out to suit wider tanks), framed prints, plus
                          (3D view) a sofa, side lamp, plant and a distant room shell
   scene/look.ts          tank backgrounds and substrate colours (the Backdrops and Substrates sections of the shop's Decor tab)
   scene/fx.ts            light shafts (tinted by the Tank Light's colour), motes and other High-quality effects
