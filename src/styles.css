@@ -633,3 +633,5 @@ input[type="range"]:disabled { opacity: 0.4; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+.data-btns { display: flex; gap: 8px; margin-top: 8px; }
+.data-btns .btn { flex: 1; padding: 9px 14px; font-size: 13.5px; }

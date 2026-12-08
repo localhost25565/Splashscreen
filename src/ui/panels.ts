@@ -39,6 +39,11 @@ export interface PanelHost {
   /** Tank Light: how well plants use its colour (1 = white), and how many more plants it wants than the tank has */
   lightInfo(): { spectrum: number; excess: number; wants: number; plants: number };
   resetGame(): void;
+  toast(msg: string): void;
+  /** the saved game as text */
+  exportSave(): string;
+  /** replace the saved game with pasted text and reload; returns an error message, or null */
+  importSave(raw: string): string | null;
   setLook(kind: "background" | "substrate", id: string): void;
   buyLook(kind: "background" | "substrate", id: string): string | null;
   onChange(): void;
@@ -311,6 +316,7 @@ export class Panels {
     group("sparkle", "Music", "Calm background tunes", "music", "musicVol");
     group("bubbles", "Sound effects", "Splashes, coins and clicks", "sfx", "sfxVol");
     body.appendChild(this.updateRow());
+    body.appendChild(this.dataRow());
     const zone = document.createElement("div");
     zone.className = "danger-zone";
     zone.innerHTML = `<h3></h3><p>Erases your fish, decorations, supplies, money and progress, then starts a brand new tank with the beginner kit. This can't be undone, and music, sound and graphics settings are kept.</p><button class="btn danger big"></button>`;
@@ -321,6 +327,44 @@ export class Panels {
       confirmPopup("Reset tank?", "Everything will be erased and you'll start a brand new tank.", "Reset", () => this.host.resetGame());
     });
     body.appendChild(zone);
+  }
+
+  /** Settings → Saved data: Export copies the save to the clipboard, Import reads it back and clears the clipboard. */
+  private dataRow() {
+    const r = document.createElement("div");
+    r.className = "row stack";
+    r.innerHTML = `<div><label></label><small>Export copies your tank to the clipboard. Import replaces this tank with the data on the clipboard, then clears it.</small></div><div class="data-btns"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div>`;
+    r.querySelector("label")!.innerHTML = iconText("swirl", "Saved data");
+    const say = (m: string) => this.host.toast(m);
+    r.querySelector('[data-act="export"]')!.addEventListener("click", async () => {
+      sound.click();
+      try {
+        await navigator.clipboard.writeText(this.host.exportSave());
+        say("Saved data copied to the clipboard");
+      } catch {
+        say("Couldn't copy: allow clipboard access");
+      }
+    });
+    r.querySelector('[data-act="import"]')!.addEventListener("click", async () => {
+      sound.click();
+      let text = "";
+      try {
+        text = await navigator.clipboard.readText();
+      } catch {
+        say("Couldn't read the clipboard: allow clipboard access");
+        return;
+      }
+      confirmPopup("Import saved data?", "This replaces your current tank with the data on the clipboard.", "Import", async () => {
+        const err = this.host.importSave(text);
+        if (err) return say(err);
+        try {
+          await navigator.clipboard.writeText("");
+        } catch {
+          /* ignore */
+        }
+      });
+    });
+    return r;
   }
 
   /** Settings → Updates: one button that reloads the game, picking up any new version. */

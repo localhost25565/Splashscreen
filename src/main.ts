@@ -16,7 +16,7 @@ import { GAME_HOUR, NightTint, clockInfo, isRestTime, isShopOpen, nextCheckinTim
 import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
-import { clearState, defaultState, loadState, writeState, type FishSave, type ItemSave } from "./save";
+import { clearState, defaultState, exportSave, importSave, loadState, writeState, type FishSave, type ItemSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
 import { backgroundById, substrateById } from "./scene/look";
@@ -385,6 +385,18 @@ const panels = new Panels({
   lightInfo: () => {
     const plants = envInputs().plantCount;
     return { spectrum: env.lightSpectrum, excess: env.lightExcess(state.time, plants), wants: env.lightPower * 2.5, plants };
+  },
+  toast: (msg) => hud.toast(msg),
+  exportSave() {
+    save();
+    return exportSave();
+  },
+  importSave(raw) {
+    const err = importSave(raw);
+    if (err) return err;
+    resetting = true; // the pagehide save would otherwise write the old tank back
+    setTimeout(() => location.reload(), 400); // a moment for the clipboard to be cleared first
+    return null;
   },
   resetGame() {
     resetting = true;
