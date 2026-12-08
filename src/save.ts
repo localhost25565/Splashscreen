@@ -77,6 +77,8 @@ export interface GameState {
     /** Tank Light Lv 3: glow dim blue at night instead of switching off (needs auto mode) */
     lightMoon?: boolean;
     waste: number[]; // flattened x,z pairs
+    /** algae spots on the glass (see CleaningSystem.toSave); older saves grow them back from cleanliness */
+    algae?: number[];
     wasteK?: number[]; // size factor per waste piece (older saves: all average)
     /** empty shells left by snails that died: species, variant, position, size, turn */
     shells?: { s: SpeciesId; v: string; x: number; z: number; k: number; r: number }[];

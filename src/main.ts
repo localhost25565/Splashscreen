@@ -199,6 +199,8 @@ function loadWorld() {
     if (f.def.kind === "snail") dropShell(f, true);
     else f.dispose();
   }
+  // saved algae comes back exactly as it was; syncAlgae only tops up what the water has grown while away
+  cleaning.load(state.env.algae ?? []);
   cleaning.syncAlgae(state.env.cleanliness);
 }
 
@@ -1339,6 +1341,7 @@ function save() {
   state.escaped = escaped.map((e) => ({ s: e.f.toSave(), left: +e.left.toFixed(1), x: +e.spot.x.toFixed(2), z: +e.spot.z.toFixed(2), face: +e.face.toFixed(2) }));
   state.env.waste = cleaning.wastePositions();
   state.env.wasteK = cleaning.wasteSizes();
+  state.env.algae = cleaning.toSave();
   state.env.shells = shells.toSave();
   state.env.food = food.toSave();
   writeState(state);

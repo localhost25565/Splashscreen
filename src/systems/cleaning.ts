@@ -133,6 +133,26 @@ export class CleaningSystem {
     return true;
   }
 
+  /** Flattened algae for the save file: x, y, z, wall, size, growth, rotation, stretch per spot. */
+  toSave(): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < this.algae; i++) {
+      out.push(+this.ax[i].toFixed(2), +this.ay[i].toFixed(2), +this.az[i].toFixed(2), this.aw[i], +this.as[i].toFixed(3), +this.ag[i].toFixed(2), +this.ar[i].toFixed(2), +this.aa[i].toFixed(2));
+    }
+    return out;
+  }
+
+  /** Put saved algae back exactly as it was (same spots, sizes and growth). */
+  load(a: number[]) {
+    for (let k = 0; k + 7 < a.length && this.algae < this.maxAlgae; k += 8) {
+      const i = this.algae++;
+      this.ax[i] = a[k]; this.ay[i] = a[k + 1]; this.az[i] = a[k + 2];
+      this.aw[i] = Math.max(0, Math.min(3, a[k + 3] | 0));
+      this.as[i] = a[k + 4]; this.ag[i] = a[k + 5]; this.ar[i] = a[k + 6]; this.aa[i] = a[k + 7];
+    }
+    this.dirty = true;
+  }
+
   /** Instantly set algae to match cleanliness (on load). */
   syncAlgae(cleanliness: number) {
     const t = this.targetAlgae(cleanliness);
