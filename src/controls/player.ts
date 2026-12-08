@@ -65,10 +65,10 @@ export class CameraRig {
   }
 
   /** a finger drag while looking round the tank: dx / dy are pixels */
-  orbitBy(dx: number, dy: number) {
+  orbitBy(dx: number, dy: number, maxPitch = ORBIT.maxPitch) {
     this.orbitHeld = true;
     this.orbitYawT = MathUtils.clamp(this.orbitYawT - dx * 0.006, -ORBIT.maxYaw, ORBIT.maxYaw);
-    this.orbitPitchT = MathUtils.clamp(this.orbitPitchT + dy * 0.006, 0, ORBIT.maxPitch);
+    this.orbitPitchT = MathUtils.clamp(this.orbitPitchT + dy * 0.006, 0, maxPitch);
   }
 
   /** zoom the front view by a factor (< 1 in, > 1 out); eases to the new distance */

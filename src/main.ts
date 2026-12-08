@@ -967,7 +967,7 @@ function setTool(t: Tool) {
   $("hud2d").classList.toggle("moving", t === "move");
   select(null);
   if (t !== "look") rig.orbitReset(); // the other tools work from the front
-  hud.hint(...(t === "look" && !env.lidActive() ? (["Tap a fish to swim as it · drag to look round the tank", "fish"] as [string, IconName]) : HINTS[t]));
+  hud.hint(...(t === "look" ? (["Tap a fish to swim as it · drag to look round the tank", "fish"] as [string, IconName]) : HINTS[t]));
 }
 // Move tool: the item last tapped or dragged is "selected" for the Remove button, R key and mouse wheel
 let selected: ItemSave | null = null;
@@ -1312,8 +1312,9 @@ view.addEventListener("pointermove", (e) => {
       dropFood(e.clientX, e.clientY, true);
     }
   }
-  // Look tool with the lid off: drag the water to swing round the tank (side and top)
-  if (tool === "look" && press.moved && !press.consumed && !env.lidActive()) rig.orbitBy(e.clientX - press.lx, e.clientY - press.ly);
+  // Look tool: drag the water to swing round the tank. With the lid on you can swing round the sides and peek a little
+  // from above, but not look down through the hood (lid off: full top view)
+  if (tool === "look" && press.moved && !press.consumed) rig.orbitBy(e.clientX - press.lx, e.clientY - press.ly, env.lidActive() ? 0.3 : undefined);
   press.lx = e.clientX;
   press.ly = e.clientY;
   if (tool === "clean") scrubAt(e.clientX, e.clientY);
@@ -1634,12 +1635,12 @@ function frame(now: number) {
   world.oxygen = state.env.oxygen;
 
   env.update(dt, state.time, envInputs());
-  // the lid: shown only when it's bought and switched on. With it on the tank is viewed from the front only.
+  // the lid: shown only when it's bought and switched on. With it on you can swing round the sides but not look down through it.
   const lidOn = env.lidActive();
   stage.setLid(lidOn);
   if (lidOn !== lastLid) {
     lastLid = lidOn;
-    if (lidOn) rig.orbitReset();
+    if (lidOn) rig.orbitReset(); // a view from above the hood would look down through it
     if (tool === "look") setTool("look"); // refresh the hint
   }
   // moonlight mode (Lv 3): after dark the light glows a dim blue instead of switching off
