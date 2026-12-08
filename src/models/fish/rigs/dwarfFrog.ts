@@ -38,12 +38,13 @@ const mesh = (g: BufferGeometry[], mat: MeshStandardMaterial, parent: Object3D) 
   }
 };
 
-/** a pose, 0..1 of how folded the hind legs are; p in 0..1 is the kick cycle, p < 0 is resting */
+/** a pose, 0..1 of how folded the hind legs are; p in 0..1 is the kick cycle, p < 0 is resting (treading water) */
 function fold(p: number) {
-  if (p < 0) return 0.7;
-  if (p < 0.22) return 1 - sm(p, 0, 0.22); // the kick: legs snap straight
-  if (p < 0.5) return 0; // glide, legs trailing
-  return sm(p, 0.5, 1); // draw the feet back up for the next kick
+  if (p < 0) return 0.6;
+  if (p < 0.16) return 1 - sm(p, 0, 0.16); // the kick: legs snap straight
+  if (p < 0.42) return 0; // glide, legs trailing
+  if (p < 0.8) return sm(p, 0.42, 0.8); // draw the feet back up
+  return 1; // coiled, ready to kick
 }
 
 export function buildDwarfFrog(seed?: number): FishModel {
@@ -81,8 +82,8 @@ export function buildDwarfFrog(seed?: number): FishModel {
   }
 
   // ---- hind legs: hip → thigh → knee → shin → webbed foot, each its own pivot
-  const legs: { hip: Group; knee: Group; s: 1 | -1 }[] = [];
-  const arms: { sh: Group; s: 1 | -1 }[] = [];
+  const legs: { hip: Group; knee: Group; ankle: Group; s: 1 | -1 }[] = [];
+  const arms: { sh: Group; elbow: Group; hand: Group; s: 1 | -1 }[] = [];
   for (const s of [1, -1] as const) {
     const hip = new Group();
     hip.position.set(s * 0.115, -0.025, -0.2);
@@ -91,45 +92,60 @@ export function buildDwarfFrog(seed?: number): FishModel {
     mesh([blob([0, 0, -0.085], [0.052, 0.05, 0.12], SKIN, [0, 0, 0], [9, 7])], mat, hip);
     hip.add(knee);
     mesh([limb([0, 0, 0], [0, -0.01, -0.17], 0.03, 0.02, SKIN, 6), blob([0, 0, 0], [0.03, 0.03, 0.03], SKIN)], mat, knee);
-    // long webbed foot: a flat paddle with toe ribs
-    const foot: BufferGeometry[] = [blob([0, -0.012, -0.28], [0.075, 0.009, 0.1], HAND, [0, 0, 0], [10, 5])];
-    for (let k = -2; k <= 2; k++) foot.push(limb([0, -0.008, -0.17], [k * 0.034, -0.01, -0.37], 0.01, 0.006, 0xc29a82, 4));
-    mesh(foot, mat, knee);
+    // long webbed foot on its own ankle pivot, so it can flap: a flat paddle with toe ribs
+    const ankle = new Group();
+    ankle.position.set(0, -0.01, -0.17);
+    knee.add(ankle);
+    const foot: BufferGeometry[] = [blob([0, -0.002, -0.11], [0.075, 0.009, 0.1], HAND, [0, 0, 0], [10, 5])];
+    for (let k = -2; k <= 2; k++) foot.push(limb([0, 0, 0], [k * 0.034, -0.002, -0.2], 0.01, 0.006, 0xc29a82, 4));
+    mesh(foot, mat, ankle);
     body.add(hip);
-    legs.push({ hip, knee, s });
+    legs.push({ hip, knee, ankle, s });
 
-    // ---- front arms: slim, with four long fingers that feel for food
+    // ---- front arms: slim upper arm + forearm (elbow), with four long fingers that feel for food
     const sh = new Group();
     sh.position.set(s * 0.1, -0.045, 0.2);
-    mesh([limb([0, 0, 0], [s * 0.03, -0.015, 0.075], 0.026, 0.02, SKIN, 5)], mat, sh);
+    mesh([limb([0, 0, 0], [s * 0.012, -0.01, 0.05], 0.026, 0.021, SKIN, 5)], mat, sh);
+    const elbow = new Group();
+    elbow.position.set(s * 0.012, -0.01, 0.05);
+    sh.add(elbow);
+    mesh([limb([0, 0, 0], [s * 0.02, -0.006, 0.05], 0.021, 0.017, SKIN, 5), blob([0, 0, 0], [0.022, 0.022, 0.022], SKIN)], mat, elbow);
     const hand = new Group();
-    hand.position.set(s * 0.03, -0.015, 0.075);
-    sh.add(hand);
+    hand.position.set(s * 0.02, -0.006, 0.05);
+    elbow.add(hand);
     const fingers: BufferGeometry[] = [blob([0, 0, 0.012], [0.026, 0.012, 0.022], HAND, [0, 0, 0], [7, 5])];
     for (let k = -1.5; k <= 1.5; k++) fingers.push(limb([k * 0.01, 0, 0.02], [k * 0.026, -0.004, 0.085], 0.007, 0.004, HAND, 4));
     mesh(fingers, mat, hand);
     body.add(sh);
-    arms.push({ sh, s });
+    arms.push({ sh, elbow, hand, s });
   }
 
   // ---- animation. `move` carries the kick cycle (0..1; negative = resting), see entities/fish.ts
   let t = Math.random() * 10;
   const animate = (dt: number, move: number) => {
     t += dt;
+    const resting = move < 0;
     const f = fold(move);
-    for (const { hip, knee, s } of legs) {
+    const kicking = !resting && move < 0.16;
+    for (const { hip, knee, ankle, s } of legs) {
       // folded: thigh swings forward and out, shin tucks back along it; extended: both trail behind
-      const out = MathUtils.lerp(0.28, 1.75, f) + (move < 0 ? Math.sin(t * 0.9 + s) * 0.03 : 0);
-      hip.rotation.y = -s * out;
-      hip.rotation.x = MathUtils.lerp(0, 0.35, f); // feet drop a little when drawn up
-      knee.rotation.y = s * MathUtils.lerp(0.05, 2.5, f);
+      const tread = resting ? Math.sin(t * 2.6 + (s > 0 ? 0 : 2.2)) : 0; // out of step, like treading water
+      hip.rotation.y = -s * (MathUtils.lerp(0.22, 1.75, f) + tread * 0.22);
+      hip.rotation.x = MathUtils.lerp(0, 0.4, f) + tread * 0.12;
+      knee.rotation.y = s * (MathUtils.lerp(0.04, 2.5, f) + tread * 0.3);
       knee.rotation.z = s * MathUtils.lerp(0, 0.5, f);
+      // the webbed foot flaps: a hard point and spread on the kick, a lazy flutter while gliding
+      ankle.rotation.x = (kicking ? 0.5 : 0) + Math.sin(t * (resting ? 3 : 9) + s) * (resting ? 0.25 : 0.2) * (1 - 0.6 * f);
+      ankle.rotation.y = -s * (0.2 + 0.3 * f + (kicking ? 0.3 : 0));
     }
-    for (const { sh, s } of arms) {
-      // swimming: arms swept back along the sides; resting / gliding: held forward, fingers feeling about
-      const swim = move >= 0 && move < 0.22 ? 1 : 0;
-      sh.rotation.y = s * (0.35 - swim * 1.1 + Math.sin(t * 2.2 + s) * 0.08);
-      sh.rotation.x = 0.15 + Math.sin(t * 1.7 + s * 2) * 0.1;
+    for (const { sh, elbow, hand, s } of arms) {
+      // kick: arms swept back along the sides; otherwise held out front, paddling and the fingers feeling about
+      const back = kicking ? 1 : !resting && move < 0.3 ? 1 - sm(move, 0.16, 0.3) : 0;
+      const paddle = Math.sin(t * (resting ? 2.4 : 3.4) + s * 1.6);
+      sh.rotation.y = s * (0.3 - back * 1.2 + paddle * 0.28);
+      sh.rotation.x = 0.1 + paddle * 0.22 + back * 0.3;
+      elbow.rotation.y = s * (0.25 + back * 0.9 - paddle * 0.3);
+      hand.rotation.x = 0.35 + Math.sin(t * 6 + s) * 0.3; // fingers wiggle
     }
   };
 

@@ -328,9 +328,9 @@ export class Fish {
       this.restT -= dt;
       return 0.04;
     }
-    this.kickP = (this.kickP + dt * 0.45) % 1;
+    this.kickP = (this.kickP + dt * 0.7) % 1;
     const p = this.kickP;
-    return p < 0.22 ? 0.1 + 2.4 * Math.sin((p / 0.22) * Math.PI) : 0.08;
+    return p < 0.16 ? 0.1 + 2.4 * Math.sin((p / 0.16) * Math.PI) : 0.08;
   }
 
   /** speed multiplier chosen by the relaxed-time behaviour this frame */
