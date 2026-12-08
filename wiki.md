@@ -18,11 +18,12 @@ For setup and hosting, see the [README](README.md).
 10. [Supplies](#supplies)
 11. [Bettas in depth](#bettas-in-depth)
 12. [Saving and time away](#saving-and-time-away)
-13. [Mobile and desktop UI](#mobile-and-desktop-ui)
-14. [Technical notes](#technical-notes)
-15. [Project layout](#project-layout)
-16. [Adding content](#adding-content)
-17. [Roadmap](#roadmap)
+13. [Graphics, sound and haptics](#graphics-sound-and-haptics)
+14. [Mobile and desktop UI](#mobile-and-desktop-ui)
+15. [Technical notes](#technical-notes)
+16. [Project layout](#project-layout)
+17. [Adding content](#adding-content)
+18. [Roadmap](#roadmap)
 
 ---
 
@@ -36,7 +37,7 @@ You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep
 drop by at random times during the day (8 AM to 8 PM in-game) and pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
 plants, decor, tank backgrounds, substrates, gear, food and medicine from Supplies. Neglect has consequences: pets
 get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (a betta, guppy, neon tetra or goldfish; never a
-loach, silver dollar, frog, shrimp or snail) in an empty tank with **no filter** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
+loach, silver dollar, frog, shrimp or snail) in an empty **Small** tank with **no filter**, **no lid** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
 empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 
 ---
@@ -72,9 +73,12 @@ The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
 
 - **Music:** on/off switch and a volume slider.
 - **Sound effects:** on/off switch and a volume slider.
+- **Graphics:** **Auto**, **Low** or **High**, applied live (see [Graphics, sound and haptics](#graphics-sound-and-haptics)).
+- **Haptics:** on/off switch for a short vibration on feeding, buying and earning. It only appears on browsers that can vibrate (Android).
 - **Updates:** **Check for updates** saves your tank and reloads the game, picking up the newest version if there is one.
-- **Start over (reset save):** opens an in-game confirmation popup, then wipes the save and begins a new tank
-  with one random fish.
+- **Saved data:** **Export** downloads your tank as a `.json` file; **Import** asks you to confirm, then replaces the current tank with a file you pick and reloads. A file that isn't saved-game data is refused with a message.
+- **Start over (reset save):** an in-game confirmation popup, then it wipes the tank and begins a new one with a random starter fish
+  and the beginner kit ($5.00, Small tank). Music, sound and graphics settings are kept.
 
 Choices are saved on the device (`localStorage`).
 
@@ -188,7 +192,7 @@ are getting hungry. Time to feed them!"), at most once every 90 seconds per gaug
   (up to 8 plants count). Overcrowding speeds up dirt, drains oxygen, lowers happiness and cuts allowance.
 - **Food** that isn't eaten sinks, rots on the gravel and turns into waste.
 
-Limits: up to **30 pets** (fish, shrimp and snails together) and **16 plants + decor** in the tank (gear is separate).
+Limits depend on the [tank size](#tank-sizes-and-the-lid): Small **12 pets / 10 plants + decor**, Medium **30 / 16**, Large **40 / 24** (pets are fish, shrimp and snails together; gear is separate).
 
 ---
 
@@ -261,7 +265,7 @@ behaviour lives in `src/entities/critter.ts`.
 - **Breeding:** ramshorn, trumpet and pond snails multiply when the tank is dirty (below 70% clean) or has lots of
   leftover food; cherry shrimp breed when the tank is clean, warm enough and everyone is happy and fed. Babies start
   at 40% size and grow up in about 3 minutes. Each species has a cap (8 snails, 10 cherry shrimp) and the tank still
-  has the overall pet limit (30). A check runs about every 25 seconds.
+  has the overall pet limit for its size. A check runs about every 25 seconds.
 - **Assassin snails:** about every 40 seconds an assassin snail may eat a pest snail (ramshorn, trumpet or pond),
   smallest first, unless it is full. Nerites and mystery snails are safe. The victim's empty shell sinks to the gravel.
 - **Empty shells:** a snail that dies (of neglect, or eaten by an assassin snail) leaves no body. Its empty shell,
@@ -503,7 +507,8 @@ A betta is described by a tail type, a colour pattern and a colour. Variant ids 
 ## Saving and time away
 
 Everything saves to `localStorage`: money, fish (including dead ones), items, gear, food, medicine, water state and
-poop (with each poop's size), empty snail shells, food in the water (floating, sinking or on the gravel; after a break of a minute or more it has all sunk, and anything that sat on the gravel over 30 seconds has rotted into poop), the pet store's stock and your music/sound settings.
+poop (with each poop's size), empty snail shells, food in the water (floating, sinking or on the gravel; after a break of a minute or more it has all sunk, and anything that sat on the gravel over 30 seconds has rotted into poop), the pet store's stock, the tank size, the tank lid and feeder settings, and the Tank Light's level, colour and modes. Music, sound, graphics and haptics choices are separate `localStorage` keys, so Start over and Import leave them alone. A save from before the Splashscreen rename (`fishtank.save.v1`) is still read.
+You can move a tank between devices with **Settings → Saved data → Export / Import**.
 Saves from before v2.1, when every tank came with a Lv 1 filter, keep it: it's added to their gear on load.
 
 While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get a bit hungry. Fish can also
@@ -518,6 +523,30 @@ While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get 
 
 Fish still **cannot die** while the game is closed; they only die while it's open. A fish that is close to death
 restarts its 150-second countdown after a reload. The day/night clock does not advance while you're away.
+
+---
+
+## Graphics, sound and haptics
+
+**Graphics** (`src/graphics.ts`, Settings → Graphics) is one saved preference with three modes:
+
+- **Auto** (default): phones (coarse pointer) start on Low, everything else on High. If High can't hold about 40 fps even at the
+  lowest resolution for a few seconds, the game switches to Low, remembers it and shows a notice. Picking Auto again resets that.
+- **Low:** soft grounding shadows under pets, a gentle vignette, resolution capped at 1.25×.
+- **High:** adds light shafts from the lid (when the Tank Light is on), drifting motes, a finer second caustic layer on the gravel, rim-lit fish
+  and up to full device resolution (capped at 2×, or 1.75× on touch screens).
+
+Switching is live (shader uniforms change, no reload). Adaptive resolution runs on either mode: see [Technical notes](#technical-notes).
+
+**Sound** (`src/audio.ts`) is synthesised with Web Audio, with no audio files. A calm generative aquarium music loop plays on its own bus, and
+short effects (click, bubble, plop, pop, scrub, coin, buy, "nope", whoosh, welcome, notify, delivery) on another; the filter and bubbler add a
+quiet ambient loop. Music and effects each have an on/off switch and volume. Browsers only allow audio after a tap, so it wakes on the first
+gesture, and it rebuilds itself if the phone suspends audio (calls, lock screen, other apps).
+
+**Haptics** (`src/haptics.ts`) buzz briefly for taps, coins, purchases and refusals, on browsers that support `navigator.vibrate`.
+
+**Loading screen** (`src/ui/loader.ts`): shown at start and flashed briefly when entering or leaving the Pet Store, with bobbing bubbles
+(still when the device asks for reduced motion).
 
 ---
 
@@ -537,8 +566,8 @@ restarts its 150-second countdown after a reload. The day/night clock does not a
 
 ## Technical notes
 
-- `devicePixelRatio` is capped at 2 (1.5 on touch screens) and MSAA is always on. The resolution steps down 0.25 at a
-  time (never below 1) when frames average slower than 50 fps, and steps back up after about 7 s of steady 57+ fps.
+- Resolution is capped by the [graphics mode](#graphics-sound-and-haptics) and MSAA is always on. It steps down 0.25 at a
+  time (never below 1) when frames average slower than 50 fps, steps back up after about 7 s of steady 57+ fps, and stops retrying a level that failed soon after a raise.
 - `InstancedMesh` for bubbles, flakes, pellets, algae and waste. Preallocated typed arrays, swap-remove pools and
   reused vectors/quaternions/matrices, so the frame loop doesn't allocate.
 - Merged per-model geometries (one fish ≈ 4 small meshes). Plant sway and floor caustics run in shaders via
