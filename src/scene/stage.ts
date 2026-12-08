@@ -80,6 +80,8 @@ export function createStage(container: HTMLElement): Stage {
 
   // ---- room: wallpaper, window, sideboard the tank stands on, floor (see room.ts) ----
   const W = TANK.w, H = TANK.h, D = TANK.d;
+  // the frame, glass and lid reach HEAD above the water line: an air gap for the Tank Light, like a real tank
+  const HEAD = TANK.head, T = H + HEAD;
   const room = createRoom();
   scene.add(room.group, room.povOnly);
 
@@ -88,42 +90,42 @@ export function createStage(container: HTMLElement): Stage {
   const frameParts: BufferGeometry[] = [];
   const col = (hex: number) => (_x: number, _y: number, _z: number, o: Color) => o.setHex(hex);
   const fc = col(0x23313a);
-  for (const y of [-0.2, H + 0.25]) {
+  for (const y of [-0.2, T + 0.25]) {
     for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(W + trim * 2, y < 0 ? 0.4 : 0.2, trim), fc).translate(0, y, z));
     for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(trim, y < 0 ? 0.4 : 0.2, D + trim * 2), fc).translate(x, y, 0));
   }
   for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2])
-    for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(trim, H + 0.5, trim), fc).translate(x, H / 2, z));
+    for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(trim, T + 0.5, trim), fc).translate(x, T / 2, z));
   // lid: a dark hood; its slim front strip only lights up with the Tank Light (gear) on
   const hood = new Mesh(
-    paint(new BoxGeometry(W + 0.4, 0.5, D + 0.4), (_x, y, _z, o) => o.setHex(0x34454f).offsetHSL(0, 0, y * 0.08)).translate(0, H + 0.6, 0),
+    paint(new BoxGeometry(W + 0.4, 0.5, D + 0.4), (_x, y, _z, o) => o.setHex(0x34454f).offsetHSL(0, 0, y * 0.08)).translate(0, T + 0.6, 0),
     new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }),
   );
   scene.add(hood);
   const lidStrip = new Mesh(new BoxGeometry(W + 0.2, 0.06, 0.05), new MeshBasicMaterial({ color: 0x2a3840 }));
-  lidStrip.position.set(0, H + 0.4, D / 2 + 0.21);
+  lidStrip.position.set(0, T + 0.4, D / 2 + 0.21);
   scene.add(lidStrip);
   const frame = new Mesh(merge(frameParts), new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
   scene.add(frame);
 
   // ---- glass: back + side panes faintly visible; front kept clear ----
   const glassMat = new MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.06, depthWrite: false, side: DoubleSide });
-  const back = new Mesh(new PlaneGeometry(W, H + 0.3), glassMat);
-  back.position.set(0, H / 2, -D / 2);
+  const back = new Mesh(new PlaneGeometry(W, T + 0.3), glassMat);
+  back.position.set(0, T / 2, -D / 2);
   scene.add(back);
   // back panel backdrop (swappable painted background, see look.ts)
   const backdropMat = new MeshBasicMaterial({ map: backgroundTexture("classic") });
-  const backdropMesh = new Mesh(new PlaneGeometry(W, H + 0.4), backdropMat);
-  backdropMesh.position.set(0, H / 2, -D / 2 - 0.02);
+  const backdropMesh = new Mesh(new PlaneGeometry(W, T + 0.4), backdropMat);
+  backdropMesh.position.set(0, T / 2, -D / 2 - 0.02);
   scene.add(backdropMesh);
   // side panes: clear glass like the front, so you see the room through them (shares the glass material, so
   // they also fog up with a dirty tank)
-  const sideGeo = new PlaneGeometry(D, H + 0.4);
+  const sideGeo = new PlaneGeometry(D, T + 0.4);
   const sidePanels: Object3D[] = [];
   for (const sx of [-1, 1]) {
     const side = new Mesh(sideGeo, glassMat);
     side.rotation.y = sx * -Math.PI / 2;
-    side.position.set(sx * (W / 2 + 0.02), H / 2, 0);
+    side.position.set(sx * (W / 2 + 0.02), T / 2, 0);
     scene.add(side);
     sidePanels.push(side);
   }
@@ -240,9 +242,9 @@ export function createStage(container: HTMLElement): Stage {
       const tan = Math.tan(MathUtils.degToRad(fov / 2));
       const portrait = aspect < 1;
       const fitW = portrait ? W / 2 + 0.05 : (W + 0.9) / 2; // phones: let the frame kiss the edges
-      const fitH = (H + 1.2) / 2 / (portrait ? 0.62 : 0.78); // reserve room for HUD
+      const fitH = (T + 1.2) / 2 / (portrait ? 0.62 : 0.78); // reserve room for HUD
       const dist = Math.max(fitH / tan, fitW / (tan * aspect));
-      const cy = H / 2 + (portrait ? 0.15 : 0.05);
+      const cy = T / 2 + (portrait ? 0.15 : 0.05);
       front.target.set(0, cy, 0);
       front.pos.set(0, cy + dist * 0.05, D / 2 + dist);
       camera.updateProjectionMatrix();

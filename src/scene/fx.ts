@@ -1,6 +1,6 @@
 // Extra tank looks, all procedural: grounding shadows under pets (Low + High),
 // and on High: slow light shafts from the lid and drifting motes of floating particles.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, SRGBColorSpace, Scene, Vector3 } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, SRGBColorSpace, Scene, Vector3 } from "three";
 import { TANK } from "../config";
 import { floorHeight } from "./stage";
 import type { Fish } from "../entities/fish";
@@ -59,6 +59,8 @@ function shaftGeometry(topW: number, botW: number, h: number) {
 export interface FxMood {
   /** 0 … 1: how far the bought Tank Light is on (no light, no light shafts) */
   lamp: number;
+  /** the Tank Light's colour (shafts take its tint) */
+  color?: number;
   /** 0 day … 1 night */
   night: number;
   /** 0 clean … 1 filthy */
@@ -67,6 +69,7 @@ export interface FxMood {
 
 export class TankFx {
   private shadows: InstancedMesh;
+  private tint = new Color();
   private shafts: Mesh[] = [];
   private shaftBase: { x: number; tilt: number; ph: number; k: number }[] = [];
   private motes: Points;
@@ -193,6 +196,7 @@ export class TankFx {
       const m = this.shafts[i];
       m.rotation.z = b.tilt + Math.sin(t * 0.18 + b.ph) * 0.05;
       m.position.x = b.x + Math.sin(t * 0.11 + b.ph * 2) * 0.3;
+      (m.material as MeshBasicMaterial).color.setHex(0xcff4ff).lerp(this.tint.setHex(mood.color ?? 0xcff4ff), 0.85);
       (m.material as MeshBasicMaterial).opacity = (0.1 + 0.08 * (0.5 + 0.5 * Math.sin(t * 0.35 * b.k + b.ph))) * sun;
     }
     // ---- motes: drift up/sideways, wrap around inside the tank

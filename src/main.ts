@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, DirectionalLight, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { FISH_NAMES, MAX_FISH, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, sizeFromSeed } from "./config";
+import { FISH_NAMES, MAX_FISH, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, sizeFromSeed } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { Critter } from "./entities/critter";
 import { CameraRig, BOOST } from "./controls/player";
@@ -98,7 +98,7 @@ scene.add(items.group, food.group, bubbles.mesh, ripples.mesh, silt.mesh, cleani
 const tankLamp = new DirectionalLight(0xeaf6ff, 0);
 tankLamp.position.set(0, TANK.h + 6, 1);
 scene.add(tankLamp);
-let lampK = env.lightActive() ? 1 : 0;
+let lampK = env.lightK(state.time);
 const LID_ON = new Color(0xfff0c0);
 
 const fish: Fish[] = [];
@@ -1098,7 +1098,7 @@ function dropFood(x: number, y: number, dragging = false) {
 let coverWarned = false;
 function growDuckweed(dt: number) {
   if (!state.items.some((it) => catalogById(it.id).floating)) return;
-  const rate = (0.4 + 0.6 * (state.env.cleanliness / 100)) * (env.lightActive() ? 1.25 : 1);
+  const rate = (0.4 + 0.6 * (state.env.cleanliness / 100)) * (1 + 0.25 * env.lightPower * env.lightK(state.time));
   const born = items.growFloaters(dt, rate, 6, MAX_ITEMS);
   if (born) {
     refreshPlants();
@@ -1528,10 +1528,15 @@ function frame(now: number) {
     if (tool === "look") setTool("look"); // refresh the hint
   }
   $("btnFront").classList.toggle("hidden", !rig.orbited || rig.inPov || tool !== "look" || paused);
-  lampK += ((env.lightActive() ? 1 : 0) - lampK) * Math.min(1, dt * 3);
-  tankLamp.intensity = lampK * 0.45;
+  lampK += (env.lightK(state.time) - lampK) * Math.min(1, dt * 3);
+  const lampPower = env.lightPower;
+  tankLamp.intensity = lampK * 0.45 * lampPower;
+  tankLamp.color.setHex(env.lightColor);
+  // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
+  LID_ON.setHex(env.lightColor === LIGHT_WHITE ? 0xfff0c0 : env.lightColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
-  const nightDim = 1 - lampK * 0.45;
+  items.setLightGlow(env.lightColor, lampK, lampPower);
+  const nightDim = 1 - Math.min(0.6, lampK * 0.45 * lampPower);
   const dn = nightTint.update(state.time, nightDim);
   const ck = clockInfo(state.time);
   if (ck.text !== lastClock) {
@@ -1623,7 +1628,7 @@ function frame(now: number) {
   rig.update(dt);
   noclip?.update(dt);
   updateWater();
-  fx.update(dt, state.time, fish, { lamp: lampK, night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
+  fx.update(dt, state.time, fish, { lamp: Math.min(1.3, lampK * lampPower), color: env.lightColor, night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
 
   hudTimer -= dt;
   if (hudTimer <= 0) {

@@ -68,6 +68,12 @@ export interface GameState {
     heaterOn: boolean;
     chillerOn: boolean;
     lightOn: boolean;
+    /** Tank Light brightness 0 Low · 1 Medium · 2 High (older saves: Medium) */
+    lightLevel?: number;
+    /** Tank Light colour (Lv 2; older saves: cool white) */
+    lightColor?: number;
+    /** Tank Light Lv 3 auto mode: on by day, off at night */
+    lightAuto?: boolean;
     waste: number[]; // flattened x,z pairs
     wasteK?: number[]; // size factor per waste piece (older saves: all average)
     /** empty shells left by snails that died: species, variant, position, size, turn */

@@ -3,6 +3,9 @@
 import type { WebGLRenderer } from "three";
 import {
   CATALOG,
+  LIGHT_COLORS,
+  LIGHT_LEVELS,
+  LIGHT_WHITE,
   MAX_ITEMS,
   SPECIES,
   catalogById,
@@ -519,7 +522,65 @@ export class Panels {
           fh.textContent = label(e.feederHours);
         });
       }
-      toggle("bulb", "Tank light", "Plants make more oxygen; glows at night", e.lightOn, has("light"), (v) => (e.lightOn = v));
+      const lightTier = has("light3") ? 3 : has("light2") ? 2 : has("light") ? 1 : 0;
+      toggle("bulb", `Tank light${lightTier ? ` Lv ${lightTier}` : ""}`, "Plants make more oxygen; glows at night", e.lightOn, lightTier > 0, (v) => (e.lightOn = v));
+      if (lightTier >= 1) {
+        // brightness: Low / Medium / High
+        const br = row(`<div><label></label><small>Brighter light means more oxygen from your plants.</small></div><div class="seg" role="radiogroup" aria-label="Light brightness"></div>`);
+        br.classList.add("stack");
+        br.querySelector("label")!.innerHTML = iconText("sun", "Brightness");
+        const seg = br.querySelector(".seg")!;
+        const cur = Math.min(2, Math.max(0, e.lightLevel ?? 1));
+        LIGHT_LEVELS.forEach((lv, i) => {
+          const b = document.createElement("button");
+          b.textContent = lv.name;
+          b.setAttribute("role", "radio");
+          b.classList.toggle("on", i === cur);
+          b.setAttribute("aria-checked", String(i === cur));
+          b.addEventListener("click", () => {
+            e.lightLevel = i;
+            seg.querySelectorAll("button").forEach((x, j) => {
+              x.classList.toggle("on", j === i);
+              x.setAttribute("aria-checked", String(j === i));
+            });
+            this.host.onChange();
+          });
+          seg.appendChild(b);
+        });
+      }
+      if (lightTier >= 2) {
+        // Lv 2: RGB. Preset swatches plus a custom colour picker
+        const cr = row(`<div><label></label><small>Pick a colour for the tank light.</small></div><div class="swatches"></div>`);
+        cr.classList.add("stack");
+        cr.querySelector("label")!.innerHTML = iconText("sparkle", "Colour");
+        const box = cr.querySelector(".swatches")!;
+        const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
+        const cur = e.lightColor ?? LIGHT_WHITE;
+        const mark = (n: number) => box.querySelectorAll<HTMLElement>("button.sw").forEach((b) => b.classList.toggle("on", +b.dataset.c! === n));
+        const setColor = (n: number) => {
+          e.lightColor = n;
+          mark(n);
+          this.host.onChange();
+        };
+        for (const n of LIGHT_COLORS) {
+          const b = document.createElement("button");
+          b.className = "sw";
+          b.dataset.c = String(n);
+          b.style.background = hex(n);
+          b.setAttribute("aria-label", "Light colour " + hex(n));
+          b.addEventListener("click", () => setColor(n));
+          box.appendChild(b);
+        }
+        const pick = document.createElement("input");
+        pick.type = "color";
+        pick.className = "sw-pick";
+        pick.value = hex(cur);
+        pick.setAttribute("aria-label", "Custom light colour");
+        pick.addEventListener("input", () => setColor(parseInt(pick.value.slice(1), 16)));
+        box.appendChild(pick);
+        mark(cur);
+      }
+      if (lightTier >= 3) toggle("clock", "Auto day / night", "Detects day and night: shines by day, switches off at night", !!e.lightAuto, true, (v) => (e.lightAuto = v));
       return done();
     }
 

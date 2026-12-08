@@ -50,7 +50,7 @@ empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 | **Look** | `1` | Tap a fish to swim as it (3D mode). Tap a dead fish to say goodbye. Tap an uprooted plant to replant it. |
 | **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop and empty snail shells off the gravel. |
-| **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. Gear moves too: the **air bubbler** goes anywhere on the gravel (its airline and bubble stream come along), the **heater** and **chiller** slide left/right along the back glass, and the **filter** slides along the back rim (its outflow bubbles follow). The **tank light** stays on the lid. Gear spots are saved. |
+| **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. Gear moves too: the **air bubbler** goes anywhere on the gravel (its airline and bubble stream come along), the **heater** and **chiller** slide left/right along the back glass, and the **filter** slides along the back rim (its outflow bubbles follow). The **tank light** hangs under the lid and doesn't move. Gear spots are saved. |
 | **Tank** | `T` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature and the heater/chiller/bubbler/light switches). |
 | **Shop** | `B` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 
@@ -180,7 +180,7 @@ are getting hungry. Time to feed them!"), at most once every 90 seconds per gaug
   follow it (algae only starts below 90%; a starter tank takes about an hour to get really dirty). Scrubbing
   restores it, and so does a fish nibbling algae.
 - **Oxygen** is used by fish (more when hot or crowded). It returns from surface exchange (better with a stronger
-  filter), live plants (×1.5 with the Tank Light on) and the air bubbler. When oxygen is low, fish gasp at the surface and move sluggishly.
+  filter), live plants (×1.3 / ×1.5 / ×1.7 with the Tank Light on at Low / Medium / High) and the air bubbler. When oxygen is low, fish gasp at the surface and move sluggishly.
 - **Temperature** drifts with the room's day cycle. The heater and chiller pull it toward your target. Cold makes
   fish slow. Hot makes them jittery and stressed, and uses more oxygen. Each species has its own comfort range.
 - **Population** is total fish bioload against capacity. Capacity is `4 + 2.5 × (filter level − 1) + 0.5 × plants`, or `3 + 0.5 × plants` with no filter
@@ -413,7 +413,9 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
-| | Tank Light | $9 | LED bar under the lid: plants make +50% O₂, and the night tint is softer while it's on. Without it the tank has no light at all: no lit lid strip and no light shafts |
+| | Tank Light Lv 1 | $9 | LED bar hanging in the air gap under the lid, clear of the water. **3 brightness levels** (Low / Medium / High, set in Tank → Equipment): plants make +30% / +50% / +70% O₂, the night tint is softer, and the light shafts and glow get stronger. Without it the tank has no light at all: no lit lid strip and no light shafts |
+| | Tank Light Lv 2 | $15 | Adds **RGB**: pick one of 8 preset colours or any colour with the picker. The bar's face, the lid strip, the light shafts and the tank's glow take the colour |
+| | Tank Light Lv 3 | $25 | Adds **Auto day / night**: with it on, the light shines by day and fades out over dusk, then fades back in at dawn, so you never have to switch it |
 | | Tank Lid | $6 | Starts the game without one. Switch it on/off in Tank → Equipment (see [Tank sizes and the lid](#tank-sizes-and-the-lid)) |
 | | Medium Tank | $15 | Bigger tank: 30 pets, 16 plants and decor, 1× capacity. The game restarts once to set it up |
 | | Large Tank | $35 | Biggest tank: 40 pets, 24 plants and decor, 1.8× capacity. Needs the Medium Tank |
@@ -571,7 +573,7 @@ src/
                          sideboard the tank stands on (lamp, books, plant and photo on top), framed prints, plus
                          (3D view) a sofa, side lamp, plant and a distant room shell
   scene/look.ts          tank backgrounds and substrate colours (the Backdrops and Substrates sections of the shop's Decor tab)
-  scene/fx.ts            light shafts, motes and other High-quality effects
+  scene/fx.ts            light shafts (tinted by the Tank Light's colour), motes and other High-quality effects
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,
@@ -581,7 +583,7 @@ src/
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts · duckweed.ts (+ kit.ts)
   models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts · treasureChest.ts ·
                          shipwreck.ts · clayPot.ts · sunkenStatue.ts (+ kit.ts)
-  models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts · light.ts · feeder.ts · lid.ts (+ kit.ts, tankKit.ts)
+  models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts · light.ts (Lv 1–3 looks) · feeder.ts · lid.ts (+ kit.ts, tankKit.ts)
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
   entities/fish.ts       fish stats + swim AI (wander, food, school, beg, gasp, curiosity,

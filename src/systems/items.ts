@@ -1,5 +1,5 @@
 // Places plants, decor and gear in the tank from saved state; provides obstacles & drag-to-move.
-import { Box3, BoxGeometry, BufferGeometry, Camera, Group, MathUtils, Mesh, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
+import { Box3, BoxGeometry, BufferGeometry, Camera, Color, Group, MathUtils, Mesh, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { catalogById, TANK } from "../config";
 import { decorGeometry, gearGeometry, plantGeometry } from "../models/items";
 import type { Obstacle } from "../entities/fish";
@@ -26,12 +26,14 @@ export function meshFor(id: string) {
 }
 
 export const GEAR_SPOTS: Record<string, Vector3> = {
-  filter: new Vector3(TANK.w / 2 - 0.6, TANK.h + 0.05, -TANK.d / 2 + 0.3),
+  // the filter hooks over the rim (rim top = TANK.h + TANK.head + 0.35) and hangs down into the water
+  filter: new Vector3(TANK.w / 2 - 0.6, TANK.h + TANK.head + 0.2, -TANK.d / 2 + 0.3),
   heater: new Vector3(-TANK.w / 2 + 0.35, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
   chiller: new Vector3(-TANK.w / 2 + 0.75, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
   bubbler: new Vector3(TANK.w / 2 - 1.6, 0, -TANK.d / 2 + 0.55),
-  light: new Vector3(0, TANK.h + 0.14, 0),
-  feeder: new Vector3(-TANK.w / 2 + 1.1, TANK.h + 0.05, -TANK.d / 2 + 0.45),
+  // hangs in the air gap above the water, clear of the surface and under the lid
+  light: new Vector3(0, TANK.h + 0.66, 0),
+  feeder: new Vector3(-TANK.w / 2 + 1.1, TANK.h + TANK.head + 0.3, -TANK.d / 2 + 0.45), // sits on the rim
 };
 
 /** gear the Move tool can drag: `free` moves over the gravel, otherwise it slides left/right along the back */
@@ -126,6 +128,8 @@ export class ItemSystem {
     for (const m of this.gearMeshes.values()) m.removeFromParent();
     this.gearMeshes.clear();
     const has = (g: string) => this.s.gear.includes(g);
+    const lightId = has("light3") ? "light3" : has("light2") ? "light2" : has("light") ? "light" : null;
+    this.lightFace = null;
     const filterId = has("filter3") ? "filter3" : has("filter2") ? "filter2" : has("filter1") ? "filter1" : null;
     const add = (key: string, geoId: string, spot: Vector3) => {
       const m = new Mesh(gearGeometry(geoId), decorMat);
@@ -149,7 +153,15 @@ export class ItemSystem {
       this.gearMeshes.set(key, m);
     };
     if (filterId) add("filter", filterId, GEAR_SPOTS.filter);
-    for (const g of ["heater", "chiller", "bubbler", "light", "feeder"]) {
+    if (lightId) {
+      add("light", lightId, GEAR_SPOTS.light);
+      // a glowing face just under the bar that takes the light's colour
+      const face = new Mesh(new BoxGeometry(5.3, 0.03, 0.3), new MeshBasicMaterial({ color: 0x2a3840, fog: false }));
+      face.position.y = -0.19;
+      this.gearMeshes.get("light")!.add(face);
+      this.lightFace = face;
+    }
+    for (const g of ["heater", "chiller", "bubbler", "feeder"]) {
       if (this.s.gear.includes(g)) {
         const spot = GEAR_SPOTS[g].clone();
         if (g === "bubbler") spot.y = floorHeight(spot.x, spot.z) - 0.04;
@@ -266,6 +278,17 @@ export class ItemSystem {
     const m = this.meshes.get(it.uid);
     if (m) this.applySize(it, m);
     return false;
+  }
+
+  private lightFace: Mesh | null = null;
+  private _lc = new Color();
+
+  /** the light bar's face: dark when off, glowing in the light's colour when on (brighter on High) */
+  setLightGlow(color: number, k: number, power: number) {
+    const f = this.lightFace;
+    if (!f) return;
+    const mat = f.material as MeshBasicMaterial;
+    mat.color.setHex(0x2a3840).lerp(this._lc.setHex(color), k).multiplyScalar(0.65 + 0.35 * Math.min(1.4, power) * (k > 0 ? 1 : 0));
   }
 
   /** Nearest floating plant (duckweed); writes a spot just under it to `out`. */

@@ -28,6 +28,7 @@ export const TANK = {
   w: SIZE.w,
   h: SIZE.h,
   d: SIZE.d,
+  head: 0.45, // air gap between the water line and the tank rim: room for the Tank Light and a lid
   sand: 0.35, // substrate height at the middle
   margin: 0.35, // how close fish may get to the glass
 };
@@ -667,6 +668,16 @@ export interface CatalogItem {
   care?: { type: "medicine" | "conditioner"; amount: number };
 }
 
+/** Tank Light brightness levels: label and strength (1 = the original light) */
+export const LIGHT_LEVELS = [
+  { name: "Low", power: 0.6 },
+  { name: "Medium", power: 1 },
+  { name: "High", power: 1.4 },
+] as const;
+/** RGB presets for the Lv 2 light (any colour can be picked too) */
+export const LIGHT_COLORS = [0xeaf6ff, 0xfff1c9, 0xff9a62, 0xff5a7a, 0xc07bff, 0x6aa8ff, 0x4de3d0, 0x6fe07a];
+export const LIGHT_WHITE = 0xeaf6ff;
+
 export type FoodType = "flake" | "pellet";
 
 export const CATALOG: CatalogItem[] = [
@@ -687,7 +698,9 @@ export const CATALOG: CatalogItem[] = [
   { id: "bubbler", kind: "gear", name: "Air Bubbler", price: 800, blurb: "Pumps bubbles. Big O₂ boost.", unique: true },
   { id: "heater", kind: "gear", name: "Heater", price: 1000, blurb: "Warms water toward your target temp.", unique: true },
   { id: "chiller", kind: "gear", name: "Chiller", price: 1200, blurb: "Cools water toward your target temp.", unique: true },
-  { id: "light", kind: "gear", name: "Tank Light", price: 900, blurb: "LED bar: plants make +50% O₂, and the tank glows at night.", unique: true },
+  { id: "light", kind: "gear", name: "Tank Light Lv 1", price: 900, blurb: "LED bar with 3 brightness levels: plants make more O₂, and the tank glows at night.", unique: true },
+  { id: "light2", kind: "gear", name: "Tank Light Lv 2", price: 1500, blurb: "Adds RGB: pick any colour for your tank.", unique: true, requires: "light" },
+  { id: "light3", kind: "gear", name: "Tank Light Lv 3", price: 2500, blurb: "Auto mode: detects day and night, on in the day and off at night.", unique: true, requires: "light2" },
   { id: "feeder", kind: "gear", name: "Auto Feeder", price: 1500, blurb: "Drops a pinch of flakes on a timer you set. Uses your flake stock.", unique: true },
   { id: "lid", kind: "gear", name: "Tank Lid", price: 600, blurb: "Keeps snails from climbing out and holds the heat in. Switch it on or off in Tank → Equipment. Off lets you look in from the side and top.", unique: true },
   { id: "tankM", kind: "gear", name: "Medium Tank", price: 1500, blurb: "A roomier tank: more pets, plants and decor. The game restarts once to set it up. Your pets and gear stay.", unique: true },

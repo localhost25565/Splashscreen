@@ -1,5 +1,6 @@
 // Tank water simulation: cleanliness, oxygen, temperature and population pressure.
-import { TANK_SIZES, TANK_SIZE, catalogById } from "../config";
+import { LIGHT_LEVELS, LIGHT_WHITE, TANK_SIZES, TANK_SIZE, catalogById } from "../config";
+import { nightAmount } from "./daynight";
 import type { GameState } from "../save";
 
 export interface EnvInputs {
@@ -60,8 +61,32 @@ export class Environment {
   get feederHours() {
     return Math.min(8, Math.max(1, this.e.feederHours ?? 4));
   }
-  lightActive() {
-    return this.has("light") && this.e.lightOn;
+  /** 0 = no light bought, else the light's level 1..3 */
+  get lightTier() {
+    return this.has("light3") ? 3 : this.has("light2") ? 2 : this.has("light") ? 1 : 0;
+  }
+  /** brightness choice 0..2 (Low / Medium / High) */
+  get lightLevel() {
+    return Math.min(2, Math.max(0, this.e.lightLevel ?? 1));
+  }
+  get lightPower() {
+    return LIGHT_LEVELS[this.lightLevel].power;
+  }
+  /** the light's colour: white unless the Lv 2 RGB option is bought and picked */
+  get lightColor() {
+    return this.lightTier >= 2 ? this.e.lightColor ?? LIGHT_WHITE : LIGHT_WHITE;
+  }
+  /** Lv 3 auto mode is bought and switched on */
+  get lightAuto() {
+    return this.lightTier >= 3 && !!this.e.lightAuto;
+  }
+  /** 0..1: how far the light is shining right now (auto mode fades it out over dusk and back in at dawn) */
+  lightK(t: number) {
+    if (!this.lightTier || !this.e.lightOn) return 0;
+    return this.lightAuto ? 1 - nightAmount(t) : 1;
+  }
+  lightActive(t: number) {
+    return this.lightK(t) > 0.05;
   }
 
   /** 1 = at capacity; >1 overpopulated */
@@ -87,7 +112,7 @@ export class Environment {
     // a thick mat of duckweed blocks the surface gas exchange
     const smother = 1 - Math.min(0.6, Math.max(0, ((inp.surfaceCover ?? 0) - 2) * 0.2));
     const surface = ((100 - e.oxygen) * (0.006 + this.filterLevel * 0.0015) / (hot * 0.5 + 0.5)) * smother;
-    const produce = inp.plantO2 * (this.lightActive() ? 1.5 : 1) + (this.bubblerActive() ? 0.9 : 0);
+    const produce = inp.plantO2 * (1 + 0.5 * this.lightPower * this.lightK(t)) + (this.bubblerActive() ? 0.9 : 0);
     e.oxygen += (produce + surface - consume) * dt;
     e.oxygen = Math.max(0, Math.min(100, e.oxygen));
 
