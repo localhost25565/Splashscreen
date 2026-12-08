@@ -2,8 +2,8 @@
 // Each pattern paints the body (per vertex) and the fins (per vertex, with fin-ray stripes).
 // Marble, Koi and Butterfly are one of a kind: a per-fish seed picks patches / band shape.
 import { Color, MathUtils } from "three";
-import { BETTA_BANDS, BETTA_COLORS, type BettaBand, type BettaColorDef, type BettaLook, type MarbleMix } from "../../config";
-import type { BodySpot, FinShade } from "./kit";
+import { BETTA_BANDS, BETTA_COLORS, type BettaBand, type BettaColorDef, type BettaLook, type MarbleMix } from "../../../config";
+import type { BodySpot, FinShade } from "../kit";
 
 export interface BettaPaint {
   body(spot: BodySpot, out: Color): void;

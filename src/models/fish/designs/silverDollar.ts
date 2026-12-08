@@ -1,8 +1,8 @@
 // Silver Dollar: a tall, flat, round-bodied shoaling fish, bright silver with a darker back,
 // a tall sail-like dorsal, a long anal fin and a wide forked tail with a faint rosy tint.
 import { MathUtils } from "three";
-import type { FishDesign, P2 } from "./kit";
-import { fin, place, tmpColor } from "./kit";
+import type { FishDesign, P2 } from "../kit";
+import { fin, place, tmpColor } from "../kit";
 
 const CLEAR0 = 0xdfe7ea;
 const CLEAR1 = 0xf3f7f8;

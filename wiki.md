@@ -578,8 +578,10 @@ src/
   scene/fx.ts            light shafts (tinted by the Tank Light's colour), motes and other High-quality effects
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-colour painting & merge helpers
-  models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,
-                         guppy.ts, neonTetra.ts, fancyGoldfish.ts, kuhliLoach.ts, silverDollar.ts, dwarfFrog.ts (own rig, not a FishDesign), kit.ts, swimMaterial.ts, index.ts)
+  models/fish/           index.ts (assembly, registries) · kit.ts · swimMaterial.ts
+    designs/             one FishDesign per species: betta.ts (+ bettaTails.ts, bettaPatterns.ts), guppy.ts, neonTetra.ts,
+                         fancyGoldfish.ts, kuhliLoach.ts, silverDollar.ts
+    rigs/                hand-built models with their own parts and animation: dwarfFrog.ts
   models/critters/       shrimp & snail models: kit.ts (blobs, limbs, spiral shell loft) · shrimp.ts · snail.ts ·
                          index.ts (assembly + leg / feeler animation)
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts · duckweed.ts (+ kit.ts)
@@ -619,7 +621,7 @@ src/
 - **A new shrimp or snail:** add an entry to `SPECIES` in `src/config.ts` (with `kind`, `crawl`, `size`, optional `breeds` / `rideable` / `hunts`) and a look in `src/models/critters/shrimp.ts` or `snail.ts`.
 - **A new fish species (checklist):**
   1. `src/config.ts`: add the id to `SpeciesId`, an entry in `SPECIES` (stats, `lore`, `needs`, one variant, optional `curiosity`) and a `STORE.stock` range.
-  2. Model: a `FishDesign` file in `src/models/fish/` registered in `FISH_DESIGNS`, **or** a hand-built rig (own parts and animation, like `dwarfFrog.ts`) registered in `CUSTOM_MODELS` in `src/models/fish/index.ts`. A custom rig can supply `animate(dt, move)`; `Fish` calls it every frame.
+  2. Model: a `FishDesign` file in `src/models/fish/designs/` registered in `FISH_DESIGNS`, **or** a hand-built rig in `src/models/fish/rigs/` (own parts and animation, like `dwarfFrog.ts`) registered in `CUSTOM_MODELS` in `src/models/fish/index.ts`. A custom rig can supply `animate(dt, move)`; `Fish` calls it every frame.
   3. Behaviour (optional): a case in `Fish.speciesLife` (`src/entities/fish.ts`), and a case in `speciesNeeds` (`src/main.ts`) for what makes it happy.
   4. Docs: the species table and behaviour table in this file, and the species list in `README.md`.
   Everything else (store, saves, counts, info cards) reads `SPECIES`, so no other lists need editing.

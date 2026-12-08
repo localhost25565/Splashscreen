@@ -1,8 +1,8 @@
 // Kuhli Loach: a long, slim, eel-like body with dark brown bands over a golden-orange
 // back, a pale pink belly and tiny fins. A low fin ridge runs along the back and tail.
 import { MathUtils } from "three";
-import type { FishDesign, P2 } from "./kit";
-import { fin, place, tmpColor } from "./kit";
+import type { FishDesign, P2 } from "../kit";
+import { fin, place, tmpColor } from "../kit";
 
 const CLEAR0 = 0xe9c9a0;
 const CLEAR1 = 0xf6e4cc;

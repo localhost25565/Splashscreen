@@ -1,7 +1,7 @@
 // Fancy Goldfish: orange fantail. Round egg-shaped body with a creamy belly,
 // a double tail splayed into a soft V, a tall dorsal sail and paired anal/ventral fins.
-import type { FishDesign, P2 } from "./kit";
-import { fin, lerpHex, place, tmpColor } from "./kit";
+import type { FishDesign, P2 } from "../kit";
+import { fin, lerpHex, place, tmpColor } from "../kit";
 
 export const fancyGoldfish: FishDesign = {
   id: "goldfish",

@@ -1,9 +1,9 @@
 // Betta (Betta splendens): one shared body, plus a tail type (bettaTails.ts)
 // and a color pattern (bettaPatterns.ts) picked in the shop's betta designer.
-import { bettaVariant, parseBetta } from "../../config";
+import { bettaVariant, parseBetta } from "../../../config";
 import { BETTA_FINS } from "./bettaTails";
 import { bettaPaint } from "./bettaPatterns";
-import type { FishDesign } from "./kit";
+import type { FishDesign } from "../kit";
 
 const cache = new Map<string, FishDesign>();
 

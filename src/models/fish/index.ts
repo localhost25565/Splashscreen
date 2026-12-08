@@ -1,19 +1,20 @@
 // Fish model registry + assembly. Each species' look lives in its own file:
-//   betta.ts · guppy.ts · neonTetra.ts · fancyGoldfish.ts · kuhliLoach.ts · silverDollar.ts · dwarfFrog.ts
+//   designs/  one FishDesign per species (betta, guppy, neonTetra, fancyGoldfish, kuhliLoach, silverDollar)
+//   rigs/     hand-built models with their own animation (dwarfFrog)
 // This file turns a FishDesign into one merged, swimming mesh.
 import { Box3, BufferAttribute, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, TorusGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BASE_FISH_SCALE, SPECIES, sizeFromSeed, type SpeciesId } from "../../config";
 import { paint } from "../geo";
-import { betta, bettaDesign } from "./betta";
-import { fancyGoldfish } from "./fancyGoldfish";
+import { betta, bettaDesign } from "./designs/betta";
+import { fancyGoldfish } from "./designs/fancyGoldfish";
 import { bodyGeometry, eye, fin, pectoral, sample, type FinKit, type FinShade, type FishDesign, type P2 } from "./kit";
 import { buildCritter } from "../critters";
-import { guppy } from "./guppy";
-import { silverDollar } from "./silverDollar";
-import { buildDwarfFrog } from "./dwarfFrog";
-import { kuhliLoach } from "./kuhliLoach";
-import { neonTetra } from "./neonTetra";
+import { guppy } from "./designs/guppy";
+import { silverDollar } from "./designs/silverDollar";
+import { buildDwarfFrog } from "./rigs/dwarfFrog";
+import { kuhliLoach } from "./designs/kuhliLoach";
+import { neonTetra } from "./designs/neonTetra";
 import { swimMaterial, type FishUniforms } from "./swimMaterial";
 
 export type { FishUniforms } from "./swimMaterial";

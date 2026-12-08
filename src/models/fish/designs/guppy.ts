@@ -1,7 +1,7 @@
 // Fancy Guppy: red delta. Slim silvery-blue body, a wide rounded delta tail
 // fading red → gold, a small flag dorsal and a tiny anal fin.
-import type { FishDesign, P2 } from "./kit";
-import { fin, lerpHex, place, tmpColor } from "./kit";
+import type { FishDesign, P2 } from "../kit";
+import { fin, lerpHex, place, tmpColor } from "../kit";
 
 export const guppy: FishDesign = {
   id: "guppy",
