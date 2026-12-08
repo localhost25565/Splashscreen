@@ -305,7 +305,7 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
   random seed, so a pinch of food never looks like identical copies (`systems/particles.ts`).
 - **Bubbler play:** fish dart around the stream when the air bubbler is running.
 - **Night rest:** between 9 PM and 7 AM on the [in-game clock](#day-and-night) pets settle down (the blue tint fades
-  in from about 4:48 PM and is full by 6 PM). Add `?night=1` or `?night=0` to the URL to force night or day when testing.
+  in from about 4:48 PM and is full by 6 PM).
   - **Fish** swim at a quarter speed to a resting spot and drift around it: among the leaves of the nearest plant;
     with no plants, low down behind the nearest decor (or beside it, when it's against the back glass); with no
     plants or decor, just over the gravel near where they are.
@@ -576,9 +576,6 @@ gesture, and it rebuilds itself if the phone suspends audio (calls, lock screen,
 - Fish that are not in view of the store camera are culled. While the store or pause is open the home tank is
   simulated only about 5 times a second; the shader clock still advances every frame so the plants sway smoothly.
 - Bubbles use a small fresnel shader (clear centre, bright rim, glints) and ease toward a size-based rise speed.
-- **Noclip debug camera:** open the game with `?noclip=true` to fly through walls and look around the room and
-  tank (`WASD` fly, `Space`/`E` up, `Shift`/`Q` down, drag to look, wheel for speed, `R` resets the view; on touch,
-  drag to look and hold a second finger to fly forward). It's in `src/controls/noclip.ts` and isn't linked from the game.
 - Notifications ignore the same message for 3 s, and food drops are debounced, so mashing a button can't spam.
 
 ### Hosting (GitHub Pages)
@@ -627,7 +624,6 @@ src/
                          idle play, species behaviours, night rest + sleep pose, death)
   entities/critter.ts    shrimp & snails: crawl on gravel and glass, graze algae, hop-swim, tuck in at night, player control
   controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger)
-  controls/noclip.ts     debug free-fly camera, enabled with ?noclip=true
   systems/environment.ts water simulation
   systems/daynight.ts    6-minute day / 6-minute night cycle, night tint, in-game clock, parents' visit schedule
   systems/particles.ts   food + bubble instanced pools (food is saved)

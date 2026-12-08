@@ -23,7 +23,6 @@ import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
-import { Noclip, noclipRequested } from "./controls/noclip";
 import { hydrateIcons, icon, type IconName } from "./ui/icons";
 import { initSound, sound } from "./audio";
 
@@ -130,8 +129,6 @@ function spawnFish(s: FishSave) {
 const hud = new Hud();
 const rig = new CameraRig(stage);
 const pov = new PovControls($("view"));
-// debug: ?noclip=true lets you fly the camera through the room and tank
-const noclip = noclipRequested() ? new Noclip(stage, $("view")) : null;
 
 food.onRot = (x, z) => cleaning.addWaste(x, floorHeight(x, z) + 0.05, z, 0.6);
 
@@ -549,10 +546,8 @@ const world: FishWorld = {
   },
 };
 const _nib = new Vector3();
-const nightOverride = new URLSearchParams(location.search).get("night");
-/** in-game 9pm–7am (or ?night=1 / ?night=0 to test) */
+/** in-game 9pm–7am */
 function isNight() {
-  if (nightOverride) return nightOverride === "1";
   return isRestTime(state.time);
 }
 
@@ -1478,10 +1473,8 @@ function updateWater() {
   // the 3D room only shows once the camera is inside it: on a portrait phone the 2D camera starts beyond its far
   // wall, and seeing the room from outside flashed the screen pale for a few frames at the start / end of the swoop
   const inRoom = camera.position.z < stage.roomFrontZ - 0.3;
-  // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
-  for (const o of stage.povOnly) o.visible = ((inPov || rig.orbited) && inRoom) || !!noclip;
-  for (const o of stage.sidePanels) o.visible = !inPov && !noclip;
-  if (noclip) renderer.setClearColor(0xf3dcab);
+  for (const o of stage.povOnly) o.visible = (inPov || rig.orbited) && inRoom;
+  for (const o of stage.sidePanels) o.visible = !inPov;
 }
 
 // ------------------------------------------------------------------ resize & adaptive resolution
@@ -1703,7 +1696,6 @@ function frame(now: number) {
   }
 
   rig.update(dt);
-  noclip?.update(dt);
   updateWater();
   fx.update(dt, state.time, fish, { lamp: Math.min(1.3, lampK * lampPower), color: lampColor, night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
 

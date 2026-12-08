@@ -73,7 +73,7 @@ src/
   haptics.ts      vibration feedback on supported phones
   styles.css      HUD and panel styles
   scene/          renderer and tank, living room, backdrops and substrates, light shafts and other effects, shared materials
-  controls/       2D / 3D camera rig and player swim controller, debug free-fly camera (?noclip=true)
+  controls/       2D / 3D camera rig and player swim controller
   entities/       fish stats and swim AI, shrimp and snail behaviour
   systems/        water simulation, day/night, food and bubbles, surface ripples, cleaning, snail shells, placed items
   models/         procedural fish (designs and rigs), shrimp and snails, plants, decor and gear
