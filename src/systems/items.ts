@@ -155,9 +155,12 @@ export class ItemSystem {
     if (filterId) add("filter", filterId, GEAR_SPOTS.filter);
     if (lightId) {
       add("light", lightId, GEAR_SPOTS.light);
-      // a glowing face just under the bar that takes the light's colour
-      const face = new Mesh(new BoxGeometry(5.3, 0.03, 0.3), new MeshBasicMaterial({ color: 0x2a3840, fog: false }));
-      face.position.y = -0.19;
+      // the bar is 5.6 wide: on a narrower tank it would poke into the side frame, so shrink it to fit
+      this.gearMeshes.get("light")!.scale.x = Math.min(1, (TANK.w - 0.6) / 5.6);
+      // a glowing face just under the bar that takes the light's colour. It is a hair smaller and lower than the
+      // bar's strip so no faces share a plane (they flickered against each other when the view moved).
+      const face = new Mesh(new BoxGeometry(5.28, 0.03, 0.28), new MeshBasicMaterial({ color: 0x2a3840, fog: false }));
+      face.position.y = -0.185;
       this.gearMeshes.get("light")!.add(face);
       this.lightFace = face;
     }
