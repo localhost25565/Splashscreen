@@ -832,6 +832,8 @@ export const CATALOG: CatalogItem[] = [
   { id: "wreck", kind: "decor", name: "Shipwreck", price: 1200, blurb: "A sunken ship with a ragged sail.", radius: 1.0, height: 1.6 },
   { id: "pot", kind: "decor", name: "Clay Pot", price: 400, blurb: "A cozy hideout on its side.", radius: 0.45, height: 0.75 },
   { id: "statue", kind: "decor", name: "Sunken Statue", price: 900, blurb: "An ancient stone head, mossy at the base.", radius: 0.5, height: 1.5 },
+  { id: "merry", kind: "decor", name: "Going Merry", price: 1500, blurb: "A little sheep-headed pirate ship with a skull sail.", radius: 1.15, height: 2.25 },
+  { id: "pineapple", kind: "decor", name: "Pineapple House", price: 1100, blurb: "A pineapple under the sea!", radius: 0.5, height: 2.0 },
   { id: "bubbler", kind: "gear", name: "Air Bubbler", price: 800, blurb: "Pumps bubbles. Big O₂ boost.", unique: true },
   { id: "heater", kind: "gear", name: "Heater", price: 1000, blurb: "Warms water toward your target temp.", unique: true },
   { id: "chiller", kind: "gear", name: "Chiller", price: 1200, blurb: "Cools water toward your target temp.", unique: true },

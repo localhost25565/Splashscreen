@@ -417,6 +417,8 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Shipwreck | $12 | A sunken ship with a ragged sail |
 | | Clay Pot | $4 | A cozy hideout on its side |
 | | Sunken Statue | $9 | An ancient stone head, mossy at the base |
+| | Going Merry | $15 | A little sheep-headed pirate ship with a skull sail |
+| | Pineapple House | $11 | A pineapple under the sea! |
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
@@ -631,7 +633,7 @@ src/
                          index.ts (assembly + leg / feeler animation)
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts · duckweed.ts (+ kit.ts)
   models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts · treasureChest.ts ·
-                         shipwreck.ts · clayPot.ts · sunkenStatue.ts (+ kit.ts)
+                         shipwreck.ts · clayPot.ts · sunkenStatue.ts · goingMerry.ts · pineappleHouse.ts (+ kit.ts)
   models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts · light.ts (Lv 1–3 looks) · feeder.ts · lid.ts (+ kit.ts, tankKit.ts)
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
