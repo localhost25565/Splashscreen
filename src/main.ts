@@ -949,13 +949,6 @@ function checkin() {
 type Tool = "look" | "feed" | "clean" | "move";
 let tool: Tool = "look";
 let foodType: FoodType = "flake";
-const HINTS: Record<Tool, [string, IconName]> = {
-  look: ["Tap a fish to swim as it", "fish"],
-  feed: ["Tap the water to sprinkle food · hold a fish to swim", "feed"],
-  clean: ["Scrub algae off the glass & poop off the gravel", "clean"],
-  move: ["Drag to move · tap anywhere to rotate · drag up/down for back/front", "move"],
-};
-
 function setTool(t: Tool) {
   tool = t;
   document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === t));
@@ -967,7 +960,6 @@ function setTool(t: Tool) {
   $("hud2d").classList.toggle("moving", t === "move");
   select(null);
   if (t !== "look") rig.orbitReset(); // the other tools work from the front
-  hud.hint(...(t === "look" ? (["Tap a fish to swim as it · drag to look round the tank", "fish"] as [string, IconName]) : HINTS[t]));
 }
 // Move tool: the item last tapped or dragged is "selected" for the Remove button, R key and mouse wheel
 let selected: ItemSave | null = null;
@@ -1641,7 +1633,6 @@ function frame(now: number) {
   if (lidOn !== lastLid) {
     lastLid = lidOn;
     if (lidOn) rig.orbitReset(); // a view from above the hood would look down through it
-    if (tool === "look") setTool("look"); // refresh the hint
   }
   // moonlight mode (Lv 3): after dark the light glows a dim blue instead of switching off
   const dayK = env.lightK(state.time), moonK = env.moonK(state.time);
