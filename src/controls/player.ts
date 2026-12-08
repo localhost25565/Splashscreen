@@ -27,8 +27,8 @@ const _q = new Quaternion();
 const _desired = new Vector3();
 const _front = new Vector3();
 
-/** how far the look-mode orbit may go, and how far a drag has to go before the view stays there (otherwise it springs back) */
-const ORBIT = { maxYaw: 1.25, maxPitch: 1.35, stayYaw: 0.6 * 1.25, stayPitch: 0.6 * 1.35 }; // it stays once dragged past 60% of the way
+/** how far the look-mode orbit may go */
+const ORBIT = { maxYaw: 1.25, maxPitch: 1.35 };
 
 export class CameraRig {
   mode: "front" | "toPov" | "pov" | "toFront" = "front";
@@ -66,12 +66,10 @@ export class CameraRig {
     this.orbitPitchT = MathUtils.clamp(this.orbitPitchT + dy * 0.006, 0, ORBIT.maxPitch);
   }
 
-  /** the finger lifted: a light peek springs back to the front, a hard drag stays where it was left. Returns true if it stays. */
+  /** the finger lifted: the view springs back to the front (there is no "Front view" button any more). Returns true if it stays. */
   orbitRelease(): boolean {
-    this.orbitHeld = false;
-    const stays = Math.abs(this.orbitYawT) > ORBIT.stayYaw || this.orbitPitchT > ORBIT.stayPitch;
-    if (!stays) this.orbitReset();
-    return stays;
+    this.orbitReset();
+    return false;
   }
 
   /** ease back to the front view */

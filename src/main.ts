@@ -911,7 +911,6 @@ function setTool(t: Tool) {
   if (t !== "look") rig.orbitReset(); // the other tools work from the front
   hud.hint(...(t === "look" && !env.lidActive() ? (["Tap a fish to swim as it · drag to look round the tank", "fish"] as [string, IconName]) : HINTS[t]));
 }
-$("btnFront").addEventListener("click", () => rig.orbitReset());
 // Move tool: the item last tapped or dragged is "selected" for the rotate buttons, R key and mouse wheel
 let selected: ItemSave | null = null;
 function select(it: ItemSave | null) {
@@ -1537,7 +1536,6 @@ function frame(now: number) {
     if (lidOn) rig.orbitReset();
     if (tool === "look") setTool("look"); // refresh the hint
   }
-  $("btnFront").classList.toggle("hidden", !rig.orbited || rig.inPov || tool !== "look" || paused);
   // moonlight mode (Lv 3): after dark the light glows a dim blue instead of switching off
   const dayK = env.lightK(state.time), moonK = env.moonK(state.time);
   const moonMix = moonK * (1 - dayK);

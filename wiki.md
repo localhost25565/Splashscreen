@@ -440,8 +440,7 @@ one-time upgrades. The tank is built when the page loads, so buying one saves th
 plants and gear stay where they are and the tank grows around them.
 
 - **Looking round the tank (Look tool, lid off):** drag the water to swing the camera round to the side or up to the top.
-  A light drag is a peek and springs back to the front view when you let go. A harder, longer drag stays where you leave
-  it (once it's past 60% of the way to the side or top limit), and a **Front view** button appears to go back. The other tools, and the 3D fish cam, always start from the front.
+  The view springs back to the front when you let go of the water. The other tools, and the 3D fish cam, always start from the front.
 - **The Tank lid** is a $6 gear item. Once bought, **Tank → Equipment → Tank lid** turns it on and off. With the lid on, the
   dark hood is on the tank and the view is front-only. With it off (or before you buy it) you can look round the tank.
 - **Escaping snails:** with the lid off, nerite and mystery snails (the ones that really climb out of open tanks) may go over
