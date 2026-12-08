@@ -107,6 +107,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .chip.active { background: #ffd6e5; color: #c2255c; }
 .chip b { margin-left: 4px; }
 .chip:disabled { opacity: 0.45; }
+.chip.danger { background: #ffe0e4; color: #c2253c; }
 .chip.static { display: inline-flex; align-items: center; color: var(--muted); }
 .chip .ic { width: 20px; height: 20px; }
 #hud2d.moving .hint { bottom: calc(136px + var(--safe-b)); }

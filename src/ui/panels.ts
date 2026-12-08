@@ -859,7 +859,7 @@ export class Panels {
  * In-game popup (instead of the browser's confirm/prompt boxes).
  * With `input`, it shows a text field (prefilled, max 16 chars) and passes the typed text to `onOk`.
  */
-function confirmPopup(title: string, text: string, okLabel: string, onOk: (value: string) => void, input?: string, danger = true) {
+export function confirmPopup(title: string, text: string, okLabel: string, onOk: (value: string) => void, input?: string, danger = true) {
   const wrap = document.createElement("div");
   wrap.id = "confirmPopup";
   wrap.innerHTML = `<div class="pill"><h2></h2><p></p>${input !== undefined ? '<input type="text" maxlength="16" autocomplete="off" spellcheck="false">' : ""}<div class="actions"><button class="btn">Cancel</button><button class="btn"></button></div></div>`;

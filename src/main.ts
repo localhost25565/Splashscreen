@@ -20,7 +20,7 @@ import { clearState, defaultState, exportSave, importSave, loadState, writeState
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
 import { backgroundById, substrateById } from "./scene/look";
-import { Panels } from "./ui/panels";
+import { Panels, confirmPopup } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
 import { Noclip, noclipRequested } from "./controls/noclip";
@@ -923,12 +923,12 @@ function setTool(t: Tool) {
   if (t !== "look") rig.orbitReset(); // the other tools work from the front
   hud.hint(...(t === "look" && !env.lidActive() ? (["Tap a fish to swim as it · drag to look round the tank", "fish"] as [string, IconName]) : HINTS[t]));
 }
-// Move tool: the item last tapped or dragged is "selected" for the rotate buttons, R key and mouse wheel
+// Move tool: the item last tapped or dragged is "selected" for the Remove button, R key and mouse wheel
 let selected: ItemSave | null = null;
 function select(it: ItemSave | null) {
   selected = it;
   $("rotLabel").textContent = it ? catalogById(it.id).name : "Tap a plant or decoration";
-  ($("rotL") as HTMLButtonElement).disabled = ($("rotR") as HTMLButtonElement).disabled = !it;
+  ($("delItem") as HTMLButtonElement).disabled = !it;
 }
 /** sand kicked up at the foot of an item being moved or turned: a bigger, wider cloud for a bigger item (plants also shake loose a few bubbles) */
 function stir(p: Vector3 | null, n: number, itemId?: string) {
@@ -949,8 +949,20 @@ function rotateItem(it: ItemSave, steps: number) {
   haptics.buzz("buy");
   save();
 }
-$("rotL").addEventListener("click", () => selected && rotateItem(selected, -1));
-$("rotR").addEventListener("click", () => selected && rotateItem(selected, 1));
+$("delItem").addEventListener("click", () => {
+  const it = selected;
+  if (!it) return;
+  const name = catalogById(it.id).name;
+  confirmPopup(`Remove ${name}?`, "It will be taken out of the tank for good (no refund).", "Remove", () => {
+    if (selected !== it) return;
+    stir(items.posOf(it), 6, it.id);
+    items.remove(it.uid);
+    select(null);
+    refreshPlants();
+    haptics.buzz("buy");
+    save();
+  });
+});
 // Feed / Clean / Move are toggles: tap one to switch it on, tap it again to switch it off. With none on, the game is in "look" mode
 document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(tool === b.dataset.tool ? "look" : (b.dataset.tool as Tool))));
 document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((b) =>
