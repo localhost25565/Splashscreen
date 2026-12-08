@@ -35,8 +35,8 @@ colors. There are **no image or texture files** in the project.
 You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep the water healthy. Your parents
 drop by at random times during the day (8 AM to 8 PM in-game) and pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
 plants, decor, tank backgrounds, substrates, gear, food and medicine from Supplies. Neglect has consequences: pets
-get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (betta, guppy, neon tetra, goldfish, kuhli loach, silver dollar or African dwarf frog; never a
-shrimp or snail) in an empty tank with **no filter** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
+get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (a betta, guppy, neon tetra or goldfish; never a
+loach, silver dollar, frog, shrimp or snail) in an empty tank with **no filter** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
 empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 
 ---

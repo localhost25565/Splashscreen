@@ -126,9 +126,10 @@ const KEY = "splashscreen.save.v1";
 /** save key from before the rename to Splashscreen: still read so nobody loses their tank */
 const OLD_KEY = "fishtank.save.v1";
 
-/** the starter pet: one random fish species (never a shrimp or snail) */
+/** the starter pet: one random pick from the four original fish (never a shrimp or snail, and none of the later species) */
+const STARTERS: SpeciesId[] = ["betta", "guppy", "tetra", "goldfish"];
 function starterFish(): FishSave {
-  const pool = (Object.keys(SPECIES) as SpeciesId[]).filter((id) => SPECIES[id].kind === "fish");
+  const pool = STARTERS;
   const species = pool[Math.floor(Math.random() * pool.length)];
   const name = FISH_NAMES[Math.floor(Math.random() * FISH_NAMES.length)];
   return { id: 1, species, variant: SPECIES[species].variants[0].id, name, hunger: 60, happiness: 75, health: 100, x: 0, y: 3, z: 0 };
