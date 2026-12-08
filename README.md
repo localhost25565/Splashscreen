@@ -9,7 +9,7 @@ decor, tank backgrounds, substrates, gear, food and medicine.
 Neglected pets get sick, and can die: a dead snail leaves its empty shell to scrub up, and a dead shrimp quietly fouls the water.
 The tank has a day/night cycle (6 minutes each); at night pets rest among the plants, behind decor or tucked into a corner
 (snails pull into their shells). You start with one
-random fish in an empty tank, with no filter (the Lv 1 filter is your first gear to buy). Lose every fish and can't afford another, and it's game over.
+random fish (a betta, guppy, neon tetra or goldfish) in an empty tank, with no filter (the Lv 1 filter is your first gear to buy). Lose every fish and can't afford another, and it's game over.
 
 **Everything about the game is in the [wiki](wiki.md)**: how to play, the simulation, species behaviour,
 the shop, the code layout and the roadmap.
@@ -62,15 +62,23 @@ One-time setup: **Settings → Pages → Source: GitHub Actions**.
 
 ```
 index.html        app shell + HUD markup
+server.ts         static server for ./dist (bun run preview)
 scripts/          production build (PWA manifest, icons, service worker) and the icon generator
 src/
-  main.ts         bootstrap, main loop, input, economy, saving
+  main.ts         bootstrap, main loop, input, economy, check-ins, species needs
   config.ts       tank size, species, shop catalog, payouts
-  entities/       fish stats and swim AI
+  save.ts         localStorage saves
+  audio.ts        music and sound effects, generated in code
+  graphics.ts     Auto / Low / High quality and adaptive resolution
+  haptics.ts      vibration feedback on supported phones
+  styles.css      HUD and panel styles
+  scene/          renderer and tank, living room, backdrops and substrates, light shafts and other effects, shared materials
+  controls/       2D / 3D camera rig and player swim controller, debug free-fly camera (?noclip=true)
+  entities/       fish stats and swim AI, shrimp and snail behaviour
   systems/        water simulation, day/night, food and bubbles, surface ripples, cleaning, snail shells, placed items
-  models/         procedural fish, plants, decor and gear
+  models/         procedural fish (designs and rigs), shrimp and snails, plants, decor and gear
   store/          the Pet Store and its random stock
-  ui/             HUD, panels, SVG icons, 3D controls, thumbnails
+  ui/             HUD, panels, SVG icons, 3D controls, thumbnails, loader
 ```
 
 The full file-by-file layout and how to add a species or shop item are in the [wiki](wiki.md#project-layout).
