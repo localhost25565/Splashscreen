@@ -1,5 +1,5 @@
 // Tank water simulation: cleanliness, oxygen, temperature and population pressure.
-import { LIGHT_LEVELS, LIGHT_WHITE, TANK_SIZES, TANK_SIZE, catalogById } from "../config";
+import { LIGHT_LEVELS, LIGHT_MOON, LIGHT_WHITE, TANK_SIZES, TANK_SIZE, catalogById } from "../config";
 import { nightAmount } from "./daynight";
 import type { GameState } from "../save";
 
@@ -85,6 +85,24 @@ export class Environment {
     if (!this.lightTier || !this.e.lightOn) return 0;
     return this.lightAuto ? 1 - nightAmount(t) : 1;
   }
+  /** moonlight mode: after dark the light glows a dim blue instead of switching off (0..1) */
+  moonK(t: number) {
+    return this.lightAuto && this.e.lightMoon && this.e.lightOn ? nightAmount(t) : 0;
+  }
+  /** how well plants use the light's colour: they take red and blue and reflect green (plain white = 1) */
+  get lightSpectrum() {
+    const c = this.lightColor;
+    const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+    const rb = (r + b) / Math.max(1, r + g + b);
+    return Math.min(1.2, Math.max(0.55, 1 + 1.2 * (rb - 0.664)));
+  }
+  /**
+   * Algae pressure from the light: bright light with too few plants to use it lets algae bloom.
+   * `excess` is how many more plants the light would want (High wants ~3.5, Medium ~2.5, Low ~1.5).
+   */
+  lightExcess(t: number, plantCount: number) {
+    return Math.max(0, this.lightPower * this.lightK(t) * 2.5 - plantCount);
+  }
   lightActive(t: number) {
     return this.lightK(t) > 0.05;
   }
@@ -112,13 +130,13 @@ export class Environment {
     // a thick mat of duckweed blocks the surface gas exchange
     const smother = 1 - Math.min(0.6, Math.max(0, ((inp.surfaceCover ?? 0) - 2) * 0.2));
     const surface = ((100 - e.oxygen) * (0.006 + this.filterLevel * 0.0015) / (hot * 0.5 + 0.5)) * smother;
-    const produce = inp.plantO2 * (1 + 0.5 * this.lightPower * this.lightK(t)) + (this.bubblerActive() ? 0.9 : 0);
+    const produce = inp.plantO2 * (1 + 0.5 * this.lightPower * this.lightK(t) * this.lightSpectrum) + (this.bubblerActive() ? 0.9 : 0);
     e.oxygen += (produce + surface - consume) * dt;
     e.oxygen = Math.max(0, Math.min(100, e.oxygen));
 
     // ---- cleanliness ----
     // tuned so a starter tank stays spotless ~6 min and takes about an hour to get really dirty
-    const drain = 0.012 + inp.bioload * 0.014 * over + inp.wasteCount * 0.004 + inp.rottingFood * 0.008 + inp.deadFish * 0.02; // a dead fish fouls the water fast (so algae blooms)
+    const drain = 0.012 + this.lightExcess(t, inp.plantCount) * 0.0025 + inp.bioload * 0.014 * over + inp.wasteCount * 0.004 + inp.rottingFood * 0.008 + inp.deadFish * 0.02; // a dead fish fouls the water fast (so algae blooms)
     const filter = this.filterLevel * 0.008;
     // water conditioner: dirt builds up much slower for a few minutes
     let calm = 1;

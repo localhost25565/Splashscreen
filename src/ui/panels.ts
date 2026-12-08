@@ -36,6 +36,8 @@ export interface PanelHost {
   treat(id: number): string | null;
   useConditioner(): string | null;
   envInfo(): { capacity: number; bioload: number; filter: number; plants: number };
+  /** Tank Light: how well plants use its colour (1 = white), and how many more plants it wants than the tank has */
+  lightInfo(): { spectrum: number; excess: number; wants: number; plants: number };
   resetGame(): void;
   setLook(kind: "background" | "substrate", id: string): void;
   buyLook(kind: "background" | "substrate", id: string): string | null;
@@ -524,6 +526,17 @@ export class Panels {
       }
       const lightTier = has("light3") ? 3 : has("light2") ? 2 : has("light") ? 1 : 0;
       toggle("bulb", `Tank light${lightTier ? ` Lv ${lightTier}` : ""}`, "Plants make more oxygen; glows at night", e.lightOn, lightTier > 0, (v) => (e.lightOn = v));
+      let moonRow: HTMLElement = document.createElement("div");
+      let lightNote: HTMLElement | null = null;
+      const refreshLightNote = () => {
+        if (!lightNote) return;
+        const li = this.host.lightInfo();
+        const use = li.spectrum >= 1.05 ? "very well" : li.spectrum >= 0.9 ? "well" : li.spectrum >= 0.7 ? "so-so" : "poorly";
+        const algae = li.excess > 0.05
+          ? `Too bright for ${li.plants ? `${li.plants} ${li.plants === 1 ? "plant" : "plants"}` : "a tank with no plants"}: algae grows faster. Add plants or turn it down.`
+          : "Your plants can use all this light: no extra algae.";
+        lightNote.textContent = (lightTier >= 2 ? `Plants use this colour ${use}. ` : "") + algae;
+      };
       if (lightTier >= 1) {
         // brightness: Low / Medium / High
         const br = row(`<div><label></label><small>Brighter light means more oxygen from your plants.</small></div><div class="seg" role="radiogroup" aria-label="Light brightness"></div>`);
@@ -539,6 +552,7 @@ export class Panels {
           b.setAttribute("aria-checked", String(i === cur));
           b.addEventListener("click", () => {
             e.lightLevel = i;
+            refreshLightNote();
             seg.querySelectorAll("button").forEach((x, j) => {
               x.classList.toggle("on", j === i);
               x.setAttribute("aria-checked", String(j === i));
@@ -559,6 +573,7 @@ export class Panels {
         const mark = (n: number) => box.querySelectorAll<HTMLElement>("button.sw").forEach((b) => b.classList.toggle("on", +b.dataset.c! === n));
         const setColor = (n: number) => {
           e.lightColor = n;
+          refreshLightNote();
           mark(n);
           this.host.onChange();
         };
@@ -580,7 +595,21 @@ export class Panels {
         box.appendChild(pick);
         mark(cur);
       }
-      if (lightTier >= 3) toggle("clock", "Auto day / night", "Detects day and night: shines by day, switches off at night", !!e.lightAuto, true, (v) => (e.lightAuto = v));
+      if (lightTier >= 3) {
+        toggle("clock", "Auto day / night", "Detects day and night: shines by day, switches off at night", !!e.lightAuto, true, (v) => {
+          e.lightAuto = v;
+          moonRow.hidden = !v;
+        });
+        toggle("moon", "Moonlight", "At night the light glows a dim blue instead of switching off", !!e.lightMoon, true, (v) => (e.lightMoon = v));
+        // moonlight only means something in auto mode
+        moonRow = body.lastElementChild as HTMLElement;
+        moonRow.hidden = !e.lightAuto;
+      }
+      if (lightTier >= 1) {
+        const nr = row(`<small class="light-note"></small>`);
+        lightNote = nr.querySelector<HTMLElement>(".light-note")!;
+        refreshLightNote();
+      }
       return done();
     }
 

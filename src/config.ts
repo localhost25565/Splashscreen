@@ -677,6 +677,8 @@ export const LIGHT_LEVELS = [
 /** RGB presets for the Lv 2 light (any colour can be picked too) */
 export const LIGHT_COLORS = [0xeaf6ff, 0xfff1c9, 0xff9a62, 0xff5a7a, 0xc07bff, 0x6aa8ff, 0x4de3d0, 0x6fe07a];
 export const LIGHT_WHITE = 0xeaf6ff;
+/** the dim blue glow of Lv 3's moonlight mode */
+export const LIGHT_MOON = 0x7aa0ff;
 
 export type FoodType = "flake" | "pellet";
 
