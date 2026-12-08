@@ -8,7 +8,15 @@ const OUT = "dist";
 const THEME = "#1d3b42";
 
 await rm(OUT, { recursive: true, force: true });
-const result = await Bun.build({ entrypoints: ["./index.html"], outdir: OUT, minify: true, sourcemap: "none" });
+// Dev-only code (window.__game) is compiled out unless this is a test build: SPLASH_DEV=1 bun run build
+const dev = process.env.SPLASH_DEV === "1";
+const result = await Bun.build({
+  entrypoints: ["./index.html"],
+  outdir: OUT,
+  minify: true,
+  sourcemap: "none",
+  define: { "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production") },
+});
 if (!result.success) {
   for (const log of result.logs) console.error(log);
   process.exit(1);

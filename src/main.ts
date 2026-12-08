@@ -1771,8 +1771,8 @@ function frame(now: number) {
   if (store.isOpen) for (const e of escaped) e.mark.style.display = "none";
 }
 
-// debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera };
+// debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
+if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera };
 
 requestAnimationFrame((t) => {
   last = t;
