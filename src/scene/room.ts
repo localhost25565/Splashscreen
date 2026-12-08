@@ -2,7 +2,7 @@
 // sideboard the tank stands on (lamp, books, plant and a photo on top), framed prints, a wood floor, a rug, and (for the 3D fish cam) a sofa, side lamp and a
 // distant room shell. All flat vertex-colored geometry built in code, merged into a few meshes.
 import type { MeshBasicMaterialParameters } from "three";
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry } from "three";
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3 } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { decorMat } from "./materials";
@@ -16,6 +16,8 @@ export interface Room {
   frontZ: number;
   /** the inside of the room: a camera swung round the tank must stay within it */
   bounds: { x: number; yMin: number; yMax: number; zMin: number; zMax: number };
+  /** the hanging ceiling light (shade + cord), and the point to measure the camera's distance from */
+  pendant: { group: Group; center: Vector3 };
 }
 
 const sstep = MathUtils.smoothstep;
@@ -375,7 +377,13 @@ export function createRoom(): Room {
   ];
   glow[0].position.set(-11, floorY + 6.8, zf - 2.2); // floor lamp shade
   glow[1].position.set(0, ceilY - 3.6, (zf + wallZ) / 2 + 4); // pendant shade
-  povOnly.add(...glow);
-  addShell([paint(new CylinderGeometry(0.05, 0.05, 2.6, 6), col(0x3a3a40)).translate(0, ceilY - 1.3, (zf + wallZ) / 2 + 4)], litMat);
-  return { group, povOnly, frontZ, bounds: { x: sideX, yMin: floorY, yMax: ceilY, zMin: wallZ, zMax: zf } };
+  povOnly.add(glow[0]);
+  // the pendant (shade + cord) is its own group so it can be hidden when the orbiting camera gets close to it
+  const pendant = new Group();
+  pendant.add(glow[1], new Mesh(merge([paint(new CylinderGeometry(0.05, 0.05, 2.6, 6), col(0x3a3a40)).translate(0, ceilY - 1.3, (zf + wallZ) / 2 + 4)]), litMat));
+  povOnly.add(pendant);
+  return {
+    group, povOnly, frontZ, bounds: { x: sideX, yMin: floorY, yMax: ceilY, zMin: wallZ, zMax: zf },
+    pendant: { group: pendant, center: new Vector3(0, ceilY - 2.5, (zf + wallZ) / 2 + 4) },
+  };
 }

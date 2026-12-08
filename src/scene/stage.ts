@@ -4,7 +4,7 @@ import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat } from "./materials";
 import { backgroundTexture, skirtColor, substrateById, substrateColor } from "./look";
-import { createRoom } from "./room";
+import { createRoom, type Room } from "./room";
 import { graphics } from "../graphics";
 
 export interface Stage {
@@ -36,6 +36,8 @@ export interface Stage {
   /** z of the 3D room's far wall (the phone's 2D camera sits beyond it, outside the room) */
   roomFrontZ: number;
   roomBounds: { x: number; yMin: number; yMax: number; zMin: number; zMax: number };
+  /** the room's hanging ceiling light, hidden while the camera is right next to it */
+  pendant: Room["pendant"];
   /** opaque side panels of the tank, hidden in POV so the room shows through the glass */
   sidePanels: Object3D[];
 }
@@ -241,6 +243,7 @@ export function createStage(container: HTMLElement): Stage {
     povOnly: [room.povOnly],
     roomFrontZ: room.frontZ,
     roomBounds: room.bounds,
+    pendant: room.pendant,
     sidePanels,
     floorHeight,
     setBackground(id) {

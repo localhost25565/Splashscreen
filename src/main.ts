@@ -1528,6 +1528,8 @@ function updateWater() {
   // wall, and seeing the room from outside flashed the screen pale for a few frames at the start / end of the swoop
   const inRoom = camera.position.z < stage.roomFrontZ - 0.3;
   for (const o of stage.povOnly) o.visible = (inPov || rig.orbited) && inRoom;
+  // the camera's near plane would slice the ceiling light in half as the orbit swings past it: hide it up close
+  stage.pendant.group.visible = camera.position.distanceTo(stage.pendant.center) > 5;
   for (const o of stage.sidePanels) o.visible = !inPov;
 }
 
