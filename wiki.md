@@ -45,12 +45,13 @@ empty and you can't afford even the cheapest pet, it's [game over](#game-over).
 
 ### 2D front view (default)
 
+Feed, Clean and Move are **toggles**: tap one to switch it on, tap it again (or press `Esc`) to switch it off. With none on, the game is in **look mode** (there is no Look button): tap a fish to swim as it (3D mode), tap a dead fish to say goodbye, tap an uprooted plant to replant it, and drag to look round the tank.
+
 | Tool | Key | What it does |
 | --- | --- | --- |
-| **Look** | `1` | Tap a fish to swim as it (3D mode). Tap a dead fish to say goodbye. Tap an uprooted plant to replant it. |
-| **Feed** | `2` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
-| **Clean** | `3` | Drag to scrub algae off the glass and vacuum poop and empty snail shells off the gravel. |
-| **Move** | `4` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. Gear moves too: the **air bubbler** goes anywhere on the gravel (its airline and bubble stream come along), the **heater** and **chiller** slide left/right along the back glass, and the **filter** slides along the back rim (its outflow bubbles follow). The **tank light** hangs under the lid and doesn't move. Gear spots are saved. |
+| **Feed** | `1` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
+| **Clean** | `2` | Drag to scrub algae off the glass and vacuum poop and empty snail shells off the gravel. |
+| **Move** | `3` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. Gear moves too: the **air bubbler** goes anywhere on the gravel (its airline and bubble stream come along), the **heater** and **chiller** slide left/right along the back glass, and the **filter** slides along the back rim (its outflow bubbles follow). The **tank light** hangs under the lid and doesn't move. Gear spots are saved. |
 | **Tank** | `T` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature and the heater/chiller/bubbler/light switches). |
 | **Shop** | `B` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 
@@ -332,7 +333,7 @@ Raft sizes are saved with the tank.
 ### Uprooted plants
 
 A goldfish digging near a plant can dig it up, and a silver dollar nibbling one can chew it loose. The plant lies on its side and makes no oxygen until you tap it with
-the Look tool to replant it.
+look mode to replant it.
 
 ---
 
@@ -360,7 +361,7 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 4. **Death.** If health stays at zero for 150 seconds, the fish dies. It turns grey, flips belly-up and drifts to the
    surface. The fish you're swimming as can't die. A snail instead leaves its
    [empty shell](#shrimp--snails) on the gravel to scrub up, and a shrimp simply vanishes (see below).
-5. **Goodbye.** Tap the dead fish (Look tool) to remove it. Dead fish are saved with the tank.
+5. **Goodbye.** Tap the dead fish (in look mode) to remove it. Dead fish are saved with the tank.
 6. **Neglect has a price.** A dead fish makes the cleanliness drain much faster (algae blooms) and, after about
    90 seconds, drops waste. Dead fish don't count toward population or check-ins.
 
@@ -439,7 +440,7 @@ sizes existed keep the original tank, which is now called **Medium**. The sizes 
 one-time upgrades. The tank is built when the page loads, so buying one saves the game and restarts it once. Your pets,
 plants and gear stay where they are and the tank grows around them.
 
-- **Looking round the tank (Look tool, lid off):** drag the water to swing the camera round to the side or up to the top.
+- **Looking round the tank (look mode, lid off):** drag the water to swing the camera round to the side or up to the top.
   A light drag is a peek and springs back to the front view when you let go. A harder, longer drag stays where you leave
   it (once it's past 60% of the way to the side or top limit); drag back toward the middle to return to the front. There is no separate button. The other tools, and the 3D fish cam, always start from the front.
 - **Zoom:** scroll the mouse wheel (or pinch the trackpad) over the tank, or pinch with two fingers on a phone, to zoom in and out. It works with every tool except Move over an item, where the wheel turns the item (hold Ctrl to zoom there). The fish cam has its own fixed view.

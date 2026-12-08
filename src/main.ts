@@ -939,7 +939,8 @@ function rotateItem(it: ItemSave, steps: number) {
 }
 $("rotL").addEventListener("click", () => selected && rotateItem(selected, -1));
 $("rotR").addEventListener("click", () => selected && rotateItem(selected, 1));
-document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool as Tool)));
+// Feed / Clean / Move are toggles: tap one to switch it on, tap it again to switch it off. With none on, the game is in "look" mode
+document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(tool === b.dataset.tool ? "look" : (b.dataset.tool as Tool))));
 document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((b) =>
   b.addEventListener("click", () => {
     foodType = b.dataset.food as FoodType;
@@ -1330,8 +1331,9 @@ window.addEventListener("keydown", (e) => {
   }
   if (store.isOpen) return;
   if (rig.inPov || (e.target as HTMLElement)?.tagName === "INPUT") return;
-  const map: Record<string, Tool> = { Digit1: "look", Digit2: "feed", Digit3: "clean", Digit4: "move" };
-  if (map[e.code]) setTool(map[e.code]);
+  const map: Record<string, Tool> = { Digit1: "feed", Digit2: "clean", Digit3: "move" };
+  if (map[e.code]) setTool(tool === map[e.code] ? "look" : map[e.code]);
+  else if (e.code === "Escape" && tool !== "look") setTool("look");
   if (e.code === "KeyB") openStore();
   if (e.code === "KeyT") panels.openTank();
   if (e.code === "Escape") panels.close();
