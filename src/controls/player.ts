@@ -88,11 +88,13 @@ export class CameraRig {
     const r = _a.length();
     const p0 = Math.atan2(_a.y, Math.hypot(_a.x, _a.z));
     const p = Math.min(p0 + this.orbitPitch, 1.5);
-    return out.set(
-      fr.target.x + Math.sin(this.orbitYaw) * Math.cos(p) * r,
-      fr.target.y + Math.sin(p) * r,
-      fr.target.z + Math.cos(this.orbitYaw) * Math.cos(p) * r,
-    );
+    const dx = Math.sin(this.orbitYaw) * Math.cos(p), dy = Math.sin(p), dz = Math.cos(this.orbitYaw) * Math.cos(p);
+    // phones sit far back to fit the tank, so a wide swing would punch through the room's walls and ceiling:
+    // keep the camera inside the room (a margin short of each wall) by drawing it in along the same line of sight
+    const b = this.stage.roomBounds, m = 1.5;
+    const reach = (d: number, from: number, lo: number, hi: number) => (d > 1e-4 ? (hi - m - from) / d : d < -1e-4 ? (lo + m - from) / d : Infinity);
+    const rr = Math.max(r * 0.3, Math.min(r, reach(dx, fr.target.x, -b.x, b.x), reach(dy, fr.target.y, b.yMin, b.yMax), reach(dz, fr.target.z, b.zMin, b.zMax)));
+    return out.set(fr.target.x + dx * rr, fr.target.y + dy * rr, fr.target.z + dz * rr);
   }
 
   enter(f: Fish) {
@@ -229,7 +231,10 @@ export class CameraRig {
     _camLook.lerpVectors(fr.target, this.smoothLook, s);
     this.lookPos.copy(_camLook);
     cam.position.copy(_camPos);
-    cam.fov = MathUtils.lerp(fr.fov, 68 + (this.boostTime > 0 ? 8 : 0), s);
+    // the fish-cam fov is vertical: on a tall phone screen that would be a narrow, zoomed-in slice, so widen it
+    // until the horizontal view matches a desktop window (capped so it does not fish-eye)
+    const povFov = Math.min(100, 2 * MathUtils.radToDeg(Math.atan(Math.tan(MathUtils.degToRad(34)) * Math.max(1, 1.5 / cam.aspect))));
+    cam.fov = MathUtils.lerp(fr.fov, povFov + (this.boostTime > 0 ? 8 : 0), s);
     cam.near = MathUtils.lerp(1, 0.05, s);
     cam.lookAt(this.lookPos);
     cam.updateProjectionMatrix();

@@ -35,6 +35,7 @@ export interface Stage {
   povOnly: Object3D[];
   /** z of the 3D room's far wall (the phone's 2D camera sits beyond it, outside the room) */
   roomFrontZ: number;
+  roomBounds: { x: number; yMin: number; yMax: number; zMin: number; zMax: number };
   /** opaque side panels of the tank, hidden in POV so the room shows through the glass */
   sidePanels: Object3D[];
 }
@@ -239,6 +240,7 @@ export function createStage(container: HTMLElement): Stage {
     murk,
     povOnly: [room.povOnly],
     roomFrontZ: room.frontZ,
+    roomBounds: room.bounds,
     sidePanels,
     floorHeight,
     setBackground(id) {

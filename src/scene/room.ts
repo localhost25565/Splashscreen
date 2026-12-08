@@ -14,6 +14,8 @@ export interface Room {
   povOnly: Group;
   /** z of the room's far wall: a camera beyond it is outside the 3D room */
   frontZ: number;
+  /** the inside of the room: a camera swung round the tank must stay within it */
+  bounds: { x: number; yMin: number; yMax: number; zMin: number; zMax: number };
 }
 
 const sstep = MathUtils.smoothstep;
@@ -375,5 +377,5 @@ export function createRoom(): Room {
   glow[1].position.set(0, ceilY - 3.6, (zf + wallZ) / 2 + 4); // pendant shade
   povOnly.add(...glow);
   addShell([paint(new CylinderGeometry(0.05, 0.05, 2.6, 6), col(0x3a3a40)).translate(0, ceilY - 1.3, (zf + wallZ) / 2 + 4)], litMat);
-  return { group, povOnly, frontZ };
+  return { group, povOnly, frontZ, bounds: { x: sideX, yMin: floorY, yMax: ceilY, zMin: wallZ, zMax: zf } };
 }
