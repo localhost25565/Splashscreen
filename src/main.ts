@@ -1399,8 +1399,8 @@ window.addEventListener("keydown", (e) => {
   const map: Record<string, Tool> = { Digit1: "feed", Digit2: "clean", Digit3: "move" };
   if (map[e.code]) setTool(tool === map[e.code] ? "look" : map[e.code]);
   else if (e.code === "Escape" && tool !== "look") setTool("look");
-  if (e.code === "KeyB") openStore();
-  if (e.code === "KeyT") panels.openTank();
+  if (e.code === "KeyS") openStore();
+  if (e.code === "Tab") { e.preventDefault(); panels.openTank(); }
   if (e.code === "Escape") panels.close();
 });
 
