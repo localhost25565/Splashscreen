@@ -25,53 +25,6 @@
       @keyframes loadRise { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-14px); opacity: 1; } }
     </style>
     <link rel="stylesheet" href="./src/styles.css" />
-    <script>
-      // Shows startup errors on screen (phones have no dev console). Runs before the game code.
-      (function () {
-        function show(msg) {
-          var box = document.getElementById("bootError");
-          if (!box) {
-            box = document.createElement("div");
-            box.id = "bootError";
-            box.style.cssText = "position:fixed;left:12px;right:12px;top:30%;z-index:99;background:#fff;color:#17323a;border-radius:16px;padding:16px;font:14px/1.4 system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.4);white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text";
-            (document.body || document.documentElement).appendChild(box);
-            box.textContent = "Splashscreen hit a problem while starting.\nPlease send a screenshot of this box:\n\n";
-          }
-          box.textContent += msg + "\n" + navigator.userAgent + "\n\n";
-        }
-        window.__bootError = show;
-        window.addEventListener("error", function (e) {
-          if (window.__booted) return;
-          show((e.message || "error") + (e.filename ? " @ " + e.filename.split("/").pop() + ":" + e.lineno + ":" + e.colno : "") + (e.error && e.error.stack ? "\n" + String(e.error.stack).split("\n").slice(0, 4).join("\n") : ""));
-        });
-        window.addEventListener("unhandledrejection", function (e) {
-          if (!window.__booted) show("promise: " + (e.reason && (e.reason.stack || e.reason.message) || e.reason));
-        });
-        window.__bootSteps = [];
-        setTimeout(function () {
-          if (window.__booted || document.getElementById("bootError")) return;
-          var steps = window.__bootSteps.length ? window.__bootSteps.join(" → ") : "none";
-          show("The game did not start after 12 seconds.\nStartup steps reached: " + steps);
-          // Diagnose: can the script be downloaded, and does it load when imported directly?
-          var tag = document.querySelector('script[type="module"][src]');
-          if (!tag) return show("No game script tag found.");
-          var src = tag.src;
-          if (/\.ts(\?|$)/.test(src)) {
-            return show("This is the unbuilt source page, so there's nothing a browser can run.\nIf you're on GitHub Pages: Settings → Pages → Build and deployment → Source → choose \"GitHub Actions\", then re-run the \"Deploy to GitHub Pages\" workflow.");
-          }
-          fetch(src, { cache: "no-store" })
-            .then(function (r) {
-              return r.text().then(function (t) {
-                show("Script download: HTTP " + r.status + ", " + t.length + " chars, type " + r.headers.get("content-type"));
-              });
-            })
-            .catch(function (e) { show("Script download failed: " + e); })
-            .then(function () { return import(src + "?retry=" + Date.now()); })
-            .then(function () { show("Direct import worked. Steps now: " + window.__bootSteps.join(" → ")); })
-            .catch(function (e) { show("Direct import error: " + (e && e.name) + ": " + (e && e.message) + (e && e.line ? " line " + e.line + ":" + e.column : "")); });
-        }, 12000);
-      })();
-    </script>
   </head>
   <body>
     <div id="loader" aria-label="Loading"><span>Splashscreen</span><div class="bubbles"><i></i><i></i><i></i></div></div>

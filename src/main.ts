@@ -28,9 +28,6 @@ import { hydrateIcons, icon, type IconName } from "./ui/icons";
 import { initSound, sound } from "./audio";
 
 // ------------------------------------------------------------------ state & world
-/** startup progress markers, shown by the on-screen error reporter in index.html */
-const bootStep = (name: string) => (window as unknown as { __bootSteps?: string[] }).__bootSteps?.push(name);
-bootStep("script");
 preventZoom();
 fitApp();
 hydrateIcons();
@@ -68,9 +65,7 @@ pauseBtn.addEventListener("click", () => setPaused(true));
 // the HUD is hidden while paused: a tap anywhere resumes
 $("pauseOverlay").addEventListener("click", () => setPaused(false));
 let state = loadState();
-bootStep("save");
 const stage = createStage($("view"));
-bootStep("webgl");
 const { scene, camera, renderer } = stage;
 stage.setBackground(state.look.background);
 stage.setSubstrate(state.look.substrate);
@@ -132,9 +127,7 @@ function spawnFish(s: FishSave) {
   return f;
 }
 
-bootStep("tank");
 const hud = new Hud();
-bootStep("hud");
 const rig = new CameraRig(stage);
 const pov = new PovControls($("view"));
 // debug: ?noclip=true lets you fly the camera through the room and tank
@@ -222,7 +215,6 @@ function dropShell(f: Fish, settle = false) {
   f.dispose();
 }
 loadWorld();
-bootStep("fish");
 
 // cached plant stats (recomputed when items change)
 let plantStats = env.plantO2(state.items);
@@ -1741,17 +1733,9 @@ function frame(now: number) {
 // debug hook for automated checks
 (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera };
 
-bootStep("loop");
 requestAnimationFrame((t) => {
   last = t;
-  bootStep("frame");
-  try {
-    frame(t);
-  } catch (err) {
-    (window as unknown as { __bootError?: (m: string) => void }).__bootError?.("first frame: " + ((err as Error).stack || err));
-    throw err;
-  }
-  (window as unknown as { __booted: boolean }).__booted = true;
+  frame(t);
   // lift the loading screen once a couple of frames have really been drawn (shaders compiled, tank visible)
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
