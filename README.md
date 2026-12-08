@@ -52,7 +52,7 @@ colors, eye and every fin outline. To add a species, copy one of those files, re
 | Fish | Scientific name | Price | Likes | Notes |
 | --- | --- | --- | --- | --- |
 | Betta | *Betta splendens* | $12 | 24–29 °C | Slow, huge flowing fins, likes the top. Every store betta is a random look |
-| Fancy Guppy | *Poecilia reticulata* | $6 | 22–28 °C | Small & zippy, big delta tail |
+| Fancy Guppy | *Poecilia reticulata* | $6 | 22–28 °C | Small & zippy. Every store guppy is a random look (tail × pattern × color) |
 | Neon Tetra | *Paracheirodon innesi* | $4 | 21–27 °C | Schools with other tetras |
 | Fancy Goldfish | *Carassius auratus* | $15 | 18–24 °C | Round, double tail, big eater, prefers **cool** water |
 
@@ -64,8 +64,9 @@ The 🛒 Shop button opens the Pet Store: a row of real tanks, one per species, 
 - **Pick**: tap a fish. It swims up to the front glass and turns side-on, and a card shows its
   look, scientific name and price, with **Buy** or **Back**. What you see is exactly what you buy.
 - **Limited, random stock**: each tank holds a few fish. Bettas arrive with a random tail,
-  pattern, color and band. Rarer looks cost a bit more (Koi, Marble, Crowntail, clear band,
-  Mustard Gas).
+  pattern, color and band; guppies with a random tail, pattern and color. Rarer looks cost a
+  bit more (betta: Koi, Marble, Crowntail, clear band, Mustard Gas; guppy: Cobra, Mosaic,
+  Double Sword, Lyre, Multicolored).
 - **Out of stock**: new fish arrive every 8 minutes, but sometimes a delivery brings none.
   An empty tank shows *Out of stock* and a countdown (3 minutes) to the next delivery.
 - **🌿 Supplies**: plants, decor, gear and food, as cards.
@@ -94,6 +95,18 @@ Stock is saved, so the same fish are still there when you come back before the n
     clear band use a transparent material)
 - **Marble combinations**: blue & white (pale halos around deep blue), red, white & black,
   black & white (panda), iridescent mix (turquoise with green and copper, metallic sheen)
+
+### Guppies
+
+- **Tails** (`guppyTails.ts`): Delta (broad triangle) · Fan (wide fan) · Veil (long & flowing) ·
+  Double Sword (two elongated extensions) · Round (circular) · Lyre (two curved extensions)
+- **Patterns** (`guppyPatterns.ts`): Solid · Cobra (reticulated snakeskin chains) · Grass (small
+  fine spots on the tail) · Mosaic (large irregular patches) · Tuxedo (dark coloration over much of
+  the rear body) · Half-black (dark rear half contrasting with the front). Cobra, Grass and Mosaic
+  are one of a kind (a per-fish seed saved with the fish picks the markings); the others look the
+  same for every fish of a color.
+- **Colors**: red, blue, yellow/gold, green, purple, black, orange and multicolored (cyan → orange
+  → magenta). Variant ids look like `lyre-cobra-blue`; old saves fall back to a Red Delta.
 
 ## How to play
 
@@ -165,7 +178,9 @@ src/
     betta.ts             Betta: shared body; combines a tail type + a pattern
     bettaTails.ts        Halfmoon, Crowntail, Plakat, Veiltail, Delta fins
     bettaPatterns.ts     Solid, Marble, Butterfly, Koi coloring (per-fish seeded noise)
-    guppy.ts             Fancy Guppy: red delta
+    guppy.ts             Fancy Guppy: shared body; combines a tail shape + a pattern
+    guppyTails.ts        Delta, Fan, Veil, Double Sword, Round, Lyre fins
+    guppyPatterns.ts     Solid, Cobra, Grass, Mosaic, Tuxedo, Half-black coloring
     neonTetra.ts         Neon Tetra
     fancyGoldfish.ts     Fancy Goldfish: orange fantail
     kit.ts               shared fish parts (body loft, spline fins, eyes, pectorals)

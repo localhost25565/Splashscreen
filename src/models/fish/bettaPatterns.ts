@@ -13,7 +13,7 @@ export interface BettaPaint {
 }
 
 // ---------------------------------------------------------------- fixed-seed value noise
-function hash(x: number, y: number, z: number, seed: number) {
+export function hash(x: number, y: number, z: number, seed: number) {
   const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed * 19.19) * 43758.5453;
   return h - Math.floor(h);
 }
@@ -30,7 +30,7 @@ function vnoise(x: number, y: number, z: number, seed: number) {
   );
 }
 /** two-octave, domain-warped noise in 0..1: organic blotches with no grid-aligned edges */
-function patch(x: number, y: number, z: number, freq: number, seed: number) {
+export function patch(x: number, y: number, z: number, freq: number, seed: number) {
   // rotate off the lattice axes
   let a = (0.62 * x - 0.47 * y + 0.63 * z) * freq;
   let b = (0.39 * x + 0.88 * y + 0.27 * z) * freq;
@@ -40,15 +40,15 @@ function patch(x: number, y: number, z: number, freq: number, seed: number) {
   b += (vnoise(c * 0.9, a * 0.9, b * 0.9, seed + 5) - 0.5) * 0.7;
   return vnoise(a, b, c, seed) * 0.8 + vnoise(a * 2.1 + 5.1, b * 2.1, c * 2.1, seed + 7) * 0.2;
 }
-const ss = THREE.MathUtils.smoothstep;
+export const ss = THREE.MathUtils.smoothstep;
 const tmp = new THREE.Color();
 const tmp2 = new THREE.Color();
 
 /** fin-ray stripes: 0..1, fading in away from the root */
-const rays = (u: number, ang: number) => (0.5 + 0.5 * Math.cos(ang * 26)) * ss(u, 0.08, 0.45);
+export const rays = (u: number, ang: number) => (0.5 + 0.5 * Math.cos(ang * 26)) * ss(u, 0.08, 0.45);
 
 // ---------------------------------------------------------------- patterns
-const withRings = (f: FinShade, rings: number) => Object.assign(f, { rings });
+export const withRings = (f: FinShade, rings: number) => Object.assign(f, { rings });
 
 function solid(def: BettaColorDef): BettaPaint {
   const base = new THREE.Color(def.hex);

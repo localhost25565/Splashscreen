@@ -2,7 +2,7 @@
 // Swipe (or use the arrows / ← →) to move between tanks, tap a fish to look closer,
 // then Buy it or go Back. Stock is limited, random, and sometimes sold out (see stock.ts).
 import * as THREE from "three";
-import { SPECIES, MAX_FISH, BETTA_PATTERNS, BETTA_TAILS, parseBetta, stockPrice, variantName, type SpeciesId } from "../config";
+import { SPECIES, MAX_FISH, hasLooks, lookFacts, stockPrice, variantName, type SpeciesId } from "../config";
 import { buildFish, releaseFish, type FishModel } from "../models/fish";
 import { decorGeometry, plantGeometry } from "../models/items";
 import { decorMat, plantMat } from "../scene/materials";
@@ -509,15 +509,9 @@ export class PetStore {
     const price = stockPrice(f.species, f.stock.variant);
     const full = this.host.fishCount() >= MAX_FISH;
     const short = s.cents < price;
-    const title = f.species === "betta" ? `${variantName("betta", f.stock.variant)} ${sp.name}` : sp.name;
+    const title = hasLooks(f.species) ? `${variantName(f.species, f.stock.variant)} ${sp.name}` : sp.name;
     // a few facts about this individual
-    const facts: string[] = [];
-    if (f.species === "betta") {
-      const l = parseBetta(f.stock.variant);
-      facts.push(`${BETTA_TAILS.find((t) => t.id === l.tail)!.name}: ${BETTA_TAILS.find((t) => t.id === l.tail)!.note}`);
-      const pat = BETTA_PATTERNS.find((p) => p.id === l.pattern)!;
-      facts.push(`${pat.name}: ${pat.note}`);
-    } else facts.push(sp.blurb);
+    const facts: string[] = lookFacts(f.species, f.stock.variant);
     facts.push(`Likes ${sp.tempMin}–${sp.tempMax}°C`);
     this.card.className = "store-card picked";
     this.card.innerHTML = `

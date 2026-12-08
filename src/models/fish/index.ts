@@ -8,7 +8,7 @@ import { paint } from "../geo";
 import { betta, bettaDesign } from "./betta";
 import { fancyGoldfish } from "./fancyGoldfish";
 import { bodyGeometry, eye, fin, pectoral, sample, type FinKit, type FinShade, type FishDesign, type P2 } from "./kit";
-import { guppy } from "./guppy";
+import { guppy, guppyDesign } from "./guppy";
 import { neonTetra } from "./neonTetra";
 import { swimMaterial, type FishUniforms } from "./swimMaterial";
 
@@ -166,9 +166,11 @@ function buildGeometry(d: FishDesign): Built {
   return built;
 }
 
-/** The design for a species look. Bettas come in tail × pattern combinations; others have one fixed design. */
+/** The design for a species look. Bettas and guppies come in tail × pattern combinations; others have one fixed design. */
 export function designFor(species: SpeciesId, variant?: string, seed?: number): FishDesign {
-  return species === "betta" ? bettaDesign(variant, seed) : FISH_DESIGNS[species];
+  if (species === "betta") return bettaDesign(variant, seed);
+  if (species === "guppy") return guppyDesign(variant, seed);
+  return FISH_DESIGNS[species];
 }
 
 /** Create a swimming fish model for a species look. */

@@ -6,6 +6,7 @@ import {
   MAX_ITEMS,
   SPECIES,
   catalogById,
+  hasLooks,
   variantName,
   type CatalogItem,
   type SpeciesId,
@@ -188,7 +189,7 @@ export class Panels {
       (r.querySelector("img") as HTMLImageElement).src = fishThumb(this.host.renderer, f.species, f.variant, false, f.seed);
       r.querySelector("b")!.textContent = f.name;
       r.querySelector("small")!.textContent =
-        (f.species === "betta" ? variantName("betta", f.variant) + " " : "") + SPECIES[f.species].name + (f.sick ? " · 🤒 sick" : "");
+        (hasLooks(f.species) ? variantName(f.species, f.variant) + " " : "") + SPECIES[f.species].name + (f.sick ? " · 🤒 sick" : "");
       r.querySelector("small")!.after(sciLabel(SPECIES[f.species].scientific));
       const [swim, give] = r.querySelectorAll("button");
       swim.addEventListener("click", () => {

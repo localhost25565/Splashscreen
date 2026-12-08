@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import * as THREE from "three";
-import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, variantName } from "./config";
+import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, hasLooks, normalizeVariant, variantName } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { CameraRig, BOOST } from "./controls/player";
 import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -111,7 +111,7 @@ function addFish(species: SpeciesId, variant: string, seed: number, price: numbe
   };
   state.fish.push(s);
   const f = spawnFish(s);
-  hud.toast(`Welcome home, ${f.name} the ${species === "betta" ? variantName(species, f.variant) + " " : ""}${def.name}! 🎉`);
+  hud.toast(`Welcome home, ${f.name} the ${hasLooks(species) ? variantName(species, f.variant) + " " : ""}${def.name}! 🎉`);
   const ratio = env.crowd(envInputs());
   if (ratio > 1) hud.toast("⚠️ The tank is overcrowded! Add plants or a better filter.");
   save();
@@ -519,7 +519,7 @@ function enterPov(f: Fish) {
   rig.enter(f);
   hud.show3D(true);
   $("fcName").textContent = f.name;
-  $("fcSpecies").textContent = (f.def.id === "betta" ? variantName("betta", f.variant) + " " : "") + f.def.name;
+  $("fcSpecies").textContent = (hasLooks(f.def.id) ? variantName(f.def.id, f.variant) + " " : "") + f.def.name;
   $("fcSci").textContent = f.def.scientific;
 }
 function exitPov() {
