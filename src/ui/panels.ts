@@ -49,6 +49,19 @@ export interface PanelHost {
   onChange(): void;
 }
 
+/** Hidden debug panel (hold the Settings button for 4 s): everything it can do to the running game. */
+export interface DebugHost {
+  addMoney(cents: number): void;
+  /** jump forward to the next time the in-game clock reads this hour (0..24) */
+  setHour(hour: number): void;
+  checkinNow(): void;
+  setWater(k: "cleanliness" | "oxygen" | "temp", value: number): void;
+  spawn(species: SpeciesId): string | null;
+  healAll(): void;
+  makeSick(): string | null;
+  setNeeds(hunger: number, happiness: number): void;
+}
+
 type Tab = "food" | "decor" | "gear";
 // three groups, side by side in a fixed row: what your pets need, how the tank looks, and the equipment
 const TABS: [Tab, string, IconName][] = [
@@ -234,8 +247,59 @@ export class Panels {
     this.renderSettings();
   }
 
+  /** the hidden debug panel: shown in the Settings sheet */
+  openDebug(d: DebugHost) {
+    this.close();
+    this.reveal("settingsPanel");
+    $("settingsPanel").querySelector("h2")!.textContent = "Debug";
+    const body = $("settingsBody");
+    body.innerHTML = "";
+    const section = (title: string, buttons: [string, () => void][], extra?: HTMLElement) => {
+      const r = document.createElement("div");
+      r.className = "row stack";
+      r.innerHTML = `<div class="row-head"><div><label></label></div></div><div class="dbg-btns"></div>`;
+      r.querySelector("label")!.textContent = title;
+      const box = r.querySelector(".dbg-btns")!;
+      for (const [label, fn] of buttons) {
+        const b = document.createElement("button");
+        b.className = "btn ghost";
+        b.textContent = label;
+        b.addEventListener("click", () => { fn(); sound.click(); });
+        box.appendChild(b);
+      }
+      if (extra) box.appendChild(extra);
+      body.appendChild(r);
+    };
+    const say = (m: string | null) => m && this.host.toast(m);
+    section("Money", [["+$1", () => d.addMoney(100)], ["+$10", () => d.addMoney(1000)], ["+$100", () => d.addMoney(10000)], ["+$1000", () => d.addMoney(100000)]]);
+    section("Time of day", [
+      ["Morning 6 AM", () => d.setHour(6)], ["Noon 12 PM", () => d.setHour(12)], ["Dusk 5 PM", () => d.setHour(17)],
+      ["Night 10 PM", () => d.setHour(22)], ["Dawn 5 AM", () => d.setHour(5)], ["Parent check-in now", () => d.checkinNow()],
+    ]);
+    section("Water", [
+      ["Clean 100%", () => d.setWater("cleanliness", 100)], ["Dirty 15%", () => d.setWater("cleanliness", 15)],
+      ["Oxygen 100", () => d.setWater("oxygen", 100)], ["Oxygen 15", () => d.setWater("oxygen", 15)],
+      ["Cold 16°C", () => d.setWater("temp", 16)], ["Warm 25°C", () => d.setWater("temp", 25)], ["Hot 33°C", () => d.setWater("temp", 33)],
+    ]);
+    const pick = document.createElement("select");
+    pick.className = "dbg-select";
+    for (const [id, def] of Object.entries(SPECIES)) pick.add(new Option(def.name, id));
+    const go = document.createElement("button");
+    go.className = "btn primary";
+    go.textContent = "Spawn";
+    go.addEventListener("click", () => { say(d.spawn(pick.value as SpeciesId)); sound.click(); });
+    const spawnRow = document.createElement("span");
+    spawnRow.className = "dbg-spawn";
+    spawnRow.append(pick, go);
+    section("Pets", [
+      ["Heal everyone", () => d.healAll()], ["Make one sick", () => say(d.makeSick())],
+      ["Starve all", () => d.setNeeds(5, 40)], ["Fill all up", () => d.setNeeds(100, 100)],
+    ], spawnRow);
+  }
+
   /** Settings sheet: music and sound effects, each with an on/off switch and a volume slider */
   renderSettings() {
+    $("settingsPanel").querySelector("h2")!.textContent = "Settings";
     const body = $("settingsBody");
     body.innerHTML = "";
     const group = (ic: IconName, label: string, sub: string, onKey: "music" | "sfx", volKey: "musicVol" | "sfxVol") => {

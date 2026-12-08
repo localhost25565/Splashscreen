@@ -638,3 +638,9 @@ input[type="range"]:disabled { opacity: 0.4; }
 }
 .data-btns { display: flex; gap: 8px; margin-top: 8px; }
 .data-btns .btn { flex: 1; padding: 9px 14px; font-size: 13.5px; }
+
+/* hidden debug panel (hold the Settings button for 4 s) */
+.dbg-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.dbg-spawn { display: flex; gap: 8px; width: 100%; }
+.dbg-select { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #c9d6d9; background: #fff; font: inherit; font-size: 14px; }
+#btnSettings { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }

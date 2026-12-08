@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { FISH_NAMES, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, sizeFromSeed } from "./config";
+import { FISH_NAMES, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { Critter } from "./entities/critter";
 import { CameraRig, BOOST } from "./controls/player";
@@ -12,7 +12,7 @@ import { CleaningSystem } from "./systems/cleaning";
 import { ShellSystem } from "./systems/shells";
 import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
-import { GAME_HOUR, NightTint, clockInfo, isRestTime, isShopOpen, nextCheckinTime, nightAmount } from "./systems/daynight";
+import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, clockInfo, isRestTime, isShopOpen, nextCheckinTime, nightAmount } from "./systems/daynight";
 import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
@@ -20,7 +20,7 @@ import { clearState, defaultState, exportSave, importSave, loadState, writeState
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
 import { backgroundById, substrateById } from "./scene/look";
-import { Panels, confirmPopup } from "./ui/panels";
+import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
 import { hydrateIcons, icon, type IconName } from "./ui/icons";
@@ -33,7 +33,24 @@ hydrateIcons();
 initSound();
 const settingsBtn = $("btnSettings");
 settingsBtn.innerHTML = icon("gear");
+// holding the Settings button for 4 s opens a hidden debug panel instead (the click after the hold is swallowed)
+let holdTimer = 0, heldOpen = false;
+const cancelHold = () => clearTimeout(holdTimer);
+settingsBtn.addEventListener("pointerdown", () => {
+  heldOpen = false;
+  clearTimeout(holdTimer);
+  holdTimer = window.setTimeout(() => {
+    if (store.isOpen || rig.inPov) return;
+    heldOpen = true;
+    sound.unlock();
+    haptics.buzz("tap");
+    panels.openDebug(debugHost);
+  }, 4000);
+});
+for (const ev of ["pointerup", "pointerleave", "pointercancel"]) settingsBtn.addEventListener(ev, cancelHold);
+settingsBtn.addEventListener("contextmenu", (e) => e.preventDefault());
 settingsBtn.addEventListener("click", () => {
+  if (heldOpen) { heldOpen = false; return; }
   if (store.isOpen || rig.inPov) return;
   sound.unlock();
   panels.openSettings();
@@ -227,6 +244,38 @@ function earn(cents: number, why: string | null, at: Vector3 | null, sx = 0, sy 
   haptics.buzz("coin");
   if (why) hud.toast(why, ic);
 }
+
+// hidden debug panel actions (see Panels.openDebug)
+const debugHost: DebugHost = {
+  addMoney(cents) { state.cents += cents; save(); },
+  setHour(hour) {
+    // jump forward to the next time the clock reads this hour, so timers never run backwards
+    const CYCLE = DAY_SECONDS + NIGHT_SECONDS;
+    const cycle = state.time - (((state.time % CYCLE) + CYCLE) % CYCLE);
+    let t = cycle + (((hour - 6 + 24) % 24) / 24) * CYCLE;
+    if (t < state.time) t += CYCLE;
+    state.time = t;
+    state.checkinFrom = t;
+    state.checkinAt = nextCheckinTime(t);
+    save();
+  },
+  checkinNow() { state.checkinAt = state.time; },
+  setWater(k, v) { state.env[k] = v; save(); },
+  spawn(species) { return addFish(species, randomVariant(species), randomSeed(), 0); },
+  healAll() {
+    for (const f of fish) if (!f.dead) { f.health = 100; f.sick = false; f.treated = 0; f.hunger = Math.max(f.hunger, 60); f.happiness = Math.max(f.happiness, 60); }
+    save();
+  },
+  makeSick() {
+    const f = fish.find((x) => !x.dead && !x.sick);
+    if (!f) return "No healthy pet to make sick";
+    f.health = 20;
+    f.sick = true;
+    save();
+    return `${f.name} is sick`;
+  },
+  setNeeds(hunger, happiness) { for (const f of fish) if (!f.dead) { f.hunger = hunger; f.happiness = happiness; } save(); },
+};
 
 function unusedName() {
   const used = new Set(fish.map((f) => f.name));
