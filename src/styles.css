@@ -646,4 +646,4 @@ input[type="range"]:disabled { opacity: 0.4; }
 #btnSettings { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 
 /* hidden debug mode is on: the Settings button opens the debug panel */
-#btnSettings.debug { background: #e02f2f; }
+#btnSettings.debug { background: #e02f2f; color: #fff; }
