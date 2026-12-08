@@ -1,10 +1,10 @@
 // Sword Plant: a rosette of nine big broad leaves arching outward.
-import type * as THREE from "three";
+import type { BufferGeometry } from "three";
 import { merge } from "../geo";
 import { broadLeaf } from "./kit";
 
-export function swordPlant(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
+export function swordPlant(): BufferGeometry {
+  const parts: BufferGeometry[] = [];
   const n = 9;
   for (let i = 0; i < n; i++) {
     const len = 1.5 + (i % 3) * 0.35;

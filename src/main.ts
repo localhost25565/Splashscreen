@@ -1,54 +1,161 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
-import * as THREE from "three";
-import { CHECKIN_SECONDS, FISH_NAMES, MAX_FISH, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, hasLooks, normalizeVariant, variantName } from "./config";
+import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
+import { FISH_NAMES, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
+import { Critter } from "./entities/critter";
 import { CameraRig, BOOST } from "./controls/player";
 import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
 import { timeUniform, causticStrength } from "./scene/materials";
-import { FoodSystem, BubbleSystem } from "./systems/particles";
+import { FoodSystem, BubbleSystem, SiltSystem } from "./systems/particles";
+import { RippleSystem } from "./systems/ripples";
 import { CleaningSystem } from "./systems/cleaning";
+import { ShellSystem } from "./systems/shells";
 import { Environment } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
-import { clearState, defaultState, loadState, writeState, type FishSave } from "./save";
-import { $, Hud, fmtMoney, type GaugeLevel } from "./ui/hud";
+import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, clockInfo, isRestTime, isShopOpen, nextCheckinTime, nightAmount } from "./systems/daynight";
+import { TankFx } from "./scene/fx";
+import { haptics } from "./haptics";
+import { graphics } from "./graphics";
+import { clearState, defaultState, exportSave, importSave, loadState, writeState, type FishSave, type ItemSave } from "./save";
+import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
-import { Panels } from "./ui/panels";
+import { backgroundById, substrateById } from "./scene/look";
+import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
+import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
+import { hydrateIcons, icon, type IconName } from "./ui/icons";
+import { initSound, sound } from "./audio";
 
 // ------------------------------------------------------------------ state & world
-/** startup progress markers, shown by the on-screen error reporter in index.html */
-const bootStep = (name: string) => (window as unknown as { __bootSteps?: string[] }).__bootSteps?.push(name);
-bootStep("script");
 preventZoom();
+fitApp();
+hydrateIcons();
+initSound();
+const settingsBtn = $("btnSettings");
+settingsBtn.innerHTML = icon("gear");
+// holding the Settings button for 4 s toggles hidden debug mode (the click after the hold is swallowed):
+// while it's on, tapping Settings opens the debug panel; hold 4 s again to switch it off. Lasts until reload.
+let holdTimer = 0, heldOpen = false, debugMode = false;
+const cancelHold = () => clearTimeout(holdTimer);
+settingsBtn.addEventListener("pointerdown", () => {
+  heldOpen = false;
+  clearTimeout(holdTimer);
+  holdTimer = window.setTimeout(() => {
+    if (store.isOpen || rig.inPov) return;
+    heldOpen = true;
+    sound.unlock();
+    haptics.buzz("tap");
+    debugMode = !debugMode;
+    settingsBtn.classList.toggle("debug", debugMode);
+    if (debugMode) panels.openDebug(debugHost);
+    else { panels.close(); hud.toast("Debug mode off"); }
+  }, 4000);
+});
+for (const ev of ["pointerup", "pointerleave", "pointercancel"]) settingsBtn.addEventListener(ev, cancelHold);
+settingsBtn.addEventListener("contextmenu", (e) => e.preventDefault());
+settingsBtn.addEventListener("click", () => {
+  if (heldOpen) { heldOpen = false; return; }
+  if (store.isOpen || rig.inPov) return;
+  sound.unlock();
+  if (debugMode) panels.openDebug(debugHost);
+  else panels.openSettings();
+});
+// pause: freezes the whole simulation (fish, hunger, water, timers) until resumed
+const nightTint = new NightTint($("view"));
+let lastClock = "";
+const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="#f0a020" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd84d"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`;
+const MOON = `<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="#8fa3e8" stroke="#5a6bb8" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+let paused = false;
+const pauseBtn = $("btnPause");
+const showPause = () => {
+  pauseBtn.innerHTML = icon(paused ? "play" : "pause");
+  pauseBtn.classList.toggle("on", paused);
+  $("hud2d").classList.toggle("paused", paused);
+  pauseBtn.setAttribute("aria-label", paused ? "Resume" : "Pause");
+  $("pauseOverlay").classList.toggle("hidden", !paused);
+};
+showPause();
+function setPaused(p: boolean) {
+  if (p === paused) return;
+  paused = p;
+  if (p) panels.close();
+  showPause();
+  sound.click();
+}
+pauseBtn.addEventListener("click", () => setPaused(true));
+// the HUD is hidden while paused: a tap anywhere resumes
+$("pauseOverlay").addEventListener("click", () => setPaused(false));
 let state = loadState();
-bootStep("save");
 const stage = createStage($("view"));
-bootStep("webgl");
 const { scene, camera, renderer } = stage;
+stage.setBackground(state.look.background);
+stage.setSubstrate(state.look.substrate);
 
 const env = new Environment(state);
 const items = new ItemSystem(state);
 const food = new FoodSystem();
 const bubbles = new BubbleSystem();
+const silt = new SiltSystem();
+const ripples = new RippleSystem();
+// a bubble reaching the top leaves a faint ring and the odd tiny pop
+let lastPop = 0;
+bubbles.onSurface = (x, z, r) => {
+  const now = performance.now();
+  if (now - lastPop < 140 || Math.random() > (r > 0.09 ? 0.9 : 0.18)) return;
+  lastPop = now;
+  ripples.emit(x, z, 0.16 + r * 2.4, 0.2);
+  sound.pop(r);
+};
 const cleaning = new CleaningSystem();
-scene.add(items.group, food.group, bubbles.mesh, cleaning.algaeMesh, cleaning.wasteMesh);
+/** empty shells left by snails that died: scrub them up like waste */
+const shells = new ShellSystem();
+scene.add(items.group, food.group, bubbles.mesh, ripples.mesh, silt.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
+// the Tank Light gear: a cool downlight that fades in/out, and softens the night tint while on
+let lampK = env.lightK(state.time);
+const LID_ON = new Color(0xfff0c0);
+const lampCol = new Color();
+const lampMoon = new Color();
 
 const fish: Fish[] = [];
+const fx = new TankFx(scene);
+/** fish that died of neglect: floating until the player taps them away (not part of the living tank) */
+const corpses: Fish[] = [];
+/** snails that climbed out of an open tank and are crawling on the sideboard: tap one to put it back (or it dries out) */
+interface Escapee { f: Critter; left: number; spot: Vector3; face: number; mark: HTMLElement }
+const escaped: Escapee[] = [];
+const ESCAPERS = new Set<SpeciesId>(["nerite", "mystery"]); // the snails that really do climb out of open tanks
+const SIDEBOARD_Y = -0.33; // top of the sideboard the tank stands on
+function addEscapee(f: Critter, x: number, z: number, face: number, left: number) {
+  const mark = document.createElement("div");
+  mark.className = "escape-mark";
+  mark.textContent = "!";
+  $("hud2d").appendChild(mark);
+  f.model.root.quaternion.identity();
+  const e: Escapee = { f, left, spot: new Vector3(x, SIDEBOARD_Y + 0.01, z), face, mark };
+  // the marker is a button too: when the snail is off-screen (the other tools sit in the front view) it stays on the edge of the screen
+  mark.addEventListener("pointerdown", (ev) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    if (!paused && tool === "look" && escaped.includes(e)) rescueEscapee(e);
+  });
+  escaped.push(e);
+  return e;
+}
 function spawnFish(s: FishSave) {
-  const f = new Fish(s);
-  fish.push(f);
+  const f = SPECIES[s.species].kind === "fish" ? new Fish(s) : new Critter(s);
+  (f.dead ? corpses : fish).push(f);
   scene.add(f.model.root);
   return f;
 }
 
-bootStep("tank");
 const hud = new Hud();
-bootStep("hud");
 const rig = new CameraRig(stage);
 const pov = new PovControls($("view"));
+// debug: a free-fly camera (switched on from the debug panel) to look around the room and tank
+const noclip = new Noclip(stage, $("view"));
 
-food.onRot = (x, z) => cleaning.addWaste(x, floorHeight(x, z) + 0.05, z);
+food.onRot = (x, z) => cleaning.addWaste(x, floorHeight(x, z) + 0.05, z, 0.6);
 
 // ------------------------------------------------------------------ offline catch-up
 function applyOffline() {
@@ -58,31 +165,127 @@ function applyOffline() {
   e.cleanliness = Math.max(45, e.cleanliness - away * 0.008);
   for (const f of state.fish) f.hunger = Math.max(15, f.hunger - away * 0.05);
   e.temp += (22 - e.temp) * Math.min(1, away / 1800);
-  setTimeout(() => hud.toast(`Welcome back! You were away ${Math.round(away / 60)} min. The fish missed you 🐟`), 600);
+
+  // Fish can sicken while you're away, within sensible limits:
+  //  - the first 20 minutes are a free pass
+  //  - after that health drains slowly, faster the hungrier the fish & dirtier the water ended up
+  //  - at most ~75 points are lost and health never drops below 25: fish get sick, but never die offline
+  const grace = Math.max(0, away - 1200);
+  const sickened: string[] = [];
+  if (grace > 0) {
+    const waterBad = Math.min(1, Math.max(0, (70 - e.cleanliness) / 50));
+    for (const f of state.fish) {
+      if (f.dead) continue;
+      const hungerBad = Math.min(1, Math.max(0, (60 - f.hunger) / 60));
+      const factor = 0.4 + hungerBad * 0.6 + waterBad * 0.4;
+      const before = f.health;
+      const loss = Math.min(75, grace * 0.045 * factor);
+      f.health = Math.max(Math.min(before, 25), before - loss);
+      f.happiness = Math.max(20, f.happiness - grace * 0.01);
+      if (before >= 30 && f.health < 30) sickened.push(f.name);
+    }
+  }
+  const mins = Math.round(away / 60);
+  setTimeout(() => {
+    if (sickened.length) {
+      const who = sickened.length === 1 ? sickened[0] : sickened.slice(0, -1).join(", ") + " and " + sickened[sickened.length - 1];
+      hud.toast(`You were away ${mins} min. ${who} got sick while you were gone! Fix the tank and give medicine.`, "sick");
+    } else hud.toast(`Welcome back! You were away ${mins} min. The fish missed you!`, "fish");
+  }, 600);
 }
 
 function loadWorld() {
   applyOffline();
   for (const s of state.fish) spawnFish(s);
+  for (const e of state.escaped ?? []) {
+    const f = new Critter(e.s);
+    scene.add(f.model.root);
+    addEscapee(f, e.x, e.z, e.face, Math.max(60, e.left));
+  }
   const w = state.env.waste;
-  for (let i = 0; i + 1 < w.length; i += 2) cleaning.addWaste(w[i], floorHeight(w[i], w[i + 1]) + 0.03, w[i + 1]);
+  for (let i = 0; i + 1 < w.length; i += 2) cleaning.addWaste(w[i], floorHeight(w[i], w[i + 1]) + 0.03, w[i + 1], state.env.wasteK?.[i / 2] ?? 1);
+  for (const sh of state.env.shells ?? []) shells.load(sh);
+  // food survives a reload; after a real break (a minute or more) it has all sunk, and some will have rotted into waste
+  const away = Math.max(0, (Date.now() - state.savedAt) / 1000);
+  food.load(state.env.food ?? [], away >= 60 ? away : 0);
+  // older saves: a snail that died floats like a fish; leave its shell on the gravel instead (a dead shrimp is long gone)
+  for (const f of [...corpses]) if (f.def.kind !== "fish") {
+    corpses.splice(corpses.indexOf(f), 1);
+    if (f.def.kind === "snail") dropShell(f, true);
+    else f.dispose();
+  }
+  // saved algae comes back exactly as it was; syncAlgae only tops up what the water has grown while away
+  cleaning.load(state.env.algae ?? []);
   cleaning.syncAlgae(state.env.cleanliness);
 }
+
+/** SHRIMP_DECAY: seconds a dead shrimp keeps fouling the water; SHRIMP_HIT: the cleanliness lost at once */
+const SHRIMP_DECAY = 120, SHRIMP_HIT = 6;
+/** A shrimp died: it vanishes in a puff, and its remains foul the water for a while (so algae spreads). */
+function shrimpGone(f: Fish) {
+  for (let i = 0; i < 6; i++) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.025, 0.12, 0.4);
+  f.dispose();
+  state.env.cleanliness = Math.max(0, state.env.cleanliness - SHRIMP_HIT);
+  (state.env.decay ??= []).push(SHRIMP_DECAY);
+}
+
+/** A snail died: its soft body is gone and the empty shell sinks to the gravel. */
+function dropShell(f: Fish, settle = false) {
+  const k = f.model.root.scale.x;
+  if (settle) shells.load({ s: f.def.id, v: f.variant, x: f.pos.x, z: f.pos.z, k, r: Math.random() * 6.28 });
+  else shells.add(f.def.id, f.variant, f.pos.x, f.pos.y + 0.1, f.pos.z, k);
+  f.dispose();
+}
 loadWorld();
-bootStep("fish");
 
 // cached plant stats (recomputed when items change)
 let plantStats = env.plantO2(state.items);
 const refreshPlants = () => (plantStats = env.plantO2(state.items));
 
 // ------------------------------------------------------------------ economy
-function earn(cents: number, why: string | null, at: THREE.Vector3 | null, sx = 0, sy = 0) {
+function earn(cents: number, why: string | null, at: Vector3 | null, sx = 0, sy = 0, ic?: IconName) {
   if (cents <= 0) return;
   state.cents += cents;
   state.stats.earned += cents;
   hud.floatAt(`+$${fmtMoney(cents)}`, at, camera, sx, sy);
-  if (why) hud.toast(why);
+  sound.coin();
+  haptics.buzz("coin");
+  if (why) hud.toast(why, ic);
 }
+
+// hidden debug panel actions (see Panels.openDebug)
+const debugHost: DebugHost = {
+  addMoney(cents) { state.cents += cents; save(); },
+  setHour(hour) {
+    // jump forward to the next time the clock reads this hour, so timers never run backwards
+    const CYCLE = DAY_SECONDS + NIGHT_SECONDS;
+    const cycle = state.time - (((state.time % CYCLE) + CYCLE) % CYCLE);
+    let t = cycle + (((hour - 6 + 24) % 24) / 24) * CYCLE;
+    if (t < state.time) t += CYCLE;
+    state.time = t;
+    state.checkinFrom = t;
+    state.checkinAt = nextCheckinTime(t);
+    save();
+  },
+  noclip: () => noclip.enabled,
+  setNoclip(on) { noclip.setEnabled(on); },
+  checkinNow() { state.checkinAt = state.time; },
+  setWater(k, v) { state.env[k] = v; save(); },
+  spawn(species) { return addFish(species, randomVariant(species), randomSeed(), 0); },
+  healAll() {
+    for (const f of fish) if (!f.dead) { f.health = 100; f.sick = false; f.treated = 0; f.hunger = Math.max(f.hunger, 60); f.happiness = Math.max(f.happiness, 60); }
+    save();
+  },
+  makeSick() {
+    const f = fish.find((x) => !x.dead && !x.sick);
+    if (!f) return "No healthy pet to make sick";
+    f.health = 20;
+    f.sick = true;
+    save();
+    return `${f.name} is sick`;
+  },
+  setNeeds(hunger, happiness) { for (const f of fish) if (!f.dead) { f.hunger = hunger; f.happiness = happiness; } save(); },
+};
 
 function unusedName() {
   const used = new Set(fish.map((f) => f.name));
@@ -93,8 +296,8 @@ function unusedName() {
 /** a fish bought in the pet store moves into your tank */
 function addFish(species: SpeciesId, variant: string, seed: number, price: number): string | null {
   const def = SPECIES[species];
-  if (fish.length >= MAX_FISH) return "Tank full";
-  if (state.cents < price) return "Not enough";
+  if (fish.length >= MAX_FISH) return sound.nope(), "Tank full";
+  if (state.cents < price) return sound.nope(), "Not enough";
   state.cents -= price;
   const s: FishSave = {
     id: state.nextId++,
@@ -111,9 +314,10 @@ function addFish(species: SpeciesId, variant: string, seed: number, price: numbe
   };
   state.fish.push(s);
   const f = spawnFish(s);
-  hud.toast(`Welcome home, ${f.name} the ${hasLooks(species) ? variantName(species, f.variant) + " " : ""}${def.name}! 🎉`);
+  sound.welcome();
+  hud.toast(`Welcome home, ${f.name} the ${petTitle(species, f.variant)}!`, "star");
   const ratio = env.crowd(envInputs());
-  if (ratio > 1) hud.toast("⚠️ The tank is overcrowded! Add plants or a better filter.");
+  if (ratio > 1) hud.toast("The tank is overcrowded! Add plants or a better filter.", "warning");
   save();
   return null;
 }
@@ -123,23 +327,81 @@ const panels = new Panels({
   renderer,
   buyItem(id: string) {
     const c = catalogById(id);
-    if (state.cents < c.price) return "Not enough";
+    if (state.cents < c.price) return sound.nope(), "Not enough";
     state.cents -= c.price;
     if (c.kind === "food") {
       state.food[c.food!.type] += c.food!.amount;
       updateFoodChips();
+    } else if (c.kind === "care") {
+      if (c.care!.type === "conditioner") state.conditioner = (state.conditioner ?? 0) + c.care!.amount;
+      else state.medicine += c.care!.amount;
     } else if (c.kind === "gear") {
       state.gear.push(id);
+      if (id === "tankM" || id === "tankL") state.tank = id === "tankM" ? "medium" : "large";
+      if (id === "lid") state.env.lidOn = true;
       items.rebuildGear();
     } else {
       items.add(id);
       refreshPlants();
     }
+    sound.buy();
+    haptics.buzz("buy");
     hud.toast(`Bought ${c.name}!`);
+    save();
+    if (id === "tankM" || id === "tankL") {
+      // the tank is built when the page loads, so restart once to set up the new size (everything is already saved).
+      // The loading screen fades in first, and the reloaded page picks it up from the same place.
+      paused = true;
+      const loader = document.createElement("div");
+      loader.id = "loader";
+      loader.setAttribute("aria-label", "Loading");
+      loader.style.opacity = "0";
+      loader.innerHTML = `<span>Setting up your new tank…</span><div class="bubbles"><i></i><i></i><i></i></div>`;
+      document.body.appendChild(loader);
+      requestAnimationFrame(() => requestAnimationFrame(() => (loader.style.opacity = "1")));
+      setTimeout(() => location.reload(), 900);
+    }
+    return null;
+  },
+  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick, treated: f.treated > 0, treatLeft: f.treated, health: f.health, note: f.note, grow: f.grow })),
+  buyMedicine() {
+    // through the Pet Store's door, so its opening hours still apply
+    openStore();
+    if (store.isOpen) panels.openShop(0);
+  },
+  rename(id, name) {
+    const f = fish.find((x) => x.id === id);
+    if (!f || !name.trim()) return;
+    f.name = name.trim().slice(0, 16);
+    hud.toast(`${f.name} loves their new name!`, "heart");
+    save();
+  },
+  treat(id) {
+    const f = fish.find((x) => x.id === id);
+    if (!f || !f.sick || f.treated > 0) return null;
+    if (state.medicine <= 0) return sound.nope(), hud.toast("No medicine left. Buy some in Supplies → Food & Care", "pill"), "No medicine";
+    state.medicine--;
+    f.treated = 45;
+    sound.buy();
+    haptics.buzz("buy");
+    for (let i = 0; i < 8; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.15, 0.1, 0.8);
+    hud.toast(`${f.name} took their medicine. Keep the water good!`, "pill");
     save();
     return null;
   },
-  fishList: () => fish.map((f) => ({ id: f.id, name: f.name, species: f.def.id, variant: f.variant, seed: f.seed, hunger: f.hunger, happiness: f.happiness, sick: f.sick })),
+  useConditioner() {
+    if (!(state.conditioner ?? 0)) return sound.nope(), hud.toast("No water conditioner. Buy some in Supplies → Food & Care", "pill"), "None left";
+    state.conditioner!--;
+    const e = state.env;
+    e.cleanliness = Math.min(100, e.cleanliness + 20);
+    e.conditionerT = 180;
+    for (let i = 0; i < 18; i++) bubbles.emit((Math.random() - 0.5) * TANK.w * 0.8, TANK.sand + Math.random() * 1.5, (Math.random() - 0.5) * TANK.d * 0.6, 0.06, 0.1, 0.9);
+    sound.buy();
+    haptics.buzz("buy");
+    hud.toast("Water conditioner added. The water sparkles!", "bubbles");
+    save();
+    return null;
+  },
   swimAs(id) {
     const f = fish.find((x) => x.id === id);
     if (f) enterPov(f);
@@ -150,21 +412,77 @@ const panels = new Panels({
     const f = fish[i];
     f.dispose();
     fish.splice(i, 1);
-    hud.toast(`${f.name} went to live in a friend's tank. Bye ${f.name}! 👋`);
+    // a well-cared-for fish might earn a thank-you gift from the friend; the better its stats, the likelier & bigger
+    const condition = f.sick
+      ? 0
+      : (Math.min(1, f.health / 100) + Math.min(1, f.happiness / 100) + Math.min(1, f.hunger / 50)) / 3;
+    const bye = `${f.name} went to live in a friend's tank. Bye ${f.name}!`;
+    const chance = Math.max(0, (condition - 0.4) / 0.6); // 0 below 40% condition, 100% at perfect
+    if (Math.random() < chance) {
+      const gift = Math.max(5, Math.round((f.def.price * (f.bred ? PAY.rehomeBredShare : PAY.rehomeShare) * condition) / 5) * 5);
+      earn(gift, `${bye} Their friend gave you a thank-you gift!`, null, window.innerWidth / 2, 80, "money");
+    } else {
+      hud.toast(bye, "wave");
+    }
     save();
   },
   envInfo: () => {
     const inp = envInputs();
     return { capacity: env.capacity(inp.plantCount), bioload: inp.bioload, filter: env.filterLevel, plants: inp.plantCount };
   },
+  lightInfo: () => {
+    const plants = envInputs().plantCount;
+    return { spectrum: env.lightSpectrum, excess: env.lightExcess(state.time, plants), wants: env.lightPower * 2.5, plants };
+  },
+  toast: (msg) => hud.toast(msg),
+  exportSave() {
+    save();
+    return exportSave();
+  },
+  importSave(raw) {
+    const err = importSave(raw);
+    if (err) return err;
+    resetting = true; // the pagehide save would otherwise write the old tank back
+    location.reload();
+    return null;
+  },
   resetGame() {
+    resetting = true;
     clearState();
     state = defaultState();
     writeState(state);
     location.reload();
   },
+  buyLook(kind, id) {
+    const def = kind === "background" ? backgroundById(id) : substrateById(id);
+    if (state.cents < def.price) return "Not enough";
+    state.cents -= def.price;
+    state.look.owned.push((kind === "background" ? "bg:" : "sub:") + id);
+    this.setLook(kind, id);
+    hud.toast(`Bought ${def.name}!`);
+    return null;
+  },
+  setLook(kind, id) {
+    if (kind === "background") {
+      state.look.background = id;
+      stage.setBackground(id);
+    } else {
+      state.look.substrate = id;
+      stage.setSubstrate(id);
+    }
+    save();
+  },
   onChange: () => save(),
 });
+
+$("btnRestart").addEventListener("click", () => restartGame());
+function restartGame() {
+  resetting = true;
+  clearState();
+  state = defaultState();
+  writeState(state);
+  location.reload();
+}
 
 // ------------------------------------------------------------------ pet store
 const store = new PetStore(
@@ -179,26 +497,28 @@ const store = new PetStore(
   renderer,
 );
 function openStore() {
-  if (rig.inPov) return;
+  if (rig.inPov || paused) return;
+  if (!isShopOpen(state.time)) {
+    hud.toast("The Pet Store is closed. It's open 8 AM to 8 PM.", "star");
+    return;
+  }
   panels.close();
   store.open();
 }
-$("supToStore").addEventListener("click", () => {
-  panels.close();
-  openStore();
-});
 
 // ------------------------------------------------------------------ simulation helpers
-const envIn = { bioload: 0, fishCount: 0, plantO2: 0, plantCount: 0, wasteCount: 0, rottingFood: 0 };
+const envIn = { bioload: 0, fishCount: 0, plantO2: 0, plantCount: 0, wasteCount: 0, rottingFood: 0, deadFish: 0, surfaceCover: 0 };
 function envInputs() {
   let b = 0;
-  for (const f of fish) b += f.def.bioload;
+  for (const f of fish) b += f.bioload;
   envIn.bioload = b;
   envIn.fishCount = fish.length;
   envIn.plantO2 = plantStats.o2;
   envIn.plantCount = plantStats.count;
-  envIn.wasteCount = cleaning.waste;
+  envIn.surfaceCover = items.surfaceCover();
+  envIn.wasteCount = cleaning.waste + shells.count * 2; // a shell fouls the water like a couple of poops
   envIn.rottingFood = food.settledCount();
+  envIn.deadFish = corpses.length + (state.env.decay?.length ?? 0); // shrimp breaking down count like a floating corpse
   return envIn;
 }
 
@@ -218,10 +538,80 @@ const world: FishWorld = {
     if (s.n) out.set(s.x / s.n, s.y / s.n, s.z / s.n);
     return s.n;
   },
+  nearestSettled: (p, out) => food.nearest(p, out, 6, true),
+  algaeNear: (p, out, wall) => cleaning.nearestAlgaeOn(p, out, wall),
+  graze(p, r) {
+    if (!cleaning.eatAlgae(p, r)) return false;
+    state.env.cleanliness = Math.min(100, state.env.cleanliness + cleaning.cleanPerAlgae);
+    return true;
+  },
+  night: false,
+  player: null,
+  nearestAlgae: (p, out) => cleaning.nearestAlgae(p, out, 7),
+  nibbleAlgae(p) {
+    if (!cleaning.nibbleAlgae(p, 1.2, _nib)) return false;
+    // a happy little crunch: a few bubbles, and the glass is a touch cleaner
+    bubbles.emit(p.x, p.y, p.z, 0.03, 0.02, 0.4);
+    state.env.cleanliness = Math.min(100, state.env.cleanliness + cleaning.cleanPerAlgae);
+    return true;
+  },
+  bubblerSpot(out) {
+    const bp = items.bubblerPos();
+    if (!bp || !env.bubblerActive()) return false;
+    out.copy(bp);
+    return true;
+  },
+  nearestPlant: (p, out) => items.nearestPlant(p, out),
+  nearestFloater: (p, out) => items.nearestFloater(p, out),
+  fish,
+  puff(x, y, z) {
+    for (let i = 0; i < 3; i++) bubbles.emit(x, y, z, 0.12, 0.05, 0.5);
+    if (y > TANK.h - 0.8) ripples.emit(x, z, 0.45, 0.35); // a gulp at the surface
+  },
+  nibblePlant(f, floating) {
+    // a bite: a few leaf bits drift off, now and then it fouls the water, and a well-chewed plant can come up by the roots
+    for (let i = 0; i < 3; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.04, 0.06, 0.3);
+    if (Math.random() < 0.15) cleaning.addWaste(f.pos.x, f.pos.y - 0.2, f.pos.z);
+    if (floating) {
+      // the raft shrinks a little with every bite, and is gone when it's eaten up
+      if (items.nibbleFloater(f.pos, 1.2)) {
+        refreshPlants();
+        hud.toast(`${f.name} ate a whole raft of duckweed.`, "sprout");
+        save();
+      } else refreshPlants();
+    } else if (Math.random() < 0.04) {
+      const it = items.uprootNear(f.pos, 0.8);
+      if (it) {
+        refreshPlants();
+        sound.nope();
+        hud.toast(`${f.name} chewed a plant loose! Tap it to replant.`, "sprout");
+        save();
+      }
+    }
+  },
+  goldfishDig(f) {
+    // kicks up sand, leaves extra waste, and now and then digs up a plant
+    for (let i = 0; i < 4; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.045, 0.08, 0.3);
+    if (Math.random() < 0.22) cleaning.addWaste(f.pos.x, f.pos.y, f.pos.z);
+    if (Math.random() < 0.06) {
+      const it = items.uprootNear(f.pos, 1.0);
+      if (it) {
+        refreshPlants();
+        sound.nope();
+        hud.toast(`${f.name} dug up a plant! Tap it to replant.`, "sprout");
+        save();
+      }
+    }
+  },
 };
+const _nib = new Vector3();
+/** in-game 9pm–7am */
+function isNight() {
+  return isRestTime(state.time);
+}
 
-const _fwd = new THREE.Vector3();
-const _mouth = new THREE.Vector3();
+const _fwd = new Vector3();
+const _mouth = new Vector3();
 
 function updateFish(dt: number) {
   for (const s of schoolSum.values()) s.x = s.y = s.z = s.n = 0;
@@ -229,53 +619,181 @@ function updateFish(dt: number) {
     const s = schoolSum.get(f.def.id)!;
     s.x += f.pos.x; s.y += f.pos.y; s.z += f.pos.z; s.n++;
   }
+  world.night = isNight();
+  world.player = rig.inPov && rig.fish && !rig.fish.dead ? rig.fish : null;
   const inp = envInputs();
   const ratio = env.crowd(inp);
   const crowdScore = ratio <= 1 ? 1 : Math.max(0, 1 - (ratio - 1) * 1.5);
   const e = state.env;
   const cleanScore = e.cleanliness / 100;
-  const o2Score = THREE.MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
+  const species = Object.fromEntries((Object.keys(SPECIES) as SpeciesId[]).map((id) => [id, 0])) as Record<SpeciesId, number>;
+  for (const f of fish) species[f.def.id]++;
+  const o2Score = MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
 
+  const dying: Fish[] = [];
   for (const f of fish) {
     const controlled = rig.fish === f && (rig.mode === "pov" || rig.mode === "toPov");
-    if (controlled) rig.drive(pov.input, world, (x, y, z) => bubbles.emit(x, y, z, 0.025, 0.2, 0.5));
-    else f.think(world);
+    if (controlled) {
+      rig.drive(pov.input, world, (x, y, z) => bubbles.emit(x, y, z, 0.03, 0.07, 0.25));
+      f.sleeping = false; // the pet you play is wide awake
+    } else f.think(world);
+    f.updateSleep(dt);
 
     // eating
-    if (f.hunger < 97) {
+    // (the pet you're playing gulps anything that touches its mouth or head, even when nearly full)
+    if (f.hunger < (controlled ? 100 : 97)) {
       _fwd.set(0, 0, 1).applyQuaternion(f.model.root.quaternion);
       _mouth.copy(f.pos).addScaledVector(_fwd, f.model.noseZ * 0.92);
-      const ate = food.eatAt(_mouth, Math.max(0.2, f.model.length * 0.35));
-      if (ate) onEat(f, ate);
+      const r = Math.max(0.2, f.model.length * 0.35);
+      let ate = food.eatAt(_mouth, controlled ? r * 1.6 : r, f.model.down + 0.3);
+      if (!ate && controlled) {
+        _mouth.copy(f.pos).addScaledVector(_fwd, f.model.noseZ * 0.45); // the head
+        ate = food.eatAt(_mouth, Math.max(0.25, f.model.radius * 1.2), f.model.down + 0.3);
+      }
+      if (ate) {
+        onEat(f, ate);
+        if (_mouth.y > TANK.h - 0.5) ripples.emit(_mouth.x, _mouth.z, 0.32, 0.4); // snapped it up at the surface
+      }
     }
 
     // stats
+    f.tick(dt);
     f.hunger = Math.max(0, f.hunger - f.def.hungerRate * dt);
-    const target = 100 * (0.3 * THREE.MathUtils.clamp(f.hunger / 60, 0, 1) + 0.2 * cleanScore + 0.2 * o2Score + 0.2 * env.tempScore(f.def.tempMin, f.def.tempMax) + 0.1 * crowdScore);
-    f.happiness += (target - f.happiness) * Math.min(1, dt * 0.06);
+    const crawl = f.def.crawl;
+    if (crawl) {
+      // shrimp & snails graze film off everything: a little free cleaning, and they never starve in a healthy tank
+      e.cleanliness = Math.min(100, e.cleanliness + crawl.tidy * dt * (0.4 + 0.6 * f.grow));
+      if (f.hunger < 85 && e.cleanliness > 35) f.hunger = Math.min(100, f.hunger + crawl.graze * dt);
+    }
+    const target = 100 * (0.3 * MathUtils.clamp(f.hunger / 60, 0, 1) + 0.2 * cleanScore + 0.2 * o2Score + 0.2 * env.tempScore(f.def.tempMin, f.def.tempMax) + 0.1 * crowdScore);
+    speciesNeeds(f, species, ratio);
+    // a fish whose species needs aren't met is less happy (up to 30%)
+    f.happiness += (target * (0.7 + 0.3 * f.need) - f.happiness) * Math.min(1, dt * 0.06);
     const suffering = f.happiness < 30 || f.hunger <= 0 || e.oxygen < 10;
-    f.health = THREE.MathUtils.clamp(f.health + (suffering ? -0.35 : 0.25) * dt, 0, 100);
+    // a sick fish won't mend on its own: good care keeps it from getting worse, but it needs medicine
+    const mend = f.sick ? (f.treated > 0 ? 0.8 : 0) : 0.25;
+    if (f.treated > 0) f.treated = Math.max(0, f.treated - dt);
+    f.health = MathUtils.clamp(f.health + (suffering ? -0.35 : mend) * dt, 0, 100);
     if (!f.sick && f.health < 30) {
       f.sick = true;
-      hud.toast(`🤒 ${f.name} is feeling sick! Check food, water & temperature.`);
+      hud.toast(`${f.name} is sick! Fix the tank, then give medicine (Tank → Pets).`, "sick");
     } else if (f.sick && f.health > 55) {
       f.sick = false;
-      hud.toast(`😊 ${f.name} feels better!`);
+      f.treated = 0;
+      hud.toast(`${f.name} feels better!`, "happy");
     }
     f.updateTint();
+
+    // neglect: zero health for a long stretch (with a warning first) is fatal
+    if (f.health <= 0 && !controlled) {
+      f.critical += dt;
+      if (f.critical > 60 && !f.warned) {
+        f.warned = true;
+        hud.toast(`${f.name} is very weak! Feed them and fix the water, quick!`, "warning");
+      }
+      if (f.critical > 150) dying.push(f);
+    } else {
+      f.critical = 0;
+      f.warned = false;
+    }
 
     // digestion → waste
     for (let i = f.digest.length - 1; i >= 0; i--) {
       f.digest[i] -= dt;
       if (f.digest[i] <= 0) {
         f.digest.splice(i, 1);
-        cleaning.addWaste(f.pos.x, f.pos.y - 0.1, f.pos.z);
+        // drop from the fish's tail (nose faces local +z), then sink to the floor
+        poopAt.set(0, -f.model.down * 0.3, f.model.noseZ - f.model.length * 0.95);
+        f.model.root.updateWorldMatrix(true, false);
+        f.model.root.localToWorld(poopAt);
+        cleaning.addWaste(poopAt.x, poopAt.y, poopAt.z, MathUtils.clamp((f.def.size * sizeFromSeed(f.seed)) / 0.8, 0.55, 1.7));
       }
     }
     // idle bubbles
-    if (Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
+    if (f.def.kind === "fish" && Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
+  }
+
+  for (const f of dying) {
+    fish.splice(fish.indexOf(f), 1);
+    sound.nope();
+    if (f.def.kind === "shrimp") {
+      shrimpGone(f);
+      hud.toast(`${f.name} passed away from neglect. Shrimp break down fast: the water is getting dirty and algae is spreading.`, "heartBroken");
+    } else if (f.def.kind === "snail") {
+      dropShell(f);
+      hud.toast(`${f.name} passed away from neglect. Their empty shell sank to the gravel: scrub it up with the cleaning tool.`, "heartBroken");
+    } else {
+      corpses.push(f);
+      f.die();
+      hud.toast(`${f.name} passed away from neglect. Tap ${f.name} to say goodbye.`, "heartBroken");
+    }
+    save();
+  }
+  // the departed float at the surface; left too long they foul the water
+  for (const f of corpses) {
+    f.updateDead(world);
+    if (f.deadFor > 90 && Math.random() < dt * 0.15) cleaning.addWaste(f.pos.x, f.pos.y - 0.1, f.pos.z);
   }
 }
+
+/** Say goodbye to a fish that died: remove it from the tank. */
+function removeCorpse(f: Fish) {
+  const i = corpses.indexOf(f);
+  if (i < 0) return;
+  f.dispose();
+  corpses.splice(i, 1);
+  hud.toast(`Goodbye ${f.name}. Take better care of the next one!`, "flower");
+  save();
+}
+
+/** What each species needs from the tank (plants, friends, space, no bullies) → f.need 0..1 and a note for the info card. */
+function speciesNeeds(f: Fish, count: Record<SpeciesId, number>, crowd: number) {
+  let need = 1;
+  let note: string | null = null;
+  const plants = plantStats.count;
+  switch (f.def.id) {
+    case "betta":
+      if (plants < 1) { need -= 0.4; note = "Wants plants to hide in"; }
+      if (count.betta > 1) { need -= 0.4; note = "Stressed: another betta shares the tank"; }
+      break;
+    case "guppy":
+      if (plants < 1) { need -= 0.3; note = "Wants plants for cover"; }
+      if (count.betta > 0) { need -= 0.35; note = "Nervous: a betta keeps chasing it"; }
+      break;
+    case "tetra":
+      if (count.tetra < 2) { need = 0.3; note = "Lonely! Neon tetras need a school of 3 or more"; }
+      else if (count.tetra < 3) { need = 0.65; note = "Wants more tetra friends (3 or more)"; }
+      if (count.betta > 0) { need -= 0.2; note ??= "Nervous: a betta nips at it"; }
+      break;
+    case "silver":
+      if (count.silver < 2) { need = 0.35; note = "Lonely! Silver dollars need a school of 3 or more"; }
+      else if (count.silver < 3) { need = 0.7; note = "Wants more silver dollar friends (3 or more)"; }
+      if (crowd > 0.85) { need = Math.min(need, Math.max(0.3, 1 - (crowd - 0.85) * 1.2)); note = "Wants more room: the tank is crowded"; }
+      break;
+    case "kuhli":
+      if (count.kuhli < 2) { need -= 0.4; note = "Shy and lonely: wants other kuhli loaches"; }
+      if (plants < 1) { need -= 0.25; note ??= "Wants plants to hide in"; }
+      break;
+    case "dwarf":
+      if (count.dwarf < 2) { need -= 0.35; note = "Lonely: wants other dwarf frogs"; }
+      if (plants < 1) { need -= 0.25; note ??= "Wants plants to rest on"; }
+      break;
+    case "crystal": {
+      // fussy: the dirtier the water, the unhappier it gets
+      const clean = state.env.cleanliness;
+      if (clean < 75) { need -= Math.min(0.6, (75 - clean) * 0.015); note = "Fussy: needs very clean water"; }
+      break;
+    }
+    case "goldfish":
+      if (count.betta > 0) { need -= 0.2; note = "Nervous: a betta nips at it"; }
+      if (crowd > 0.85) { need = Math.max(0.3, 1 - (crowd - 0.85) * 1.2); note = "Wants more room: the tank is crowded"; }
+      break;
+  }
+  f.need = Math.max(0.2, need);
+  f.note = f.need < 0.95 ? note : null;
+}
+
+const poopAt = new Vector3();
 
 /** Gently push overlapping fish apart so bodies don't pass through each other. */
 function separateFish() {
@@ -284,6 +802,9 @@ function separateFish() {
     const a = fish[i];
     for (let j = i + 1; j < n; j++) {
       const b = fish[j];
+      // swimmers and crawlers share the tank without shoving each other; crawlers only mind their own surface
+      if ((a.def.kind === "fish") !== (b.def.kind === "fish")) continue;
+      if (a.def.kind !== "fish" && (a as Critter).mode !== (b as Critter).mode) continue;
       const min = (a.model.radius + b.model.radius) * 0.5;
       const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
       const d2 = dx * dx + dy * dy * 2 + dz * dz;
@@ -310,11 +831,96 @@ function onEat(f: Fish, type: FoodType) {
     f.happiness = Math.min(100, f.happiness + 6);
   }
   state.stats.fed++;
-  if (Math.random() < (type === "flake" ? 0.3 : 0.8) * f.def.bioload) f.digest.push(8 + Math.random() * 10);
+  if (Math.random() < (type === "flake" ? 0.3 : 0.8) * f.def.bioload * (f.def.id === "goldfish" ? 1.4 : 1)) f.digest.push(8 + Math.random() * 10);
   if (wasHungry) earn(type === "flake" ? PAY.feedFlake : PAY.feedPellet, null, f.pos);
 }
 
+// ------------------------------------------------------------------ babies & assassin snails
+// Pest snails (ramshorn, trumpet, pond) boom in a dirty or overfed tank; cherry shrimp breed when
+// the tank is clean and everyone is happy; assassin snails keep the pest snails in check.
+let breedTimer = 25, huntTimer = 40;
+const hinted = new Set<SpeciesId>();
+
+function addBaby(parent: Fish) {
+  const s: FishSave = {
+    id: state.nextId++,
+    species: parent.def.id,
+    variant: parent.variant,
+    seed: randomSeed(),
+    grow: 0.4,
+    bred: true,
+    name: unusedName(),
+    hunger: 80,
+    happiness: 75,
+    health: 100,
+    x: parent.pos.x + (Math.random() - 0.5) * 0.3,
+    y: parent.pos.y,
+    z: parent.pos.z,
+  };
+  state.fish.push(s);
+  const f = spawnFish(s);
+  const dirty = parent.def.breeds!.when === "dirty";
+  hud.toast(
+    hinted.has(parent.def.id)
+      ? `${dirty ? "🐌" : "🦐"} A baby ${parent.def.name} hatched!`
+      : dirty
+        ? `🐌 A baby ${parent.def.name} hatched! A messy or overfed tank makes them multiply. An assassin snail keeps them in check.`
+        : `🦐 A baby ${parent.def.name} hatched! Happy shrimp in a clean tank make families.`,
+  );
+  hinted.add(parent.def.id);
+  void f;
+}
+
+function tryBreed() {
+  const e = state.env;
+  for (const id of Object.keys(SPECIES) as SpeciesId[]) {
+    if (fish.length >= MAX_FISH) return;
+    const b = SPECIES[id].breeds;
+    if (!b) continue;
+    const mine = fish.filter((f) => f.def.id === id);
+    const adults = mine.filter((f) => f.grow >= 1 && !f.sick);
+    if (adults.length < b.need || mine.length >= b.max) continue;
+    let ok: boolean;
+    if (b.when === "dirty") ok = e.cleanliness < 70 || food.settledCount() >= 6;
+    else {
+      const happy = mine.reduce((a, f) => a + f.happiness, 0) / mine.length;
+      const fed = mine.reduce((a, f) => a + f.hunger, 0) / mine.length;
+      ok = happy >= 65 && fed >= 40 && e.cleanliness >= 60 && env.tempScore(SPECIES[id].tempMin, SPECIES[id].tempMax) >= 1;
+    }
+    if (ok && Math.random() < (b.when === "dirty" ? 0.55 : 0.3)) addBaby(adults[Math.floor(Math.random() * adults.length)]);
+  }
+}
+
+function tryHunt() {
+  const hunters = fish.filter((f) => f.def.hunts && !f.sick && f.grow >= 1);
+  if (!hunters.length) return;
+  const prey = fish.filter((f) => f.def.kind === "snail" && f.def.breeds?.when === "dirty").sort((a, b) => a.grow - b.grow);
+  if (!prey.length) return;
+  const hunter = hunters[Math.floor(Math.random() * hunters.length)];
+  if (hunter.hunger > 85 && Math.random() < 0.6) return; // full up
+  const victim = prey[0];
+  fish.splice(fish.indexOf(victim), 1);
+  bubbles.emit(victim.pos.x, victim.pos.y + 0.1, victim.pos.z, 0.03, 0.15, 0.6);
+  dropShell(victim);
+  hunter.hunger = Math.min(100, hunter.hunger + 30);
+  hud.toast(`🐌 ${hunter.name} the assassin snail ate a ${victim.def.name}!`);
+  save();
+}
+
 // ------------------------------------------------------------------ parents' check-in
+// schedule the first visit (new game, or a save from before random visits)
+if (state.checkinAt == null || state.checkinAt < state.time || state.checkinAt - state.time > 24 * GAME_HOUR) {
+  state.checkinFrom = state.time;
+  state.checkinAt = nextCheckinTime(state.time);
+}
+delete state.checkinTimer;
+
+/** 0..1 toward the next visit, for the ring around $ (it fills more slowly when they come later) */
+function checkinProgress() {
+  const from = state.checkinFrom ?? state.time, to = state.checkinAt ?? state.time + 1;
+  return to > from ? MathUtils.clamp((state.time - from) / (to - from), 0, 1) : 0;
+}
+
 function checkin() {
   const inp = envInputs();
   const e = state.env;
@@ -330,35 +936,73 @@ function checkin() {
   const crowdMult = ratio <= 1 ? 1 : Math.max(0.3, 1 - (ratio - 1));
   const pay = Math.round((PAY.checkinMax * score * crowdMult) / 5) * 5;
   if (score < 0.45 || pay <= 0) {
-    hud.toast("👀 Dad checked the tank: \"It needs some love before allowance!\"");
+    hud.toast("Dad checked the tank: \"It needs some love before allowance!\"", "look");
     return;
   }
   const who = Math.random() < 0.5 ? "Mom" : "Dad";
   const line = score > 0.85 ? "Amazing job!" : score > 0.65 ? "Nice work!" : "Not bad, keep it up!";
   const crowd = ratio > 1 ? " (a bit crowded…)" : "";
-  earn(pay, `💵 ${who} checked the tank: "${line}"${crowd}`, null, window.innerWidth / 2, 80);
+  earn(pay, `${who} checked the tank: "${line}"${crowd}`, null, appSize.w / 2, 80, "money");
 }
 
 // ------------------------------------------------------------------ 2D tools & input
 type Tool = "look" | "feed" | "clean" | "move";
 let tool: Tool = "look";
 let foodType: FoodType = "flake";
-const HINTS: Record<Tool, string> = {
-  look: "Tap a fish to swim as it 🐟",
-  feed: "Tap the water to sprinkle food · hold a fish to swim",
-  clean: "Scrub algae off the glass & poop off the gravel 🧽",
-  move: "Drag plants & decor · drag up/down to move back/front",
-};
-
 function setTool(t: Tool) {
   tool = t;
   document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.classList.toggle("active", b.dataset.tool === t));
   $("feedChooser").classList.toggle("hidden", t !== "feed");
   $("hud2d").classList.toggle("feeding", t === "feed");
+  $("hud2d").classList.toggle("look-tool", t === "look");
   $("brush").classList.toggle("hidden", t !== "clean");
-  hud.hint(HINTS[t]);
+  $("rotateBar").classList.toggle("hidden", t !== "move");
+  $("hud2d").classList.toggle("moving", t === "move");
+  select(null);
+  if (t !== "look") rig.orbitReset(); // the other tools work from the front
 }
-document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(b.dataset.tool as Tool)));
+// Move tool: the item last tapped or dragged is "selected" for the Remove button, R key and mouse wheel
+let selected: ItemSave | null = null;
+function select(it: ItemSave | null) {
+  selected = it;
+  $("rotLabel").textContent = it ? catalogById(it.id).name : "Tap a plant or decoration";
+  ($("delItem") as HTMLButtonElement).disabled = !it;
+}
+/** sand kicked up at the foot of an item being moved or turned: a bigger, wider cloud for a bigger item (plants also shake loose a few bubbles) */
+function stir(p: Vector3 | null, n: number, itemId?: string) {
+  if (!p) return;
+  const c = itemId ? catalogById(itemId) : null;
+  const r = c?.radius ?? 0.3, h = c?.height ?? 0.6;
+  // bulk: footprint and height together (a shipwreck ≫ a pebble pile), 1 ≈ a typical item
+  const k = MathUtils.clamp(Math.sqrt(r * (0.4 + h * 0.3)) / 0.4, 0.7, 2.4);
+  silt.setColor(substrateById(state.look.substrate).a);
+  silt.emit(p.x, p.y + 0.05, p.z, Math.round((n + 1) * k), 0.3 * Math.sqrt(k), r * 1.4, 0.6 + 0.4 * k);
+  if (c?.kind === "plant") for (let i = 0; i < Math.ceil((n * k) / 2); i++) bubbles.emit(p.x, p.y + 0.3, p.z, 0.03, r * 0.8, 0.35);
+}
+/** turn an item by 45° steps (+1 = clockwise from above) */
+function rotateItem(it: ItemSave, steps: number) {
+  items.rotate(it, steps);
+  select(it);
+  stir(items.posOf(it), 7, it.id);
+  haptics.buzz("buy");
+  save();
+}
+$("delItem").addEventListener("click", () => {
+  const it = selected;
+  if (!it) return;
+  const name = catalogById(it.id).name;
+  confirmPopup(`Remove ${name}?`, "It will be taken out of the tank for good (no refund).", "Remove", () => {
+    if (selected !== it) return;
+    stir(items.posOf(it), 6, it.id);
+    items.remove(it.uid);
+    select(null);
+    refreshPlants();
+    haptics.buzz("buy");
+    save();
+  });
+});
+// Feed / Clean / Move are toggles: tap one to switch it on, tap it again to switch it off. With none on, the game is in "look" mode
+document.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach((b) => b.addEventListener("click", () => setTool(tool === b.dataset.tool ? "look" : (b.dataset.tool as Tool))));
 document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((b) =>
   b.addEventListener("click", () => {
     foodType = b.dataset.food as FoodType;
@@ -375,27 +1019,119 @@ updateFoodChips();
 setTool("look");
 
 const view = $("view");
-const ndc = new THREE.Vector2();
-const ray = new THREE.Raycaster();
-const dropPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-const _hit = new THREE.Vector3();
-const _pv = new THREE.Vector3();
+const ndc = new Vector2();
+const ray = new Raycaster();
+const dropPlane = new Plane(new Vector3(0, 0, 1), 0);
+const _hit = new Vector3();
+const _pv = new Vector3();
 const brush = $("brush");
 const BRUSH_R = 42;
 
-const press = { id: -1, x: 0, y: 0, t: 0, moved: false, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
+let lastStir = 0;
+const press = { rotated: false, id: -1, x: 0, y: 0, t: 0, moved: false, dragAcc: 0, lx: 0, ly: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
 
 function toNdc(x: number, y: number) {
-  ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
+  ndc.set((x / appSize.w) * 2 - 1, -(y / appSize.h) * 2 + 1);
   return ndc;
+}
+
+// ---- escaped snails (open tank)
+function letEscape(f: Critter) {
+  fish.splice(fish.indexOf(f), 1);
+  f.sleeping = false;
+  const side = Math.random() < 0.5 ? -1 : 1;
+  const x = side * (TANK.w / 2 + 0.9 + Math.random() * 0.7);
+  const z = 0.1 + Math.random() * (TANK.d / 2 - 0.3);
+  addEscapee(f, x, z, Math.random() * 6.28, 150);
+  hud.toast(`${f.name} the ${f.def.name.toLowerCase()} climbed out of the open tank! Switch to the Look tool and tap ${f.name} to put them back.`, "warning");
+  sound.notify();
+  save();
+}
+
+function rescueEscapee(e: Escapee) {
+  escaped.splice(escaped.indexOf(e), 1);
+  e.mark.remove();
+  const f = e.f;
+  const x = (Math.random() - 0.5) * TANK.w * 0.6, z = (Math.random() - 0.5) * TANK.d * 0.4;
+  f.dropIn(x, z);
+  f.happiness = Math.max(0, f.happiness - 8);
+  fish.push(f);
+  ripples.emit(x, z, 0.6, 0.5);
+  for (let i = 0; i < 4; i++) bubbles.emit(x, TANK.h - 0.3, z, 0.05, 0.2, 0.6);
+  sound.plop();
+  haptics.buzz("buy");
+  hud.toast(`${f.name} is back in the tank. Phew!`, "fish");
+  save();
+}
+
+function pickEscaped(x: number, y: number): Escapee | null {
+  let best: Escapee | null = null, bestD = 1e9;
+  for (const e of escaped) {
+    _pv.copy(e.spot).project(camera);
+    const sx = (_pv.x * 0.5 + 0.5) * appSize.w, sy = (-_pv.y * 0.5 + 0.5) * appSize.h;
+    const d = Math.hypot(sx - x, sy - (y + 14)); // a bit generous: they're small
+    if (d < 44 && d < bestD) { bestD = d; best = e; }
+  }
+  return best;
+}
+
+let escapeCool = 25;
+function updateEscaped(dt: number) {
+  // an open tank: a snail that likes to climb may go over the top (more often when the water is dirty)
+  escapeCool -= dt;
+  if (escapeCool <= 0) {
+    escapeCool = 20;
+    if (!env.lidActive()) {
+      const p = state.env.cleanliness < 50 ? 0.12 : 0.06;
+      const f = fish.find((x) => x instanceof Critter && ESCAPERS.has(x.def.id) && !x.dead && !x.sick && x.grow >= 1 && rig.fish !== x && Math.random() < p);
+      if (f) letEscape(f as Critter);
+    }
+  }
+  // out of the water: crawl slowly along the sideboard, and dry out if nobody puts them back
+  for (let i = escaped.length - 1; i >= 0; i--) {
+    const e = escaped[i];
+    e.left -= dt;
+    if (e.left <= 0) {
+      e.mark.remove();
+      escaped.splice(i, 1);
+      e.f.dispose();
+      hud.toast(`${e.f.name} dried out on the sideboard. An open tank is risky: a lid keeps snails in.`, "sick");
+      save();
+      continue;
+    }
+    e.face += (Math.random() - 0.5) * dt * 1.2;
+    const side = Math.sign(e.spot.x) || 1;
+    e.spot.x += Math.sin(e.face) * 0.05 * dt;
+    e.spot.z += Math.cos(e.face) * 0.05 * dt;
+    e.spot.x = side * MathUtils.clamp(Math.abs(e.spot.x), TANK.w / 2 + 0.6, TANK.w / 2 + 2.4);
+    e.spot.z = MathUtils.clamp(e.spot.z, 0, TANK.d / 2 - 0.1);
+    e.f.model.root.position.copy(e.spot);
+    e.f.model.root.rotation.set(0, e.face, 0);
+    e.f.model.animate?.(dt, 0.7, 0, 0);
+  }
+}
+/** keep each "!" marker above its snail (every frame) */
+function placeEscapeMarks() {
+  for (const e of escaped) {
+    _pv.set(e.spot.x, e.spot.y + 0.5, e.spot.z).project(camera);
+    const off = rig.inPov;
+    e.mark.style.display = off ? "none" : "";
+    let sx = (_pv.x * 0.5 + 0.5) * appSize.w, sy = (-_pv.y * 0.5 + 0.5) * appSize.h;
+    if (_pv.z > 1) { sx = appSize.w - sx; sy = appSize.h - sy; } // behind the camera: mirror it so it still points the right way
+    // off-screen (a phone's front view is narrower than the sideboard): park the marker on the nearest screen edge
+    sx = MathUtils.clamp(sx, 24, appSize.w - 24);
+    sy = MathUtils.clamp(sy, 100, appSize.h - 130);
+    e.mark.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
+    e.mark.classList.toggle("urgent", e.left < 45);
+  }
 }
 
 function pickFish(x: number, y: number): Fish | null {
   let best: Fish | null = null, bestD = 1e9;
-  const pxPerUnit = window.innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(stage.front.target));
-  for (const f of fish) {
+  const pxPerUnit = appSize.h / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(stage.front.target));
+  for (const f of [...fish, ...corpses]) {
     _pv.copy(f.pos).project(camera);
-    const sx = (_pv.x * 0.5 + 0.5) * window.innerWidth, sy = (-_pv.y * 0.5 + 0.5) * window.innerHeight;
+    const sx = (_pv.x * 0.5 + 0.5) * appSize.w, sy = (-_pv.y * 0.5 + 0.5) * appSize.h;
     const d = Math.hypot(sx - x, sy - y);
     const r = Math.max(30, f.model.length * pxPerUnit * 0.75);
     if (d < r && d < bestD) {
@@ -406,29 +1142,83 @@ function pickFish(x: number, y: number): Fish | null {
   return best;
 }
 
-function dropFood(x: number, y: number) {
+/** a tap on the glass: nearby fish flick away or glance at it */
+const glassPlane = new Plane(new Vector3(0, 0, 1), -TANK.d / 2);
+function tapGlass(x: number, y: number) {
+  ray.setFromCamera(toNdc(x, y), camera);
+  if (!ray.ray.intersectPlane(glassPlane, _hit)) return;
+  for (const f of fish) f.tapGlass(_hit, 2.6);
+  bubbles.emit(_hit.x, _hit.y, _hit.z - 0.15, 0.02, 0.15, 0.4);
+}
+
+/** screen px of finger travel per pinch while dragging in feed mode */
+const FEED_STEP = 34;
+let lastDrop = 0;
+function dropFood(x: number, y: number, dragging = false) {
+  const now = performance.now();
+  if (!dragging && now - lastDrop < 130) return; // double-tap / mash guard: don't waste a pinch
   if (state.food[foodType] <= 0) {
-    hud.toast(foodType === "flake" ? "Out of flakes! Buy more in the Shop 🛒" : "Out of treats! Buy more in the Shop 🛒");
+    hud.toast(foodType === "flake" ? "Out of flakes! Buy more in the Shop" : "Out of treats! Buy more in the Shop", "shop");
     return;
   }
   ray.setFromCamera(toNdc(x, y), camera);
   if (!ray.ray.intersectPlane(dropPlane, _hit)) return;
   if (_hit.y < TANK.sand - 0.5 || _hit.y > TANK.h + 1.5 || Math.abs(_hit.x) > TANK.w / 2 + 0.3) return;
+  lastDrop = now;
   state.food[foodType]--;
+  sound.plop();
   updateFoodChips();
-  food.drop(foodType, _hit.x, (Math.random() - 0.3) * TANK.d * 0.5);
+  const dz = (Math.random() - 0.3) * TANK.d * 0.5;
+  food.drop(foodType, _hit.x, dz);
+  ripples.emit(_hit.x, dz, 0.6, 0.5);
+  for (const f of fish) f.notice(_hit.x, dz); // nearby fish drift over to look, even when not hungry
+}
+
+/** duckweed grows faster in clean, lit water, buds new rafts, and smothers the surface when left alone */
+let coverWarned = false;
+function growDuckweed(dt: number) {
+  if (!state.items.some((it) => catalogById(it.id).floating)) return;
+  const rate = (0.4 + 0.6 * (state.env.cleanliness / 100)) * (1 + 0.25 * env.lightPower * env.lightK(state.time));
+  const born = items.growFloaters(dt, rate, 6, MAX_ITEMS);
+  if (born) {
+    refreshPlants();
+    ripples.emit(born.x, born.z, 0.4, 0.3);
+    save();
+  }
+  const cover = items.surfaceCover();
+  if (cover > 3.2 && !coverWarned) {
+    coverWarned = true;
+    hud.toast("Duckweed is covering the surface and blocking air. Skim it with the Clean tool!", "sprout");
+  } else if (cover < 2.4) coverWarned = false;
+  // sizes feed the oxygen total, so keep it fresh now and then
+  if (Math.random() < dt * 0.2) refreshPlants();
 }
 
 let scrubAcc = 0;
 function scrubAt(x: number, y: number) {
-  const r = cleaning.scrub(x, y, BRUSH_R, camera, window.innerWidth, window.innerHeight);
-  if (!r.algae && !r.waste) return;
+  const r = cleaning.scrub(x, y, BRUSH_R, camera, appSize.w, appSize.h);
+  const sh = shells.scrub(x, y, BRUSH_R, camera, appSize.w, appSize.h);
+  const sk = items.skim(x, y, BRUSH_R, camera, appSize.w, appSize.h);
+  if (sk.touched) {
+    refreshPlants();
+    sound.scrub();
+    if (sk.removed) save();
+    // skimming duckweed pays a little, in proportion to how much came off
+    scrubAcc += sk.amount * PAY.duckweed;
+    if (scrubAcc >= 5) {
+      earn(Math.round(scrubAcc), null, null, x, y - 30);
+      scrubAcc = 0;
+    }
+  }
+  if (!r.algae && !r.waste && !sh) return;
   const e = state.env;
-  e.cleanliness = Math.min(100, e.cleanliness + r.algae * cleaning.cleanPerAlgae + r.waste * 1.2);
-  state.stats.scrubbed += r.algae + r.waste;
-  scrubAcc += r.algae * PAY.algae + r.waste * PAY.waste;
+  e.cleanliness = Math.min(100, e.cleanliness + r.algaeK * cleaning.cleanPerAlgae + r.wasteK * 1.2 + sh * 3);
+  state.stats.scrubbed += r.algae + r.waste + sh;
+  sound.scrub();
+  scrubAcc += r.algaeK * PAY.algae + r.wasteK * PAY.waste + sh * PAY.shell; // bigger spots / poops pay more
+  if (sh) save();
   if (scrubAcc >= 5) {
-    earn(scrubAcc, null, null, x, y - 30);
+    earn(Math.round(scrubAcc), null, null, x, y - 30);
     scrubAcc = 0;
   }
   if (Math.random() < 0.6) {
@@ -441,19 +1231,51 @@ function moveBrush(x: number, y: number) {
   brush.style.transform = `translate(${x}px, ${y}px)`;
 }
 
+const pointers = new Map<number, { x: number; y: number }>();
+let pinchDist = 0;
+function pinchGap() {
+  const [a, b] = [...pointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
 view.addEventListener("pointerdown", (e) => {
+  if (paused) return;
   if (rig.inPov || panels.isOpen()) {
     if (panels.isOpen() && !rig.inPov) panels.close();
     return;
   }
+  // a second finger starts a pinch zoom (and cancels whatever the first finger was doing)
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    view.setPointerCapture(e.pointerId);
+    clearTimeout(press.timer);
+    press.consumed = true;
+    if (items.dragging) items.endDrag();
+    pinchDist = pinchGap();
+    return;
+  }
   if (press.id !== -1) return;
   view.setPointerCapture(e.pointerId);
-  Object.assign(press, { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false });
+  Object.assign(press, { rotated: false, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false, dragAcc: 0, lx: e.clientX, ly: e.clientY });
+  // a snail that climbed out of the tank: tap it to put it back (Look tool only)
+  const esc = tool === "look" ? pickEscaped(e.clientX, e.clientY) : null;
+  if (esc) {
+    press.consumed = true;
+    rescueEscapee(esc);
+    return;
+  }
   if (tool === "clean") {
     moveBrush(e.clientX, e.clientY);
     scrubAt(e.clientX, e.clientY);
   } else if (tool === "move") {
-    if (items.beginDrag(toNdc(e.clientX, e.clientY), camera, e.clientY)) press.consumed = true;
+    if (items.beginDrag(toNdc(e.clientX, e.clientY), camera, e.clientY)) {
+      press.consumed = true;
+      const d = items.dragging!;
+      if (!d.gear) {
+        // the first touch only selects a plant or decoration (no turn yet); taps after that turn it
+        press.rotated = selected !== d.it; // this press just selected it: its release must not turn it
+        select(d.it as ItemSave);
+      }
+    }
   } else {
     // long-press a fish to swim as it
     press.timer = setTimeout(() => {
@@ -461,7 +1283,8 @@ view.addEventListener("pointerdown", (e) => {
       const f = pickFish(press.x, press.y);
       if (f) {
         press.consumed = true;
-        enterPov(f);
+        if (f.dead) removeCorpse(f);
+        else enterPov(f);
       }
     }, 420);
   }
@@ -469,28 +1292,77 @@ view.addEventListener("pointerdown", (e) => {
 
 view.addEventListener("pointermove", (e) => {
   if (rig.inPov) return;
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size >= 2) {
+    // pinch: fingers apart zoom in, together zoom out
+    const d = pinchGap();
+    if (pinchDist > 8 && d > 8) rig.zoomBy(pinchDist / d);
+    pinchDist = d;
+    return;
+  }
   if (tool === "clean") moveBrush(e.clientX, e.clientY);
   if (e.pointerId !== press.id) return;
+  const wasMoved = press.moved;
   if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) press.moved = true;
+  if (tool === "feed" && press.moved) {
+    // dragging sprinkles a trail of food: one pinch every FEED_STEP px, each costing food, so a long drag overfeeds
+    if (!wasMoved) dropFood(press.x, press.y, true);
+    press.dragAcc += Math.hypot(e.clientX - press.lx, e.clientY - press.ly);
+    while (press.dragAcc >= FEED_STEP) {
+      press.dragAcc -= FEED_STEP;
+      dropFood(e.clientX, e.clientY, true);
+    }
+  }
+  // Look tool: drag the water to swing round the tank. With the lid on you can swing round the sides and peek a little
+  // from above, but not look down through the hood (lid off: full top view)
+  if (tool === "look" && press.moved && !press.consumed) rig.orbitBy(e.clientX - press.lx, e.clientY - press.ly, env.lidActive() ? 0.3 : undefined);
+  press.lx = e.clientX;
+  press.ly = e.clientY;
   if (tool === "clean") scrubAt(e.clientX, e.clientY);
-  else if (tool === "move" && items.dragging) items.drag(toNdc(e.clientX, e.clientY), camera, e.clientY);
+  else if (tool === "move" && items.dragging && press.moved) {
+    items.drag(toNdc(e.clientX, e.clientY), camera, e.clientY);
+    const now = performance.now();
+    if (now - lastStir > 70) {
+      lastStir = now;
+      const d = items.dragging;
+      // only things that rest on the gravel kick up sand: the feeder, filter, heater and chiller hang on the back glass or rim
+      if (!d.gear || d.gear.free) stir(d.mesh.position, 2, d.gear ? undefined : (d.it as ItemSave).id);
+    }
+  }
 });
 
 const endPress = (e: PointerEvent) => {
+  pointers.delete(e.pointerId);
+  pinchDist = 0;
   if (e.pointerId !== press.id) return;
   clearTimeout(press.timer);
   press.id = -1;
+  if (tool === "look" && press.moved && !press.consumed && !rig.inPov) rig.orbitRelease(); // a light peek springs back, a hard drag stays
   if (tool === "move") {
-    if (items.dragging) {
-      items.endDrag();
-      save();
-    }
+    const dragged = items.dragging;
+    if (dragged) items.endDrag();
+    // a tap anywhere in the tank (on an item or not) turns the selected item one step clockwise
+    if (!press.moved && !press.rotated && selected && !dragged?.gear) rotateItem(selected, 1);
+    else if (dragged) save();
     return;
   }
   if (press.consumed || press.moved || rig.inPov) return;
   if (tool === "look") {
     const f = pickFish(e.clientX, e.clientY);
-    if (f) enterPov(f);
+    if (f?.dead) removeCorpse(f);
+    else if (f) enterPov(f);
+    else {
+      // tap a plant a goldfish dug up to replant it
+      const hit = items.pick(toNdc(e.clientX, e.clientY), camera);
+      if (hit?.it.up) {
+        items.replant(hit.it);
+        refreshPlants();
+        sound.buy();
+        haptics.buzz("buy");
+        hud.toast("Replanted!", "sprout");
+        save();
+      } else tapGlass(e.clientX, e.clientY);
+    }
   } else if (tool === "feed" && e.type === "pointerup") {
     dropFood(e.clientX, e.clientY);
   }
@@ -499,27 +1371,60 @@ view.addEventListener("pointerup", endPress);
 view.addEventListener("pointercancel", endPress);
 view.addEventListener("contextmenu", (e) => e.preventDefault());
 
+// mouse wheel over an item turns it, one 45° step per notch (trackpad scrolling is accumulated)
+let wheelAcc = 0, wheelTimer = 0 as unknown as ReturnType<typeof setTimeout>;
+view.addEventListener("wheel", (e) => {
+  if (paused || rig.inPov || panels.isOpen() || items.dragging) return;
+  const hit = tool === "move" && !e.ctrlKey ? items.pick(toNdc(e.clientX, e.clientY), camera) : null;
+  const target = tool === "move" && !e.ctrlKey ? hit?.it ?? selected : null;
+  if (!target) {
+    // otherwise the wheel (or a trackpad pinch, which arrives as ctrl + wheel) zooms the tank
+    e.preventDefault();
+    const dy = e.deltaMode === 0 ? e.deltaY : e.deltaY * 40;
+    rig.zoomBy(Math.exp(dy * (e.ctrlKey ? 0.01 : 0.0015)));
+    return;
+  }
+  e.preventDefault();
+  if (hit) select(hit.it);
+  wheelAcc += e.deltaMode === 0 ? e.deltaY : e.deltaY * 40;
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => (wheelAcc = 0), 250);
+  if (Math.abs(wheelAcc) >= 50) {
+    rotateItem(target, Math.sign(wheelAcc));
+    wheelAcc = 0;
+  }
+}, { passive: false });
+
 // keyboard shortcuts in 2D
 window.addEventListener("keydown", (e) => {
-  if (store.isOpen) return;
+  if (paused) {
+    if (e.code === "Escape") setPaused(false);
+    return;
+  }
+  if (store.isOpen || noclip.enabled) return; // WASD etc. fly the free camera instead
   if (rig.inPov || (e.target as HTMLElement)?.tagName === "INPUT") return;
-  const map: Record<string, Tool> = { Digit1: "look", Digit2: "feed", Digit3: "clean", Digit4: "move" };
-  if (map[e.code]) setTool(map[e.code]);
-  if (e.code === "KeyB") openStore();
-  if (e.code === "KeyT") panels.openTank();
+  const map: Record<string, Tool> = { Digit1: "feed", Digit2: "clean", Digit3: "move" };
+  if (map[e.code]) setTool(tool === map[e.code] ? "look" : map[e.code]);
+  else if (e.code === "Escape" && tool !== "look") setTool("look");
+  if (e.code === "KeyS") openStore();
+  if (e.code === "Tab") { e.preventDefault(); panels.openTank(); }
   if (e.code === "Escape") panels.close();
 });
 
 // ------------------------------------------------------------------ POV mode
 function enterPov(f: Fish) {
-  if (rig.inPov) return;
+  if (rig.inPov || paused) return;
+  if (!f.rideable) {
+    hud.toast(`${f.name} is too tiny to control. Try a bamboo or vampire shrimp, or a mystery snail! 🦐🐌`);
+    return;
+  }
   panels.close();
   pov.reset();
   pov.enabled = true;
   rig.enter(f);
   hud.show3D(true);
   $("fcName").textContent = f.name;
-  $("fcSpecies").textContent = (hasLooks(f.def.id) ? variantName(f.def.id, f.variant) + " " : "") + f.def.name;
+  $("fcSpecies").textContent = petTitle(f.def.id, f.variant);
   $("fcSci").textContent = f.def.scientific;
 }
 function exitPov() {
@@ -533,9 +1438,17 @@ function exitPov() {
 pov.onExit = exitPov;
 
 // ------------------------------------------------------------------ persistence
+/** set while wiping the save: the pagehide save would otherwise write the old tank back */
+let resetting = false;
 function save() {
-  state.fish = fish.map((f) => f.toSave());
+  if (resetting) return;
+  state.fish = [...fish, ...corpses].map((f) => f.toSave());
+  state.escaped = escaped.map((e) => ({ s: e.f.toSave(), left: +e.left.toFixed(1), x: +e.spot.x.toFixed(2), z: +e.spot.z.toFixed(2), face: +e.face.toFixed(2) }));
   state.env.waste = cleaning.wastePositions();
+  state.env.wasteK = cleaning.wasteSizes();
+  state.env.algae = cleaning.toSave();
+  state.env.shells = shells.toSave();
+  state.env.food = food.toSave();
   writeState(state);
 }
 let saveTimer = 0;
@@ -568,18 +1481,31 @@ function refreshHud() {
   const n = Math.max(1, fish.length);
   hud.setGauge("food", hunger / n / 100, `${Math.round(hunger / n)}%`, lvl(hunger / n, 25, 45));
   hud.setGauge("mood", happy / n / 100, `${Math.round(happy / n)}%`, lvl(happy / n, 35, 55));
-  hud.setMoney(state.cents, state.checkinTimer);
+  hud.setMoney(state.cents, checkinProgress());
   if (rig.fish) {
     ($("fcHunger") as HTMLElement).style.width = rig.fish.hunger + "%";
     ($("fcHappy") as HTMLElement).style.width = rig.fish.happiness + "%";
   }
 }
 
+let lastDashNope = -99;
 function refreshBoost() {
   const cd = rig.boostCooldown / BOOST.cooldown;
   boostRing.style.strokeDashoffset = String(100.5 * cd);
+  const tired = !!rig.fish && rig.fish.hunger < BOOST.minHunger;
+  if (rig.boostDenied) {
+    rig.boostDenied = false;
+    if (state.time - lastDashNope > 3) {
+      lastDashNope = state.time;
+      sound.nope();
+    }
+    hud.toast(`${rig.fish?.name ?? "Your fish"} is too hungry to dash! Feed them first.`, "fish");
+  }
+  boostBtn.toggleAttribute("disabled", tired);
+  boostBtn.classList.toggle("tired", tired);
   const st = rig.boostTime > 0 ? "active" : cd > 0 ? "cooling" : "ready";
   if (st !== lastBoostState) {
+    if (st === "active") sound.whoosh();
     boostBtn.classList.toggle("active", st === "active");
     boostBtn.classList.toggle("cooling", st === "cooling");
     lastBoostState = st;
@@ -587,46 +1513,83 @@ function refreshBoost() {
 }
 
 // ------------------------------------------------------------------ water look
-const _water = new THREE.Color();
+const _water = new Color();
 function updateWater() {
   const e = state.env;
   const dirt = Math.pow(1 - e.cleanliness / 100, 1.3);
   _water.copy(WATER_CLEAN).lerp(WATER_DIRTY, dirt);
   stage.fog.color.copy(_water);
   const b = rig.blend;
-  const frontDist = stage.front.pos.z - TANK.d / 2;
-  const nearF = frontDist + 0.5, farF = frontDist + THREE.MathUtils.lerp(70, 7, dirt);
-  const nearP = 0.3, farP = THREE.MathUtils.lerp(26, 5, dirt);
-  stage.fog.near = THREE.MathUtils.lerp(nearF, nearP, b);
-  stage.fog.far = THREE.MathUtils.lerp(farF, farP, b);
+  const frontDist = Math.max(stage.front.pos.z - TANK.d / 2, camera.position.distanceTo(stage.front.target) - TANK.d / 2); // zooming out moves the camera back: the fog must start behind the tank
+  const nearF = frontDist + 0.5, farF = frontDist + MathUtils.lerp(70, 7, dirt);
+  const nearP = 0.3, farP = MathUtils.lerp(26, 5, dirt);
+  stage.fog.near = MathUtils.lerp(nearF, nearP, b);
+  stage.fog.far = MathUtils.lerp(farF, farP, b);
   causticStrength.value = 0.2 * (1 - dirt * 0.8);
   stage.murk.material.opacity = dirt * 0.45 * (1 - b);
   stage.murk.visible = b < 0.98 && dirt > 0.02;
   stage.glassMat.opacity = 0.06 + dirt * 0.12;
   renderer.setClearColor(b > 0.5 ? _water : 0x1d3b42);
+  const inPov = b > 0.02;
+  // the 3D room only shows once the camera is inside it: on a portrait phone the 2D camera starts beyond its far
+  // wall, and seeing the room from outside flashed the screen pale for a few frames at the start / end of the swoop
+  const inRoom = camera.position.z < stage.roomFrontZ - 0.3;
+  // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
+  for (const o of stage.povOnly) o.visible = ((inPov || rig.orbited) && inRoom) || noclip.enabled;
+  // the camera's near plane would slice the ceiling light in half as the orbit swings past it: hide it up close
+  stage.pendant.group.visible = camera.position.distanceTo(stage.pendant.center) > 5;
+  for (const o of stage.sidePanels) o.visible = !inPov && !noclip.enabled;
+  if (noclip.enabled) renderer.setClearColor(0xf3dcab);
 }
 
 // ------------------------------------------------------------------ resize & adaptive resolution
 function onResize() {
+  fitApp();
   stage.resize();
   store.resize();
 }
 window.addEventListener("resize", onResize);
+watchViewport(onResize);
 onResize();
 
 let pr = stage.maxPixelRatio;
-let frameAcc = 0, frameN = 0, prCooldown = 4;
+let prCeil = stage.maxPixelRatio; // highest ratio we are still willing to try
+let frameAcc = 0, frameN = 0, prCooldown = 4, goodWindows = 0, lastRaise = -99, slowWindows = 0;
+// Low / High graphics: each quality has its own resolution ceiling; the adaptive loop works below it
+graphics.onChange(() => {
+  pr = prCeil = graphics.maxPixelRatio();
+  stage.setPixelRatio(pr);
+  prCooldown = 4;
+  goodWindows = 0;
+});
 function adaptResolution(rawDt: number) {
   frameAcc += rawDt;
   frameN++;
   prCooldown -= rawDt;
   if (frameN >= 90) {
     const avg = frameAcc / frameN;
-    if (prCooldown <= 0 && avg > 1 / 50 && pr > 1) {
+    // already at the lowest resolution and still under ~40 fps for ~3 windows in a row: High is too heavy here (Auto only)
+    slowWindows = pr <= 1 && prCooldown <= 0 && avg > 1 / 40 ? slowWindows + 1 : 0;
+    if (slowWindows >= 3 && graphics.reportSlow()) {
+      slowWindows = 0;
+      hud.toast("Switched graphics to Low to keep things smooth", "sparkle");
+    } else if (prCooldown <= 0 && avg > 1 / 50 && pr > 1) {
+      // dropped soon after a raise: that level is too heavy, stop trying it
+      if (state.time - lastRaise < 30) prCeil = Math.max(1, pr - 0.25);
       pr = Math.max(1, pr - 0.25);
       stage.setPixelRatio(pr);
       prCooldown = 3;
-    }
+      goodWindows = 0;
+    } else if (avg < 1 / 57 && pr < prCeil) {
+      // steady 57+ fps for ~7s: win the sharpness back
+      if (++goodWindows >= 5 && prCooldown <= 0) {
+        pr = Math.min(prCeil, pr + 0.25);
+        stage.setPixelRatio(pr);
+        prCooldown = 4;
+        goodWindows = 0;
+        lastRaise = state.time;
+      }
+    } else goodWindows = 0;
     frameAcc = 0;
     frameN = 0;
   }
@@ -634,14 +1597,36 @@ function adaptResolution(rawDt: number) {
 
 // ------------------------------------------------------------------ main loop
 let last = performance.now();
-let bubblerAcc = 0, filterAcc = 0;
+let bubblerAcc = 0, filterAcc = 0, simAcc = 0, surfTick = false;
+let feederCool = 20, feederSensorCool = 20, feederWarned = false, lastLid = true;
 
 function frame(now: number) {
   requestAnimationFrame(frame);
   const rawDt = (now - last) / 1000;
   last = now;
-  const dt = Math.min(0.05, rawDt);
-  if (!document.hidden) adaptResolution(rawDt);
+  const frameDt = Math.min(0.05, rawDt);
+  let dt = frameDt;
+  if (!document.hidden) adaptResolution(Math.min(rawDt, 0.1));
+
+  if (paused) {
+    simAcc = 0;
+    sound.setAmbience(false, false);
+    renderer.render(scene, camera);
+    return;
+  }
+  // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
+  if (store.isOpen) {
+    sound.setAmbience(false, false); // the home tank is off screen
+    simAcc += frameDt;
+    timeUniform.value = state.time + simAcc; // keep plant sway etc. smooth between sim ticks
+    if (simAcc < 0.2) {
+      store.update(frameDt);
+      renderer.render(store.scene, store.camera);
+      return;
+    }
+    dt = Math.min(0.25, simAcc);
+    simAcc = 0;
+  } else simAcc = 0;
 
   state.time += dt;
   timeUniform.value = state.time;
@@ -651,12 +1636,59 @@ function frame(now: number) {
   world.oxygen = state.env.oxygen;
 
   env.update(dt, state.time, envInputs());
+  // the lid: shown only when it's bought and switched on. With it on you can swing round the sides but not look down through it.
+  const lidOn = env.lidActive();
+  stage.setLid(lidOn);
+  if (lidOn !== lastLid) {
+    lastLid = lidOn;
+    if (lidOn) rig.orbitReset(); // a view from above the hood would look down through it
+  }
+  // moonlight mode (Lv 3): after dark the light glows a dim blue instead of switching off
+  const dayK = env.lightK(state.time), moonK = env.moonK(state.time);
+  const moonMix = moonK * (1 - dayK);
+  lampK += (dayK + moonMix * 0.3 - lampK) * Math.min(1, dt * 3);
+  const lampPower = MathUtils.lerp(env.lightPower, 0.35, moonMix);
+  const lampColor = lampCol.setHex(env.lightColor).lerp(lampMoon.setHex(LIGHT_MOON), moonMix).getHex();
+  // the glow is a wash over the water only: strength follows brightness, and a saturated colour gets more of it so the shade shows
+  const lc = lampCol.setHex(lampColor);
+  const sat = (Math.max(lc.r, lc.g, lc.b) - Math.min(lc.r, lc.g, lc.b)) / Math.max(0.001, Math.max(lc.r, lc.g, lc.b));
+  stage.setLightWash(lampColor, lampK * lampPower * (0.09 + 0.26 * sat));
+  // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
+  LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
+  (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
+  items.setLightGlow(lampColor, lampK, lampPower);
+  const nightDim = 1 - Math.min(0.2, lampK * 0.2 * lampPower); // keep the room dark at night: only the water glows
+  const dn = nightTint.update(state.time, nightDim);
+  const ck = clockInfo(state.time);
+  if (ck.text !== lastClock) {
+    lastClock = ck.text;
+    $("btnShop").classList.toggle("closed", !isShopOpen(state.time));
+    $("clockText").textContent = ck.text;
+    $("clockIcon").innerHTML = ck.night ? MOON : SUN;
+  }
+  if (dn === "dusk") hud.toast("Night falls over the tank. Sweet dreams, fish!", "star");
+  else if (dn === "dawn") hud.toast("Good morning! The sun is up.", "star");
   food.update(dt, state.time);
   cleaning.update(dt, state.env.cleanliness);
+  shells.update(dt);
+  const decay = state.env.decay;
+  if (decay?.length) {
+    for (let i = decay.length - 1; i >= 0; i--) if ((decay[i] -= dt) <= 0) decay.splice(i, 1);
+  }
   pov.poll();
   if (!rig.inPov || rig.mode === "toFront") pov.input.boost = false;
   updateFish(dt);
   separateFish();
+  breedTimer -= dt;
+  huntTimer -= dt;
+  if (breedTimer <= 0) {
+    breedTimer = 25;
+    tryBreed();
+  }
+  if (huntTimer <= 0) {
+    huntTimer = 40;
+    tryHunt();
+  }
 
   // bubbler + filter outflow bubbles
   const bp = items.bubblerPos();
@@ -667,24 +1699,70 @@ function frame(now: number) {
       bubbles.emit(bp.x, bp.y + 0.18, bp.z, 0.055, 0.3, 1);
     }
   }
-  filterAcc += dt * (2 + env.filterLevel * 2);
-  while (filterAcc > 1) {
+  const fp = items.filterPos();
+  if (fp) filterAcc += dt * (2 + env.filterLevel * 2);
+  while (fp && filterAcc > 1) {
     filterAcc--;
-    const fp = items.filterPos();
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
+  updateEscaped(dt);
+  // auto feeder: every N in-game hours (set in Tank → Equipment) it drops food from your stock. It waits for morning
+  // rather than feeding a sleeping tank. Lv 1 picks the food, Lv 2 the number of pinches, and the Lv 3 sensor also
+  // dispenses at once when a fish begs (then rests a while so the food can be eaten).
+  feederCool -= dt;
+  feederSensorCool -= dt;
+  const fdp = items.feederPos();
+  if (fdp && env.feederActive()) {
+    const alive = fish.some((f) => f.def.kind === "fish" && !f.dead);
+    const timed = feederCool <= 0 && !world.night && alive;
+    const sensed = feederSensorCool <= 0 && env.feederSensorActive() && fish.some((f) => f.begging && !f.dead);
+    if (timed || sensed) {
+      const type = env.feederFood;
+      const n = Math.min(env.feederAmount, state.food[type]);
+      if (n > 0) {
+        state.food[type] -= n;
+        updateFoodChips();
+        for (let i = 0; i < n; i++) {
+          const fx = fdp.x + (Math.random() - 0.5) * 0.3 * (1 + i * 0.5), fz = fdp.z + 0.2 + Math.random() * 0.15 * i;
+          food.drop(type, fx, fz);
+          ripples.emit(fx, fz, 0.5, 0.45);
+          for (const f of fish) f.notice(fx, fz);
+        }
+        sound.plop();
+        feederCool = env.feederHours * GAME_HOUR;
+        feederSensorCool = 45;
+      } else {
+        feederCool = 30;
+        feederSensorCool = 30;
+        if (!feederWarned) { feederWarned = true; hud.toast(`The auto feeder is out of ${type === "flake" ? "flakes" : "treats"}! Buy more in the Shop`, "shop"); }
+      }
+    }
+  }
+  if (state.food[env.feederFood] > 0) feederWarned = false;
   bubbles.update(dt, state.time);
-  stage.updateSurface(state.time);
+  ripples.update(dt);
+  growDuckweed(dt);
+  sound.setAmbience(!!fp, !!bp && env.bubblerActive());
+  silt.update(dt);
+  if (graphics.high || ((surfTick = !surfTick))) stage.updateSurface(state.time); // Low: ripple at half rate
 
-  // parents' check-in
-  state.checkinTimer -= dt;
-  if (state.checkinTimer <= 0) {
-    state.checkinTimer = CHECKIN_SECONDS;
-    checkin();
+  // parents' check-in: random visits between 8 AM and 8 PM in-game
+  if (state.time >= state.checkinAt!) {
+    state.checkinFrom = state.time;
+    state.checkinAt = nextCheckinTime(state.time);
+    if (fish.length) checkin(); // parents don't pay allowance for an empty tank
+  }
+
+  // game over: nothing alive, the dead cleared out, and too little money for even the cheapest fish
+  const cheapest = Math.min(...Object.values(SPECIES).map((d) => d.price));
+  if (!fish.length && !corpses.length && !escaped.length && state.cents < cheapest) {
+    $("gameOver").classList.remove("hidden");
   }
 
   rig.update(dt);
+  noclip.update(dt);
   updateWater();
+  fx.update(dt, state.time, fish, { lamp: Math.min(1.3, lampK * lampPower), color: lampColor, night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
 
   hudTimer -= dt;
   if (hudTimer <= 0) {
@@ -700,23 +1778,30 @@ function frame(now: number) {
   }
 
   if (store.isOpen) {
-    store.update(dt);
+    store.update(frameDt);
     renderer.render(store.scene, store.camera);
-  } else renderer.render(scene, camera);
+  } else {
+    placeEscapeMarks();
+    renderer.render(scene, camera);
+  }
+  if (store.isOpen) for (const e of escaped) e.mark.style.display = "none";
 }
 
-// debug hook for automated checks
-(window as unknown as { __game: unknown }).__game = { state, fish, rig, enterPov, exitPov, setTool, food, cleaning, THREE, floorHeight };
+// debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
+if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera };
 
-bootStep("loop");
 requestAnimationFrame((t) => {
   last = t;
-  bootStep("frame");
-  try {
-    frame(t);
-  } catch (err) {
-    (window as unknown as { __bootError?: (m: string) => void }).__bootError?.("first frame: " + ((err as Error).stack || err));
-    throw err;
-  }
+  frame(t);
   (window as unknown as { __booted: boolean }).__booted = true;
+  try { sessionStorage.removeItem("splashscreen.reloaded"); } catch { /* private mode */ }
+  // lift the loading screen once a couple of frames have really been drawn (shaders compiled, tank visible)
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const el = document.getElementById("loader");
+      if (!el) return;
+      el.classList.add("done");
+      setTimeout(() => el.remove(), 600);
+    }),
+  );
 });

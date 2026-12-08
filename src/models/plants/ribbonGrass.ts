@@ -1,11 +1,11 @@
 // Ribbon Grass: a clump of nine tall curving ribbons, dark green at the base → lime tips.
-import type * as THREE from "three";
+import type { BufferGeometry } from "three";
 import { merge, rng } from "../geo";
 import { ribbon } from "./kit";
 
-export function ribbonGrass(): THREE.BufferGeometry {
+export function ribbonGrass(): BufferGeometry {
   const r = rng(11);
-  const parts: THREE.BufferGeometry[] = [];
+  const parts: BufferGeometry[] = [];
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
     const h = 2.1 + r() * 1.1;

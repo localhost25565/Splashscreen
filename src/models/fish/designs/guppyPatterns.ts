@@ -1,29 +1,29 @@
 // Guppy color patterns: Solid · Cobra · Grass · Mosaic · Tuxedo · Half-black, in one of
 // eight colors. Each paints the body (per vertex) and the fins (per vertex, with faint rays).
 // Cobra, Grass and Mosaic are one of a kind: a per-fish seed picks where the markings fall.
-import * as THREE from "three";
-import { GUPPY_COLORS, type GuppyColorDef, type GuppyLook } from "../../config";
+import { Color, MathUtils } from "three";
+import { GUPPY_COLORS, type GuppyColorDef, type GuppyLook } from "../../../config";
 import { patch, rays, ss, withRings } from "./bettaPatterns";
-import type { BodySpot, FinShade } from "./kit";
+import type { BodySpot, FinShade } from "../kit";
 
 export interface GuppyPaint {
-  body(spot: BodySpot, out: THREE.Color): void;
+  body(spot: BodySpot, out: Color): void;
   fin: FinShade;
   /** pectoral fin tint */
   pec: [number, number];
   main: number;
 }
 
-const SILVER = new THREE.Color(0xc8d6dc);
-const SILVER_BELLY = new THREE.Color(0x9fc6e0);
-const PALE = new THREE.Color(0xe8eef0);
-const tmp = new THREE.Color();
-const MULTI = [new THREE.Color(0x2ab0e8), new THREE.Color(0xff9a2a), new THREE.Color(0xe0409a)];
+const SILVER = new Color(0xc8d6dc);
+const SILVER_BELLY = new Color(0x9fc6e0);
+const PALE = new Color(0xe8eef0);
+const tmp = new Color();
+const MULTI = [new Color(0x2ab0e8), new Color(0xff9a2a), new Color(0xe0409a)];
 
 /** one color's fin gradient: root color → edge color. Multicolored fans cyan → orange → magenta bottom to top. */
-function finColor(def: GuppyColorDef, base: THREE.Color, edge: THREE.Color, y: number, u: number, o: THREE.Color) {
+function finColor(def: GuppyColorDef, base: Color, edge: Color, y: number, u: number, o: Color) {
   if (def.id === "multi") {
-    const g = THREE.MathUtils.clamp(0.5 + y * 1.1, 0, 1) * 2;
+    const g = MathUtils.clamp(0.5 + y * 1.1, 0, 1) * 2;
     if (g < 1) o.copy(MULTI[0]).lerp(MULTI[1], g);
     else o.copy(MULTI[1]).lerp(MULTI[2], g - 1);
     o.lerp(tmp.setHex(0xfff0f8), u * 0.18);
@@ -35,9 +35,9 @@ function finColor(def: GuppyColorDef, base: THREE.Color, edge: THREE.Color, y: n
  * color"), with the tail color creeping up the peduncle.
  */
 function bodyBase(def: GuppyColorDef, tint: number, creep: number) {
-  const base = new THREE.Color(def.id === "multi" ? 0xb88ad0 : def.hex);
-  const fin0 = new THREE.Color(def.hex);
-  return ({ t, vy }: BodySpot, o: THREE.Color) => {
+  const base = new Color(def.id === "multi" ? 0xb88ad0 : def.hex);
+  const fin0 = new Color(def.hex);
+  return ({ t, vy }: BodySpot, o: Color) => {
     o.copy(SILVER).lerp(SILVER_BELLY, 1 - t * 1.6 < 0 ? 0 : Math.min(1, 1 - t * 1.6));
     o.lerp(base, tint * (0.6 + 0.4 * (1 - t)));
     if (t < creep) o.lerp(def.id === "multi" ? tmp.setHex(0xe0409a) : fin0, (creep - t) * 2);
@@ -46,8 +46,8 @@ function bodyBase(def: GuppyColorDef, tint: number, creep: number) {
 }
 
 function solid(def: GuppyColorDef): GuppyPaint {
-  const base = new THREE.Color(def.hex);
-  const edge = new THREE.Color(def.edge);
+  const base = new Color(def.hex);
+  const edge = new Color(def.edge);
   const bb = bodyBase(def, 0.55, 0.35);
   return {
     main: def.hex,
@@ -62,12 +62,12 @@ function solid(def: GuppyColorDef): GuppyPaint {
 
 /** Cobra / snakeskin: dark chain-like lines (noise contours) over the color, on body and tail. */
 function cobra(def: GuppyColorDef, seed: number): GuppyPaint {
-  const base = new THREE.Color(def.hex);
-  const edge = new THREE.Color(def.edge);
+  const base = new Color(def.hex);
+  const edge = new Color(def.edge);
   const bb = bodyBase(def, 0.5, 0.2);
   const s = 13 + seed * 29;
   const ink = (n: number, w: number) => 1 - ss(Math.abs(n - 0.5), 0.02, w);
-  const mark = new THREE.Color(def.id === "black" ? 0x050508 : 0x1a1620);
+  const mark = new Color(def.id === "black" ? 0x050508 : 0x1a1620);
   const light = def.id === "black";
   return {
     main: def.hex,
@@ -87,11 +87,11 @@ function cobra(def: GuppyColorDef, seed: number): GuppyPaint {
 
 /** Grass: small, fine spots across the tail (and a few on the dorsal). */
 function grass(def: GuppyColorDef, seed: number): GuppyPaint {
-  const base = new THREE.Color(def.hex);
-  const edge = new THREE.Color(def.edge);
+  const base = new Color(def.hex);
+  const edge = new Color(def.edge);
   const bb = bodyBase(def, 0.45, 0.3);
   const s = 7 + seed * 23;
-  const spot = new THREE.Color(def.id === "black" ? 0x8a8a9c : 0x16121c);
+  const spot = new Color(def.id === "black" ? 0x8a8a9c : 0x16121c);
   return {
     main: def.hex,
     pec: [0xdfe9ee, def.edge],
@@ -111,13 +111,13 @@ function grass(def: GuppyColorDef, seed: number): GuppyPaint {
 
 /** Mosaic: large irregular patches of a lighter, a darker and a white tone over the color. */
 function mosaic(def: GuppyColorDef, seed: number): GuppyPaint {
-  const base = new THREE.Color(def.hex);
-  const edge = new THREE.Color(def.edge);
+  const base = new Color(def.hex);
+  const edge = new Color(def.edge);
   const bb = bodyBase(def, 0.5, 0.3);
   const s1 = 5 + seed * 31, s2 = 17 + seed * 43;
-  const dark = new THREE.Color(def.id === "black" ? 0x050508 : 0x1a1420);
-  const pale = new THREE.Color(def.id === "black" ? 0x70707e : 0xfff6ec);
-  const paint = (x: number, y: number, z: number, o: THREE.Color, soft: number) => {
+  const dark = new Color(def.id === "black" ? 0x050508 : 0x1a1420);
+  const pale = new Color(def.id === "black" ? 0x70707e : 0xfff6ec);
+  const paint = (x: number, y: number, z: number, o: Color, soft: number) => {
     o.lerp(pale, ss(patch(x, y, z, 4.6, s1), 0.58 - soft, 0.66 + soft) * 0.75);
     o.lerp(dark, ss(patch(x, y, z, 5.4, s2), 0.6 - soft, 0.7 + soft) * 0.8);
   };
@@ -138,10 +138,10 @@ function mosaic(def: GuppyColorDef, seed: number): GuppyPaint {
 
 /** Tuxedo: a dark, softly edged rear body (back + belly) with the color showing on the tail. */
 function tuxedo(def: GuppyColorDef): GuppyPaint {
-  const base = new THREE.Color(def.hex);
-  const edge = new THREE.Color(def.edge);
+  const base = new Color(def.hex);
+  const edge = new Color(def.edge);
   const bb = bodyBase(def, 0.25, 0);
-  const dark = new THREE.Color(def.id === "black" ? 0x050508 : 0x16161e);
+  const dark = new Color(def.id === "black" ? 0x050508 : 0x16161e);
   return {
     main: def.hex,
     pec: [0xcfd8dc, def.edge],
@@ -162,9 +162,9 @@ function tuxedo(def: GuppyColorDef): GuppyPaint {
 
 /** Half-black: a crisp line across the body; pale front, dark rear half, colored tail. */
 function halfblack(def: GuppyColorDef): GuppyPaint {
-  const base = new THREE.Color(def.hex);
-  const edge = new THREE.Color(def.edge);
-  const dark = new THREE.Color(def.id === "black" ? 0x050508 : 0x101018);
+  const base = new Color(def.hex);
+  const edge = new Color(def.edge);
+  const dark = new Color(def.id === "black" ? 0x050508 : 0x101018);
   return {
     main: def.hex,
     pec: [0xe8eef0, def.edge],

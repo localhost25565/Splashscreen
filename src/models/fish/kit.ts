@@ -1,6 +1,6 @@
 // Shared building blocks for the fish models: body lofting, spline fins, eyes, pectorals.
 // Each species file (betta.ts, guppy.ts, ...) describes its own shape and colors with these.
-import * as THREE from "three";
+import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, MathUtils, SphereGeometry, SplineCurve, Vector2 } from "three";
 import type { SpeciesId } from "../../config";
 import { lerpHex, paint } from "../geo";
 
@@ -40,7 +40,7 @@ export interface BodySpot {
  * Per-vertex fin color: (y, z) position in the side plane, u 0 (root) .. 1 (edge),
  * ang = direction from the root (radians), used for fin-ray stripes.
  */
-export type FinShade = ((y: number, z: number, u: number, ang: number, out: THREE.Color) => number | void) & {
+export type FinShade = ((y: number, z: number, u: number, ang: number, out: Color) => number | void) & {
   /** radial subdivisions a fin needs for this paint (patches need more) */
   rings?: number;
 };
@@ -56,7 +56,7 @@ export interface FinKit {
   /** tail root z (inside the peduncle) */
   tz: number;
   /** a tail fan rooted at [0, tz]; records how far back the tail reaches */
-  tail(outline: P2[], c0?: number, c1?: number, shade?: FinShade, segs?: number): THREE.BufferGeometry;
+  tail(outline: P2[], c0?: number, c1?: number, shade?: FinShade, segs?: number): BufferGeometry;
   /** small sideways offset so overlapping membranes never z-fight */
   DX: number;
 }
@@ -71,15 +71,17 @@ export interface FishDesign {
   /** body mesh resolution [rings, radial] (more for painted patterns) */
   bodyRes?: [number, number];
   eye: { r: number; ring?: number };
+  /** swim wave shape (default: k 3.6, front 0.2, amp 1, start 0.35 of the way back from the nose) */
+  wave?: { k?: number; front?: number; amp?: number; start?: number };
   pectoral: { scale: number; c0?: number; c1?: number; shade?: FinShade };
-  bodyColor(spot: BodySpot, out: THREE.Color): void;
+  bodyColor(spot: BodySpot, out: Color): void;
   /** tail, dorsal, anal, ventral fins (pectorals are added automatically) */
-  fins(k: FinKit): THREE.BufferGeometry[];
+  fins(k: FinKit): BufferGeometry[];
 }
 
 /** Catmull-Rom interpolation through the profile keys: smooth silhouette, no flat spots or kinks */
 export function sample(arr: number[], ts: number[], t: number) {
-  t = THREE.MathUtils.clamp(t, 0, 1);
+  t = MathUtils.clamp(t, 0, 1);
   const n = ts.length;
   let i = 1;
   while (i < n - 1 && t > ts[i]) i++;
@@ -122,8 +124,8 @@ export function bodyGeometry(p: Profile, rings = 22, radial = 16) {
   }
   const last = 1 + (rings - 1) * radial;
   for (let a = 0; a < radial; a++) idx.push(last + a, last + ((a + 1) % radial), nose);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   return g;
 }
@@ -135,14 +137,14 @@ export function bodyGeometry(p: Profile, rings = 22, radial = 16) {
  * Both windings are emitted (two front faces) with one soft normal so fins light evenly.
  */
 export function fin(root: P2, outline: P2[], c0: number, c1: number, segs = 40, gamma = 0.85, shade?: FinShade, rings = shade ? (shade.rings ?? 6) : 1) {
-  const curve = new THREE.SplineCurve(outline.map(([y, z]) => new THREE.Vector2(z, y)));
+  const curve = new SplineCurve(outline.map(([y, z]) => new Vector2(z, y)));
   const pts = curve.getSpacedPoints(segs);
   let maxD = 0;
   for (const q of pts) maxD = Math.max(maxD, Math.hypot(q.x - root[1], q.y - root[0]));
   const pos: number[] = [];
   const col: number[] = [];
   const alpha: number[] = [];
-  const c = new THREE.Color();
+  const c = new Color();
   const push = (y: number, z: number, u: number, ang: number) => {
     pos.push(0, y, z);
     // a shade may return an opacity (clear fin edges); default fully opaque
@@ -150,11 +152,13 @@ export function fin(root: P2, outline: P2[], c0: number, c1: number, segs = 40, 
     if (shade) a = shade(y, z, u, ang, c);
     else lerpHex(c0, c1, Math.pow(u, gamma), c);
     col.push(c.r, c.g, c.b);
-    alpha.push(typeof a === "number" ? a : 1);
+    // soften the rim so fin edges and tips fade out instead of ending in a hard line
+    const rim = 1 - 0.6 * MathUtils.smoothstep(u, 0.8, 1);
+    alpha.push((typeof a === "number" ? a : 1) * rim);
   };
-  const angOf = (q: THREE.Vector2) => Math.atan2(q.y - root[0], root[1] - q.x);
+  const angOf = (q: Vector2) => Math.atan2(q.y - root[0], root[1] - q.x);
   // a point a fraction f of the way from the root out to edge point q
-  const at = (q: THREE.Vector2, f: number, ang: number) => {
+  const at = (q: Vector2, f: number, ang: number) => {
     const y = root[0] + (q.y - root[0]) * f, z = root[1] + (q.x - root[1]) * f;
     push(y, z, (Math.hypot(q.x - root[1], q.y - root[0]) * f) / maxD, ang);
   };
@@ -187,16 +191,18 @@ function membrane(pos: number[], col: number[], alpha: number[]) {
     nrm[i + 1] = 0.8;
     nrm[i + 2] = 0.6;
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
-  g.setAttribute("aAlpha", new THREE.Float32BufferAttribute(alpha, 1));
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  g.setAttribute("normal", new BufferAttribute(nrm, 3));
+  g.setAttribute("aAlpha", new Float32BufferAttribute(alpha, 1));
+  // marks thin fin sheets so the shader can fade them out when seen edge-on
+  g.setAttribute("aMem", new BufferAttribute(new Float32Array(pos.length / 3).fill(1), 1));
   return g;
 }
 
 /** rotate a fin about its root and move it (rotations in radians) */
-export function place(g: THREE.BufferGeometry, root: P2, x: number, rotY = 0, rotZ = 0, rotX = 0) {
+export function place(g: BufferGeometry, root: P2, x: number, rotY = 0, rotZ = 0, rotX = 0) {
   g.translate(0, -root[0], -root[1]);
   if (rotX) g.rotateX(rotX);
   if (rotZ) g.rotateZ(rotZ);
@@ -207,10 +213,10 @@ export function place(g: THREE.BufferGeometry, root: P2, x: number, rotY = 0, ro
 
 /** glossy black eye with a white highlight */
 export function eye(x: number, y: number, z: number, r: number) {
-  const e = paint(new THREE.SphereGeometry(r, 14, 10), (_x, _y, _z, o) => o.setHex(0x0a0a10), true);
+  const e = paint(new SphereGeometry(r, 14, 10), (_x, _y, _z, o) => o.setHex(0x0a0a10), true);
   e.scale(0.6, 1, 1);
   e.translate(x, y, z);
-  const hl = paint(new THREE.SphereGeometry(r * 0.3, 8, 6), (_x, _y, _z, o) => o.setHex(0xffffff), true);
+  const hl = paint(new SphereGeometry(r * 0.3, 8, 6), (_x, _y, _z, o) => o.setHex(0xffffff), true);
   hl.translate(x + Math.sign(x) * r * 0.48, y + r * 0.36, z + r * 0.3);
   return [e, hl];
 }
@@ -219,15 +225,15 @@ export function eye(x: number, y: number, z: number, r: number) {
 export function pectoral(scale: number, c0: number, c1: number, shade?: FinShade) {
   const s = scale;
   const g = fin([0, 0], [[0.02 * s, 0.03 * s], [0.05 * s, -0.04 * s], [0.035 * s, -0.14 * s], [-0.01 * s, -0.19 * s], [-0.05 * s, -0.12 * s], [-0.035 * s, 0.0], [-0.01 * s, 0.03 * s]], c0, c1, 24, 0.85, shade);
-  const p = g.getAttribute("position") as THREE.BufferAttribute;
+  const p = g.getAttribute("position") as BufferAttribute;
   const ramp = new Float32Array(p.count);
   for (let i = 0; i < p.count; i++) ramp[i] = Math.min(1, Math.hypot(p.getY(i), p.getZ(i)) / (0.19 * s));
-  g.setAttribute("aPec", new THREE.BufferAttribute(ramp, 1));
+  g.setAttribute("aPec", new BufferAttribute(ramp, 1));
   return g;
 }
 
 /** shared scratch color for bodyColor functions */
-export const tmpColor = new THREE.Color();
+export const tmpColor = new Color();
 export { lerpHex };
 
 /**
@@ -238,7 +244,7 @@ export { lerpHex };
 export function fringe(root: P2, outline: P2[], spikes: number, depth: number, keep = 1): P2[] {
   const head = outline.slice(0, keep), tail = outline.slice(outline.length - keep);
   const mid = outline.slice(keep - 1, outline.length - keep + 1);
-  const curve = new THREE.SplineCurve(mid.map(([y, z]) => new THREE.Vector2(z, y)));
+  const curve = new SplineCurve(mid.map(([y, z]) => new Vector2(z, y)));
   const pts = curve.getSpacedPoints(spikes * 2);
   const out: P2[] = [...head];
   for (let i = 1; i < pts.length - 1; i++) {

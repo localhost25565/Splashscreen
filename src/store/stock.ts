@@ -1,25 +1,29 @@
 // Pet store stock: which fish are waiting in each store tank, deliveries, and sell-outs.
 // Every store fish is an individual (bettas get a random tail / pattern / color / band
 // and their own pattern seed), so what you see in the tank is exactly what you buy.
-import { SPECIES, STORE, randomVariant, randomSeed, type SpeciesId } from "../config";
+import { SPECIES, STORE, randomSeed, randomVariant, type SpeciesId } from "../config";
 import type { GameState, StockFish, StoreTankSave } from "../save";
 
 const MIN = 60_000;
 const SPECIES_ORDER = Object.keys(SPECIES) as SpeciesId[];
 
-function delivery(species: SpeciesId, allowEmpty: boolean): StockFish[] {
-  if (allowEmpty && Math.random() < STORE.outOfStockChance) return []; // the truck didn't bring any
+function newFish(species: SpeciesId): StockFish {
+  return { variant: randomVariant(species), seed: randomSeed() };
+}
+
+/** A delivery tops the tank up: each fish already there may have sold, the rest stay (same objects, so they don't pop). */
+function delivery(species: SpeciesId, current: StockFish[], allowEmpty: boolean): StockFish[] {
+  const kept = current.filter(() => Math.random() >= STORE.soldChance);
+  if (!kept.length && allowEmpty && Math.random() < STORE.outOfStockChance) return []; // the truck didn't bring any
   const [lo, hi] = STORE.stock[species];
   const n = lo + Math.floor(Math.random() * (hi - lo + 1));
-  const out: StockFish[] = [];
-  for (let i = 0; i < n; i++) {
-    out.push({ variant: randomVariant(species), seed: randomSeed() });
-  }
+  const out = kept.slice(0, hi);
+  while (out.length < n) out.push(newFish(species));
   return out;
 }
 
 function restock(t: StoreTankSave, now: number, allowEmpty = true) {
-  t.fish = delivery(t.species, allowEmpty);
+  t.fish = delivery(t.species, t.fish, allowEmpty);
   t.restockAt = now + (t.fish.length ? STORE.restockMinutes : STORE.emptyRestockMinutes) * MIN;
 }
 
@@ -36,8 +40,8 @@ export function refreshStock(state: GameState, now = Date.now(), hold?: SpeciesI
     }
     // `hold`: the player is looking at a fish in this tank, so the delivery waits a moment
     if (now >= t.restockAt && sp !== hold) {
-      // first visit: the betta tank (the star of the shop) is always stocked
-      restock(t, now, !(first && sp === "betta"));
+      // first visit: every tank starts stocked
+      restock(t, now, !first);
       changed = true;
     }
   }

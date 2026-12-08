@@ -2,11 +2,11 @@
 // Each builds the tail, dorsal and anal fins for the shared guppy body.
 // Outlines are [y, z] points in the side plane (nose toward +z); the first and last
 // points sit inside the body so fins grow out of it with no visible seam.
-import type * as THREE from "three";
-import type { GuppyTail } from "../../config";
-import { fin, place, type FinKit, type FinShade, type P2 } from "./kit";
+import type { BufferGeometry } from "three";
+import type { GuppyTail } from "../../../config";
+import { fin, place, type FinKit, type FinShade, type P2 } from "../kit";
 
-type FinSet = (k: FinKit, shade: FinShade, segs: number) => THREE.BufferGeometry[];
+type FinSet = (k: FinKit, shade: FinShade, segs: number) => BufferGeometry[];
 
 /** mirror the upper half of a tail (listed root → tip, then back to the center) into a full outline */
 function mirror(root: P2, endRoot: P2, upper: P2[], center: P2[] = []): P2[] {

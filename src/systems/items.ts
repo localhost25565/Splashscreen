@@ -1,5 +1,5 @@
 // Places plants, decor and gear in the tank from saved state; provides obstacles & drag-to-move.
-import * as THREE from "three";
+import { Box3, BoxGeometry, BufferGeometry, Camera, Color, Group, MathUtils, Mesh, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { catalogById, TANK } from "../config";
 import { decorGeometry, gearGeometry, plantGeometry } from "../models/items";
 import type { Obstacle } from "../entities/fish";
@@ -7,7 +7,7 @@ import { decorMat, plantMat } from "../scene/materials";
 import { floorHeight } from "../scene/stage";
 import type { GameState, ItemSave } from "../save";
 
-const geoCache = new Map<string, THREE.BufferGeometry>();
+const geoCache = new Map<string, BufferGeometry>();
 function geometryFor(id: string) {
   let g = geoCache.get(id);
   if (!g) {
@@ -22,22 +22,49 @@ function geometryFor(id: string) {
 /** Fresh mesh for a catalog item (used by the tank and by shop thumbnails). */
 export function meshFor(id: string) {
   const c = catalogById(id);
-  return new THREE.Mesh(geometryFor(id), c.kind === "plant" ? plantMat : decorMat);
+  return new Mesh(geometryFor(id), c.kind === "plant" ? plantMat : decorMat);
 }
 
-export const GEAR_SPOTS: Record<string, THREE.Vector3> = {
-  filter: new THREE.Vector3(TANK.w / 2 - 0.6, TANK.h + 0.05, -TANK.d / 2 + 0.3),
-  heater: new THREE.Vector3(-TANK.w / 2 + 0.35, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
-  chiller: new THREE.Vector3(-TANK.w / 2 + 0.75, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
-  bubbler: new THREE.Vector3(TANK.w / 2 - 1.6, 0, -TANK.d / 2 + 0.55),
+export const GEAR_SPOTS: Record<string, Vector3> = {
+  // the filter hooks over the rim (rim top = TANK.h + TANK.head + 0.35) and hangs down into the water
+  filter: new Vector3(TANK.w / 2 - 0.6, TANK.h + TANK.head + 0.2, -TANK.d / 2 + 0.3),
+  heater: new Vector3(-TANK.w / 2 + 0.35, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
+  chiller: new Vector3(-TANK.w / 2 + 0.75, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
+  bubbler: new Vector3(TANK.w / 2 - 1.6, 0, -TANK.d / 2 + 0.55),
+  // hangs in the air gap above the water, clear of the surface and under the lid
+  light: new Vector3(0, TANK.h + 0.66, 0),
+  feeder: new Vector3(-TANK.w / 2 + 1.1, TANK.h + TANK.head + 0.3, -TANK.d / 2 + 0.45), // sits on the rim
 };
 
+/** gear the Move tool can drag: `free` moves over the gravel, otherwise it slides left/right along the back */
+const MOVABLE_GEAR: Record<string, { free: boolean }> = {
+  filter: { free: false },
+  heater: { free: false },
+  chiller: { free: false },
+  bubbler: { free: true },
+  feeder: { free: false }, // slides along the rim
+};
+
+/** items turn in 45° steps: 8 directions, north to north-east and so on all the way round */
+const ROT_STEPS = 8;
+const ROT_STEP = (Math.PI * 2) / ROT_STEPS;
+
+/** never drawn, only hit by the Move tool's ray */
+const GRAB_MAT = new MeshBasicMaterial({ visible: false });
+
+/** something the Move tool is dragging: a placed item, or a piece of gear (its saved spot) */
+interface DragTarget {
+  x: number;
+  z: number;
+  up?: boolean;
+}
+
 export class ItemSystem {
-  readonly group = new THREE.Group();
+  readonly group = new Group();
   readonly obstacles: Obstacle[] = [];
-  private meshes = new Map<number, THREE.Mesh>();
-  private gearMeshes = new Map<string, THREE.Mesh>();
-  private ray = new THREE.Raycaster();
+  private meshes = new Map<number, Mesh>();
+  private gearMeshes = new Map<string, Mesh>();
+  private ray = new Raycaster();
 
   constructor(private s: GameState) {
     this.rebuild();
@@ -53,27 +80,91 @@ export class ItemSystem {
     this.refreshObstacles();
   }
 
+  /** where an item's mesh origin sits: on the gravel, or at the water line for floating plants */
+  private baseY(it: ItemSave) {
+    if (catalogById(it.id).floating) return TANK.h;
+    return floorHeight(it.x, it.z) - 0.05 + (it.up ? 0.22 : 0);
+  }
+
   private addMesh(it: ItemSave) {
     const m = meshFor(it.id);
-    m.position.set(it.x, floorHeight(it.x, it.z) - 0.05, it.z);
+    m.position.set(it.x, this.baseY(it), it.z);
+    m.rotation.order = "YXZ";
     m.rotation.y = it.rot;
     m.userData.uid = it.uid;
+    m.userData.floating = !!catalogById(it.id).floating;
+    this.poseUproot(it, m);
+    this.applySize(it, m);
     this.group.add(m);
     this.meshes.set(it.uid, m);
+  }
+
+  /** lay an uprooted plant over and lift it off the gravel; an upright one stands normally */
+  private poseUproot(it: ItemSave, m: Mesh) {
+    m.rotation.z = it.up ? 1.35 : 0;
+    m.position.y = this.baseY(it);
+  }
+
+  /** A fish digs up the nearest standing plant within r of p. */
+  uprootNear(p: Vector3, r: number): ItemSave | null {
+    let best: ItemSave | null = null, bd = r * r;
+    for (const it of this.s.items) {
+      if (it.up || catalogById(it.id).kind !== "plant" || catalogById(it.id).floating) continue;
+      const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = it; }
+    }
+    if (!best) return null;
+    best.up = true;
+    this.poseUproot(best, this.meshes.get(best.uid)!);
+    return best;
+  }
+
+  replant(it: ItemSave) {
+    it.up = false;
+    this.poseUproot(it, this.meshes.get(it.uid)!);
   }
 
   rebuildGear() {
     for (const m of this.gearMeshes.values()) m.removeFromParent();
     this.gearMeshes.clear();
-    const filterId = this.s.gear.includes("filter3") ? "filter3" : this.s.gear.includes("filter2") ? "filter2" : "filter1";
-    const add = (key: string, geoId: string, spot: THREE.Vector3) => {
-      const m = new THREE.Mesh(gearGeometry(geoId), decorMat);
+    const has = (g: string) => this.s.gear.includes(g);
+    const lightId = has("light3") ? "light3" : has("light2") ? "light2" : has("light") ? "light" : null;
+    this.lightFace = null;
+    const filterId = has("filter3") ? "filter3" : has("filter2") ? "filter2" : has("filter1") ? "filter1" : null;
+    const add = (key: string, geoId: string, spot: Vector3) => {
+      const m = new Mesh(gearGeometry(geoId), decorMat);
       m.position.copy(spot);
+      const moved = this.s.gearPos?.[key];
+      if (moved && MOVABLE_GEAR[key]) {
+        m.position.x = moved.x;
+        if (MOVABLE_GEAR[key].free) m.position.z = moved.z;
+        if (key === "bubbler") m.position.y = floorHeight(m.position.x, m.position.z) - 0.04;
+      }
+      m.userData.gear = key;
+      if (MOVABLE_GEAR[key]) {
+        // a wider invisible grab area, so thin parts (the bubbler's airline) are easy to pick up
+        m.geometry.computeBoundingBox();
+        const bb = m.geometry.boundingBox!, size = bb.getSize(new Vector3()), mid = bb.getCenter(new Vector3());
+        const grab = new Mesh(new BoxGeometry(Math.max(size.x, 0.45), size.y, Math.max(size.z, 0.45)), GRAB_MAT);
+        grab.position.copy(mid);
+        m.add(grab);
+      }
       this.group.add(m);
       this.gearMeshes.set(key, m);
     };
-    add("filter", filterId, GEAR_SPOTS.filter);
-    for (const g of ["heater", "chiller", "bubbler"]) {
+    if (filterId) add("filter", filterId, GEAR_SPOTS.filter);
+    if (lightId) {
+      add("light", lightId, GEAR_SPOTS.light);
+      // the bar is 5.6 wide: on a narrower tank it would poke into the side frame, so shrink it to fit
+      this.gearMeshes.get("light")!.scale.x = Math.min(1, (TANK.w - 0.6) / 5.6);
+      // a glowing face just under the bar that takes the light's colour. It is a hair smaller and lower than the
+      // bar's strip so no faces share a plane (they flickered against each other when the view moved).
+      const face = new Mesh(new BoxGeometry(5.28, 0.03, 0.28), new MeshBasicMaterial({ color: 0x2a3840, fog: false }));
+      face.position.y = -0.185;
+      this.gearMeshes.get("light")!.add(face);
+      this.lightFace = face;
+    }
+    for (const g of ["heater", "chiller", "bubbler", "feeder"]) {
       if (this.s.gear.includes(g)) {
         const spot = GEAR_SPOTS[g].clone();
         if (g === "bubbler") spot.y = floorHeight(spot.x, spot.z) - 0.04;
@@ -89,6 +180,131 @@ export class ItemSystem {
       if (c.kind !== "decor" && c.id !== "sword") continue; // fish swim through grass & ferns
       this.obstacles.push({ x: it.x, z: it.z, r: c.radius ?? 0.4, h: c.height ?? 1 });
     }
+  }
+
+  /** Nearest plant to p (a resting spot among its leaves); writes it to `out`. */
+  nearestPlant(p: Vector3, out: Vector3): boolean {
+    let best: ItemSave | null = null, bd = 1e9;
+    for (const it of this.s.items) {
+      if (it.up || catalogById(it.id).kind !== "plant" || catalogById(it.id).floating) continue;
+      const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = it; }
+    }
+    if (!best) return false;
+    out.set(best.x, floorHeight(best.x, best.z) + 0.6, best.z);
+    return true;
+  }
+
+  private applySize(it: ItemSave, m: Mesh) {
+    if (!catalogById(it.id).floating) return;
+    const k = it.size ?? 1;
+    m.scale.set(k, 1, k);
+  }
+
+  private floaters() {
+    return this.s.items.filter((it) => catalogById(it.id).floating);
+  }
+
+  /** how much of the surface floating plants cover (sum of raft sizes) */
+  surfaceCover() {
+    let c = 0;
+    for (const it of this.floaters()) c += it.size ?? 1;
+    return c;
+  }
+
+  /**
+   * Duckweed grows: `rate` (0..1+) scales how fast. A raft that reaches full size buds a small new one nearby (while
+   * there is room), and keeps swelling up to 1.6 when there isn't. Returns a new raft when one buds.
+   */
+  growFloaters(dt: number, rate: number, maxRafts: number, maxItems: number): ItemSave | null {
+    let born: ItemSave | null = null;
+    for (const it of this.floaters()) {
+      const m = this.meshes.get(it.uid);
+      if (!m) continue;
+      const size = it.size ?? 1;
+      const next = Math.min(1.6, size + (dt / 360) * rate);
+      if (next >= 1 && size < 1 && !born && this.floaters().length < maxRafts && this.s.items.length < maxItems) {
+        // bud: parent shrinks back a bit, a small new raft appears beside it
+        const a = Math.random() * Math.PI * 2;
+        const nx = MathUtils.clamp(it.x + Math.cos(a) * 0.9, -TANK.w / 2 + 0.6, TANK.w / 2 - 0.6);
+        const nz = MathUtils.clamp(it.z + Math.sin(a) * 0.7, -TANK.d / 2 + 0.5, TANK.d / 2 - 0.5);
+        born = { uid: this.s.nextId++, id: it.id, x: +nx.toFixed(2), z: +nz.toFixed(2), rot: +(Math.random() * 6.28).toFixed(2), size: 0.35 };
+        this.s.items.push(born);
+        this.addMesh(born);
+        it.size = 0.7;
+      } else {
+        it.size = next;
+      }
+      this.applySize(it, m);
+    }
+    return born;
+  }
+
+  /** a fish takes a bite out of the nearest raft within r of p; a raft that is eaten up disappears (returns true then) */
+  nibbleFloater(p: Vector3, r: number): boolean {
+    let best: ItemSave | null = null, bd = r * r;
+    for (const it of this.floaters()) {
+      const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = it; }
+    }
+    if (!best) return false;
+    return this.shrinkRaft(best, 0.07);
+  }
+
+  /** skim rafts under a screen point with the brush; returns how many rafts it touched (and whether any vanished) */
+  skim(px: number, py: number, radius: number, camera: Camera, w: number, h: number): { touched: number; removed: boolean; amount: number } {
+    let touched = 0, removed = false, amount = 0;
+    for (const it of [...this.floaters()]) {
+      const m = this.meshes.get(it.uid);
+      if (!m) continue;
+      this.tmpV.copy(m.position).project(camera);
+      const sx = (this.tmpV.x * 0.5 + 0.5) * w, sy = (-this.tmpV.y * 0.5 + 0.5) * h;
+      const rr = radius + 40 * (it.size ?? 1);
+      if ((sx - px) ** 2 + (sy - py) ** 2 < rr * rr) {
+        touched++;
+        amount += Math.min(0.1, (it.size ?? 1) - 0.1); // what actually comes off (a raft near the end gives less)
+        if (this.shrinkRaft(it, 0.1)) removed = true;
+      }
+    }
+    return { touched, removed, amount: Math.max(0, amount) };
+  }
+
+  private tmpV = new Vector3();
+
+  private shrinkRaft(it: ItemSave, by: number): boolean {
+    const next = (it.size ?? 1) - by;
+    if (next < 0.2) {
+      this.remove(it.uid);
+      return true;
+    }
+    it.size = next;
+    const m = this.meshes.get(it.uid);
+    if (m) this.applySize(it, m);
+    return false;
+  }
+
+  private lightFace: Mesh | null = null;
+  private _lc = new Color();
+
+  /** the light bar's face: dark when off, glowing in the light's colour when on (brighter on High) */
+  setLightGlow(color: number, k: number, power: number) {
+    const f = this.lightFace;
+    if (!f) return;
+    const mat = f.material as MeshBasicMaterial;
+    mat.color.setHex(0x2a3840).lerp(this._lc.setHex(color), k).multiplyScalar(0.65 + 0.35 * Math.min(1.4, power) * (k > 0 ? 1 : 0));
+  }
+
+  /** Nearest floating plant (duckweed); writes a spot just under it to `out`. */
+  nearestFloater(p: Vector3, out: Vector3): boolean {
+    let best: ItemSave | null = null, bd = 1e9;
+    for (const it of this.s.items) {
+      if (!catalogById(it.id).floating) continue;
+      const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = it; }
+    }
+    if (!best) return false;
+    out.set(best.x, TANK.h - 0.35, best.z);
+    return true;
   }
 
   /** Find a free floor spot for a new item. */
@@ -118,11 +334,20 @@ export class ItemSystem {
   }
 
   // ---- drag to move (2D "Move" tool) ----
-  private plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-  private hit = new THREE.Vector3();
-  dragging: { it: ItemSave; mesh: THREE.Mesh; offX: number; startZ: number; startY: number } | null = null;
+  private plane = new Plane(new Vector3(0, 0, 1), 0);
+  private hit = new Vector3();
+  dragging: {
+    it: DragTarget;
+    mesh: Mesh;
+    offX: number;
+    startZ: number;
+    startY: number;
+    ext: { x0: number; x1: number; z0: number; z1: number };
+    /** gear: its key, and whether it may leave the back glass */
+    gear?: { key: string; free: boolean };
+  } | null = null;
 
-  pick(ndc: THREE.Vector2, camera: THREE.Camera) {
+  pick(ndc: Vector2, camera: Camera) {
     this.ray.setFromCamera(ndc, camera);
     const hits = this.ray.intersectObjects([...this.meshes.values()], false);
     if (!hits.length) return null;
@@ -132,24 +357,60 @@ export class ItemSystem {
     return { it, mesh: this.meshes.get(uid)!, point: hits[0].point };
   }
 
-  beginDrag(ndc: THREE.Vector2, camera: THREE.Camera, screenY: number) {
+  /** movable gear under the pointer (the light stays on the lid) */
+  pickGear(ndc: Vector2, camera: Camera) {
+    this.ray.setFromCamera(ndc, camera);
+    const movable = [...this.gearMeshes.entries()].filter(([k]) => MOVABLE_GEAR[k]).map(([, m]) => m);
+    const hits = this.ray.intersectObjects(movable, true);
+    if (!hits.length) return null;
+    const o = hits[0].object;
+    const mesh = (o.userData.gear ? o : o.parent) as Mesh;
+    return { key: mesh.userData.gear as string, mesh, point: hits[0].point, dist: hits[0].distance };
+  }
+
+  beginDrag(ndc: Vector2, camera: Camera, screenY: number) {
     const p = this.pick(ndc, camera);
-    if (!p) return false;
-    this.plane.constant = -p.it.z;
-    this.dragging = { it: p.it, mesh: p.mesh, offX: p.it.x - p.point.x, startZ: p.it.z, startY: screenY };
+    const g = this.pickGear(ndc, camera);
+    // the nearer of a placed item and a piece of gear
+    const useGear = g && (!p || g.dist < p.point.distanceTo(this.ray.ray.origin));
+    if (!p && !useGear) return false;
+    const mesh = useGear ? g.mesh : p!.mesh;
+    let it: DragTarget;
+    if (useGear) {
+      this.s.gearPos ??= {};
+      it = this.s.gearPos[g.key] ??= { x: mesh.position.x, z: mesh.position.z };
+      it.x = mesh.position.x;
+      it.z = mesh.position.z;
+    } else it = p!.it;
+    const point = useGear ? g.point : p!.point;
+    this.plane.constant = -it.z;
+    this.dragging = { it, mesh, offX: it.x - point.x, startZ: it.z, startY: screenY, ext: this.extents(mesh), gear: useGear ? { key: g.key, free: MOVABLE_GEAR[g.key].free } : undefined };
     return true;
   }
 
-  drag(ndc: THREE.Vector2, camera: THREE.Camera, screenY: number) {
+  /** real model extents relative to its origin, so wide decor never pokes through the glass */
+  private extents(mesh: Mesh) {
+    const box = new Box3().setFromObject(mesh);
+    return { x0: box.min.x - mesh.position.x, x1: box.max.x - mesh.position.x, z0: box.min.z - mesh.position.z, z1: box.max.z - mesh.position.z };
+  }
+
+  drag(ndc: Vector2, camera: Camera, screenY: number) {
     const d = this.dragging;
     if (!d) return;
     this.ray.setFromCamera(ndc, camera);
     if (!this.ray.ray.intersectPlane(this.plane, this.hit)) return;
-    const r = catalogById(d.it.id).radius ?? 0.4;
-    d.it.x = THREE.MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 + r * 0.6, TANK.w / 2 - r * 0.6);
+    const e = d.ext;
+    const pad = 0.04;
+    d.it.x = MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 - e.x0 + pad, TANK.w / 2 - e.x1 - pad);
+    if (d.gear && !d.gear.free) {
+      // filter, heater, chiller and feeder stay on the back glass / rim: they only slide sideways
+      d.mesh.position.x = d.it.x;
+      return;
+    }
     // dragging up pushes the item toward the back, down brings it forward
-    d.it.z = THREE.MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 + r * 0.6, TANK.d / 2 - r * 0.6);
-    d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.05, d.it.z);
+    d.it.z = MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 - e.z0 + pad, TANK.d / 2 - e.z1 - pad);
+    if (d.gear) d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.04, d.it.z); // the bubbler stone
+    else d.mesh.position.set(d.it.x, d.mesh.userData.floating ? TANK.h : floorHeight(d.it.x, d.it.z) - 0.05 + (d.it.up ? 0.22 : 0), d.it.z);
   }
 
   endDrag() {
@@ -159,6 +420,29 @@ export class ItemSystem {
     it.z = +it.z.toFixed(2);
     this.dragging = null;
     this.refreshObstacles();
+  }
+
+  /** Turn a placed item by whole 45° steps (+1 = clockwise seen from above), snapping to the 8 compass directions. */
+  rotate(it: ItemSave, steps: number) {
+    const m = this.meshes.get(it.uid);
+    if (!m) return;
+    const n = ((Math.round(it.rot / ROT_STEP) - steps) % ROT_STEPS + ROT_STEPS) % ROT_STEPS;
+    it.rot = +(n * ROT_STEP).toFixed(4);
+    m.rotation.y = it.rot;
+    // a wide piece turned side-on must not poke through the glass
+    const box = new Box3().setFromObject(m);
+    const pad = 0.04;
+    const x0 = box.min.x - m.position.x, x1 = box.max.x - m.position.x;
+    const z0 = box.min.z - m.position.z, z1 = box.max.z - m.position.z;
+    it.x = +MathUtils.clamp(it.x, -TANK.w / 2 - x0 + pad, TANK.w / 2 - x1 - pad).toFixed(2);
+    it.z = +MathUtils.clamp(it.z, -TANK.d / 2 - z0 + pad, TANK.d / 2 - z1 - pad).toFixed(2);
+    m.position.set(it.x, this.baseY(it), it.z);
+    this.refreshObstacles();
+  }
+
+  /** where a placed item stands (its mesh position), or null */
+  posOf(it: ItemSave) {
+    return this.meshes.get(it.uid)?.position ?? null;
   }
 
   /** Remove a placed item (returns it) */
@@ -171,12 +455,18 @@ export class ItemSystem {
     this.refreshObstacles();
   }
 
+  /** world position of the auto feeder (or null) */
+  feederPos() {
+    return this.gearMeshes.get("feeder")?.position ?? null;
+  }
+
   /** world position of the bubbler stone (or null) */
   bubblerPos() {
     return this.gearMeshes.get("bubbler")?.position ?? null;
   }
+  /** world position of the filter, or null before one is bought */
   filterPos() {
-    return this.gearMeshes.get("filter")!.position;
+    return this.gearMeshes.get("filter")?.position ?? null;
   }
   gearMesh(id: string) {
     return this.gearMeshes.get(id);

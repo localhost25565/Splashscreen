@@ -1,0 +1,97 @@
+// Day/night cycle: 6 minutes of day, then 6 minutes of night, with a 1-minute dusk and dawn.
+// Driven by the saved play-time counter, so the cycle carries on where you left off.
+export const DAY_SECONDS = 360;
+export const NIGHT_SECONDS = 360;
+const FADE = 60;
+const CYCLE = DAY_SECONDS + NIGHT_SECONDS;
+
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
+/** 0 = full daylight, 1 = deep night. */
+export function nightAmount(time: number): number {
+  const t = ((time % CYCLE) + CYCLE) % CYCLE;
+  if (t < DAY_SECONDS - FADE) return 0;
+  if (t < DAY_SECONDS) return smooth((t - (DAY_SECONDS - FADE)) / FADE); // dusk
+  if (t < CYCLE - FADE) return 1;
+  return 1 - smooth((t - (CYCLE - FADE)) / FADE); // dawn
+}
+
+/** In-game clock: the day runs 6 AM to 6 PM, the night 6 PM to 6 AM. */
+export function clockInfo(time: number): { text: string; night: boolean } {
+  const t = ((time % CYCLE) + CYCLE) % CYCLE;
+  const mins = Math.floor(((6 + (t / CYCLE) * 24) % 24) * 60);
+  const h = Math.floor(mins / 60), m = mins % 60;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return { text: `${h12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`, night: t >= DAY_SECONDS };
+}
+
+/** In-game hour of day, 0..24 (the clock starts at 6 AM). */
+export function gameHour(time: number): number {
+  const t = ((time % CYCLE) + CYCLE) % CYCLE;
+  return (6 + (t / CYCLE) * 24) % 24;
+}
+
+/** Fish rest by the in-game clock: 9 PM to 7 AM. */
+export function isRestTime(time: number): boolean {
+  const h = gameHour(time);
+  return h >= 21 || h < 7;
+}
+
+/** real seconds per in-game hour */
+export const GAME_HOUR = CYCLE / 24;
+
+/** Parents drop by at random times, only while they're up and about: 8 AM to 8 PM in-game. */
+export const CHECKIN_FROM = 8;
+export const CHECKIN_TO = 20;
+
+/** When the parents next look in: 1 to 3.5 in-game hours from `now`, moved into the 8 AM-8 PM window (about 5 visits a day). */
+export function nextCheckinTime(now: number): number {
+  let t = now + GAME_HOUR * (1 + Math.random() * 2.5);
+  const h = gameHour(t);
+  if (h < CHECKIN_FROM || h >= CHECKIN_TO) {
+    // after hours: the first visit of the next day comes some time between 8 and 9:30 AM
+    t += ((CHECKIN_FROM - h + 24) % 24) * GAME_HOUR + Math.random() * 1.5 * GAME_HOUR;
+  }
+  return t;
+}
+
+export const SHOP_OPEN_HOUR = 8;
+export const SHOP_CLOSE_HOUR = 20;
+
+/** The Pet Store is open from 8 AM to 8 PM in-game. */
+export function isShopOpen(time: number): boolean {
+  const h = gameHour(time);
+  return h >= SHOP_OPEN_HOUR && h < SHOP_CLOSE_HOUR;
+}
+
+/** A moonlit-blue multiply tint laid over the 3D view. */
+export class NightTint {
+  private el: HTMLDivElement;
+  private last = -1;
+  private wasNight: boolean | null = null;
+
+  constructor(parent: HTMLElement) {
+    this.el = document.createElement("div");
+    this.el.id = "nightTint";
+    parent.appendChild(this.el);
+  }
+
+  /** returns "dusk" / "dawn" the moment the night crosses halfway, else null.
+   *  `dim` (0..1) scales how dark the tint gets: the tank light keeps the view brighter at night. */
+  update(time: number, dim = 1): "dusk" | "dawn" | null {
+    const raw = nightAmount(time);
+    const n = raw * dim;
+    if (Math.abs(n - this.last) > 0.004) {
+      this.last = n;
+      // multiply by white = unchanged; by a deep blue = night
+      const r = Math.round(255 - n * (255 - 70));
+      const g = Math.round(255 - n * (255 - 90));
+      const b = Math.round(255 - n * (255 - 150));
+      this.el.style.backgroundColor = `rgb(${r},${g},${b})`;
+    }
+    const night = raw > 0.5;
+    const ev = this.wasNight === null || night === this.wasNight ? null : night ? "dusk" : "dawn";
+    this.wasNight = night;
+    return ev;
+  }
+}

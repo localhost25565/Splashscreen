@@ -1,9 +1,9 @@
 // Pebble Rocks: a cozy pile of three grey stones and one sandy pebble.
-import type * as THREE from "three";
+import type { BufferGeometry } from "three";
 import { merge } from "../geo";
 import { rock } from "./kit";
 
-export function pebbleRocks(): THREE.BufferGeometry {
+export function pebbleRocks(): BufferGeometry {
   return merge([
     rock(3, 0.42, 1.2, 0.8, 1).translate(0, 0.18, 0),
     rock(5, 0.3, 1.1, 0.9, 1.2).translate(0.5, 0.12, 0.15),

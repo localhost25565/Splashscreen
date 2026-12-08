@@ -1,9 +1,9 @@
 // Fancy Guppy (Poecilia reticulata): one shared slim body, plus a caudal fin shape
 // (guppyTails.ts) and a color pattern (guppyPatterns.ts). Every store guppy is a random look.
-import { GUPPY_PATTERNS, guppyVariant, parseGuppy } from "../../config";
+import { GUPPY_PATTERNS, guppyVariant, parseGuppy } from "../../../config";
 import { GUPPY_FINS } from "./guppyTails";
 import { guppyPaint } from "./guppyPatterns";
-import type { FishDesign } from "./kit";
+import type { FishDesign } from "../kit";
 
 const cache = new Map<string, FishDesign>();
 

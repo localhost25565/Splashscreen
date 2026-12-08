@@ -8,7 +8,15 @@ const OUT = "dist";
 const THEME = "#1d3b42";
 
 await rm(OUT, { recursive: true, force: true });
-const result = await Bun.build({ entrypoints: ["./index.html"], outdir: OUT, minify: true, sourcemap: "linked" });
+// Dev-only code (window.__game) is compiled out unless this is a test build: SPLASH_DEV=1 bun run build
+const dev = process.env.SPLASH_DEV === "1";
+const result = await Bun.build({
+  entrypoints: ["./index.html"],
+  outdir: OUT,
+  minify: true,
+  sourcemap: "none",
+  define: { "process.env.NODE_ENV": JSON.stringify(dev ? "development" : "production") },
+});
 if (!result.success) {
   for (const log of result.logs) console.error(log);
   process.exit(1);
@@ -74,6 +82,7 @@ const hasher = new Bun.CryptoHasher("sha1");
 for (const f of files) hasher.update(await Bun.file(join(OUT, f)).arrayBuffer());
 const version = hasher.digest("hex").slice(0, 10);
 const precache = ["./", ...files.filter((f) => f !== "index.html").map((f) => "./" + f)];
+
 
 await Bun.write(
   join(OUT, "sw.js"),
