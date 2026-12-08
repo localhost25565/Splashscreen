@@ -557,7 +557,50 @@ export class Panels {
       toggle("snowflake", "Chiller", "Cools the water", e.chillerOn, has("chiller"), (v) => (e.chillerOn = v));
       toggle("bubbles", "Air bubbler", "Adds lots of oxygen", e.bubblerOn, has("bubbler"), (v) => (e.bubblerOn = v));
       toggle("tank", "Tank lid", "Keeps the heat in and snails from climbing out. Off: look in from the side and top", e.lidOn !== false, has("lid"), (v) => (e.lidOn = v));
-      toggle("feed", "Auto feeder", "Drops a pinch of flakes on a timer (uses your stock)", e.feederOn !== false, has("feeder"), (v) => (e.feederOn = v));
+      const feederTier = has("feeder3") ? 3 : has("feeder2") ? 2 : has("feeder") ? 1 : 0;
+      toggle("feed", `Auto feeder${feederTier ? ` Lv ${feederTier}` : ""}`, "Drops food on a timer (uses your stock)", e.feederOn !== false, feederTier > 0, (v) => (e.feederOn = v));
+      if (feederTier >= 1) {
+        // Lv 1: which food it drops
+        const fo = row(`<div><label></label><small>What the feeder drops.</small></div><div class="seg" role="radiogroup" aria-label="Feeder food"></div>`);
+        fo.classList.add("stack");
+        fo.querySelector("label")!.innerHTML = iconText("feed", "Feeder food");
+        const fseg = fo.querySelector(".seg")!;
+        for (const [id, name] of [["flake", "Flakes"], ["pellet", "Treat pellets"]] as const) {
+          const b = document.createElement("button");
+          b.textContent = name;
+          b.setAttribute("role", "radio");
+          const on = (e.feederFood ?? "flake") === id;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-checked", String(on));
+          b.addEventListener("click", () => {
+            e.feederFood = id;
+            fseg.querySelectorAll("button").forEach((x) => {
+              x.classList.toggle("on", x === b);
+              x.setAttribute("aria-checked", String(x === b));
+            });
+            this.host.onChange();
+          });
+          fseg.appendChild(b);
+        }
+      }
+      if (feederTier >= 2) {
+        // Lv 2: how many pinches each feeding
+        const ar = row(`<div style="flex:1"><label>Amount: <b id="fa"></b></label><small>Pinches dropped each feeding. More means more waste if it isn't eaten.</small><input id="far" type="range" min="1" max="5" step="1"></div>`);
+        const fa = ar.querySelector<HTMLElement>("#fa")!;
+        const far = ar.querySelector<HTMLInputElement>("#far")!;
+        const amt = Math.min(5, Math.max(1, Math.round(e.feederAmount ?? 1)));
+        const alabel = (n: number) => `${n} ${n === 1 ? "pinch" : "pinches"}`;
+        far.value = String(amt);
+        fillRange(far);
+        fa.textContent = alabel(amt);
+        far.addEventListener("input", () => {
+          e.feederAmount = +far.value;
+          fa.textContent = alabel(e.feederAmount);
+        });
+      }
+      if (feederTier >= 3) {
+        toggle("heart", "Hunger sensor", "Dispenses food straight away when a fish begs at the top of the tank", e.feederSensor !== false, true, (v) => (e.feederSensor = v));
+      }
       if (has("feeder")) {
         const fr = row(`<div style="flex:1"><label>Feeds every: <b id="fh"></b></label><small>In-game hours. Waits for morning rather than feeding at night.</small><input id="fhr" type="range" min="1" max="8" step="1"></div>`);
         const fh = fr.querySelector<HTMLElement>("#fh")!;

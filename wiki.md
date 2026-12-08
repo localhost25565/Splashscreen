@@ -422,7 +422,9 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Tank Lid | $6 | Starts the game without one. Switch it on/off in Tank → Equipment (see [Tank sizes and the lid](#tank-sizes-and-the-lid)) |
 | | Medium Tank | $15 | Bigger tank: 30 pets, 16 plants and decor, 1× capacity. The game restarts once to set it up |
 | | Large Tank | $35 | Biggest tank: 40 pets, 24 plants and decor, 1.8× capacity. Needs the Medium Tank |
-| | Auto Feeder | $15 | Sits on the rim (drag it sideways with the Move tool). Drops a pinch of flakes from your stock every 1–8 in-game hours (default 4, set in Tank → Equipment) and waits for morning rather than feeding at night |
+| | Auto Feeder Lv 1 | $15 | Sits on the rim (drag it sideways with the Move tool). Drops a pinch from your stock every 1–8 in-game hours (default 4, set in Tank → Equipment) and waits for morning rather than feeding at night. **Pick the food**: flakes or treat pellets |
+| | Auto Feeder Lv 2 | $20 | Adds **portion control**: choose 1–5 pinches per feeding (needs Lv 1) |
+| | Auto Feeder Lv 3 | $30 | Adds a **hunger sensor**: when a fish begs at the top of the tank (see below) it dispenses straight away, day or night, then rests 45 seconds so the food can be eaten. Switch it on or off in Tank → Equipment (needs Lv 2) |
 | | Filter Lv 1 | $4 | Cleaner water, more capacity (you start without one) |
 | | Filter Lv 2 | $10 | Cleaner water, more capacity (needs Lv 1) |
 | | Filter Lv 3 | $20 | Best filter (needs Lv 2) |

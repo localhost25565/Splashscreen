@@ -57,6 +57,22 @@ export class Environment {
   feederActive() {
     return this.has("feeder") && this.e.feederOn !== false;
   }
+  /** 0 = no feeder bought, else the feeder's level 1..3 */
+  get feederTier() {
+    return this.has("feeder3") ? 3 : this.has("feeder2") ? 2 : this.has("feeder") ? 1 : 0;
+  }
+  /** what the feeder drops */
+  get feederFood(): "flake" | "pellet" {
+    return this.e.feederFood === "pellet" ? "pellet" : "flake";
+  }
+  /** pinches per feeding: 1 until Lv 2 */
+  get feederAmount() {
+    return this.feederTier >= 2 ? Math.min(5, Math.max(1, Math.round(this.e.feederAmount ?? 1))) : 1;
+  }
+  /** Lv 3 hunger sensor is built and switched on */
+  feederSensorActive() {
+    return this.feederTier >= 3 && this.e.feederSensor !== false;
+  }
   /** how often the auto feeder drops food, in in-game hours */
   get feederHours() {
     return Math.min(8, Math.max(1, this.e.feederHours ?? 4));

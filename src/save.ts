@@ -61,6 +61,12 @@ export interface GameState {
     lidOn?: boolean;
     /** auto feeder switch (older saves: on) */
     feederOn?: boolean;
+    /** auto feeder food (Lv 1+; older saves: flake) */
+    feederFood?: "flake" | "pellet";
+    /** pinches per feeding, 1..5 (Lv 2+; default 1) */
+    feederAmount?: number;
+    /** hunger sensor switch (Lv 3; default on) */
+    feederSensor?: boolean;
     /** auto feeder interval in in-game hours (older saves: 4) */
     feederHours?: number;
     /** seconds of slower dirt left after using water conditioner */

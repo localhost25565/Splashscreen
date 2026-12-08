@@ -1536,7 +1536,7 @@ function adaptResolution(rawDt: number) {
 // ------------------------------------------------------------------ main loop
 let last = performance.now();
 let bubblerAcc = 0, filterAcc = 0, simAcc = 0, surfTick = false;
-let feederCool = 20, feederWarned = false, lastLid = true;
+let feederCool = 20, feederSensorCool = 20, feederWarned = false, lastLid = true;
 
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -1645,26 +1645,39 @@ function frame(now: number) {
     bubbles.emit(fp.x - 0.1, TANK.h - 0.9 * (0.9 + env.filterLevel * 0.2), fp.z + 0.3, 0.03, 0.2, 0.8);
   }
   updateEscaped(dt);
-  // auto feeder: every N in-game hours (set in Tank → Equipment) it drops a pinch of flakes from your stock.
-  // It waits for morning rather than feeding a sleeping tank.
+  // auto feeder: every N in-game hours (set in Tank → Equipment) it drops food from your stock. It waits for morning
+  // rather than feeding a sleeping tank. Lv 1 picks the food, Lv 2 the number of pinches, and the Lv 3 sensor also
+  // dispenses at once when a fish begs (then rests a while so the food can be eaten).
   feederCool -= dt;
+  feederSensorCool -= dt;
   const fdp = items.feederPos();
-  if (fdp && env.feederActive() && feederCool <= 0 && !world.night && fish.some((f) => f.def.kind === "fish" && !f.dead)) {
-    if (state.food.flake > 0) {
-      state.food.flake--;
-      updateFoodChips();
-      const fx = fdp.x + (Math.random() - 0.5) * 0.3, fz = fdp.z + 0.2;
-      food.drop("flake", fx, fz);
-      ripples.emit(fx, fz, 0.5, 0.45);
-      sound.plop();
-      for (const f of fish) f.notice(fx, fz);
-      feederCool = env.feederHours * GAME_HOUR;
-    } else {
-      feederCool = 30;
-      if (!feederWarned) { feederWarned = true; hud.toast("The auto feeder is out of flakes! Buy more in the Shop", "shop"); }
+  if (fdp && env.feederActive()) {
+    const alive = fish.some((f) => f.def.kind === "fish" && !f.dead);
+    const timed = feederCool <= 0 && !world.night && alive;
+    const sensed = feederSensorCool <= 0 && env.feederSensorActive() && fish.some((f) => f.begging && !f.dead);
+    if (timed || sensed) {
+      const type = env.feederFood;
+      const n = Math.min(env.feederAmount, state.food[type]);
+      if (n > 0) {
+        state.food[type] -= n;
+        updateFoodChips();
+        for (let i = 0; i < n; i++) {
+          const fx = fdp.x + (Math.random() - 0.5) * 0.3 * (1 + i * 0.5), fz = fdp.z + 0.2 + Math.random() * 0.15 * i;
+          food.drop(type, fx, fz);
+          ripples.emit(fx, fz, 0.5, 0.45);
+          for (const f of fish) f.notice(fx, fz);
+        }
+        sound.plop();
+        feederCool = env.feederHours * GAME_HOUR;
+        feederSensorCool = 45;
+      } else {
+        feederCool = 30;
+        feederSensorCool = 30;
+        if (!feederWarned) { feederWarned = true; hud.toast(`The auto feeder is out of ${type === "flake" ? "flakes" : "treats"}! Buy more in the Shop`, "shop"); }
+      }
     }
   }
-  if (state.food.flake > 0) feederWarned = false;
+  if (state.food[env.feederFood] > 0) feederWarned = false;
   bubbles.update(dt, state.time);
   ripples.update(dt);
   growDuckweed(dt);

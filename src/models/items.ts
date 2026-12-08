@@ -58,6 +58,8 @@ export const GEAR_MODELS: Record<string, Builder> = {
   light2: () => light(2),
   light3: () => light(3),
   feeder,
+  feeder2: feeder,
+  feeder3: feeder,
   lid,
   tankM: () => tankKit(4, 2.6, 2.2),
   tankL: () => tankKit(5.4, 3, 2.6),
