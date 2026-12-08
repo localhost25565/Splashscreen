@@ -268,7 +268,7 @@ export function createStage(container: HTMLElement): Stage {
       const fov = front.fov;
       const tan = Math.tan(MathUtils.degToRad(fov / 2));
       const portrait = aspect < 1;
-      const fitW = portrait ? W / 2 + 0.05 : (W + 0.9) / 2; // phones: let the frame kiss the edges
+      const fitW = portrait ? W / 2 / 0.72 : (W + 0.9) / 2; // phones: the tank fills ~70% of the width, so the room shows round it like on desktop
       const fitH = (T + 1.2) / 2 / (portrait ? 0.62 : 0.78); // reserve room for HUD
       const dist = Math.max(fitH / tan, fitW / (tan * aspect));
       const cy = T / 2 + (portrait ? 0.15 : 0.05);
