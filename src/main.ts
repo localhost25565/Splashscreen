@@ -1446,7 +1446,7 @@ function updateWater() {
   _water.copy(WATER_CLEAN).lerp(WATER_DIRTY, dirt);
   stage.fog.color.copy(_water);
   const b = rig.blend;
-  const frontDist = stage.front.pos.z - TANK.d / 2;
+  const frontDist = Math.max(stage.front.pos.z - TANK.d / 2, camera.position.distanceTo(stage.front.target) - TANK.d / 2); // zooming out moves the camera back: the fog must start behind the tank
   const nearF = frontDist + 0.5, farF = frontDist + MathUtils.lerp(70, 7, dirt);
   const nearP = 0.3, farP = MathUtils.lerp(26, 5, dirt);
   stage.fog.near = MathUtils.lerp(nearF, nearP, b);
