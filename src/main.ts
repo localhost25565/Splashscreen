@@ -1142,6 +1142,15 @@ function pickFish(x: number, y: number): Fish | null {
   return best;
 }
 
+/** a tap on the glass: nearby fish flick away or glance at it */
+const glassPlane = new Plane(new Vector3(0, 0, 1), -TANK.d / 2);
+function tapGlass(x: number, y: number) {
+  ray.setFromCamera(toNdc(x, y), camera);
+  if (!ray.ray.intersectPlane(glassPlane, _hit)) return;
+  for (const f of fish) f.tapGlass(_hit, 2.6);
+  bubbles.emit(_hit.x, _hit.y, _hit.z - 0.15, 0.02, 0.15, 0.4);
+}
+
 /** screen px of finger travel per pinch while dragging in feed mode */
 const FEED_STEP = 34;
 let lastDrop = 0;
@@ -1352,7 +1361,7 @@ const endPress = (e: PointerEvent) => {
         haptics.buzz("buy");
         hud.toast("Replanted!", "sprout");
         save();
-      }
+      } else tapGlass(e.clientX, e.clientY);
     }
   } else if (tool === "feed" && e.type === "pointerup") {
     dropFood(e.clientX, e.clientY);

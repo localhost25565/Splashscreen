@@ -134,6 +134,9 @@ export class Fish {
   /** frightened: swims away from `fleeFrom` */
   fleeT = 0;
   private fleeFrom = new Vector3();
+  /** glancing at a tap on the glass: turns toward `glanceSpot` and hangs there for a moment */
+  private glanceT = 0;
+  private glanceSpot = new Vector3();
   private chaseTarget: Fish | null = null;
   private chaseT = 0;
   private chaseCool = 4 + Math.random() * 10;
@@ -360,6 +363,20 @@ export class Fish {
       this.paceMul = 1.9;
       return true;
     }
+    // 0-. a tap on the glass caught its eye: drift a little toward it and look
+    if (this.glanceT > 0) {
+      this.glanceT -= dt;
+      if (sleepy || this.sick) this.glanceT = 0;
+      else {
+        _tmp.subVectors(this.glanceSpot, this.pos);
+        _tmp.y *= 0.5;
+        const l = _tmp.length() || 1;
+        this.target.copy(this.pos).addScaledVector(_tmp, 0.5 / l);
+        this.keepTargetInside(w);
+        this.paceMul = 0.3;
+        return true;
+      }
+    }
     // 0a. something just landed on the surface: swim over and hover under it
     if (this.noticeT > 0) {
       this.noticeT -= dt;
@@ -472,6 +489,23 @@ export class Fish {
     this.idleKind = "";
     this.curiousT = 0;
     this.noticeSpot.set(x + (Math.random() - 0.5) * 0.9, TANK.h - 0.7 - Math.random() * 0.7, z + (Math.random() - 0.5) * 0.6);
+  }
+
+  /** A finger tapped the front glass at `at`: a fish close to it flicks away or glances at it. */
+  tapGlass(at: Vector3, radius: number) {
+    if (this.dead || this.sick || this.def.kind !== "fish" || this.playerControlled || this.sleeping || this.fleeT > 0) return;
+    const d = this.pos.distanceTo(at);
+    if (d > radius) return;
+    // the closer it is, the more likely it bolts instead of just looking
+    const spooked = Math.random() < 0.25 + 0.6 * (1 - d / radius);
+    this.idleKind = "";
+    this.curiousT = 0;
+    this.noticeT = 0;
+    if (spooked) this.scare(at, 0.6 + Math.random() * 0.5);
+    else {
+      this.glanceT = 0.9 + Math.random() * 1.1;
+      this.glanceSpot.copy(at);
+    }
   }
 
   /** Frighten this fish: it bolts away from `from` for a few seconds. */
