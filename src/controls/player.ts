@@ -15,7 +15,7 @@ export interface PlayerInput {
 }
 
 /** dashing burns energy: a fish below `minHunger` (hungry) is too weak to dash, and each dash costs `hungerCost` */
-export const BOOST = { duration: 0.85, cooldown: 3.2, mult: 2.6, minHunger: 35, hungerCost: 7 };
+export const BOOST = { duration: 0.85, cooldown: 3.2, mult: 2.6, minHunger: 35, hungerCost: 6 };
 
 const _fwd = new Vector3();
 const _camPos = new Vector3();

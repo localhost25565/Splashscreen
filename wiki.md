@@ -114,7 +114,7 @@ softly when seen edge-on and have soft rims, so they never show as hard slivers.
 the tank shows the living room (sideboard, lamp, rug, sofa, side lamp and a plant; a distant room shell is drawn only
 in 3D view), not a void.
 
-**Dashing costs energy.** Each dash uses 7 points of the fish's hunger meter, and a fish below 35 hunger (the
+**Dashing costs energy.** Each dash uses 6 points of the fish's hunger meter, and a fish below 35 hunger (the
 point where fish start looking for food) is too weak to dash: the dash button greys out and is disabled until you feed
 it. A dash leaves a steady stream of small soap-bubble-shaded bubbles behind the tail.
 
