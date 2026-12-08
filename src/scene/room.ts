@@ -51,7 +51,9 @@ export function createRoom(): Room {
   const floorY = -6.7;
   const wallTop = 22;
   const wainH = 4.2;
-  const lampX = -6.4;
+  // props beside the tank were laid out for the Medium tank (8 wide): a wider tank pushes them outward so they don't poke into it
+  const sh = Math.max(0, TANK.w / 2 - 4);
+  const lampX = -6.4 - sh;
   const lampTop = -0.35 + 2.3;
   const lamps: [number, number][] = [[lampX, lampTop]];
 
@@ -128,21 +130,21 @@ export function createRoom(): Room {
     paint(new CylinderGeometry(0.06, 0.06, 0.8, 8), col(0xd8b25a)).translate(lampX, topY + 1.5, -0.3),
   );
   // stack of books (left, next to the lamp)
-  [0xe0584d, 0x3f7fc4, 0xf2c14e].forEach((c, i) => decor.push(box(1.35 - i * 0.12, 0.26, 0.95, c, -5.05 + i * 0.05, topY + 0.13 + i * 0.26, 0.7)));
+  [0xe0584d, 0x3f7fc4, 0xf2c14e].forEach((c, i) => decor.push(box(1.35 - i * 0.12, 0.26, 0.95, c, -5.05 - sh + i * 0.05, topY + 0.13 + i * 0.26, 0.7)));
   // plant in a pot (right)
-  decor.push(paint(new CylinderGeometry(0.62, 0.44, 0.85, 16), (_x, y, _z, o) => o.setHex(0xd8714a).offsetHSL(0, 0, y * 0.08)).translate(6.2, topY + 0.43, -0.2));
+  decor.push(paint(new CylinderGeometry(0.62, 0.44, 0.85, 16), (_x, y, _z, o) => o.setHex(0xd8714a).offsetHSL(0, 0, y * 0.08)).translate(6.2 + sh, topY + 0.43, -0.2));
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
     const leaf = paint(new IcosahedronGeometry(0.34, 1), (_x, y, _z, o) => o.setHex(i % 2 ? 0x4fa36a : 0x76c585).offsetHSL(0, 0, y * 0.12));
     leaf.scale(0.62, 1.9, 0.62).rotateZ(Math.cos(a) * 0.5).rotateX(Math.sin(a) * 0.5);
-    leaf.translate(6.2 + Math.cos(a) * 0.3, topY + 1.55 + (i % 3) * 0.12, -0.2 + Math.sin(a) * 0.22);
+    leaf.translate(6.2 + sh + Math.cos(a) * 0.3, topY + 1.55 + (i % 3) * 0.12, -0.2 + Math.sin(a) * 0.22);
     decor.push(leaf);
   }
   // little framed photo (right, in front of the plant)
   decor.push(
-    box(1.15, 1.35, 0.07, CREAM, 5.05, topY + 0.7, 0.9),
-    paint(new PlaneGeometry(0.9, 1.1), (_x, y, _z, o) => o.setHex(0x8fd0e6).lerp(new Color(0xf6e7b4), sstep(y, -0.3, 0.55))).translate(5.05, topY + 0.7, 0.95),
-    paint(new CircleGeometry(0.22, 18, 0, Math.PI), col(0x6bbf7a)).translate(4.9, topY + 0.42, 0.96),
+    box(1.15, 1.35, 0.07, CREAM, 5.05 + sh, topY + 0.7, 0.9),
+    paint(new PlaneGeometry(0.9, 1.1), (_x, y, _z, o) => o.setHex(0x8fd0e6).lerp(new Color(0xf6e7b4), sstep(y, -0.3, 0.55))).translate(5.05 + sh, topY + 0.7, 0.95),
+    paint(new CircleGeometry(0.22, 18, 0, Math.PI), col(0x6bbf7a)).translate(4.9 + sh, topY + 0.42, 0.96),
   );
   group.add(new Mesh(merge(decor), decorMat));
   // lamp shade (glowing) + soft halo on the wall behind it
@@ -162,18 +164,18 @@ export function createRoom(): Room {
     prints.push(box(w + 0.34, h + 0.34, 0.12, CREAM, cx, cy, wallZ + 0.1));
     prints.push(paint(new PlaneGeometry(w, h, 1, 4).translate(cx, cy, wallZ + 0.17), (_x, y, _z, o) => o.setHex(bg).offsetHSL(0, 0, (y - cy) * 0.025)));
   };
-  frame(-6.2, 4.3, 1.7, 2.3, 0x5fb4c9);
+  frame(-6.2 - sh, 4.3, 1.7, 2.3, 0x5fb4c9);
   const fish = (cx: number, cy: number, s: number, hex: number) => {
     prints.push(paint(new CircleGeometry(0.5 * s, 20).scale(1.35, 0.85, 1).translate(cx, cy, wallZ + 0.18), col(hex)));
     prints.push(paint(new CircleGeometry(0.4 * s, 3).rotateZ(Math.PI).translate(cx - 0.8 * s, cy, wallZ + 0.18), col(hex)));
     prints.push(paint(new CircleGeometry(0.07 * s, 10).translate(cx + 0.38 * s, cy + 0.1 * s, wallZ + 0.19), col(0x16303a)));
   };
-  fish(-5.95, 4.6, 0.75, 0xf2793a);
-  fish(-6.1, 3.7, 0.45, 0xf6c34a);
-  frame(6.2, 4.3, 1.7, 2.3, 0xf4b6a0);
-  prints.push(paint(new CircleGeometry(0.36, 20).translate(6.3, 4.95, wallZ + 0.18), col(0xfff2a8)));
-  prints.push(paint(new CircleGeometry(0.6, 28, 0, Math.PI).scale(1, 0.9, 1).translate(5.95, 3.15, wallZ + 0.18), col(0x7cc58a)));
-  prints.push(paint(new CircleGeometry(0.5, 28, 0, Math.PI).scale(1, 0.8, 1).translate(6.55, 3.15, wallZ + 0.19), col(0x5aa874)));
+  fish(-5.95 - sh, 4.6, 0.75, 0xf2793a);
+  fish(-6.1 - sh, 3.7, 0.45, 0xf6c34a);
+  frame(6.2 + sh, 4.3, 1.7, 2.3, 0xf4b6a0);
+  prints.push(paint(new CircleGeometry(0.36, 20).translate(6.3 + sh, 4.95, wallZ + 0.18), col(0xfff2a8)));
+  prints.push(paint(new CircleGeometry(0.6, 28, 0, Math.PI).scale(1, 0.9, 1).translate(5.95 + sh, 3.15, wallZ + 0.18), col(0x7cc58a)));
+  prints.push(paint(new CircleGeometry(0.5, 28, 0, Math.PI).scale(1, 0.8, 1).translate(6.55 + sh, 3.15, wallZ + 0.19), col(0x5aa874)));
   group.add(new Mesh(merge(prints), decorMat));
 
   // ------------------------------------------------------------------ living-room furniture (visible from the 3D fish cam)
