@@ -55,6 +55,9 @@ export interface DebugHost {
   /** jump forward to the next time the in-game clock reads this hour (0..24) */
   setHour(hour: number): void;
   checkinNow(): void;
+  /** free-fly camera: fly through the walls and tank (WASD, Space/E up, Shift/Q down, drag to look, R resets) */
+  noclip(): boolean;
+  setNoclip(on: boolean): void;
   setWater(k: "cleanliness" | "oxygen" | "temp", value: number): void;
   spawn(species: SpeciesId): string | null;
   healAll(): void;
@@ -276,6 +279,18 @@ export class Panels {
       ["Morning 6 AM", () => d.setHour(6)], ["Noon 12 PM", () => d.setHour(12)], ["Dusk 5 PM", () => d.setHour(17)],
       ["Night 10 PM", () => d.setHour(22)], ["Dawn 5 AM", () => d.setHour(5)], ["Parent check-in now", () => d.checkinNow()],
     ]);
+    const fly = document.createElement("button");
+    fly.className = "btn ghost";
+    const showFly = () => { fly.textContent = d.noclip() ? "Noclip fly: ON (tap to stop)" : "Noclip fly camera"; };
+    showFly();
+    fly.addEventListener("click", () => {
+      const on = !d.noclip();
+      d.setNoclip(on);
+      sound.click();
+      if (on) this.close(); // get the panel out of the way to fly
+      else showFly();
+    });
+    section("Camera", [], fly);
     section("Water", [
       ["Clean 100%", () => d.setWater("cleanliness", 100)], ["Dirty 15%", () => d.setWater("cleanliness", 15)],
       ["Oxygen 100", () => d.setWater("oxygen", 100)], ["Oxygen 15", () => d.setWater("oxygen", 15)],

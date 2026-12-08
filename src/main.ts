@@ -21,6 +21,7 @@ import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } fro
 import { PetStore } from "./store/petStore";
 import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
+import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
 import { hydrateIcons, icon, type IconName } from "./ui/icons";
@@ -151,6 +152,8 @@ function spawnFish(s: FishSave) {
 const hud = new Hud();
 const rig = new CameraRig(stage);
 const pov = new PovControls($("view"));
+// debug: a free-fly camera (switched on from the debug panel) to look around the room and tank
+const noclip = new Noclip(stage, $("view"));
 
 food.onRot = (x, z) => cleaning.addWaste(x, floorHeight(x, z) + 0.05, z, 0.6);
 
@@ -264,6 +267,8 @@ const debugHost: DebugHost = {
     state.checkinAt = nextCheckinTime(t);
     save();
   },
+  noclip: () => noclip.enabled,
+  setNoclip(on) { noclip.setEnabled(on); },
   checkinNow() { state.checkinAt = state.time; },
   setWater(k, v) { state.env[k] = v; save(); },
   spawn(species) { return addFish(species, randomVariant(species), randomSeed(), 0); },
@@ -1394,7 +1399,7 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "Escape") setPaused(false);
     return;
   }
-  if (store.isOpen) return;
+  if (store.isOpen || noclip.enabled) return; // WASD etc. fly the free camera instead
   if (rig.inPov || (e.target as HTMLElement)?.tagName === "INPUT") return;
   const map: Record<string, Tool> = { Digit1: "feed", Digit2: "clean", Digit3: "move" };
   if (map[e.code]) setTool(tool === map[e.code] ? "look" : map[e.code]);
@@ -1527,10 +1532,12 @@ function updateWater() {
   // the 3D room only shows once the camera is inside it: on a portrait phone the 2D camera starts beyond its far
   // wall, and seeing the room from outside flashed the screen pale for a few frames at the start / end of the swoop
   const inRoom = camera.position.z < stage.roomFrontZ - 0.3;
-  for (const o of stage.povOnly) o.visible = (inPov || rig.orbited) && inRoom;
+  // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
+  for (const o of stage.povOnly) o.visible = ((inPov || rig.orbited) && inRoom) || noclip.enabled;
   // the camera's near plane would slice the ceiling light in half as the orbit swings past it: hide it up close
   stage.pendant.group.visible = camera.position.distanceTo(stage.pendant.center) > 5;
-  for (const o of stage.sidePanels) o.visible = !inPov;
+  for (const o of stage.sidePanels) o.visible = !inPov && !noclip.enabled;
+  if (noclip.enabled) renderer.setClearColor(0xf3dcab);
 }
 
 // ------------------------------------------------------------------ resize & adaptive resolution
@@ -1752,6 +1759,7 @@ function frame(now: number) {
   }
 
   rig.update(dt);
+  noclip.update(dt);
   updateWater();
   fx.update(dt, state.time, fish, { lamp: Math.min(1.3, lampK * lampPower), color: lampColor, night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
 
