@@ -1159,10 +1159,26 @@ function moveBrush(x: number, y: number) {
   brush.style.transform = `translate(${x}px, ${y}px)`;
 }
 
+const pointers = new Map<number, { x: number; y: number }>();
+let pinchDist = 0;
+function pinchGap() {
+  const [a, b] = [...pointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
 view.addEventListener("pointerdown", (e) => {
   if (paused) return;
   if (rig.inPov || panels.isOpen()) {
     if (panels.isOpen() && !rig.inPov) panels.close();
+    return;
+  }
+  // a second finger starts a pinch zoom (and cancels whatever the first finger was doing)
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    view.setPointerCapture(e.pointerId);
+    clearTimeout(press.timer);
+    press.consumed = true;
+    if (items.dragging) items.endDrag();
+    pinchDist = pinchGap();
     return;
   }
   if (press.id !== -1) return;
@@ -1204,6 +1220,14 @@ view.addEventListener("pointerdown", (e) => {
 
 view.addEventListener("pointermove", (e) => {
   if (rig.inPov) return;
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size >= 2) {
+    // pinch: fingers apart zoom in, together zoom out
+    const d = pinchGap();
+    if (pinchDist > 8 && d > 8) rig.zoomBy(pinchDist / d);
+    pinchDist = d;
+    return;
+  }
   if (tool === "clean") moveBrush(e.clientX, e.clientY);
   if (e.pointerId !== press.id) return;
   const wasMoved = press.moved;
@@ -1235,6 +1259,8 @@ view.addEventListener("pointermove", (e) => {
 });
 
 const endPress = (e: PointerEvent) => {
+  pointers.delete(e.pointerId);
+  pinchDist = 0;
   if (e.pointerId !== press.id) return;
   clearTimeout(press.timer);
   press.id = -1;
@@ -1275,10 +1301,16 @@ view.addEventListener("contextmenu", (e) => e.preventDefault());
 // mouse wheel over an item turns it, one 45° step per notch (trackpad scrolling is accumulated)
 let wheelAcc = 0, wheelTimer = 0 as unknown as ReturnType<typeof setTimeout>;
 view.addEventListener("wheel", (e) => {
-  if (tool !== "move" || paused || rig.inPov || panels.isOpen() || items.dragging) return;
-  const hit = items.pick(toNdc(e.clientX, e.clientY), camera);
-  const target = hit?.it ?? selected;
-  if (!target) return;
+  if (paused || rig.inPov || panels.isOpen() || items.dragging) return;
+  const hit = tool === "move" && !e.ctrlKey ? items.pick(toNdc(e.clientX, e.clientY), camera) : null;
+  const target = tool === "move" && !e.ctrlKey ? hit?.it ?? selected : null;
+  if (!target) {
+    // otherwise the wheel (or a trackpad pinch, which arrives as ctrl + wheel) zooms the tank
+    e.preventDefault();
+    const dy = e.deltaMode === 0 ? e.deltaY : e.deltaY * 40;
+    rig.zoomBy(Math.exp(dy * (e.ctrlKey ? 0.01 : 0.0015)));
+    return;
+  }
   e.preventDefault();
   if (hit) select(hit.it);
   wheelAcc += e.deltaMode === 0 ? e.deltaY : e.deltaY * 40;

@@ -28,6 +28,8 @@ const _desired = new Vector3();
 const _front = new Vector3();
 
 /** how far the look-mode orbit may go, and how far a drag has to go before the view stays there (otherwise it springs back) */
+/** front-view zoom limits (multiples of the fitted camera distance) */
+const ZOOM = { min: 0.3, max: 1.5 };
 const ORBIT = { maxYaw: 1.25, maxPitch: 1.35, stayYaw: 0.6 * 1.25, stayPitch: 0.6 * 1.35 }; // it stays once dragged past 60% of the way
 
 export class CameraRig {
@@ -44,6 +46,9 @@ export class CameraRig {
   private orbitYawT = 0;
   private orbitPitchT = 0;
   private orbitHeld = false;
+  /** camera distance multiplier for the front view: below 1 is zoomed in, above 1 zoomed out (mouse wheel / pinch) */
+  zoom = 1;
+  private zoomT = 1;
   private lookPos = new Vector3();
   private smoothCam = new Vector3();
   private smoothLook = new Vector3();
@@ -66,6 +71,11 @@ export class CameraRig {
     this.orbitPitchT = MathUtils.clamp(this.orbitPitchT + dy * 0.006, 0, ORBIT.maxPitch);
   }
 
+  /** zoom the front view by a factor (< 1 in, > 1 out); eases to the new distance */
+  zoomBy(factor: number) {
+    this.zoomT = MathUtils.clamp(this.zoomT * factor, ZOOM.min, ZOOM.max);
+  }
+
   /** the finger lifted: a light peek springs back to the front, a hard drag stays where it was left (drag back toward the middle to return). Returns true if it stays. */
   orbitRelease(): boolean {
     this.orbitHeld = false;
@@ -85,7 +95,7 @@ export class CameraRig {
   private frontPos(out: Vector3) {
     const fr = this.stage.front;
     _a.subVectors(fr.pos, fr.target);
-    const r = _a.length();
+    const r = _a.length() * this.zoom;
     const p0 = Math.atan2(_a.y, Math.hypot(_a.x, _a.z));
     const p = Math.min(p0 + this.orbitPitch, 1.5);
     const dx = Math.sin(this.orbitYaw) * Math.cos(p), dy = Math.sin(p), dz = Math.cos(this.orbitYaw) * Math.cos(p);
@@ -211,6 +221,7 @@ export class CameraRig {
     }
 
     // ease the orbit toward its target (straight away while a finger is on it)
+    this.zoom += (this.zoomT - this.zoom) * Math.min(1, dt * 12);
     const ok = Math.min(1, dt * (this.orbitHeld ? 22 : 7));
     this.orbitYaw += (this.orbitYawT - this.orbitYaw) * ok;
     this.orbitPitch += (this.orbitPitchT - this.orbitPitch) * ok;
