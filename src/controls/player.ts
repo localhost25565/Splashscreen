@@ -89,11 +89,16 @@ export class CameraRig {
     const p0 = Math.atan2(_a.y, Math.hypot(_a.x, _a.z));
     const p = Math.min(p0 + this.orbitPitch, 1.5);
     const dx = Math.sin(this.orbitYaw) * Math.cos(p), dy = Math.sin(p), dz = Math.cos(this.orbitYaw) * Math.cos(p);
-    // phones sit far back to fit the tank, so a wide swing would punch through the room's walls and ceiling:
-    // keep the camera inside the room (a margin short of each wall) by drawing it in along the same line of sight
+    // Only when the camera would end up INSIDE the room is it kept off the walls and ceiling (drawn in along its
+    // line of sight). A phone's front camera sits far back, beyond the room, and must not be pulled in: that zooms the tank.
     const b = this.stage.roomBounds, m = 1.5;
-    const reach = (d: number, from: number, lo: number, hi: number) => (d > 1e-4 ? (hi - m - from) / d : d < -1e-4 ? (lo + m - from) / d : Infinity);
-    const rr = Math.max(r * 0.3, Math.min(r, reach(dx, fr.target.x, -b.x, b.x), reach(dy, fr.target.y, b.yMin, b.yMax), reach(dz, fr.target.z, b.zMin, b.zMax)));
+    const px = fr.target.x + dx * r, py = fr.target.y + dy * r, pz = fr.target.z + dz * r;
+    const inside = Math.abs(px) < b.x && py > b.yMin && py < b.yMax && pz > b.zMin && pz < b.zMax;
+    let rr = r;
+    if (inside) {
+      const reach = (d: number, from: number, lo: number, hi: number) => (d > 1e-4 ? (hi - m - from) / d : d < -1e-4 ? (lo + m - from) / d : Infinity);
+      rr = Math.max(r * 0.5, Math.min(r, reach(dx, fr.target.x, -b.x, b.x), reach(dy, fr.target.y, b.yMin, b.yMax), reach(dz, fr.target.z, b.zMin, b.zMax)));
+    }
     return out.set(fr.target.x + dx * rr, fr.target.y + dy * rr, fr.target.z + dz * rr);
   }
 
