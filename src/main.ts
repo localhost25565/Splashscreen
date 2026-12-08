@@ -1736,6 +1736,8 @@ function frame(now: number) {
 requestAnimationFrame((t) => {
   last = t;
   frame(t);
+  (window as unknown as { __booted: boolean }).__booted = true;
+  try { sessionStorage.removeItem("splashscreen.reloaded"); } catch { /* private mode */ }
   // lift the loading screen once a couple of frames have really been drawn (shaders compiled, tank visible)
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {

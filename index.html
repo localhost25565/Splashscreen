@@ -25,6 +25,27 @@
       @keyframes loadRise { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-14px); opacity: 1; } }
     </style>
     <link rel="stylesheet" href="./src/styles.css" />
+    <script>
+      // Startup watchdog: if the game hasn't drawn its first frame after 15 s (or the script throws first), reload once.
+      // The flag stops a reload loop: a second failure just stays on the loading screen and logs to the console.
+      (function () {
+        var KEY = "splashscreen.reloaded";
+        function retry(why) {
+          if (window.__booted) return;
+          console.error("Splashscreen failed to start: " + why);
+          try {
+            if (sessionStorage.getItem(KEY)) return;
+            sessionStorage.setItem(KEY, "1");
+          } catch (e) {
+            return;
+          }
+          location.reload();
+        }
+        window.addEventListener("error", function (e) { retry(e.message || "error"); });
+        window.addEventListener("unhandledrejection", function (e) { retry(String(e.reason)); });
+        setTimeout(function () { retry("no first frame after 15 s"); }, 15000);
+      })();
+    </script>
   </head>
   <body>
     <div id="loader" aria-label="Loading"><span>Splashscreen</span><div class="bubbles"><i></i><i></i><i></i></div></div>
