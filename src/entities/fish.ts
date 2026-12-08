@@ -285,6 +285,8 @@ export class Fish {
       speed *= this.paceMul;
     }
 
+    // frogs kick and glide: a strong push, then a long drift
+    if (d.id === "dwarf") speed *= this.kick();
     // seek
     _desired.subVectors(this.target, this.pos);
     const dist = _desired.length();
@@ -295,6 +297,12 @@ export class Fish {
     const k = Math.min(1, d.turn * urgency * dt);
     this.vel.lerp(_desired, k);
     this.integrate(w);
+  }
+
+  /** 0..~2.2 speed envelope of a frog's kick (a short push, then a glide) */
+  kick() {
+    const p = ((this.beatT * 0.6 + this.beatSeed * 5) % 1);
+    return p < 0.25 ? 0.15 + 2.1 * Math.sin((p / 0.25) * Math.PI) : 0.15;
   }
 
   /** speed multiplier chosen by the relaxed-time behaviour this frame */
@@ -774,11 +782,13 @@ export class Fish {
     u.uPhase.value = this.phase;
     // asleep: fins held almost still, just a slow breathing ripple
     const target = ((0.06 + Math.min(sp, 2.2) * 0.06) * (0.75 + 0.25 * glide) + Math.abs(this.bank) * 0.08) * (1 - 0.8 * sl);
-    u.uAmp.value += (target - u.uAmp.value) * Math.min(1, dt * 4);
+    u.uAmp.value += (target * (this.def.id === "dwarf" ? 0.2 : 1) - u.uAmp.value) * Math.min(1, dt * 4);
     u.uPec.value = (1 - Math.min(1, sp * 0.5)) * (1 - 0.75 * sl);
     // sick fish list to one side
     const m = this.model;
     m.body.rotation.z = MathUtils.lerp(m.body.rotation.z, this.sick ? 0.7 : this.bank, Math.min(1, dt * 4));
+    // a kicking frog tips its nose up; gliding, it levels out
+    if (this.def.id === "dwarf") m.body.rotation.x = MathUtils.lerp(m.body.rotation.x, -0.3 * Math.min(1, sp / 0.6) * (1 - sl), Math.min(1, dt * 4));
   }
 
   clampToTank(w?: FishWorld) {
