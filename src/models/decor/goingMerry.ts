@@ -17,11 +17,11 @@ export function goingMerry(): BufferGeometry {
   // curved bow post
   parts.push(paint(new CylinderGeometry(0.04, 0.06, 0.5, 6).rotateZ(-1.0), wood).translate(0.98, 0.08, 0));
   // sheep figurehead: fluffy white head, tan face, two horns
-  parts.push(solid(new SphereGeometry(0.19, 12, 10), 0xfff6e2).translate(1.12, 0.3, 0));
-  parts.push(solid(new SphereGeometry(0.1, 10, 8).scale(1.2, 1, 0.9), 0xe8c791).translate(1.27, 0.27, 0));
+  parts.push(solid(new SphereGeometry(0.19, 12, 10), 0xfff6e2).translate(1.08, 0.27, 0));
+  parts.push(solid(new SphereGeometry(0.1, 10, 8).scale(1.2, 1, 0.9), 0xe8c791).translate(1.23, 0.24, 0));
   for (const s of [-1, 1]) {
-    parts.push(solid(new SphereGeometry(0.035, 6, 6), 0x1a1420).translate(1.34, 0.3, s * 0.05));
-    parts.push(solid(new ConeGeometry(0.04, 0.16, 6).rotateX(s * 1.1), 0xf0d9a0).translate(1.1, 0.42, s * 0.14));
+    parts.push(solid(new SphereGeometry(0.035, 6, 6), 0x1a1420).translate(1.3, 0.27, s * 0.05));
+    parts.push(solid(new ConeGeometry(0.04, 0.16, 6).rotateX(s * 1.1), 0xf0d9a0).translate(1.06, 0.39, s * 0.14));
   }
   // portholes
   for (const x of [-0.3, 0, 0.3])

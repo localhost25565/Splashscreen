@@ -25,7 +25,7 @@ export function pineappleHouse(): BufferGeometry {
   parts.push(solid(new SphereGeometry(0.02, 6, 6), 0xf1d14a).translate(0.07, 0.3, 0.47));
   // round porthole windows with frames, set on the body
   for (const [x, y] of [[-0.19, 0.78], [0.19, 0.78]] as const) {
-    const z = Math.sqrt(0.43 * 0.43 - x * x) - 0.02;
+    const z = Math.sqrt(0.44 * 0.44 - x * x) + 0.03;
     parts.push(solid(new CylinderGeometry(0.1, 0.1, 0.05, 14).rotateX(Math.PI / 2), 0x9fd8f5).translate(x, y, z));
     parts.push(solid(new TorusGeometry(0.1, 0.016, 6, 16), 0xf3f0e6).translate(x, y, z + 0.025));
   }
