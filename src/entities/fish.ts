@@ -52,7 +52,6 @@ export interface FishWorld {
 }
 
 /** how readily each species investigates the player's fish */
-const CURIOSITY: Record<string, number> = { betta: 0.6, guppy: 1.2, tetra: 1.0, goldfish: 1.5, kuhli: 0.7, silver: 0.9, dwarf: 0.8 };
 
 // scratch objects (shared, never allocated in the loop)
 const _desired = new Vector3();
@@ -377,7 +376,7 @@ export class Fish {
 
     // 1. curiosity: for a moment, loosely trail the player's fish
     if (!pl || pl === this || pl.dead || this.sick) this.curiousT = 0;
-    else if (this.curiousT <= 0 && this.curiousCool <= 0 && !sleepy && this.pos.distanceToSquared(pl.pos) < 2.8 * 2.8 && Math.random() < dt * 0.5 * (CURIOSITY[d.id] ?? 1)) {
+    else if (this.curiousT <= 0 && this.curiousCool <= 0 && !sleepy && this.pos.distanceToSquared(pl.pos) < 2.8 * 2.8 && Math.random() < dt * 0.5 * (d.curiosity ?? 1)) {
       this.curiousT = 4 + Math.random() * 5;
       this.curiousCool = 12 + Math.random() * 12;
       this.idleKind = "";
@@ -468,7 +467,7 @@ export class Fish {
   notice(x: number, z: number) {
     if (this.dead || this.sick || this.def.kind !== "fish" || this.fleeT > 0 || this.noticeT > 0) return;
     if (Math.hypot(this.pos.x - x, this.pos.z - z) > 6) return;
-    if (Math.random() > 0.6 * (CURIOSITY[this.def.id] ?? 1)) return;
+    if (Math.random() > 0.6 * (this.def.curiosity ?? 1)) return;
     this.noticeT = 3 + Math.random() * 3;
     this.idleKind = "";
     this.curiousT = 0;

@@ -108,6 +108,8 @@ export interface SpeciesDef {
   rideable?: boolean;
   /** an assassin snail: hunts pest snails */
   hunts?: boolean;
+  /** how readily it follows the player's fish out of curiosity (fish only; default 1) */
+  curiosity?: number;
   /** extra lines for the store card (default: the blurb) */
   facts?: string[];
 }
@@ -116,6 +118,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   betta: {
     id: "betta",
     kind: "fish",
+    curiosity: 0.6,
     scientific: "Betta splendens",
     name: "Betta",
     price: 1200,
@@ -138,6 +141,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   guppy: {
     id: "guppy",
     kind: "fish",
+    curiosity: 1.2,
     scientific: "Poecilia reticulata",
     name: "Fancy Guppy",
     price: 600,
@@ -160,6 +164,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   tetra: {
     id: "tetra",
     kind: "fish",
+    curiosity: 1.0,
     scientific: "Paracheirodon innesi",
     name: "Neon Tetra",
     price: 400,
@@ -182,6 +187,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   goldfish: {
     id: "goldfish",
     kind: "fish",
+    curiosity: 1.5,
     scientific: "Carassius auratus",
     name: "Fancy Goldfish",
     price: 1500,
@@ -204,6 +210,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   kuhli: {
     id: "kuhli",
     kind: "fish",
+    curiosity: 0.7,
     scientific: "Pangio kuhlii",
     name: "Kuhli Loach",
     price: 700,
@@ -226,6 +233,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   dwarf: {
     id: "dwarf",
     kind: "fish",
+    curiosity: 0.8,
     scientific: "Hymenochirus boettgeri",
     name: "African Dwarf Frog",
     price: 800,
@@ -248,6 +256,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   silver: {
     id: "silver",
     kind: "fish",
+    curiosity: 0.9,
     scientific: "Metynnis argenteus",
     name: "Silver Dollar",
     price: 900,

@@ -28,6 +28,11 @@ export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
   silver: silverDollar,
 };
 
+/** species with a hand-built rig instead of a FishDesign (own parts and animation; see dwarfFrog.ts) */
+const CUSTOM_MODELS: Partial<Record<SpeciesId, (seed?: number) => FishModel>> = {
+  dwarf: buildDwarfFrog,
+};
+
 export interface FishModel {
   root: Group;
   /** the merged mesh (rolled when sick); a group of parts for shrimp & snails */
@@ -186,7 +191,8 @@ export function designFor(species: SpeciesId, variant?: string, seed?: number): 
 /** Create a swimming fish model for a species look. */
 export function buildFish(species: SpeciesId, variant?: string, seed?: number): FishModel {
   if (SPECIES[species].kind !== "fish") return buildCritter(species, variant);
-  if (species === "dwarf") return buildDwarfFrog(seed);
+  const custom = CUSTOM_MODELS[species];
+  if (custom) return custom(seed);
   const d = designFor(species, variant, seed);
   const b = buildGeometry(d);
   const uniforms: FishUniforms = {

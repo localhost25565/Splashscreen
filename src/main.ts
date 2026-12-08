@@ -568,7 +568,7 @@ function updateFish(dt: number) {
   const crowdScore = ratio <= 1 ? 1 : Math.max(0, 1 - (ratio - 1) * 1.5);
   const e = state.env;
   const cleanScore = e.cleanliness / 100;
-  const species = { betta: 0, guppy: 0, tetra: 0, goldfish: 0, kuhli: 0, silver: 0, dwarf: 0 } as Record<SpeciesId, number>;
+  const species = Object.fromEntries((Object.keys(SPECIES) as SpeciesId[]).map((id) => [id, 0])) as Record<SpeciesId, number>;
   for (const f of fish) species[f.def.id]++;
   const o2Score = MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
 

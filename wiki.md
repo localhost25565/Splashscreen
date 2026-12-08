@@ -617,10 +617,12 @@ src/
 ## Adding content
 
 - **A new shrimp or snail:** add an entry to `SPECIES` in `src/config.ts` (with `kind`, `crawl`, `size`, optional `breeds` / `rideable` / `hunts`) and a look in `src/models/critters/shrimp.ts` or `snail.ts`.
-- **A new species:** copy one of the files in `src/models/fish/`, register it in `src/models/fish/index.ts`, and add
-  its gameplay stats (speed, bioload, comfort range, `lore`, `needs`) to `SPECIES` in `src/config.ts`. Add a case for
-  it in `Fish.speciesLife` (`src/entities/fish.ts`) and in `speciesNeeds` (`src/main.ts`) if it should behave
-  differently.
+- **A new fish species (checklist):**
+  1. `src/config.ts`: add the id to `SpeciesId`, an entry in `SPECIES` (stats, `lore`, `needs`, one variant, optional `curiosity`) and a `STORE.stock` range.
+  2. Model: a `FishDesign` file in `src/models/fish/` registered in `FISH_DESIGNS`, **or** a hand-built rig (own parts and animation, like `dwarfFrog.ts`) registered in `CUSTOM_MODELS` in `src/models/fish/index.ts`. A custom rig can supply `animate(dt, move)`; `Fish` calls it every frame.
+  3. Behaviour (optional): a case in `Fish.speciesLife` (`src/entities/fish.ts`), and a case in `speciesNeeds` (`src/main.ts`) for what makes it happy.
+  4. Docs: the species table and behaviour table in this file, and the species list in `README.md`.
+  Everything else (store, saves, counts, info cards) reads `SPECIES`, so no other lists need editing.
 - **A new shop item:** add an entry to `CATALOG` in `src/config.ts` and a model in `src/models/`.
 - **A new betta tail or colour:** `bettaTails.ts` / `BETTA_COLORS` in `config.ts`.
 
