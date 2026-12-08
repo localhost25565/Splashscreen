@@ -33,8 +33,9 @@ hydrateIcons();
 initSound();
 const settingsBtn = $("btnSettings");
 settingsBtn.innerHTML = icon("gear");
-// holding the Settings button for 4 s opens a hidden debug panel instead (the click after the hold is swallowed)
-let holdTimer = 0, heldOpen = false;
+// holding the Settings button for 4 s toggles hidden debug mode (the click after the hold is swallowed):
+// while it's on, tapping Settings opens the debug panel; hold 4 s again to switch it off. Lasts until reload.
+let holdTimer = 0, heldOpen = false, debugMode = false;
 const cancelHold = () => clearTimeout(holdTimer);
 settingsBtn.addEventListener("pointerdown", () => {
   heldOpen = false;
@@ -44,7 +45,10 @@ settingsBtn.addEventListener("pointerdown", () => {
     heldOpen = true;
     sound.unlock();
     haptics.buzz("tap");
-    panels.openDebug(debugHost);
+    debugMode = !debugMode;
+    settingsBtn.classList.toggle("debug", debugMode);
+    if (debugMode) panels.openDebug(debugHost);
+    else { panels.close(); hud.toast("Debug mode off"); }
   }, 4000);
 });
 for (const ev of ["pointerup", "pointerleave", "pointercancel"]) settingsBtn.addEventListener(ev, cancelHold);
@@ -53,7 +57,8 @@ settingsBtn.addEventListener("click", () => {
   if (heldOpen) { heldOpen = false; return; }
   if (store.isOpen || rig.inPov) return;
   sound.unlock();
-  panels.openSettings();
+  if (debugMode) panels.openDebug(debugHost);
+  else panels.openSettings();
 });
 // pause: freezes the whole simulation (fish, hunger, water, timers) until resumed
 const nightTint = new NightTint($("view"));

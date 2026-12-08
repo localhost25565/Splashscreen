@@ -644,3 +644,6 @@ input[type="range"]:disabled { opacity: 0.4; }
 .dbg-spawn { display: flex; gap: 8px; width: 100%; }
 .dbg-select { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid #c9d6d9; background: #fff; font: inherit; font-size: 14px; }
 #btnSettings { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
+/* hidden debug mode is on: the Settings button opens the debug panel */
+#btnSettings.debug { background: #e02f2f; }
