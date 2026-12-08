@@ -1,5 +1,5 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
-import { Color, DirectionalLight, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
+import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { FISH_NAMES, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, sizeFromSeed } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { Critter } from "./entities/critter";
@@ -95,9 +95,6 @@ const cleaning = new CleaningSystem();
 const shells = new ShellSystem();
 scene.add(items.group, food.group, bubbles.mesh, ripples.mesh, silt.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
 // the Tank Light gear: a cool downlight that fades in/out, and softens the night tint while on
-const tankLamp = new DirectionalLight(0xeaf6ff, 0);
-tankLamp.position.set(0, TANK.h + 6, 1);
-scene.add(tankLamp);
 let lampK = env.lightK(state.time);
 const LID_ON = new Color(0xfff0c0);
 const lampCol = new Color();
@@ -1540,13 +1537,15 @@ function frame(now: number) {
   lampK += (dayK + moonMix * 0.3 - lampK) * Math.min(1, dt * 3);
   const lampPower = MathUtils.lerp(env.lightPower, 0.35, moonMix);
   const lampColor = lampCol.setHex(env.lightColor).lerp(lampMoon.setHex(LIGHT_MOON), moonMix).getHex();
-  tankLamp.intensity = lampK * 0.45 * lampPower;
-  tankLamp.color.setHex(lampColor);
+  // the glow is a wash over the water only: strength follows brightness, and a saturated colour gets more of it so the shade shows
+  const lc = lampCol.setHex(lampColor);
+  const sat = (Math.max(lc.r, lc.g, lc.b) - Math.min(lc.r, lc.g, lc.b)) / Math.max(0.001, Math.max(lc.r, lc.g, lc.b));
+  stage.setLightWash(lampColor, lampK * lampPower * (0.09 + 0.26 * sat));
   // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
   LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
   items.setLightGlow(lampColor, lampK, lampPower);
-  const nightDim = 1 - Math.min(0.6, lampK * 0.45 * lampPower);
+  const nightDim = 1 - Math.min(0.2, lampK * 0.2 * lampPower); // keep the room dark at night: only the water glows
   const dn = nightTint.update(state.time, nightDim);
   const ck = clockInfo(state.time);
   if (ck.text !== lastClock) {

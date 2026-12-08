@@ -1,5 +1,5 @@
 // Renderer, camera, lights, room, tank frame, gravel floor, water surface and fog.
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat } from "./materials";
@@ -15,6 +15,8 @@ export interface Stage {
   surface: Mesh;
   /** the warm strip on the lid's front edge: lit only while the bought Tank Light is on */
   lidStrip: Mesh;
+  /** the Tank Light's glow over the water only (not the room): its colour and strength (0 = off) */
+  setLightWash(color: number, strength: number): void;
   /** show or hide the lid (the hood and its strip) */
   setLid(on: boolean): void;
   /** 2D front-view camera pose, recomputed on resize */
@@ -105,6 +107,24 @@ export function createStage(container: HTMLElement): Stage {
   const lidStrip = new Mesh(new BoxGeometry(W + 0.2, 0.06, 0.05), new MeshBasicMaterial({ color: 0x2a3840 }));
   lidStrip.position.set(0, T + 0.4, D / 2 + 0.21);
   scene.add(lidStrip);
+  // the Tank Light's glow: a soft colour wash over the water, strongest under the light and fading toward the gravel.
+  // It only covers the tank, so brightness lights the water without brightening the whole room.
+  const washCanvas = document.createElement("canvas");
+  washCanvas.width = 8;
+  washCanvas.height = 128;
+  const wctx = washCanvas.getContext("2d")!;
+  const grad = wctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.45, "rgba(255,255,255,0.55)");
+  grad.addColorStop(1, "rgba(255,255,255,0.18)");
+  wctx.fillStyle = grad;
+  wctx.fillRect(0, 0, 8, 128);
+  const washMat = new MeshBasicMaterial({ map: new CanvasTexture(washCanvas), color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false }); // normal blending: a saturated colour shifts the water's hue instead of washing out to white
+  const lightWash = new Mesh(new PlaneGeometry(W, H), washMat);
+  lightWash.position.set(0, H / 2, D / 2 + 0.03);
+  lightWash.renderOrder = 7;
+  lightWash.visible = false;
+  scene.add(lightWash);
   const frame = new Mesh(merge(frameParts), new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
   scene.add(frame);
 
@@ -204,6 +224,11 @@ export function createStage(container: HTMLElement): Stage {
     fog,
     surface,
     lidStrip,
+    setLightWash(color, strength) {
+      lightWash.visible = strength > 0.002;
+      washMat.color.setHex(color);
+      washMat.opacity = strength;
+    },
     setLid(on) {
       hood.visible = on;
       lidStrip.visible = on;
