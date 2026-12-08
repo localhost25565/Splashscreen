@@ -896,7 +896,13 @@ export class Fish {
     const m = this.model;
     m.body.rotation.z = MathUtils.lerp(m.body.rotation.z, this.sick ? 0.7 : this.bank, Math.min(1, dt * 4));
     // a kicking frog tips its nose up; gliding, it levels out
-    if (this.def.id === "dwarf") m.animate?.(dt, this.restT > 0 && sp < 0.15 ? -1 : this.kickP, 0, 0);
+    // under player control kick() isn't running, so drive the kick cycle from the swim speed: kicking faster the
+    // faster you go, treading water when you stop
+    if (this.def.id === "dwarf" && this.playerControlled) {
+      if (sp > 0.15) this.kickP = (this.kickP + dt * (0.7 + sp * 0.9)) % 1;
+      else this.kickP = 0.85; // stopped: coiled, ready to kick again
+      m.animate?.(dt, sp > 0.15 ? this.kickP : -1, 0, 0);
+    } else if (this.def.id === "dwarf") m.animate?.(dt, this.restT > 0 && sp < 0.15 ? -1 : this.kickP, 0, 0);
     if (this.def.id === "dwarf") m.body.rotation.x = MathUtils.lerp(m.body.rotation.x, this.sniffT > 0 ? 0.32 : -0.3 * Math.min(1, sp / 0.6) * (1 - sl), Math.min(1, dt * 4));
   }
 
