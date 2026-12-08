@@ -235,6 +235,12 @@ export class Fish {
       MathUtils.randFloat(-TANK.d / 2 + m, TANK.d / 2 - m),
     );
     this.wanderTimer = MathUtils.randFloat(3, 8);
+    if (this.def.id === "dwarf" && !this.playerControlled) {
+      // frogs spend a lot of time doing nothing: resting on the gravel, or hanging at the surface ("zen")
+      const r = Math.random();
+      if (r < 0.3) { this.target.y = floor; this.restPending = MathUtils.randFloat(6, 16); this.wanderTimer = 30; }
+      else if (r < 0.4) { this.target.y = top; this.restPending = MathUtils.randFloat(5, 10); this.wanderTimer = 30; }
+    }
   }
 
   /** Environmental speed multiplier: cold = slow, low O2 = sluggish, sick = slow. */
@@ -286,7 +292,10 @@ export class Fish {
     }
 
     // frogs kick and glide: a strong push, then a long drift
-    if (d.id === "dwarf") speed *= this.kick();
+    if (d.id === "dwarf") {
+      if (this.restPending > 0 && this.pos.distanceTo(this.target) < 0.4) { this.restT = this.restPending; this.restPending = 0; this.wanderTimer = this.restT; }
+      speed *= this.kick(dt);
+    }
     // seek
     _desired.subVectors(this.target, this.pos);
     const dist = _desired.length();
@@ -299,10 +308,22 @@ export class Fish {
     this.integrate(w);
   }
 
-  /** 0..~2.2 speed envelope of a frog's kick (a short push, then a glide) */
-  kick() {
-    const p = ((this.beatT * 0.6 + this.beatSeed * 5) % 1);
-    return p < 0.25 ? 0.15 + 2.1 * Math.sin((p / 0.25) * Math.PI) : 0.15;
+  /** frog: seconds left resting on the bottom or floating at the surface (still, legs relaxed) */
+  private restT = 0;
+  /** frog: a rest to start once it reaches its spot */
+  private restPending = 0;
+  /** frog: position in its kick cycle, 0..1 (a strong push, a long glide, then the legs draw up) */
+  private kickP = 0;
+
+  /** frog: speed multiplier from the kick cycle, and advances it */
+  kick(dt: number) {
+    if (this.restT > 0) {
+      this.restT -= dt;
+      return 0.04;
+    }
+    this.kickP = (this.kickP + dt * 0.45) % 1;
+    const p = this.kickP;
+    return p < 0.22 ? 0.1 + 2.4 * Math.sin((p / 0.22) * Math.PI) : 0.08;
   }
 
   /** speed multiplier chosen by the relaxed-time behaviour this frame */
@@ -788,6 +809,7 @@ export class Fish {
     const m = this.model;
     m.body.rotation.z = MathUtils.lerp(m.body.rotation.z, this.sick ? 0.7 : this.bank, Math.min(1, dt * 4));
     // a kicking frog tips its nose up; gliding, it levels out
+    if (this.def.id === "dwarf") m.animate?.(dt, this.restT > 0 && sp < 0.15 ? -1 : this.kickP, 0, 0);
     if (this.def.id === "dwarf") m.body.rotation.x = MathUtils.lerp(m.body.rotation.x, -0.3 * Math.min(1, sp / 0.6) * (1 - sl), Math.min(1, dt * 4));
   }
 

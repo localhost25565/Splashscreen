@@ -11,7 +11,7 @@ import { bodyGeometry, eye, fin, pectoral, sample, type FinKit, type FinShade, t
 import { buildCritter } from "../critters";
 import { guppy } from "./guppy";
 import { silverDollar } from "./silverDollar";
-import { dwarfFrog } from "./dwarfFrog";
+import { buildDwarfFrog } from "./dwarfFrog";
 import { kuhliLoach } from "./kuhliLoach";
 import { neonTetra } from "./neonTetra";
 import { swimMaterial, type FishUniforms } from "./swimMaterial";
@@ -26,7 +26,6 @@ export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
   goldfish: fancyGoldfish,
   kuhli: kuhliLoach,
   silver: silverDollar,
-  dwarf: dwarfFrog,
 };
 
 export interface FishModel {
@@ -187,6 +186,7 @@ export function designFor(species: SpeciesId, variant?: string, seed?: number): 
 /** Create a swimming fish model for a species look. */
 export function buildFish(species: SpeciesId, variant?: string, seed?: number): FishModel {
   if (SPECIES[species].kind !== "fish") return buildCritter(species, variant);
+  if (species === "dwarf") return buildDwarfFrog(seed);
   const d = designFor(species, variant, seed);
   const b = buildGeometry(d);
   const uniforms: FishUniforms = {

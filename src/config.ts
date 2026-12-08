@@ -232,7 +232,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     blurb: "A tiny, fully aquatic frog. Hops along the bottom and pops up for air.",
     speed: 0.6,
     turn: 3,
-    size: 0.5,
+    size: 0.55,
     bioload: 0.4,
     hungerRate: 0.25,
     tempMin: 22,

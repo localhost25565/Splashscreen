@@ -579,7 +579,7 @@ src/
   scene/materials.ts     shared materials, plant sway + caustic shader patches
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           one file per fish model (betta.ts, bettaTails.ts, bettaPatterns.ts,
-                         guppy.ts, neonTetra.ts, fancyGoldfish.ts, kuhliLoach.ts, silverDollar.ts, dwarfFrog.ts, kit.ts, swimMaterial.ts, index.ts)
+                         guppy.ts, neonTetra.ts, fancyGoldfish.ts, kuhliLoach.ts, silverDollar.ts, dwarfFrog.ts (own rig, not a FishDesign), kit.ts, swimMaterial.ts, index.ts)
   models/critters/       shrimp & snail models: kit.ts (blobs, limbs, spiral shell loft) · shrimp.ts · snail.ts ·
                          index.ts (assembly + leg / feeler animation)
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts · duckweed.ts (+ kit.ts)
