@@ -34,7 +34,7 @@ bun run typecheck    # TypeScript check
 
 ## Fish
 
-Betta, Fancy Guppy, Neon Tetra, Fancy Goldfish, Kuhli Loach and Silver Dollar, each with its own look, behaviour and needs (see the
+Betta, Fancy Guppy, Neon Tetra, Fancy Goldfish, Kuhli Loach, Silver Dollar and African Dwarf Frog, each with its own look, behaviour and needs (see the
 [species table](wiki.md#species-behaviour-and-needs)). The kuhli loach is a shy, eel-like bottom dweller that wants
 friends and plants to hide in. Water surface ripples and food (every flake and pellet has its own size and shade) are
 generated in code like everything else.

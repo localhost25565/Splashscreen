@@ -37,7 +37,7 @@ export const MAX_FISH = SIZE.maxPets; // all pets: fish, shrimp and snails
 export const MAX_ITEMS = SIZE.maxItems; // plants + decor (gear is separate)
 
 export type SpeciesId =
-  | "betta" | "guppy" | "tetra" | "goldfish" | "kuhli" | "silver"
+  | "betta" | "guppy" | "tetra" | "goldfish" | "kuhli" | "silver" | "dwarf"
   | "cherry" | "amano" | "bamboo" | "vampire" | "ghost" | "crystal"
   | "nerite" | "mystery" | "ramshorn" | "mts" | "assassin" | "pond";
 
@@ -221,6 +221,28 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     needs: "Plants to hide in, and 2 or more kuhli loaches for company.",
     variants: [
       { id: "banded", name: "Banded" },
+    ],
+  },
+  dwarf: {
+    id: "dwarf",
+    kind: "fish",
+    scientific: "Hymenochirus boettgeri",
+    name: "African Dwarf Frog",
+    price: 800,
+    blurb: "A tiny, fully aquatic frog. Hops along the bottom and pops up for air.",
+    speed: 0.6,
+    turn: 3,
+    size: 0.5,
+    bioload: 0.4,
+    hungerRate: 0.25,
+    tempMin: 22,
+    tempMax: 28,
+    depth: [0.0, 0.4],
+    schooling: false,
+    lore: "Gentle, nearsighted little frog that kicks around the bottom, rests on plants and swims up to gulp air.",
+    needs: "Plants to rest on, and 2 or more dwarf frogs for company.",
+    variants: [
+      { id: "olive", name: "Olive" },
     ],
   },
   silver: {
@@ -603,7 +625,7 @@ export const STORE = {
   emptyRestockMinutes: 3,
   /** fish per tank [min, max] */
   stock: {
-    betta: [2, 4], guppy: [2, 5], tetra: [3, 6], goldfish: [1, 3], kuhli: [2, 5], silver: [2, 4],
+    betta: [2, 4], guppy: [2, 5], tetra: [3, 6], goldfish: [1, 3], kuhli: [2, 5], silver: [2, 4], dwarf: [2, 4],
     cherry: [4, 8], amano: [2, 4], bamboo: [1, 2], vampire: [1, 2], ghost: [4, 8], crystal: [2, 4],
     nerite: [2, 4], mystery: [1, 3], ramshorn: [3, 6], mts: [4, 8], assassin: [2, 4], pond: [3, 6],
   } as Record<SpeciesId, [number, number]>,

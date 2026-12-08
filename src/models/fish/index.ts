@@ -1,5 +1,5 @@
 // Fish model registry + assembly. Each species' look lives in its own file:
-//   betta.ts · guppy.ts · neonTetra.ts · fancyGoldfish.ts · kuhliLoach.ts · silverDollar.ts
+//   betta.ts · guppy.ts · neonTetra.ts · fancyGoldfish.ts · kuhliLoach.ts · silverDollar.ts · dwarfFrog.ts
 // This file turns a FishDesign into one merged, swimming mesh.
 import { Box3, BufferAttribute, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, TorusGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -11,6 +11,7 @@ import { bodyGeometry, eye, fin, pectoral, sample, type FinKit, type FinShade, t
 import { buildCritter } from "../critters";
 import { guppy } from "./guppy";
 import { silverDollar } from "./silverDollar";
+import { dwarfFrog } from "./dwarfFrog";
 import { kuhliLoach } from "./kuhliLoach";
 import { neonTetra } from "./neonTetra";
 import { swimMaterial, type FishUniforms } from "./swimMaterial";
@@ -25,6 +26,7 @@ export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
   goldfish: fancyGoldfish,
   kuhli: kuhliLoach,
   silver: silverDollar,
+  dwarf: dwarfFrog,
 };
 
 export interface FishModel {
