@@ -37,14 +37,14 @@ const hash = (n: number) => {
 const box = (w: number, h: number, d: number, hex: number, x: number, y: number, z: number) =>
   paint(new BoxGeometry(w, h, d), (_x, py, _z, o) => o.setHex(hex).offsetHSL(0, 0, (py / Math.max(h, 0.6)) * 0.05)).translate(x, y, z);
 
-const WARM = new Color(0xfff1cf);
+const WARM = new Color(0xffb878);
 const CREAM = 0xfbf4e4;
 
 /** Glow of a lamp on the wall + soft darkening toward the edges and the floor. */
 function lit(o: Color, x: number, y: number, lamps: [number, number][]) {
   let g = 0;
   for (const [lx, ly] of lamps) g = Math.max(g, Math.exp(-(((x - lx) / 4.2) ** 2 + ((y - ly) / 4.6) ** 2)));
-  o.lerp(WARM, g * 0.5);
+  o.lerp(WARM, g * 0.2);
   o.multiplyScalar(1 - 0.2 * sstep(Math.hypot(x * 0.7, (y - 3) * 0.6), 7, 18));
 }
 
@@ -66,13 +66,13 @@ export function createRoom(): Room {
   const wallH = wallTop - floorY;
   const wall = paint(new PlaneGeometry(wallW, wallH, 234, 22).translate(0, floorY + wallH / 2, wallZ), (x, y, _z, o) => {
     const i = Math.round((x + wallW / 2) / 0.3);
-    o.setHex(Math.floor(i / 6) % 2 === 0 ? 0xfbeccb : 0xf3dcab); // wide soft stripes
+    o.setHex(Math.floor(i / 6) % 2 === 0 ? 0x2f6b80 : 0x285d72); // wide soft stripes
     o.multiplyScalar(0.95 + 0.05 * sstep(y, floorY + wainH, floorY + wainH + 8)); // a touch deeper near the floor
     lit(o, x, y, lamps);
   });
   const wain = paint(new PlaneGeometry(wallW, wainH, 234, 3).translate(0, floorY + wainH / 2, wallZ + 0.03), (x, y, _z, o) => {
     const i = Math.round((x + wallW / 2) / 0.3);
-    o.setHex(i % 2 === 0 ? 0x74b09d : 0x8cc6b2); // beadboard grooves
+    o.setHex(i % 2 === 0 ? 0x2c8576 : 0x35957f); // beadboard grooves
     o.multiplyScalar(0.9 + 0.1 * sstep(y, floorY, floorY + wainH));
     lit(o, x, y, lamps);
   });
@@ -83,13 +83,13 @@ export function createRoom(): Room {
   ]), decorMat));
 
   // ------------------------------------------------------------------ floor + rug
-  const planks: BufferGeometry[] = [paint(new PlaneGeometry(wallW, 40).rotateX(-Math.PI / 2).translate(0, floorY - 0.01, wallZ + 20), col(0x6a452a))];
+  const planks: BufferGeometry[] = [paint(new PlaneGeometry(wallW, 40).rotateX(-Math.PI / 2).translate(0, floorY - 0.01, wallZ + 20), col(0x4a2c18))];
   const PW = 1.4;
   for (let k = -25; k <= 25; k++) {
     const v = hash(k + 5);
     planks.push(
       paint(new PlaneGeometry(PW - 0.06, 40, 1, 4).rotateX(-Math.PI / 2).translate(k * PW, floorY, wallZ + 20), (x, _y, z, o) => {
-        o.setHex(0xcf9a66).offsetHSL((v - 0.5) * 0.02, (v - 0.5) * 0.1, (v - 0.5) * 0.12);
+        o.setHex(0xb87444).offsetHSL((v - 0.5) * 0.02, (v - 0.5) * 0.1, (v - 0.5) * 0.12);
         o.multiplyScalar(1 - 0.3 * sstep(Math.abs(x), 6, 26));
         o.multiplyScalar(1 - 0.22 * sstep(wallZ + 4 - z, 0, 4)); // darker where wall meets floor
       }),
@@ -222,8 +222,8 @@ export function createRoom(): Room {
   const midY = (ceilY + floorY) / 2;
   const paper = (x: number, ly: number, _z: number, o: Color) => {
     const y = ly + midY;
-    o.setHex(Math.floor((x + 40) / 1.8) % 2 === 0 ? 0xfbeccb : 0xf3dcab);
-    if (y < floorY + wainH) o.setHex(0x80bba7);
+    o.setHex(Math.floor((x + 40) / 1.8) % 2 === 0 ? 0x2f6b80 : 0x285d72);
+    if (y < floorY + wainH) o.setHex(0x2f8a79);
     o.multiplyScalar(MathUtils.lerp(0.8, 1, clamp((y - floorY) / 14, 0, 1)));
   };
   // lit materials here must not fog (the fish cam's water fog would wash far furniture out)
@@ -239,7 +239,7 @@ export function createRoom(): Room {
     sw.rotateY(-s * Math.PI / 2).translate(s * sideX, midY, (zf + wallZ) / 2);
     povOnly.add(new Mesh(sw, shellMat));
   }
-  const ceil = paint(new PlaneGeometry(sideX * 2, zf - wallZ), col(0xfff7e6));
+  const ceil = paint(new PlaneGeometry(sideX * 2, zf - wallZ), col(0xc9dcdf));
   ceil.rotateX(Math.PI / 2).translate(0, ceilY, (zf + wallZ) / 2);
   povOnly.add(new Mesh(ceil, shellMat));
 
