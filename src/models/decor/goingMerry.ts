@@ -90,8 +90,8 @@ function nest(x: number, y: number, flagH: number): BufferGeometry[] {
     rod([x, y + 0.06, 0], [x, y + flagH, 0], 0.018, TAN, 5),
     solid(new SphereGeometry(0.03, 6, 5), 0xe7b84a).translate(x, y + flagH + 0.02, 0),
     // flags turn against the ship's turn (see the end) so they face the viewer straight on
-    solid(new BoxGeometry(0.26, 0.11, 0.014).translate(-0.15, 0, 0).rotateY(0.3).translate(x, y + flagH - 0.07, 0), BLACK),
-    solid(new BoxGeometry(0.045, 0.045, 0.02).translate(-0.15, 0, 0).rotateY(0.3).translate(x, y + flagH - 0.07, 0), WHITE),
+    solid(new BoxGeometry(0.26, 0.11, 0.014).translate(0.15, 0, 0).rotateY(0.3).translate(x, y + flagH - 0.07, 0), BLACK),
+    solid(new BoxGeometry(0.045, 0.045, 0.02).translate(0.15, 0, 0).rotateY(0.3).translate(x, y + flagH - 0.07, 0), WHITE),
   ];
 }
 
