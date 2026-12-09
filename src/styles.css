@@ -505,20 +505,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .swatches { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .swatches .sw { width: 34px; height: 34px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #b9c8cc, 0 2px 6px rgba(0, 20, 30, 0.18); }
 .swatches .sw.on { box-shadow: 0 0 0 3px #2fc27a, 0 2px 6px rgba(0, 20, 30, 0.18); }
-.swatches .sw-pick { width: 34px; height: 34px; padding: 0; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #b9c8cc, 0 2px 6px rgba(0, 20, 30, 0.18); background: conic-gradient(#ff4d4d, #ffd24d, #5dff6e, #4de3ff, #6a6aff, #ff4dff, #ff4d4d); display: grid; place-items: center; }
-.swatches .sw-pick i { width: 12px; height: 12px; border-radius: 50%; background: transparent; box-shadow: none; }
-.swatches .sw-pick.on { box-shadow: 0 0 0 3px #2fc27a, 0 2px 6px rgba(0, 20, 30, 0.18); }
-.swatches .sw-pick.on i { box-shadow: 0 0 0 2px #fff; }
-
-/* the colour picker popup */
-.colorPop .cp-sv, .colorPop .cp-hue { position: relative; touch-action: none; border-radius: 14px; margin: 0 0 14px; cursor: pointer; }
-.colorPop .cp-sv { height: 170px; background-image: linear-gradient(to top, #000, rgba(0, 0, 0, 0)), linear-gradient(to right, #fff, rgba(255, 255, 255, 0)); }
-.colorPop .cp-hue { height: 20px; border-radius: 10px; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
-.colorPop .cp-knob { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.3); pointer-events: none; }
-.colorPop .cp-hue .cp-knob { top: 50%; }
-.colorPop .cp-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 16px; }
-.colorPop .cp-prev { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2); }
-.colorPop .cp-hex { font-size: 15px; letter-spacing: 0.04em; color: var(--muted); }
+.swatches .sw-pick { width: 42px; height: 34px; padding: 0; border: 0; background: none; border-radius: 10px; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; gap: 4px; background: #e6eef0; border-radius: 14px; }
 .seg button { padding: 10px 0; border-radius: 11px; font-weight: 800; font-size: 14px; color: var(--muted); transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease; }
 .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(0, 30, 40, 0.18); }
