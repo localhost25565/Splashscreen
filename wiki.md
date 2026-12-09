@@ -417,8 +417,8 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Shipwreck | $12 | A sunken ship with a ragged sail |
 | | Clay Pot | $4 | A cozy hideout on its side |
 | | Sunken Statue | $9 | An ancient stone head, mossy at the base |
-| | Going Merry | $15 | A little sheep-headed pirate ship with a skull sail |
-| | Pineapple House | $11 | A pineapple under the sea! |
+| | Going Merry | $15 | A sheep-headed pirate ship: masts, billowing sails with a straw-hat Jolly Roger, cannons, rigging and a tangerine tree |
+| | Pineapple House | $11 | A pineapple under the sea: scaly orange body, leafy crown, round door and windows, sea flowers |
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
