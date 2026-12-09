@@ -100,9 +100,7 @@ function sheep(hx: number, hy: number): BufferGeometry[] {
   // round white head with a soft muzzle
   at(new SphereGeometry(0.28, 20, 14).scale(1.05, 1, 0.97), 0xffffff, 0, 0, 0);
   at(new SphereGeometry(0.17, 14, 10).scale(1.15, 0.9, 0.95), 0xffffff, 0.2, -0.07, 0);
-  at(new SphereGeometry(0.05, 10, 8).scale(0.6, 0.7, 1.1), 0xf28a9c, 0.385, -0.035, 0);
-  for (const [x, y, z, r] of [[-0.02, 0.27, 0, 0.09], [0.06, 0.25, 0.06, 0.07], [0.06, 0.25, -0.06, 0.07], [-0.1, 0.24, 0.07, 0.075], [-0.1, 0.24, -0.07, 0.075], [0.11, 0.21, 0, 0.065]] as const)
-    at(new SphereGeometry(r, 10, 8), 0xf6f1e6, x, y, z);
+  at(new SphereGeometry(0.03, 8, 6), BLACK, 0.385, -0.03, 0);
   // head surface (z) at a given x, y, so the face marks sit on it
   const surf = (x: number, y: number) => {
     const e = (cx: number, cy: number, rx: number, ry: number, rz: number) => {
@@ -113,17 +111,11 @@ function sheep(hx: number, hy: number): BufferGeometry[] {
   };
   const dot = (x: number, y: number, s: number, r: number, hex: number, lift = 0.0) => out.push(solid(new SphereGeometry(r, 6, 5), hex).translate(hx + x, hy + y, s * (surf(x, y) + lift)));
   for (const s of [-1, 1]) {
-    // tall glossy oval eye with two sparkles
-    at(new SphereGeometry(0.062, 16, 12).scale(0.72, 1, 0.4), BLACK, 0.13, 0.08, s * (surf(0.13, 0.08) - 0.006));
-    dot(0.142, 0.11, s, 0.016, 0xffffff, 0.02);
-    dot(0.118, 0.05, s, 0.009, 0xffffff, 0.02);
-    // rosy cheek
-    at(new SphereGeometry(0.045, 14, 10).scale(1.25, 0.75, 0.3), 0xf6a6b6, 0.22, -0.03, s * (surf(0.22, -0.03) - 0.006));
-    // small happy smile under the nose
-    for (let k = 0; k <= 10; k++) {
-      const t = Math.PI * (1.05 + 0.55 * (k / 10));
-      dot(0.33 + 0.045 * Math.cos(t), -0.075 + 0.035 * Math.sin(t), s, 0.0085, 0x4a2a2a);
-    }
+    // big round black eye with a white shine
+    at(new SphereGeometry(0.07, 16, 12).scale(1, 1, 0.4), BLACK, 0.13, 0.07, s * (surf(0.13, 0.07) - 0.006));
+    dot(0.15, 0.1, s, 0.018, 0xffffff, 0.03);
+    // small mouth line
+    for (let k = 0; k <= 8; k++) dot(0.3 + 0.05 * (k / 8), -0.075 - 0.012 * Math.sin(Math.PI * (k / 8)), s, 0.008, BLACK);
     // chunky brown spiral horn at the back of the head, with a smaller grey one behind it
     for (const [cx, cy, z, scale, hex, turns] of [[-0.2, 0.04, 0.24, 1, 0x8c6b4a, 1.9], [-0.25, 0.12, 0.15, 0.7, 0x5e5a5c, 1.6]] as const) {
       const N = 64;
