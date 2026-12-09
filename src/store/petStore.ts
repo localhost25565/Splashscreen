@@ -368,7 +368,7 @@ export class PetStore {
   open() {
     if (this.isOpen || this.wiping) return;
     this.wiping = true;
-    void bubbleWipe(() => this.openNow(), "Pet Store").finally(() => (this.wiping = false));
+    void bubbleWipe(() => this.openNow()).finally(() => (this.wiping = false));
   }
 
   private openNow() {
@@ -387,7 +387,7 @@ export class PetStore {
   close() {
     if (!this.isOpen || this.wiping) return;
     this.wiping = true;
-    void bubbleWipe(() => this.closeNow(), "Home").finally(() => (this.wiping = false));
+    void bubbleWipe(() => this.closeNow()).finally(() => (this.wiping = false));
   }
 
   private closeNow() {

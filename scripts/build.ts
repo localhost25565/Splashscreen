@@ -67,6 +67,15 @@ async function list(dir: string): Promise<string[]> {
 // add the PWA tags to the page before hashing it
 const htmlPath = join(OUT, "index.html");
 let html = await Bun.file(htmlPath).text();
+// the bubble loading screen is inlined at the top of the page, so it is up before the game's code has downloaded
+const boot = await Bun.build({ entrypoints: ["./src/ui/bubbleBoot.ts"], minify: true, format: "iife", target: "browser" });
+if (!boot.success) {
+  for (const log of boot.logs) console.error(log);
+  process.exit(1);
+}
+const bootJs = await boot.outputs[0].text();
+if (!html.includes("<i id=\"bubbleBoot\" hidden></i>")) throw new Error("bubble boot slot missing from index.html");
+html = html.replace("<i id=\"bubbleBoot\" hidden></i>", () => `<script>${bootJs}</script>`);
 html = html.replace(
   "</head>",
   `<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/icon-180.png"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"></head>`,

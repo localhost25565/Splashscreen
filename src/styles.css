@@ -637,8 +637,6 @@ input[type="range"]:disabled { opacity: 0.4; }
 /* respect reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  /* the loading bubbles are a gentle bob that shows the game is alive, not decoration: keep them going */
-  #loader .bubbles i { animation-duration: 1.2s !important; animation-iteration-count: infinite !important; }
 }
 .data-btns { display: flex; gap: 8px; margin-top: 8px; }
 .data-btns .btn { flex: 1; padding: 9px 14px; font-size: 13.5px; }

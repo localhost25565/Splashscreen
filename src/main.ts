@@ -362,9 +362,7 @@ const panels = new Panels({
       // The loading screen fades in first, and the reloaded page picks it up from the same place.
       paused = true;
       upgrading = true; // frozen only while the screen changes: the saved game must not open paused
-      // tell the reloaded page to carry on with this same screen, so it reads as one loading screen, not two
-      try { sessionStorage.setItem("splashscreen.upgrading", "1"); } catch { /* private mode */ }
-      void bubbleCover("Setting up your new tank…").then(() => setTimeout(() => location.reload(), 150));
+      void bubbleCover().then(() => setTimeout(() => location.reload(), 150));
     }
     return null;
   },
@@ -1826,15 +1824,11 @@ requestAnimationFrame((t) => {
   frame(t);
   (window as unknown as { __booted: boolean }).__booted = true;
   try { sessionStorage.removeItem("splashscreen.reloaded"); } catch { /* private mode */ }
-  try { sessionStorage.removeItem("splashscreen.upgrading"); } catch { /* private mode */ }
   // lift the loading screen once a couple of frames have really been drawn (shaders compiled, tank visible):
-  // the plain loader hands over to a screen of bubbles, which pop away to show the tank
+  // the page has been under a screen of bubbles since it first loaded: pop them to show the tank
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
-      const el = document.getElementById("loader");
-      if (!el) return;
-      void bubbleOpen(el.querySelector("span")?.textContent ?? "");
-      requestAnimationFrame(() => requestAnimationFrame(() => el.remove()));
+      void bubbleOpen();
     }),
   );
 });
