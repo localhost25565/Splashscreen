@@ -443,6 +443,7 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Sunken Statue | $9 | An ancient stone head, mossy at the base |
 | | Pirate Ship | $15 | Chibi toy-style pirate ship: sheep-head figurehead with spiral horns, a pale-green sail with a skull and crossbones, striped back sail, crow's nests, anchor |
 | | Pineapple House | $11 | A quilted pineapple hut: leafy crown, arched doorway and porthole windows with navy studded frames, a blue pipe. It is hollow: small pets swim in through the doorway, and rest inside at night |
+| | Black Seiryu Stone | $6 | A craggy cluster of charcoal stones with thin white calcite veins |
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
