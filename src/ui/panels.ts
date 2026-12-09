@@ -677,7 +677,6 @@ export class Panels {
       toggle("flame", "Heater", "Warms the water", e.heaterOn, has("heater"), (v) => (e.heaterOn = v));
       toggle("snowflake", "Chiller", "Cools the water", e.chillerOn, has("chiller"), (v) => (e.chillerOn = v));
       toggle("bubbles", "Air bubbler", "Adds lots of oxygen", e.bubblerOn, has("bubbler"), (v) => (e.bubblerOn = v));
-      toggle("tank", "Tank lid", "Keeps the heat in and snails from climbing out. Off: look in from the side and top", e.lidOn !== false, has("lid"), (v) => (e.lidOn = v));
       const feederTier = has("feeder3") ? 3 : has("feeder2") ? 2 : has("feeder") ? 1 : 0;
       toggle("feed", `Auto feeder${feederTier ? ` Lv ${feederTier}` : ""}`, "Drops food on a timer (uses your stock)", e.feederOn !== false, feederTier > 0, (v) => (e.feederOn = v));
       if (feederTier >= 1) {

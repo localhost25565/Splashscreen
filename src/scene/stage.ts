@@ -28,6 +28,8 @@ export interface Stage {
   surface: Mesh;
   /** the warm strip on the lid's front edge: lit only while the bought Tank Light is on */
   lidStrip: Mesh;
+  /** invisible box around the lid: tapping it shows or hides the lid */
+  lidHit: Mesh;
   /** the Tank Light as a real spotlight: it lights (and is blocked by) what is in the tank, so plants, decor and pets catch the beam and throw shadows. (At night the tank is kept out of the night tint while it shines, so it needs no extra push.) */
   setLightRig(color: number, strength: number): void;
   /** real shadows from the Tank Light, only while it shines (Low graphics: a smaller map, refreshed less often) */
@@ -167,6 +169,10 @@ export function createStage(container: HTMLElement): Stage {
   const lidStrip = new Mesh(new BoxGeometry(W + 0.2, 0.06, 0.05), new MeshBasicMaterial({ color: 0x2a3840 }));
   lidStrip.position.set(0, T + 0.4, D / 2 + 0.21);
   scene.add(lidStrip);
+  // a roomy invisible tap target around the hood (still raycast-able while the lid is hidden)
+  const lidHit = new Mesh(new BoxGeometry(W + 0.8, 1, D + 0.8), new MeshBasicMaterial({ visible: false }));
+  lidHit.position.set(0, T + 0.55, 0);
+  scene.add(lidHit);
   const frame = new Mesh(merge(frameParts), new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
   scene.add(frame);
 
@@ -291,6 +297,7 @@ export function createStage(container: HTMLElement): Stage {
     fog,
     surface,
     lidStrip,
+    lidHit,
     setLightRig(color, strength) {
       const k = Math.min(1, strength);
       // with the lamp on, the flat ambient steps back and the lamp does the lighting

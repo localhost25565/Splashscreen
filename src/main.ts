@@ -1359,6 +1359,16 @@ const endPress = (e: PointerEvent) => {
   clearTimeout(press.timer);
   press.id = -1;
   if (tool === "look" && press.moved && !press.consumed && !rig.inPov) rig.orbitRelease(); // a light peek springs back, a hard drag stays
+  // tap the top of the tank, by the lid, to put the lid on or take it off
+  if (!press.moved && !press.consumed && !rig.inPov && !items.dragging && env.has("lid")) {
+    ray.setFromCamera(toNdc(e.clientX, e.clientY), camera);
+    if (ray.intersectObject(stage.lidHit).length) {
+      state.env.lidOn = !env.lidActive();
+      hud.toast(state.env.lidOn ? "Lid on: keeps the heat in and snails from climbing out" : "Lid off: look in from the side and top");
+      save();
+      return;
+    }
+  }
   if (tool === "move") {
     const dragged = items.dragging;
     if (dragged) items.endDrag();
