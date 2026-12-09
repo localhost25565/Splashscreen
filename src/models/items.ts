@@ -31,7 +31,7 @@ import { swordPlant } from "./plants/swordPlant";
 
 type Builder = () => BufferGeometry;
 
-/** keyed by catalog id (see config.ts CATALOG) */
+/** keyed by catalog id (see config/catalog.ts CATALOG) */
 export const PLANT_MODELS: Record<string, Builder> = {
   grass: ribbonGrass,
   fern: fernStem,

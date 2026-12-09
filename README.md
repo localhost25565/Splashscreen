@@ -65,8 +65,8 @@ index.html        app shell + HUD markup
 server.ts         static server for ./dist (bun run preview)
 scripts/          production build (PWA manifest, icons, service worker) and the icon generator
 src/
-  main.ts         bootstrap, main loop, input, economy, check-ins, species needs
-  config.ts       tank size, species, shop catalog, payouts
+  main.ts         bootstrap, main loop, input, economy, check-ins
+  config/         tank sizes, one data file per species (stats, looks, needs), store, shop catalog, payouts
   save.ts         localStorage saves
   audio.ts        music and sound effects, generated in code
   graphics.ts     Auto / Low / High quality and adaptive resolution
@@ -75,7 +75,7 @@ src/
   styles.css      HUD and panel styles
   scene/          renderer and tank, living room, backdrops and substrates, light shafts and other effects, shared materials
   controls/       2D / 3D camera rig and player swim controller
-  entities/       fish stats and swim AI, shrimp and snail behaviour
+  entities/pets/  the pet classes: Pet → Fish / Critter (Shrimp, Snail) → species with their own habits
   systems/        water simulation, day/night, food and bubbles, surface ripples, cleaning, snail shells, placed items
   models/         procedural fish (designs and rigs), shrimp and snails, plants, decor and gear
   store/          the Pet Store and its random stock

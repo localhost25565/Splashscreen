@@ -1,9 +1,10 @@
-// The pet store: real fish tanks on wooden shelves, browsed like in a shop.
+// The pet store: real fish tanks on wooden shelves, browsed like in a shop. One shelf per section:
+// fish on top, invertebrates (shrimp & snails) in the middle, amphibians at the bottom.
 // Swipe (or use the arrow keys) to move between tanks and shelves, tap a fish to look closer,
 // then Buy it or go Back. Stock is limited, random, and sometimes sold out (see stock.ts).
 import { BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { bubbleWipe } from "../ui/bubbleWipe";
-import { SPECIES, MAX_FISH, lookFacts, petTitle, stockPrice, type SpeciesId } from "../config";
+import { SPECIES, SPECIES_IDS, STORE_SECTIONS, MAX_FISH, lookFacts, petTitle, sectionOf, stockPrice, type SpeciesId } from "../config";
 import { buildFish, releaseFish, type FishModel } from "../models/fish";
 import { decorGeometry, plantGeometry } from "../models/items";
 import { decorMat, plantMat } from "../scene/materials";
@@ -17,11 +18,16 @@ const W = 4.4, H = 2.7, D = 2.0;
 const GRAVEL = 0.22;
 /** distance between neighbouring tanks on a shelf */
 const SPACING = 5.6;
-/** tanks per shelf, and the vertical distance between shelves */
-const COLS = 4;
+/** vertical distance between shelves */
 const ROW_H = H + 1.7;
-const tankX = (i: number) => (i % COLS) * SPACING;
-const tankY = (i: number) => -Math.floor(i / COLS) * ROW_H;
+/** the shelves, top to bottom: each section's name and its species in store order (empty sections get no shelf) */
+const SHELVES = STORE_SECTIONS.map((sec) => ({ ...sec, species: SPECIES_IDS.filter((id) => sectionOf(id) === sec.id) })).filter((r) => r.species.length);
+/** where each species' tank stands: shelf row and place along it */
+const SLOT = {} as Record<SpeciesId, { row: number; col: number }>;
+SHELVES.forEach((r, row) => r.species.forEach((id, col) => (SLOT[id] = { row, col })));
+const MAX_COLS = Math.max(...SHELVES.map((r) => r.species.length));
+const slotX = (col: number) => col * SPACING;
+const slotY = (row: number) => -row * ROW_H;
 /** store fish are shown a little smaller than at home so they fit the shop tanks */
 const FISH_SCALE = 0.8;
 
@@ -143,7 +149,7 @@ class StoreFish {
       r.quaternion.slerp(_q, Math.min(1, dt * 4));
     }
     const u = this.model.uniforms;
-    this.phase += dt * ((this.species === "tetra" || this.species === "guppy" ? 8 : 4.5) + sp * 6);
+    this.phase += dt * ((SPECIES[this.species].finBeat ?? 4.5) + sp * 6);
     u.uPhase.value = this.phase;
     u.uAmp.value += (0.06 + Math.min(sp, 2) * 0.06 - u.uAmp.value) * Math.min(1, dt * 4);
     u.uPec.value = 1 - Math.min(1, sp * 0.5);
@@ -159,45 +165,61 @@ interface StoreTank {
   species: SpeciesId;
   group: Group;
   fish: StoreFish[];
+  /** the OUT OF STOCK tag on the front glass (shown while the tank is empty) */
+  soldOut: Mesh;
 }
 
-/** a hanging wooden-look plaque with the tank's name, drawn on a canvas (no image files) */
-function namePlate(name: string, sci: string) {
-  const c = document.createElement("canvas");
-  c.width = 640;
-  c.height = 176;
-  const g = c.getContext("2d")!;
-  const round = (x: number, y: number, w: number, h: number, r: number) => {
+/** the big OUT OF STOCK tag stuck across an empty tank's glass (one shared texture) */
+let soldOutTex: CanvasTexture | null = null;
+function soldOutTag() {
+  if (!soldOutTex) {
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 256;
+    const g = c.getContext("2d")!;
     g.beginPath();
-    g.moveTo(x + r, y);
-    g.arcTo(x + w, y, x + w, y + h, r);
-    g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r);
-    g.arcTo(x, y, x + w, y, r);
-    g.closePath();
-  };
-  round(6, 6, 628, 164, 36);
-  g.fillStyle = "#fff4d6";
-  g.fill();
-  g.lineWidth = 10;
-  g.strokeStyle = "#c98f3a";
-  g.stroke();
+    g.roundRect(8, 8, 1008, 240, 48);
+    g.fillStyle = "#fff4d6";
+    g.fill();
+    g.lineWidth = 16;
+    g.strokeStyle = "#e0a23a";
+    g.stroke();
+    g.fillStyle = "#c2253c";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `900 116px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
+    g.fillText("OUT OF STOCK", 512, 134);
+    soldOutTex = new CanvasTexture(c);
+    soldOutTex.colorSpace = SRGBColorSpace;
+    soldOutTex.anisotropy = 4;
+  }
+  const m = new Mesh(new PlaneGeometry(3.2, 0.8), new MeshBasicMaterial({ map: soldOutTex, transparent: true, depthWrite: false }));
+  m.renderOrder = 6;
+  return m;
+}
+
+/** a shelf-edge tag with the pet's name, stuck on the plank's front lip under its tank (drawn on a canvas, no image files) */
+function shelfTag(name: string) {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 112;
+  const g = c.getContext("2d")!;
   g.fillStyle = "#17323a";
+  g.beginPath();
+  g.roundRect(4, 4, 1016, 104, 28);
+  g.fill();
+  g.fillStyle = "#fff4d6";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  const font = (px: number, style = "800") => `${style} ${px}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
-  let px = 76;
+  const font = (px: number) => `800 ${px}px ui-rounded, "SF Pro Rounded", Nunito, system-ui, sans-serif`;
+  let px = 64;
   g.font = font(px);
-  while (g.measureText(name).width > 540 && px > 36) g.font = font((px -= 4));
-  g.fillText(name, 320, 74);
-  g.fillStyle = "#6a7f86";
-  g.font = font(34, "italic 600");
-  g.fillText(sci, 320, 132);
+  while (g.measureText(name).width > 940 && px > 30) g.font = font((px -= 2)); // long names shrink to fit
+  g.fillText(name, 512, 58);
   const tex = new CanvasTexture(c);
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
-  const m = new Mesh(new PlaneGeometry(1.8, 1.8 * (176 / 640)), new MeshBasicMaterial({ map: tex, transparent: true }));
-  return m;
+  return new Mesh(new PlaneGeometry(2.6, 2.6 * (112 / 1024)), new MeshBasicMaterial({ map: tex }));
 }
 
 export class PetStore {
@@ -239,10 +261,9 @@ export class PetStore {
     const sun = new DirectionalLight(0xffffff, 1.1);
     sun.position.set(2, 6, 6);
     s.add(sun);
-    const n = Object.keys(SPECIES).length;
-    const rows = Math.ceil(n / COLS);
-    const len = (COLS - 1) * SPACING + W + 6;
-    const cx = (COLS - 1) * SPACING * 0.5;
+    const rows = SHELVES.length;
+    const len = (MAX_COLS - 1) * SPACING + W + 6;
+    const cx = (MAX_COLS - 1) * SPACING * 0.5;
     const bottom = -(rows - 1) * ROW_H;
     // shop wall behind every shelf, with a soft stripe above each tank row
     const wallH = (rows - 1) * ROW_H + 40;
@@ -264,6 +285,12 @@ export class PetStore {
       const lip = new Mesh(new BoxGeometry(len + 30, 0.3, 0.12), edgeMat);
       lip.position.set(cx, y - 0.5, D / 2 + 0.7);
       s.add(lip);
+      // a name tag on the lip under every tank
+      SHELVES[r].species.forEach((id, col) => {
+        const tag = shelfTag(SPECIES[id].name);
+        tag.position.set(slotX(col), y - 0.5, D / 2 + 0.77);
+        s.add(tag);
+      });
     }
     // the cabinet under the bottom shelf
     const cabinet = new Mesh(new BoxGeometry(len + 30, 3, D + 1.0), edgeMat);
@@ -271,9 +298,11 @@ export class PetStore {
     s.add(cabinet);
   }
 
-  private buildTank(species: SpeciesId, i: number): StoreTank {
+  private buildTank(species: SpeciesId): StoreTank {
     const g = new Group();
-    g.position.set(tankX(i), tankY(i), 0);
+    const { row, col } = SLOT[species];
+    g.position.set(slotX(col), slotY(row), 0);
+    const i = col; // alternates the water tint and plant along the shelf
     // water: a tinted back panel + light volume
     const water = new Mesh(
       new PlaneGeometry(W, H),
@@ -321,15 +350,14 @@ export class PetStore {
     glass.position.set(0, H / 2, D / 2);
     glass.renderOrder = 5;
     g.add(glass);
-    // the tank's name: a label stuck on the front glass
-    const sp = SPECIES[species];
-    const plate = namePlate(sp.name, sp.scientific);
-    plate.position.set(-W / 2 + 1.05, H - 0.34, D / 2 + 0.03); // top-left of the glass: clear of pets crawling on the gravel
-    plate.renderOrder = 6;
-    (plate.material as MeshBasicMaterial).depthWrite = false;
-    g.add(plate);
+    // a big OUT OF STOCK tag stuck slightly crooked across the glass, shown while the tank is empty
+    const soldOut = soldOutTag();
+    soldOut.position.set(0, H * 0.55, D / 2 + 0.03);
+    soldOut.rotation.z = 0.07;
+    soldOut.visible = false;
+    g.add(soldOut);
     this.scene.add(g);
-    return { species, group: g, fish: [] };
+    return { species, group: g, fish: [], soldOut };
   }
 
   /**
@@ -341,7 +369,7 @@ export class PetStore {
     const stock = this.host.state.store ?? [];
     stock.forEach((t, i) => {
       let tank = this.tanks[i];
-      if (!tank) tank = this.tanks[i] = this.buildTank(t.species, i);
+      if (!tank) tank = this.tanks[i] = this.buildTank(t.species);
       tank.fish = tank.fish.filter((f) => {
         if (t.fish.includes(f.stock)) return true;
         if (this.selected === f) this.select(null);
@@ -355,7 +383,9 @@ export class PetStore {
   /** build one missing fish in the current tank (or, unless `here`, a neighbouring one) */
   private buildNext(here = false) {
     const stock = this.host.state.store ?? [];
-    const list = here ? [this.index] : [this.index, ...this.tanks.map((_, i) => i).filter((i) => i !== this.index && this.tanks[i].group.visible), this.index + 1, this.index - 1, this.index + COLS, this.index - COLS];
+    const { row, col } = this.slot();
+    const near = [this.indexAt(row, col + 1), this.indexAt(row, col - 1), this.indexAt(row + 1, col), this.indexAt(row - 1, col)];
+    const list = here ? [this.index] : [this.index, ...this.tanks.map((_, i) => i).filter((i) => i !== this.index && this.tanks[i].group.visible), ...near];
     for (const i of list) {
       const t = stock[i], tank = this.tanks[i];
       if (!t || !tank) continue;
@@ -385,8 +415,9 @@ export class PetStore {
     this.zoomK = 0;
     if (refreshStock(this.host.state)) this.host.save();
     this.sync(true);
-    this.camX = tankX(this.index);
-    this.camY = tankY(this.index);
+    const { row, col } = this.slot();
+    this.camX = slotX(col);
+    this.camY = slotY(row);
     this.el.classList.remove("hidden");
     $("app").classList.add("in-store");
     this.select(null);
@@ -411,6 +442,7 @@ export class PetStore {
 
   /** jump straight to tank `i` */
   goTo(i: number) {
+    if (i < 0) return;
     const next = MathUtils.clamp(i, 0, this.tanks.length - 1);
     if (next !== this.index) {
       this.index = next;
@@ -419,29 +451,56 @@ export class PetStore {
     }
   }
 
-  /** move along the shelves: dc columns across, dr shelves down (stays put if there's no tank there) */
+  // ------------------------------------------------------------ shelf layout
+  /** shelf row and place along it of tank `i` */
+  private slot(i = this.index) {
+    const t = this.tanks[i];
+    return t ? SLOT[t.species] : { row: 0, col: 0 };
+  }
+
+  /** the tank at a shelf row and place, or -1 when there is none */
+  private indexAt(row: number, col: number) {
+    const id = SHELVES[row]?.species[col];
+    return id ? this.tanks.findIndex((t) => t.species === id) : -1;
+  }
+
+  /** move along the shelves: dc tanks across, dr shelves down (stays put if there's no tank there) */
   move(dc: number, dr: number) {
+    const { row, col } = this.slot();
     if (this.zoomTarget === 1) {
       // zoomed out: jump a whole block of four at a time
-      const col = (this.index % COLS) + dc * 2;
-      const row = Math.floor(this.index / COLS) + dr * 2;
-      if (col < 0 || col >= COLS || row < 0 || row * COLS >= this.tanks.length) return;
-      this.goTo(Math.min(row * COLS + col, this.tanks.length - 1));
+      const { c0, r0 } = this.block();
+      if (dr) {
+        const r = dr > 0 ? r0 + 2 : r0 - 1;
+        if (r < 0 || r >= SHELVES.length) return;
+        this.goTo(this.indexAt(r, Math.min(col, SHELVES[r].species.length - 1)));
+        return;
+      }
+      const c = dc > 0 ? c0 + 2 : c0 - 1;
+      if (c < 0) return;
+      // stay on this shelf if it reaches that far, else the other shelf of the block
+      for (const r of [row, r0, r0 + 1]) {
+        const i = this.indexAt(r, c);
+        if (i >= 0) return this.goTo(i);
+      }
       return;
     }
-    const col = (this.index % COLS) + dc;
-    const row = Math.floor(this.index / COLS) + dr;
-    if (col < 0 || col >= COLS || row < 0) return;
-    const i = row * COLS + col;
-    if (i < this.tanks.length) this.goTo(i);
+    if (dr) {
+      const r = row + dr;
+      if (r < 0 || r >= SHELVES.length) return;
+      this.goTo(this.indexAt(r, Math.min(col, SHELVES[r].species.length - 1)));
+      return;
+    }
+    const i = this.indexAt(row, col + dc);
+    if (i >= 0) this.goTo(i);
   }
 
   // ------------------------------------------------------------ zoom: one tank, or four
   /** the 2×2 block of tanks that holds the current one (the last block shifts up so it always has two rows) */
   private block() {
-    const rows = Math.max(1, Math.ceil(this.tanks.length / COLS));
-    const c0 = (Math.floor((this.index % COLS) / 2)) * 2;
-    const r0 = Math.max(0, Math.min(Math.floor(Math.floor(this.index / COLS) / 2) * 2, rows - 2));
+    const { row, col } = this.slot();
+    const c0 = Math.floor(col / 2) * 2;
+    const r0 = Math.max(0, Math.min(Math.floor(row / 2) * 2, SHELVES.length - 2));
     return { c0, r0 };
   }
 
@@ -450,7 +509,6 @@ export class PetStore {
     this.zoomTarget = z;
     this.select(null);
     this.el.classList.toggle("overview", z === 1);
-    $("storeHint").textContent = z === 1 ? "Tap a tank to zoom in" : "Swipe to browse the shelves";
     this.cardKey = "";
     this.renderUi();
   }
@@ -481,8 +539,9 @@ export class PetStore {
     const z = this.zoomK;
     const { c0, r0 } = this.block();
     // where the camera wants to look: the tank, or the middle of its block of four
-    const tx = MathUtils.lerp(tankX(this.index), (c0 + 0.5) * SPACING, z);
-    const ty = MathUtils.lerp(tankY(this.index), -(r0 + 0.5) * ROW_H, z);
+    const { row, col } = this.slot();
+    const tx = MathUtils.lerp(slotX(col), (c0 + 0.5) * SPACING, z);
+    const ty = MathUtils.lerp(slotY(row), slotY(r0 + 0.5), z);
     this.camX += (tx + this.drag - this.camX) * k;
     this.camY += (ty + this.dragY - this.camY) * k;
     const zoom = this.selected ? 0.82 : 1;
@@ -514,6 +573,13 @@ export class PetStore {
       }
       this.renderUi();
     }
+    this.updateSoldOut();
+  }
+
+  /** show the OUT OF STOCK tag on empty tanks */
+  private updateSoldOut() {
+    const stock = this.host.state.store ?? [];
+    this.tanks.forEach((t, i) => (t.soldOut.visible = !!stock[i] && !stock[i].fish.length));
   }
 
   private placeMarker() {
@@ -587,14 +653,14 @@ export class PetStore {
         axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
       }
       if (dragging) {
-        const col = this.index % COLS, row = Math.floor(this.index / COLS);
+        const { row, col } = this.slot();
         if (axis === "x") {
           // rubber-band where there's no tank next door
-          const atEdge = (dx > 0 && col === 0) || (dx < 0 && (col === COLS - 1 || this.index + 1 >= this.tanks.length));
+          const atEdge = (dx > 0 && col === 0) || (dx < 0 && this.indexAt(row, col + 1) < 0);
           this.drag = -dx * worldPerPx() * (atEdge ? 0.3 : 1);
           this.dragY = 0;
         } else {
-          const atEdge = (dy > 0 && row === 0) || (dy < 0 && this.index + COLS >= this.tanks.length);
+          const atEdge = (dy > 0 && row === 0) || (dy < 0 && row === SHELVES.length - 1);
           this.dragY = dy * worldPerPx() * (atEdge ? 0.3 : 1);
           this.drag = 0;
         }
@@ -709,13 +775,14 @@ export class PetStore {
     const s = this.host.state;
     $("storeMoney").textContent = fmtMoney(s.cents);
     const tank = this.tanks[this.index];
+    // which shelf you're on, and what to do here
+    const shelf = tank ? SHELVES[SLOT[tank.species].row].name : "";
+    $("storeHint").textContent = this.zoomTarget === 1 ? "Tap a tank to zoom in" : `${shelf} · swipe to browse the shelves`;
     const saved = s.store?.find((t) => t.species === tank?.species);
     if (!tank || !saved) return;
     const sp = SPECIES[tank.species];
-    const sign = $("storeSign");
     const f = this.selected;
     if (f) {
-      sign.classList.add("hidden");
       // rebuild only when something on it changes, so a Buy tap is never lost to a re-render
       const key = `fish:${f.stock.seed}:${s.cents}:${this.host.fishCount()}`;
       if (key !== this.cardKey) {
@@ -724,17 +791,11 @@ export class PetStore {
       }
       return;
     }
-    // tank label
+    // tank label (an empty tank has an OUT OF STOCK tag on its glass)
     const left = saved.fish.length;
-    const secs = Math.max(0, Math.ceil((saved.restockAt - Date.now()) / 1000));
-    const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-    sign.classList.toggle("hidden", left > 0);
-    sign.innerHTML = `<b>OUT OF STOCK</b><span></span>`;
-    sign.querySelector("span")!.textContent = `New fish arrive in ${clock}`;
-    const hint = left ? `Tap a fish to look closer · restock in ${clock}` : "Check the other tanks, or come back soon!";
+    const hint = left ? "Tap a fish to look closer" : "Check the other tanks, or come back soon!";
     const key = `tank:${this.index}:${saved.fish.map((x) => x.seed).join(",")}`;
     if (key === this.cardKey) {
-      // just tick the countdown
       this.card.querySelector(".sc-hint")!.textContent = hint;
       return;
     }

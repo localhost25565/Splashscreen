@@ -1,7 +1,7 @@
 // Camera rig (2D front view <-> 3D fish POV) and the player swim controller.
 import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { TANK } from "../config";
-import type { Fish, FishWorld } from "../entities/fish";
+import type { Pet, PetWorld } from "../entities/pets";
 import type { Stage } from "../scene/stage";
 
 export interface PlayerInput {
@@ -35,7 +35,7 @@ const ORBIT = { maxYaw: 1.25, maxPitch: 1.35, stayYaw: 0.6 * 1.25, stayPitch: 0.
 export class CameraRig {
   mode: "front" | "toPov" | "pov" | "toFront" = "front";
   t = 0; // 0 front .. 1 pov
-  fish: Fish | null = null;
+  fish: Pet | null = null;
   yaw = 0;
   pitch = 0;
   boostTime = 0;
@@ -110,14 +110,14 @@ export class CameraRig {
     return out.set(fr.target.x + dx * rr, fr.target.y + dy * rr, fr.target.z + dz * rr);
   }
 
-  enter(f: Fish) {
+  enter(f: Pet) {
     this.fish = f;
     f.playerControlled = true;
     // start with the fish's current heading
     _fwd.set(0, 0, 1).applyQuaternion(f.model.root.quaternion);
     this.yaw = Math.atan2(_fwd.x, _fwd.z);
     // a critter on the glass faces up, so the heading says nothing: face the glass it is stuck to
-    if (f.def.kind !== "fish" && Math.hypot(_fwd.x, _fwd.z) < 0.05 && Math.abs(f.pos.z) > TANK.d / 2 - 0.1) this.yaw = f.pos.z < 0 ? Math.PI : 0;
+    if (!f.swims && Math.hypot(_fwd.x, _fwd.z) < 0.05 && Math.abs(f.pos.z) > TANK.d / 2 - 0.1) this.yaw = f.pos.z < 0 ? Math.PI : 0;
     this.pitch = 0;
     this.mode = "toPov";
     this.orbitReset(); // swoop in from wherever the camera is: it eases back to the front as it goes
@@ -149,7 +149,7 @@ export class CameraRig {
   private trailAcc = 0;
 
   /** Player swimming. Called instead of fish.think() while in POV. */
-  drive(inp: PlayerInput, w: FishWorld, emitBubble: (x: number, y: number, z: number) => void) {
+  drive(inp: PlayerInput, w: PetWorld, emitBubble: (x: number, y: number, z: number) => void) {
     const f = this.fish!;
     const dt = w.dt;
     this.yaw -= inp.moveX * 2.2 * dt + inp.lookX * 0.005;
@@ -160,7 +160,7 @@ export class CameraRig {
     inp.lookY = 0;
 
     // snails plod: they have no dash at all (the button is hidden for them too)
-    if (f.def.kind === "snail") inp.boost = false;
+    if (!f.canBoost) inp.boost = false;
     if (inp.boost && this.boostCooldown <= 0) {
       if (f.hunger < BOOST.minHunger) this.boostDenied = true;
       else {
@@ -174,7 +174,7 @@ export class CameraRig {
     this.boostCooldown = Math.max(0, this.boostCooldown - dt);
 
     // shrimp & snails crawl (or hop-swim) instead of swimming freely
-    if (f.def.kind !== "fish") {
+    if (!f.swims) {
       f.povCrawl(inp.moveY, this.yaw, this.pitch, this.boostTime > 0 ? BOOST.mult : 1, w);
       if (this.boostTime > 0) {
         _a.copy(f.pos).addScaledVector(_fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)), -f.model.total * 0.6);

@@ -2,7 +2,7 @@
 import { Box3, BoxGeometry, BufferGeometry, Camera, Color, Group, MathUtils, Mesh, MeshBasicMaterial, Plane, Quaternion, Raycaster, Vector2, Vector3 } from "three";
 import { catalogById, TANK } from "../config";
 import { decorGeometry, gearGeometry, plantGeometry } from "../models/items";
-import type { Obstacle } from "../entities/fish";
+import type { Obstacle } from "../entities/pets";
 import { decorMat, plantMat } from "../scene/materials";
 import { castShadows, floorHeight, surfaceWave } from "../scene/stage";
 import type { GameState, ItemSave } from "../save";

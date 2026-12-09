@@ -193,7 +193,7 @@ export function buildDwarfFrog(seed?: number, variant?: string): FishModel {
     arms.push({ sh, elbow, hand, s });
   }
 
-  // ---- animation. `move` carries the kick cycle (0..1; negative = resting), see entities/fish.ts
+  // ---- animation. `move` carries the kick cycle (0..1; negative = resting), see entities/pets/species/dwarfFrog.ts
   let t = Math.random() * 10;
   const animate = (dt: number, move: number) => {
     t += dt;

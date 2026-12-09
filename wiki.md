@@ -254,7 +254,7 @@ behaves differently when nothing urgent is going on.
 
 Shrimp and snails are pets too. They share the fish stats (hunger, happiness, health, sickness) and the Pet Store, but
 crawl on the gravel and the glass instead of swimming. Models are built in code (`src/models/critters/`) and their
-behaviour lives in `src/entities/critter.ts`.
+behaviour lives in `src/entities/pets/critter.ts` (with `shrimp.ts` and `snail.ts` for what differs).
 
 | Pet | Scientific name | Price | Likes | Bioload | Looks |
 | --- | --- | --- | --- | --- | --- |
@@ -394,11 +394,14 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 
 ## Pet Store
 
-The Shop button opens the Pet Store: real tanks standing on wooden shelves, four per shelf, one per species (fish,
-shrimp and snails). It is open 8 AM to 8 PM in-game; when it is closed the Shop button shows a message instead.
+The Shop button opens the Pet Store: real tanks standing on wooden shelves, one tank per species, one shelf per section:
+**Fish** on top, **Invertebrates** (shrimp and snails) in the middle and **Amphibians** (the African dwarf frog) at the
+bottom. A tag on the shelf edge under each tank names the pet in it, and the header shows which shelf you're on. A species' shelf comes
+from `section` in its data file (default: fish for fish, invertebrates for shrimp and snails; `STORE_SECTIONS` in
+`config/store.ts` lists the shelves). It is open 8 AM to 8 PM in-game; when it is closed the Shop button shows a message instead.
 
 - **Going in and out:** the bubble loading screen plays when you enter and leave the store, covering the switch.
-- **Browse:** swipe left/right to move along a shelf and up/down to change shelf (or use the arrow keys).
+- **Browse:** swipe left/right to move along a shelf and up/down to change shelf (or use the arrow keys). Pinch, scroll or `-` / `+` to switch between one tank and a block of four.
 - **Pick:** tap a fish. It swims up to the front glass and turns side-on, a soft glow ring marks the selected fish, and a card shows its look, scientific name,
   price and what it needs, with **Buy** or **Back**. What you see is exactly what you buy.
 - **Limited, random stock:** each tank holds a few fish. Bettas arrive with a random tail, pattern, colour and band, guppies with a random tail, pattern and colour.
@@ -406,7 +409,7 @@ shrimp and snails). It is open 8 AM to 8 PM in-game; when it is closed the Shop 
 - **Deliveries:** every 8 minutes each unsold pet has a 40% chance of having "sold" while the truck was away; the
   rest stay and the tank is topped up. If every pet sold, there is a 20% chance the delivery brings none. Every tank
   starts stocked on your first visit.
-- **Out of stock:** an empty or sold-out tank shows *Out of stock* and a countdown (3 minutes) to the next delivery.
+- **Out of stock:** an empty or sold-out tank has a big *OUT OF STOCK* tag across its glass, and its next delivery comes sooner (3 minutes).
   A delivery waits while you're looking at a pet in that tank.
 - **Supplies:** the button in the top-right opens the Supplies shop.
 
@@ -596,8 +599,8 @@ tank-upgrade restart. With Settings → Reduce motion on it's a plain fade.
 
 ## Mobile and desktop UI
 
-- Installable as a **PWA**: full screen, works offline after the first visit, home-screen icon (a red halfmoon betta
-  in a glass bowl, drawn in code by `scripts/icon.ts`).
+- Installable as a **PWA**: full screen, works offline after the first visit, home-screen icon (a round glass
+  fish bowl of water, drawn in code by `scripts/icon.ts`).
   - iPhone / iPad: Safari → Share → Add to Home Screen.
   - Android (Chrome): ⋮ → Add to Home screen / Install app.
   - Desktop Chrome / Edge: the install icon in the address bar.
@@ -637,9 +640,18 @@ server.ts                static server for ./dist (bun run preview)
 scripts/build.ts         production build + PWA manifest, icons and service worker
 scripts/icon.ts          procedural app icon → PNG
 src/
-  main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving, species needs
+  main.ts                bootstrap, main loop, tools/input, economy, check-ins, saving
   audio.ts               music and sound effects, generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
-  config.ts              tank size, species, shop catalog, payouts
+  config/                game data, split by topic; `import … from "./config"` gets all of it (index.ts re-exports)
+    tank.ts              tank sizes and the water volume
+    species/             types.ts (SpeciesDef, LookCodec, HabitatContext) · index.ts (the SPECIES registry + look helpers) · util.ts
+      fish/              betta.ts (+ betta designer tables) · guppy.ts (+ guppy designer tables) · tetra.ts · goldfish.ts ·
+                         kuhli.ts · silverDollar.ts · dwarfFrog.ts (+ colour × pattern looks)
+      shrimp/            cherry · amano · bamboo · vampire · ghost · crystal
+      snails/            nerite · mystery · ramshorn · trumpet · assassin · pond
+    store.ts             pet store restocking (stock ranges come from each species)
+    catalog.ts           Supplies catalog, Tank Light levels and colours
+    economy.ts           payouts, hunger pace, pet names
   graphics.ts            Auto / Low / High quality switch and adaptive resolution
   haptics.ts             vibration feedback on supported phones (a system tick on iPhone)
   prefs.ts               comfort settings: reduce motion and the left-handed 3D layout
@@ -665,9 +677,14 @@ src/
   models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts · light.ts (Lv 1–3 looks) · feeder.ts · lid.ts (+ kit.ts, tankKit.ts)
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
-  entities/fish.ts       fish stats + swim AI (wander, food, school, beg, gasp, curiosity,
-                         idle play, species behaviours, night rest + sleep pose, death)
-  entities/critter.ts    shrimp & snails: crawl on gravel and glass, graze algae, hop-swim, tuck in at night, player control
+  entities/pets/         the pet classes (see "Pet classes" below)
+    index.ts             createPet(): the one place pets are made (picks the class for the species, then places it)
+    world.ts             PetWorld (what a pet can see and do in the tank) · Obstacle + hollow-decor collision
+    pet.ts               Pet: stats, saving, model, swimming physics, sleep, tint, death; traits the game asks about
+    fish.ts              Fish: swim AI (wander, food, school, beg, gasp, curiosity, idle play, chases, night rest)
+    critter.ts           Critter: crawl on gravel and glass, graze algae, hop-swim, tuck in at night, player control
+    shrimp.ts · snail.ts what differs between shrimp and snails (remains, dash, withdrawing into the shell)
+    species/             Betta · Guppy · Tetra · SilverDollar · Goldfish · DwarfFrog: each species' own habits
   controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger; none for snails)
   systems/environment.ts water simulation
   systems/daynight.ts    6-minute day / 6-minute night cycle, night tint, in-game clock, parents' visit schedule
@@ -693,16 +710,62 @@ src/
 
 ## Adding content
 
-- **A new shrimp or snail:** add an entry to `SPECIES` in `src/config.ts` (with `kind`, `crawl`, `size`, optional `breeds` / `rideable` / `hunts`) and a look in `src/models/critters/shrimp.ts` or `snail.ts`.
-- **A new fish species (checklist):**
-  1. `src/config.ts`: add the id to `SpeciesId`, an entry in `SPECIES` (stats, `lore`, `needs`, one variant, optional `curiosity`) and a `STORE.stock` range.
-  2. Model: a `FishDesign` file in `src/models/fish/designs/` registered in `FISH_DESIGNS`, **or** a hand-built rig in `src/models/fish/rigs/` (own parts and animation, like `dwarfFrog.ts`) registered in `CUSTOM_MODELS` in `src/models/fish/index.ts`. A custom rig can supply `animate(dt, move)`; `Fish` calls it every frame.
-  3. Behaviour (optional): a case in `Fish.speciesLife` (`src/entities/fish.ts`), and a case in `speciesNeeds` (`src/main.ts`) for what makes it happy.
-  4. Docs: the species table and behaviour table in this file, and the species list in `README.md`.
-  Everything else (store, saves, counts, info cards) reads `SPECIES`, so no other lists need editing.
-- **A new shop item:** add an entry to `CATALOG` in `src/config.ts` and a model in `src/models/`.
-- **A new betta tail or colour:** `bettaTails.ts` / `BETTA_COLORS` in `config.ts`.
-- **A new guppy tail, pattern or colour:** `guppyTails.ts` / `guppyPatterns.ts` / `GUPPY_*` lists in `config.ts`.
+### Pet classes
+
+Every animal in the tank is a `Pet` object. The game loop only talks to `Pet`, so it never needs to know which
+species it is holding:
+
+```
+Pet                     stats, saving, model, swimming physics, death        (entities/pets/pet.ts)
+├─ Fish                 free-swimming AI                                      kind "fish"
+│   ├─ Betta            territory, gulping air at a bubble nest
+│   ├─ Guppy            darting, playing tag
+│   ├─ Tetra            startles when a fast fish swoops past
+│   ├─ SilverDollar     nibbles plants, startles
+│   ├─ Goldfish         pecks the gravel, eats duckweed
+│   └─ DwarfFrog        kick-and-glide, nocturnal, sniffs the gravel, gulps air
+│   (Kuhli Loach uses plain Fish)
+└─ Critter              crawling on gravel and glass, hop-swims
+    ├─ Shrimp           kind "shrimp": dissolves when it dies
+    └─ Snail            kind "snail": leaves a shell, no dash, withdraws to sleep
+```
+
+Where the game used to ask "is this a snail?" it now asks the pet: `swims`, `canBoost`, `remains`
+(`"corpse"` / `"shell"` / `"dissolve"`), `breathesBubbles`, `surface` (pets only bump into others on the same one) and
+`rideable`. A `Fish` subclass customises the shared AI through protected hooks: `speciesLife` (its own habits),
+`cool` (its cooldowns), `interrupt` (what a fright cancels), `stroke` (speed rhythm), `sleepsAtNight`, `pickWander`,
+`pose` (extra animation) and `finAmp`. Helpers for those hooks live on `Fish`: `startChase`, `nearestOther`,
+`nearestRival`, `startledBy`, `nibbleRoutine` and `keepTargetInside`.
+
+Always make pets with `createPet(save)`, never `new`: it picks the species' class (or its kind's), then calls
+`init()`, which places it once every subclass field exists.
+
+### Adding a new pet
+
+1. **Data:** a file in `src/config/species/<kind>/` exporting a `SpeciesDef`: stats, `lore`, `needs`, `variants`,
+   `stock` (store range), `section` (its Pet Store shelf, if not the default for its kind), and optionally `habitat()` (what makes it happy: gets plant count, species counts,
+   crowding and cleanliness), `finBeat`, `messy`, `curiosity`, `crawl` / `breeds` / `rideable` / `hunts`. Looks built
+   from parts (like bettas) supply a `look` codec instead of relying on the variant list.
+2. **Register:** add the id to `SpeciesId` (`species/types.ts`) and list it in `SPECIES` (`species/index.ts`).
+   TypeScript then flags anything still missing.
+3. **Model:** a `FishDesign` in `src/models/fish/designs/` registered in `FISH_DESIGNS`, a hand-built rig in
+   `src/models/fish/rigs/` registered in `CUSTOM_MODELS`, or a shrimp / snail look in `src/models/critters/`.
+4. **Behaviour (optional):** if it acts differently from the rest of its kind, a class in
+   `src/entities/pets/species/` extending `Fish` (or `Shrimp` / `Snail`), listed in `SPECIES_CLASSES`
+   (`entities/pets/index.ts`).
+5. **Docs:** the species and behaviour tables in this file, and the species list in `README.md`.
+
+Store, saves, counts, prices, titles and info cards all read the registry, so no other lists need editing.
+
+**A whole new kind of pet** (a crab, a turtle): add it to `PetKind`, write a class extending `Pet` (or `Critter` /
+`Fish` if it moves like one), and map it in `KIND_CLASSES`; TypeScript asks for that entry. Override the traits
+above so the game handles its death, dash and collisions correctly.
+
+### Other content
+
+- **A new shop item:** add an entry to `CATALOG` in `src/config/catalog.ts` and a model in `src/models/`.
+- **A new betta tail or colour:** `bettaTails.ts` / `BETTA_COLORS` in `config/species/fish/betta.ts`.
+- **A new guppy tail, pattern or colour:** `guppyTails.ts` / `guppyPatterns.ts` / `GUPPY_*` lists in `config/species/fish/guppy.ts`.
 
 ---
 
@@ -769,7 +832,7 @@ before bettas are tackled.
 
 ### Decor collision and crawling surfaces
 
-Decor and the sword plant are blocked by several tight circles that follow the model's shape (`parts` in `config.ts`), not one big circle, so pets swim between an arch's legs and round a castle's towers. Parts marked `walk` (rock piles, arch feet, driftwood's low end, the chest, the wreck's hull, the pirate ship's hull, moss, anubias) are crawled over: `ItemSystem.surfaceAt` raises the floor under them, so snails and shrimp climb on top and lean with the slope instead of being pushed away.
+Decor and the sword plant are blocked by several tight circles that follow the model's shape (`parts` in `config/catalog.ts`), not one big circle, so pets swim between an arch's legs and round a castle's towers. Parts marked `walk` (rock piles, arch feet, driftwood's low end, the chest, the wreck's hull, the pirate ship's hull, moss, anubias) are crawled over: `ItemSystem.surfaceAt` raises the floor under them, so snails and shrimp climb on top and lean with the slope instead of being pushed away.
 
 ### Duckweed rides the waves and shades the tank
 
@@ -777,4 +840,4 @@ Floating rafts bob, tilt and drift with the rippling water surface (`surfaceWave
 
 ### African dwarf frog looks
 
-Each store frog is an individual: a **body colour** (Olive, Brown, Gray, Light Tan, Olive-Gray, Dark Brown) × a **pattern** (Dark Spotted, Mottled, Light Mottled, Pale Ventral), plus a rare **Albino** (+$3). Colour follows the body region: back (olive / dark brown / gray-brown), tan-brown-gray sides, head, cream / beige / pale-yellow belly, arms and legs, pale tan translucent webbed feet, and dark brown to black spots, with fine pale granules for the bumpy skin. Defined in `DWARF_COLORS` / `DWARF_PATTERNS` (`config.ts`) and painted in `models/fish/rigs/dwarfFrog.ts`.
+Each store frog is an individual: a **body colour** (Olive, Brown, Gray, Light Tan, Olive-Gray, Dark Brown) × a **pattern** (Dark Spotted, Mottled, Light Mottled, Pale Ventral), plus a rare **Albino** (+$3). Colour follows the body region: back (olive / dark brown / gray-brown), tan-brown-gray sides, head, cream / beige / pale-yellow belly, arms and legs, pale tan translucent webbed feet, and dark brown to black spots, with fine pale granules for the bumpy skin. Defined in `DWARF_COLORS` / `DWARF_PATTERNS` (`config/species/fish/dwarfFrog.ts`) and painted in `models/fish/rigs/dwarfFrog.ts`.

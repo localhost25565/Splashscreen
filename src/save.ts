@@ -44,7 +44,7 @@ export interface GameState {
   gearPos?: Record<string, { x: number; z: number }>;
   /** 2 = the Lv 1 filter is bought gear (v2.1); older saves came with it free */
   gearV?: number;
-  /** which tank the game is set up for (older saves: medium, the original). Read by config.ts when the page loads */
+  /** which tank the game is set up for (older saves: medium, the original). Read by config/tank.ts when the page loads */
   tank?: TankSize;
   food: { flake: number; pellet: number };
   /** medicine doses in the cabinet */

@@ -2,14 +2,16 @@
 //   floor  - walking on the gravel (grazing, looking for food)
 //   front / back - stuck to the front or back glass, scraping up algae
 //   swim   - a short shrimp swim (or the plop down to the gravel after being dropped in)
-// They share the Fish stats (hunger, happiness, sickness) so the rest of the game needs no special cases.
+// They share the Pet stats (hunger, happiness, sickness) so the rest of the game needs no special cases.
+// Shrimp and Snail (species/) add what differs between the two.
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
-import { TANK } from "../config";
-import { floorHeight } from "../scene/stage";
-import type { FishSave } from "../save";
-import { Fish, type FishWorld, hollowCollide } from "./fish";
+import { TANK } from "../../config";
+import { floorHeight } from "../../scene/stage";
+import type { FishSave } from "../../save";
+import { Pet } from "./pet";
+import { hollowCollide, type PetWorld } from "./world";
 
-type Mode = "floor" | "front" | "back" | "swim";
+export type CrawlMode = "floor" | "front" | "back" | "swim";
 type Task = "wander" | "food" | "graze" | "climb" | "descend" | "tuck";
 
 /** feet rest this far off the glass */
@@ -30,8 +32,8 @@ const _e = new Euler(0, 0, 0, "YXZ");
 const wrap = (a: number) => (a > PI ? a - 2 * PI : a < -PI ? a + 2 * PI : a);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
-export class Critter extends Fish {
-  mode: Mode = "floor";
+export abstract class Critter extends Pet {
+  mode: CrawlMode = "floor";
   /** floor: heading about Y (0 = +Z). glass: angle in the glass plane (0 = +X, π/2 = up) */
   hd = Math.random() * PI * 2;
   private goal = new Vector3();
@@ -49,6 +51,9 @@ export class Critter extends Fish {
     super(s);
     const m = this.model;
     this.base = { scale: m.root.scale.x, length: m.length, total: m.total, noseZ: m.noseZ, radius: m.radius, up: m.up, down: m.down };
+  }
+
+  protected place() {
     this.applyGrow();
     // where was it? (saves only keep x / y / z)
     const floor = floorHeight(this.pos.x, this.pos.z);
@@ -63,6 +68,15 @@ export class Critter extends Fish {
     this.pickGoal();
     this.model.root.quaternion.identity();
     this.orient(1, null);
+  }
+
+  /** crawlers only bump into others on the same surface (gravel, front glass, back glass, open water) */
+  override get surface(): string {
+    return this.mode;
+  }
+  /** pulls into its shell to sleep (snails) */
+  protected get withdraws() {
+    return false;
   }
 
   /** put back in the tank from the top: plops down to the gravel */
@@ -100,7 +114,7 @@ export class Critter extends Fish {
     this.swimAmt += ((this.mode === "swim" ? 1 : 0) - this.swimAmt) * Math.min(1, dt * 4);
     // asleep: feelers and legs barely stir
     // snails withdraw into their shell to sleep
-    this.model.animate?.(dt * (1 - 0.75 * this.sleep), this.moveAmt, this.swimAmt, this.def.kind === "snail" ? this.sleep : 0);
+    this.model.animate?.(dt * (1 - 0.75 * this.sleep), this.moveAmt, this.swimAmt, this.withdraws ? this.sleep : 0);
   }
 
   override get wallMargin() {
@@ -108,11 +122,11 @@ export class Critter extends Fish {
   }
 
   // ------------------------------------------------------------ placement
-  private floorAt(w: FishWorld | null, x: number, z: number) {
+  private floorAt(w: PetWorld | null, x: number, z: number) {
     return w ? w.floorAt(x, z) : floorHeight(x, z);
   }
 
-  override clampToTank(w?: FishWorld) {
+  override clampToTank(w?: PetWorld) {
     const p = this.pos;
     const m = this.wallMargin;
     p.x = MathUtils.clamp(p.x, -TANK.w / 2 + m, TANK.w / 2 - m);
@@ -138,7 +152,7 @@ export class Critter extends Fish {
   }
 
   /** hard push out of decor and plants standing on the gravel */
-  private collide(w: FishWorld) {
+  private collide(w: PetWorld) {
     if (this.mode === "front" || this.mode === "back") return;
     const p = this.pos;
     for (const o of w.obstacles) {
@@ -158,7 +172,7 @@ export class Critter extends Fish {
   }
 
   // ------------------------------------------------------------ orientation: feet on the surface
-  private orient(dt: number, w: FishWorld | null) {
+  private orient(dt: number, w: PetWorld | null) {
     const p = this.pos;
     if (this.mode === "floor" || this.mode === "swim") {
       if (this.mode === "swim") {
@@ -208,7 +222,7 @@ export class Critter extends Fish {
   }
 
   /** Somewhere quiet on the gravel for the night: at the foot of the nearest plant or beside decor, else a back corner. */
-  private tuckSpot(w: FishWorld, out: Vector3) {
+  private tuckSpot(w: PetWorld, out: Vector3) {
     const p = this.pos;
     let bd = 1e9;
     const a = Math.random() * PI * 2;
@@ -233,7 +247,7 @@ export class Critter extends Fish {
     out.z = MathUtils.clamp(out.z, -TANK.d / 2 + m, TANK.d / 2 - m);
   }
 
-  private glassGoal(w: FishWorld) {
+  private glassGoal(w: PetWorld) {
     const wall: 1 | -1 = this.mode === "front" ? 1 : -1;
     const z = wall > 0 ? FRONT_Z : BACK_Z;
     if (this.def.crawl!.climb > 0 && w.algaeNear(this.pos, _t, wall)) {
@@ -253,7 +267,7 @@ export class Critter extends Fish {
   }
 
   // ------------------------------------------------------------ autonomous behaviour
-  override think(w: FishWorld) {
+  override think(w: PetWorld) {
     const dt = w.dt;
     const c = this.def.crawl!;
     this.begging = false;
@@ -317,7 +331,7 @@ export class Critter extends Fish {
     this.orient(dt, w);
   }
 
-  private walkFloor(w: FishWorld, speed: number, turn: number) {
+  private walkFloor(w: PetWorld, speed: number, turn: number) {
     const dt = w.dt, p = this.pos;
     const dx = this.goal.x - p.x, dz = this.goal.z - p.z;
     const dist = Math.hypot(dx, dz);
@@ -353,7 +367,7 @@ export class Critter extends Fish {
     }
   }
 
-  private walkGlass(w: FishWorld, speed: number, turn: number) {
+  private walkGlass(w: PetWorld, speed: number, turn: number) {
     const dt = w.dt, p = this.pos;
     const front = this.mode === "front";
     this.stay -= dt;
@@ -392,7 +406,7 @@ export class Critter extends Fish {
     p.y += this.vel.y * dt;
   }
 
-  private thinkSwim(w: FishWorld, vig: number) {
+  private thinkSwim(w: PetWorld, vig: number) {
     const dt = w.dt, d = this.def, p = this.pos;
     this.swimLeft -= dt;
     const floor = this.floorAt(w, p.x, p.z);
@@ -428,7 +442,7 @@ export class Critter extends Fish {
 
   // ------------------------------------------------------------ player control (big shrimp & snails)
   /** `boost` is the speed multiplier (1 normally, more while boosting) */
-  override povCrawl(moveY: number, yaw: number, pitch: number, boost: number, w: FishWorld) {
+  override povCrawl(moveY: number, yaw: number, pitch: number, boost: number, w: PetWorld) {
     const dt = w.dt, c = this.def.crawl!, p = this.pos;
     const vig = this.computeVigor(w.temp, w.oxygen);
     this.rest = 0;

@@ -1,8 +1,7 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed } from "./config";
-import { Fish, type FishWorld } from "./entities/fish";
-import { Critter } from "./entities/critter";
+import { Critter, createPet, type Pet, type PetWorld } from "./entities/pets";
 import { CameraRig, BOOST } from "./controls/player";
 import { castShadows, createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
 import { timeUniform, causticStrength } from "./scene/materials";
@@ -125,10 +124,10 @@ const LID_ON = new Color(0xfff0c0);
 const lampCol = new Color();
 const lampMoon = new Color();
 
-const fish: Fish[] = [];
+const fish: Pet[] = [];
 const fx = new TankFx(scene);
 /** fish that died of neglect: floating until the player taps them away (not part of the living tank) */
-const corpses: Fish[] = [];
+const corpses: Pet[] = [];
 /** snails that climbed out of an open tank and are crawling on the sideboard: tap one to put it back (or it dries out) */
 interface Escapee { f: Critter; left: number; spot: Vector3; face: number; mark: HTMLElement }
 const escaped: Escapee[] = [];
@@ -151,7 +150,7 @@ function addEscapee(f: Critter, x: number, z: number, face: number, left: number
   return e;
 }
 function spawnFish(s: FishSave) {
-  const f = SPECIES[s.species].kind === "fish" ? new Fish(s) : new Critter(s);
+  const f = createPet(s);
   (f.dead ? corpses : fish).push(f);
   castShadows(f.model.root);
   scene.add(f.model.root);
@@ -208,7 +207,7 @@ function loadWorld() {
   applyOffline();
   for (const s of state.fish) spawnFish(s);
   for (const e of state.escaped ?? []) {
-    const f = new Critter(e.s);
+    const f = createPet(e.s) as Critter; // only crawlers climb out
     castShadows(f.model.root);
     scene.add(f.model.root);
     addEscapee(f, e.x, e.z, e.face, Math.max(60, e.left));
@@ -220,9 +219,9 @@ function loadWorld() {
   const away = state.paused ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
   food.load(state.env.food ?? [], away >= 60 ? away : 0);
   // older saves: a snail that died floats like a fish; leave its shell on the gravel instead (a dead shrimp is long gone)
-  for (const f of [...corpses]) if (f.def.kind !== "fish") {
+  for (const f of [...corpses]) if (f.remains !== "corpse") {
     corpses.splice(corpses.indexOf(f), 1);
-    if (f.def.kind === "snail") dropShell(f, true);
+    if (f.remains === "shell") dropShell(f, true);
     else f.dispose();
   }
   // saved algae comes back exactly as it was; syncAlgae only tops up what the water has grown while away
@@ -233,7 +232,7 @@ function loadWorld() {
 /** SHRIMP_DECAY: seconds a dead shrimp keeps fouling the water; SHRIMP_HIT: the cleanliness lost at once */
 const SHRIMP_DECAY = 120, SHRIMP_HIT = 6;
 /** A shrimp died: it vanishes in a puff, and its remains foul the water for a while (so algae spreads). */
-function shrimpGone(f: Fish) {
+function shrimpGone(f: Pet) {
   for (let i = 0; i < 6; i++) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.025, 0.12, 0.4);
   f.dispose();
   state.env.cleanliness = Math.max(0, state.env.cleanliness - SHRIMP_HIT);
@@ -241,7 +240,7 @@ function shrimpGone(f: Fish) {
 }
 
 /** A snail died: its soft body is gone and the empty shell sinks to the gravel. */
-function dropShell(f: Fish, settle = false) {
+function dropShell(f: Pet, settle = false) {
   const k = f.model.root.scale.x;
   if (settle) shells.load({ s: f.def.id, v: f.variant, x: f.pos.x, z: f.pos.z, k, r: Math.random() * 6.28 });
   else shells.add(f.def.id, f.variant, f.pos.x, f.pos.y + 0.1, f.pos.z, k);
@@ -532,7 +531,7 @@ const hungerHinted = new Set<number>();
 const schoolSum = new Map<SpeciesId, { x: number; y: number; z: number; n: number }>();
 for (const id of Object.keys(SPECIES) as SpeciesId[]) schoolSum.set(id, { x: 0, y: 0, z: 0, n: 0 });
 
-const world: FishWorld = {
+const world: PetWorld = {
   temp: 24,
   oxygen: 80,
   dt: 0,
@@ -596,7 +595,7 @@ const world: FishWorld = {
       }
     }
   },
-  goldfishDig(f) {
+  digGravel(f) {
     // kicks up sand, leaves extra waste, and now and then digs up a plant
     for (let i = 0; i < 4; i++) bubbles.emit(f.pos.x, f.pos.y, f.pos.z, 0.045, 0.08, 0.3);
     if (Math.random() < 0.22) cleaning.addWaste(f.pos.x, f.pos.y, f.pos.z);
@@ -637,7 +636,7 @@ function updateFish(dt: number) {
   for (const f of fish) species[f.def.id]++;
   const o2Score = MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
 
-  const dying: Fish[] = [];
+  const dying: Pet[] = [];
   const hungryNow: string[] = [];
   for (const f of fish) {
     const controlled = rig.fish === f && (rig.mode === "pov" || rig.mode === "toPov");
@@ -728,7 +727,7 @@ function updateFish(dt: number) {
       }
     }
     // idle bubbles
-    if (f.def.kind === "fish" && Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
+    if (f.breathesBubbles && Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
   }
 
   if (hungryNow.length) {
@@ -738,10 +737,10 @@ function updateFish(dt: number) {
   for (const f of dying) {
     fish.splice(fish.indexOf(f), 1);
     sound.nope();
-    if (f.def.kind === "shrimp") {
+    if (f.remains === "dissolve") {
       shrimpGone(f);
       hud.toast(`${f.name} passed away from neglect. Shrimp break down fast: the water is getting dirty and algae is spreading.`, "heartBroken");
-    } else if (f.def.kind === "snail") {
+    } else if (f.remains === "shell") {
       dropShell(f);
       hud.toast(`${f.name} passed away from neglect. Their empty shell sank to the gravel: scrub it up with the cleaning tool.`, "heartBroken");
     } else {
@@ -759,7 +758,7 @@ function updateFish(dt: number) {
 }
 
 /** Say goodbye to a fish that died: remove it from the tank. */
-function removeCorpse(f: Fish) {
+function removeCorpse(f: Pet) {
   const i = corpses.indexOf(f);
   if (i < 0) return;
   f.dispose();
@@ -769,50 +768,10 @@ function removeCorpse(f: Fish) {
 }
 
 /** What each species needs from the tank (plants, friends, space, no bullies) → f.need 0..1 and a note for the info card. */
-function speciesNeeds(f: Fish, count: Record<SpeciesId, number>, crowd: number) {
-  let need = 1;
-  let note: string | null = null;
-  const plants = plantStats.count;
-  switch (f.def.id) {
-    case "betta":
-      if (plants < 1) { need -= 0.4; note = "Wants plants to hide in"; }
-      if (count.betta > 1) { need -= 0.4; note = "Stressed: another betta shares the tank"; }
-      break;
-    case "guppy":
-      if (plants < 1) { need -= 0.3; note = "Wants plants for cover"; }
-      if (count.betta > 0) { need -= 0.35; note = "Nervous: a betta keeps chasing it"; }
-      break;
-    case "tetra":
-      if (count.tetra < 2) { need = 0.3; note = "Lonely! Neon tetras need a school of 3 or more"; }
-      else if (count.tetra < 3) { need = 0.65; note = "Wants more tetra friends (3 or more)"; }
-      if (count.betta > 0) { need -= 0.2; note ??= "Nervous: a betta nips at it"; }
-      break;
-    case "silver":
-      if (count.silver < 2) { need = 0.35; note = "Lonely! Silver dollars need a school of 3 or more"; }
-      else if (count.silver < 3) { need = 0.7; note = "Wants more silver dollar friends (3 or more)"; }
-      if (crowd > 0.85) { need = Math.min(need, Math.max(0.3, 1 - (crowd - 0.85) * 1.2)); note = "Wants more room: the tank is crowded"; }
-      break;
-    case "kuhli":
-      if (count.kuhli < 2) { need -= 0.4; note = "Shy and lonely: wants other kuhli loaches"; }
-      if (plants < 1) { need -= 0.25; note ??= "Wants plants to hide in"; }
-      break;
-    case "dwarf":
-      if (count.dwarf < 2) { need -= 0.35; note = "Lonely: wants other dwarf frogs"; }
-      if (plants < 1) { need -= 0.25; note ??= "Wants plants to rest on"; }
-      break;
-    case "crystal": {
-      // fussy: the dirtier the water, the unhappier it gets
-      const clean = state.env.cleanliness;
-      if (clean < 75) { need -= Math.min(0.6, (75 - clean) * 0.015); note = "Fussy: needs very clean water"; }
-      break;
-    }
-    case "goldfish":
-      if (count.betta > 0) { need -= 0.2; note = "Nervous: a betta nips at it"; }
-      if (crowd > 0.85) { need = Math.max(0.3, 1 - (crowd - 0.85) * 1.2); note = "Wants more room: the tank is crowded"; }
-      break;
-  }
-  f.need = Math.max(0.2, need);
-  f.note = f.need < 0.95 ? note : null;
+function speciesNeeds(f: Pet, count: Record<SpeciesId, number>, crowd: number) {
+  const r = f.def.habitat?.({ count, plants: plantStats.count, crowd, cleanliness: state.env.cleanliness }) ?? { need: 1, note: null };
+  f.need = Math.max(0.2, r.need);
+  f.note = f.need < 0.95 ? r.note : null;
 }
 
 const poopAt = new Vector3();
@@ -825,8 +784,7 @@ function separateFish() {
     for (let j = i + 1; j < n; j++) {
       const b = fish[j];
       // swimmers and crawlers share the tank without shoving each other; crawlers only mind their own surface
-      if ((a.def.kind === "fish") !== (b.def.kind === "fish")) continue;
-      if (a.def.kind !== "fish" && (a as Critter).mode !== (b as Critter).mode) continue;
+      if (a.surface !== b.surface) continue;
       const min = (a.model.radius + b.model.radius) * 0.5;
       const dx = b.pos.x - a.pos.x, dy = b.pos.y - a.pos.y, dz = b.pos.z - a.pos.z;
       const d2 = dx * dx + dy * dy * 2 + dz * dz;
@@ -843,7 +801,7 @@ function separateFish() {
   for (const f of fish) f.clampToTank(world);
 }
 
-function onEat(f: Fish, type: FoodType) {
+function onEat(f: Pet, type: FoodType) {
   const wasHungry = f.hunger < 70;
   if (type === "flake") {
     f.hunger = Math.min(100, f.hunger + 9);
@@ -853,7 +811,7 @@ function onEat(f: Fish, type: FoodType) {
     f.happiness = Math.min(100, f.happiness + 6);
   }
   state.stats.fed++;
-  if (Math.random() < (type === "flake" ? 0.3 : 0.8) * f.def.bioload * (f.def.id === "goldfish" ? 1.4 : 1)) f.digest.push(8 + Math.random() * 10);
+  if (Math.random() < (type === "flake" ? 0.3 : 0.8) * f.def.bioload * (f.def.messy ?? 1)) f.digest.push(8 + Math.random() * 10);
   if (wasHungry) earn(type === "flake" ? PAY.feedFlake : PAY.feedPellet, null, f.pos);
 }
 
@@ -863,7 +821,7 @@ function onEat(f: Fish, type: FoodType) {
 let breedTimer = 25, huntTimer = 40;
 const hinted = new Set<SpeciesId>();
 
-function addBaby(parent: Fish) {
+function addBaby(parent: Pet) {
   const s: FishSave = {
     id: state.nextId++,
     species: parent.def.id,
@@ -1157,8 +1115,8 @@ function placeEscapeMarks() {
   }
 }
 
-function pickFish(x: number, y: number): Fish | null {
-  let best: Fish | null = null, bestD = 1e9;
+function pickFish(x: number, y: number): Pet | null {
+  let best: Pet | null = null, bestD = 1e9;
   const pxPerUnit = appSize.h / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(stage.front.target));
   for (const f of [...fish, ...corpses]) {
     _pv.copy(f.pos).project(camera);
@@ -1443,7 +1401,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 // ------------------------------------------------------------------ POV mode
-function enterPov(f: Fish) {
+function enterPov(f: Pet) {
   if (rig.inPov || paused) return;
   if (!f.rideable) {
     hud.toast(`${f.name} is too tiny to control. Try a bamboo or vampire shrimp, or a mystery snail! 🦐🐌`);
@@ -1525,7 +1483,7 @@ function refreshBoost() {
   const cd = rig.boostCooldown / BOOST.cooldown;
   boostRing.style.strokeDashoffset = String(100.5 * cd);
   // snails can't dash: no button while playing as one
-  boostBtn.classList.toggle("hidden", rig.fish?.def.kind === "snail");
+  boostBtn.classList.toggle("hidden", rig.fish?.canBoost === false);
   const tired = !!rig.fish && rig.fish.hunger < BOOST.minHunger;
   if (rig.boostDenied) {
     rig.boostDenied = false;

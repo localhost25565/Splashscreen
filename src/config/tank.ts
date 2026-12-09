@@ -1,0 +1,37 @@
+// Tank sizes and the water volume the whole simulation lives in.
+
+export type TankSize = "small" | "medium" | "large";
+
+/** The three tanks. Medium is the original tank, so saves from before sizes existed keep their tank. */
+export const TANK_SIZES: Record<TankSize, { name: string; w: number; h: number; d: number; maxPets: number; maxItems: number; capacity: number }> = {
+  small: { name: "Small", w: 5.6, h: 4, d: 3.2, maxPets: 12, maxItems: 10, capacity: 0.85 },
+  medium: { name: "Medium", w: 8, h: 5, d: 4.2, maxPets: 30, maxItems: 16, capacity: 1 },
+  large: { name: "Large", w: 10.4, h: 5.8, d: 4.8, maxPets: 40, maxItems: 24, capacity: 1.8 },
+};
+
+/** Which tank this device's save uses. Read once at load: buying a bigger tank saves and reloads the game. */
+function savedTankSize(): TankSize {
+  try {
+    const raw = localStorage.getItem("splashscreen.save.v1") ?? localStorage.getItem("fishtank.save.v1");
+    if (!raw) return "small"; // a brand-new game starts with the small tank
+    const t = JSON.parse(raw)?.tank;
+    return t === "small" || t === "large" ? t : "medium"; // older saves: the original (medium) tank
+  } catch {
+    return "small";
+  }
+}
+export const TANK_SIZE: TankSize = savedTankSize();
+const SIZE = TANK_SIZES[TANK_SIZE];
+
+/** Inner water volume of the tank (world units). Centered on x/z, floor at y = 0. */
+export const TANK = {
+  w: SIZE.w,
+  h: SIZE.h,
+  d: SIZE.d,
+  head: 0.45, // air gap between the water line and the tank rim: room for the Tank Light and a lid
+  sand: 0.35, // substrate height at the middle
+  margin: 0.35, // how close fish may get to the glass
+};
+
+export const MAX_FISH = SIZE.maxPets; // all pets: fish, shrimp and snails
+export const MAX_ITEMS = SIZE.maxItems; // plants + decor (gear is separate)

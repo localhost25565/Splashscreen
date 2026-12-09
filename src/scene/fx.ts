@@ -3,7 +3,7 @@
 import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, SRGBColorSpace, Scene, ShaderMaterial, Vector3 } from "three";
 import { TANK } from "../config";
 import { BEAM, floorHeight } from "./stage";
-import type { Fish } from "../entities/fish";
+import type { Pet } from "../entities/pets";
 import { graphics } from "../graphics";
 
 const MAX_SHADOWS = 48;
@@ -185,7 +185,7 @@ export class TankFx {
     this.shown = v;
   }
 
-  update(dt: number, t: number, fish: readonly Fish[], mood: FxMood) {
+  update(dt: number, t: number, fish: readonly Pet[], mood: FxMood) {
     // ---- shadows (the Tank Light throws real ones, so the blobs step aside while it shines)
     this.shadows.visible = this.shown && !(mood.lamp > 0.05);
     let n = 0;
@@ -193,7 +193,7 @@ export class TankFx {
     (this.shadows.material as MeshBasicMaterial).opacity = 0.4 * dim * (1 - mood.dirt * 0.4);
     for (const f of fish) {
       if (n >= MAX_SHADOWS) break;
-      const mode = (f as { mode?: string }).mode;
+      const mode = f.surface;
       if (mode === "front" || mode === "back") continue; // stuck to the glass
       const p = f.pos;
       const fl = floorHeight(p.x, p.z);
