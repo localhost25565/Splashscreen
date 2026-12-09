@@ -1567,7 +1567,8 @@ function updateWater() {
   // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
   for (const o of stage.povOnly) o.visible = ((inPov || rig.orbited) && inRoom) || noclip.enabled;
   // the camera's near plane would slice the ceiling light in half as the orbit swings past it: hide it up close
-  stage.pendant.group.visible = camera.position.distanceTo(stage.pendant.center) > 5;
+  // (and while just orbiting the tank from outside it is only ever a yellow blob in the way: it belongs to the fish's-eye view)
+  stage.pendant.group.visible = (inPov || noclip.enabled) && camera.position.distanceTo(stage.pendant.center) > 7;
   for (const o of stage.sidePanels) o.visible = !inPov && !noclip.enabled;
   if (noclip.enabled) renderer.setClearColor(0xf3dcab);
 }
