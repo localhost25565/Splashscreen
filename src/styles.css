@@ -650,4 +650,5 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 
 /* hidden debug mode is on: the Settings button opens the debug panel */
 #btnSettings.debug { background: #e02f2f; color: #fff; }
-.swatches.light-swatches { display: grid; grid-template-columns: repeat(3, 34px); gap: 10px 14px; justify-content: start; }
+.swatches.light-swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; justify-items: center; }
+.swatches.light-swatches .sw, .swatches.light-swatches .sw-pick { width: 100%; max-width: none; height: 40px; border-radius: 14px; }

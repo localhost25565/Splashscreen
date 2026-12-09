@@ -217,13 +217,33 @@ export function createStage(container: HTMLElement): Stage {
   scene.add(floorMesh);
   // front skirt so the gravel bed reads as a solid layer through the glass
   const skirt = paint(new PlaneGeometry(W, TANK.sand + 0.25, 80, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
+  // skirt tops follow the gravel surface at the glass, so no gap (or lip) shows beside the bed when the frame is hidden
+  const topFlags = new WeakMap<BufferGeometry, Uint8Array>();
+  const SK = TANK.sand + 0.25, SKY = SK / 2 - 0.15; // skirt height and the world y of its centre
+  function shapeTop(g: BufferGeometry, edge: (x: number) => number) {
+    const pos = g.getAttribute("position") as BufferAttribute;
+    const top = new Uint8Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) > 0.001) {
+        top[i] = 1;
+        pos.setY(i, edge(pos.getX(i)) - SKY);
+      }
+    }
+    topFlags.set(g, top);
+    pos.needsUpdate = true;
+  }
+  shapeTop(skirt, (x) => floorHeight(x, D / 2));
   const skirtMesh = new Mesh(skirt, decorMat);
   skirtMesh.position.set(0, (TANK.sand + 0.25) / 2 - 0.15, D / 2 + 0.01);
   scene.add(skirtMesh);
   // side skirts too, so the gravel bed is a solid layer when you look in from the side (lid off)
+  // double-sided: seen from inside the tank they would otherwise be culled, leaving a gap beside the gravel when the frame is hidden
+  const sideSkirtMat = decorMat.clone();
+  sideSkirtMat.side = DoubleSide;
   const sideSkirts = [-1, 1].map((sx) => {
     const g = paint(new PlaneGeometry(D, TANK.sand + 0.25, 40, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
-    const m = new Mesh(g, decorMat);
+    shapeTop(g, (x) => floorHeight(sx * W / 2, sx > 0 ? -x : x));
+    const m = new Mesh(g, sideSkirtMat);
     m.rotation.y = sx * Math.PI / 2;
     m.position.set(sx * (W / 2 + 0.01), (TANK.sand + 0.25) / 2 - 0.15, 0);
     scene.add(m);
@@ -234,7 +254,8 @@ export function createStage(container: HTMLElement): Stage {
     const pos = geo.getAttribute("position") as BufferAttribute;
     const col = geo.getAttribute("color") as BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
-      fn(pos.getX(i), pos.getY(i), pos.getZ(i), _col);
+      const tf = topFlags.get(geo);
+      fn(pos.getX(i), tf ? (tf[i] ? 1 : -1) : pos.getY(i), pos.getZ(i), _col);
       col.setXYZ(i, _col.r, _col.g, _col.b);
     }
     col.needsUpdate = true;
