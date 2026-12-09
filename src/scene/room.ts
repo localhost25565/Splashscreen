@@ -62,27 +62,18 @@ export function createRoom(): Room {
   // ------------------------------------------------------------------ wall (plain pale walls, like the reference cutaway room)
   const wallW = 70;
   const wallH = wallTop - floorY;
-  const wall = paint(new PlaneGeometry(51, wallH, 70, 22).translate(9.5, floorY + wallH / 2, wallZ), (x, y, _z, o) => {
+  const wall = paint(new PlaneGeometry(wallW, wallH, 70, 22).translate(0, floorY + wallH / 2, wallZ), (x, y, _z, o) => {
     o.setHex(0xd6d9d4);
     o.multiplyScalar(0.96 + 0.04 * sstep(y, floorY, floorY + 10)); // a touch deeper near the floor
     lit(o, x, y, lamps);
   });
-  // the left wall: the room's corner, with the bed along it (the room is a cutaway: no right wall, no front wall)
-  const LX = -16, LLEN = 22;
-  const lwall = paint(new PlaneGeometry(LLEN, wallH, 11, 22).rotateY(Math.PI / 2).translate(LX, floorY + wallH / 2, wallZ + LLEN / 2), (_x, y, _z, o) => {
-    o.setHex(0xe2e4df);
-    o.multiplyScalar(0.96 + 0.04 * sstep(y, floorY, floorY + 10));
-  });
-  group.add(new Mesh(merge([wall, lwall]), basic()));
-  group.add(new Mesh(merge([
-    box(51, 0.5, 0.24, 0xf1f2ee, 9.5, floorY + 0.25, wallZ + 0.12), // baseboard
-    box(0.24, 0.5, LLEN, 0xf1f2ee, LX + 0.12, floorY + 0.25, wallZ + LLEN / 2),
-  ]), decorMat));
+  group.add(new Mesh(wall, basic()));
+  group.add(new Mesh(merge([box(wallW, 0.5, 0.24, 0xf1f2ee, 0, floorY + 0.25, wallZ + 0.12)]), decorMat)); // baseboard
 
   // ------------------------------------------------------------------ floor + rug
-  const planks: BufferGeometry[] = [paint(new PlaneGeometry(51, 40).rotateX(-Math.PI / 2).translate(9.5, floorY - 0.01, wallZ + 20), col(0x4a3220))];
+  const planks: BufferGeometry[] = [paint(new PlaneGeometry(wallW, 40).rotateX(-Math.PI / 2).translate(0, floorY - 0.01, wallZ + 20), col(0x4a3220))];
   const PW = 1.4;
-  for (let k = -11; k <= 25; k++) {
+  for (let k = -25; k <= 25; k++) {
     const v = hash(k + 5);
     planks.push(
       paint(new PlaneGeometry(PW - 0.04, 40, 1, 4).rotateX(-Math.PI / 2).translate(k * PW, floorY, wallZ + 20), (x, _y, z, o) => {
@@ -98,7 +89,7 @@ export function createRoom(): Room {
   [[8.4, 0x4f86c6], [6.9, 0xe9c13e], [5.4, 0xd95b4a], [3.0, 0x57c457]].forEach(([r, hex], i) =>
     rugLayers.push(paint(new PlaneGeometry(r * 2, r * 2), col(hex)).rotateX(-Math.PI / 2).translate(0, i * 0.004, 0)));
   const rugMesh = new Mesh(merge(rugLayers), basic());
-  rugMesh.position.set(-1, floorY + 0.012, 7);
+  rugMesh.position.set(0, floorY + 0.012, 6.5);
   group.add(rugMesh);
 
   // ------------------------------------------------------------------ dresser (the tank stands on it)
@@ -130,30 +121,27 @@ export function createRoom(): Room {
   // ------------------------------------------------------------------ wall: poster, shelves with books, window
   const prints: BufferGeometry[] = [];
   const wz = wallZ;
-  // left wall: poster + two shelves of books above the bed. Built around the origin (x along the wall), then turned onto the wall at distance U from the corner
-  const onLeft = (list: BufferGeometry[], U: number, y: number, d = 0) => list.map((g) => g.rotateY(Math.PI / 2).translate(LX + d, y, wallZ + U));
-  prints.push(...onLeft([
-    paint(new PlaneGeometry(2.6, 3.6, 1, 4), (_x, y, _z, o) => o.setHex(0x9fd4e2).offsetHSL(0, 0, y * 0.01)).translate(0, 0, 0.05),
-    paint(new CircleGeometry(0.85, 24), col(0xf6d84e)).translate(0, 0.1, 0.07),
-    paint(new CircleGeometry(0.1, 8), col(0x4a4a4a)).translate(-0.3, 0.3, 0.08),
-    paint(new CircleGeometry(0.1, 8), col(0x4a4a4a)).translate(0.3, 0.3, 0.08),
-    paint(new CircleGeometry(0.45, 14, Math.PI, Math.PI), col(0xe0584d)).translate(0, -0.05, 0.08),
-  ], 12.5, 5.6));
-  const shelfBooks = (cy: number, n: number, seed: number) => {
-    const g: BufferGeometry[] = [box(5.2, 0.14, 0.9, 0xd9a566, 0, 0, 0.55)];
+  // poster (pale blue with a yellow smiley), left of the tank
+  const px0 = -6.4 - sh;
+  prints.push(paint(new PlaneGeometry(2.6, 3.6, 1, 4).translate(px0, 5.2, wz + 0.05), (_x, y, _z, o) => o.setHex(0x9fd4e2).offsetHSL(0, 0, y * 0.01)));
+  prints.push(paint(new CircleGeometry(0.85, 24).translate(px0, 5.3, wz + 0.07), col(0xf6d84e)));
+  for (const s of [-1, 1]) prints.push(paint(new CircleGeometry(0.1, 8).translate(px0 + s * 0.3, 5.5, wz + 0.08), col(0x4a4a4a)));
+  prints.push(paint(new CircleGeometry(0.45, 14, Math.PI, Math.PI).translate(px0, 5.15, wz + 0.08), col(0xe0584d)));
+  // two wall shelves with coloured books, above the bed
+  const shelfBooks = (cx: number, cy: number, n: number, seed: number) => {
+    prints.push(box(5.2, 0.14, 0.9, 0xd9a566, cx, cy, wz + 0.55));
     const cols = [0xe0584d, 0xf2c14e, 0x4aa3a0, 0x8e5bb5, 0xe8789a, 0x5aa86b, 0x3f7fc4];
-    let x = -2.3;
+    let x = cx - 2.3;
     for (let i = 0; i < n; i++) {
       const h = 0.7 + hash(seed + i) * 0.45, w = 0.28 + hash(seed * 3 + i) * 0.12;
-      g.push(box(w, h, 0.6, cols[(i + seed) % cols.length], x + w / 2, 0.07 + h / 2, 0.5));
+      prints.push(box(w, h, 0.6, cols[(i + seed) % cols.length], x + w / 2, cy + 0.07 + h / 2, wz + 0.5));
       x += w + 0.04;
     }
-    prints.push(...onLeft(g, 6, cy));
   };
-  shelfBooks(7.4, 12, 2);
-  shelfBooks(4.9, 11, 5);
+  shelfBooks(-15.5, 7.2, 12, 2);
+  shelfBooks(-15.5, 4.7, 11, 5);
   // window (bright white light), right of the tank
-  const winX = 15 + sh * 0.5, winY = 6.2, winW = 4.2, winH = 5.4;
+  const winX = 9.2 + sh * 0.5, winY = 6.2, winW = 4.2, winH = 5.4;
   prints.push(box(winW + 0.6, winH + 0.6, 0.14, 0xf3f0e6, winX, winY, wz + 0.07));
   prints.push(paint(new PlaneGeometry(winW, winH, 1, 6).translate(winX, winY, wz + 0.16), (_x, y, _z, o) => o.setHex(0xffffff).lerp(new Color(0xdceaf0), sstep(y, -winH / 2, winH / 2) * 0.4)));
   prints.push(box(0.16, winH, 0.1, 0xf3f0e6, winX, winY, wz + 0.2), box(winW, 0.16, 0.1, 0xf3f0e6, winX, winY, wz + 0.2));
@@ -161,15 +149,15 @@ export function createRoom(): Room {
 
   // ------------------------------------------------------------------ bedroom furniture: bed, desk + chair, wardrobe
   const sofa: BufferGeometry[] = [];
-  // bed along the left wall, head toward the back wall
-  const bx = LX + 2.6, bz = wallZ + 5.2;
+  // bed (left, headboard against the wall)
+  const bx = -16, bz = wallZ + 2.6;
   sofa.push(
-    box(4.8, 1.1, 9.8, 0xe9ebe6, bx, floorY + 0.85, bz), // frame
-    box(4.5, 0.7, 9.4, 0x9fd0b8, bx, floorY + 1.55, bz + 0.2), // mattress + cover
-    box(3.0, 0.5, 1.8, 0xb7ddc8, bx, floorY + 2.1, bz - 3.6), // pillow
+    box(9.4, 1.1, 4.6, 0xe9ebe6, bx, floorY + 0.55 + 0.3, bz), // frame
+    box(9.0, 0.7, 4.3, 0x9fd0b8, bx + 0.2, floorY + 1.5, bz), // mattress + cover
+    box(2.0, 0.5, 2.8, 0xb7ddc8, bx - 3.4, floorY + 2.0, bz), // pillow
   );
   // desk (right, under the window) with a chair, a paper and a little lamp
-  const dx = 15 + sh * 0.5, dz = wallZ + 1.6;
+  const dx = 9.2 + sh * 0.5, dz = wallZ + 1.6;
   sofa.push(
     box(6.4, 0.28, 2.8, 0xd9a566, dx, floorY + 4.3, dz), // top
     box(0.18, 4.2, 0.18, 0xeeeeee, dx - 3.0, floorY + 2.15, dz + 1.2), box(0.18, 4.2, 0.18, 0xeeeeee, dx + 3.0, floorY + 2.15, dz + 1.2),
@@ -183,7 +171,7 @@ export function createRoom(): Room {
     paint(new CylinderGeometry(0.8, 0.8, 0.12, 12), col(0x3a3a3a)).translate(dx + 0.2, floorY + 0.06, dz + 3.2),
   );
   // wardrobe (far right): two olive doors, wood trim, two drawers underneath
-  const wx = 22.4 + sh * 0.5, wd = 3.4, wz2 = wallZ + wd / 2;
+  const wx = 19.5, wd = 3.4, wz2 = wallZ + wd / 2;
   sofa.push(
     box(5.6, 0.5, wd + 0.3, 0xd9a566, wx, floorY + 13.1, wz2), // top cap
     box(5.4, 13, wd, 0xd9b074, wx, floorY + 6.5, wz2), // body
