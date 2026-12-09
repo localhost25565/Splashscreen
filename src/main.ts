@@ -1681,12 +1681,12 @@ function frame(now: number) {
   const lampColor = lampCol.setHex(env.lightColor).lerp(lampMoon.setHex(LIGHT_MOON), moonMix).getHex();
   // the glow lights the water only (additive, hottest under the bar): strength follows brightness
   stage.setShadows(lampK * lampPower > 0.02);
-  stage.setLightRig(lampColor, lampK * lampPower, nightAmount(state.time) * (1 - Math.min(0.2, lampK * 0.2 * lampPower)));
+  stage.setLightRig(lampColor, lampK * lampPower, nightAmount(state.time) * (1 - Math.min(0.38, lampK * 0.38 * lampPower)));
   // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
   LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
   items.setLightGlow(lampColor, lampK, lampPower);
-  const nightDim = 1 - Math.min(0.2, lampK * 0.2 * lampPower); // keep the room dark at night: only the water glows
+  const nightDim = 1 - Math.min(0.38, lampK * 0.38 * lampPower); // keep the room dark at night: only the water glows
   const dn = nightTint.update(state.time, nightDim);
   const ck = clockInfo(state.time);
   if (ck.text !== lastClock) {

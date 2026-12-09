@@ -84,9 +84,9 @@ export class NightTint {
     if (Math.abs(n - this.last) > 0.004) {
       this.last = n;
       // multiply by white = unchanged; by a deep blue = night
-      const r = Math.round(255 - n * (255 - 70));
-      const g = Math.round(255 - n * (255 - 90));
-      const b = Math.round(255 - n * (255 - 150));
+      const r = Math.round(255 - n * (255 - 34));
+      const g = Math.round(255 - n * (255 - 48));
+      const b = Math.round(255 - n * (255 - 104));
       this.el.style.backgroundColor = `rgb(${r},${g},${b})`;
     }
     const night = raw > 0.5;

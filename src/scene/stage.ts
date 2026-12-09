@@ -262,7 +262,7 @@ export function createStage(container: HTMLElement): Stage {
     setLightRig(color, strength, night = 0) {
       const k = Math.min(1, strength);
       // at night the whole screen is multiplied toward blue: the lit tank pushes back, so it glows in a dark room
-      const boost = 1 + 1.0 * night * k;
+      const boost = 1 + 2.2 * night * k;
       // with the lamp on, the flat ambient steps back and the lamp does the lighting
       hemi.intensity = (2.4 - 1.4 * k) * boost;
       hemi.color.setHex(0xffffff).lerp(backTint.setHex(color), 0.2 * k);
