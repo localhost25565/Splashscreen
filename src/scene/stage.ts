@@ -83,7 +83,7 @@ export function createStage(container: HTMLElement): Stage {
   }
   renderer.setPixelRatio(maxPixelRatio);
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.setClearColor(0x7fa093);
+  renderer.setClearColor(0x1d3b42);
   container.appendChild(renderer.domElement);
 
   const scene = new Scene();

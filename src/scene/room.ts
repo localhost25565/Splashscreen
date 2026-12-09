@@ -1,6 +1,6 @@
-// The room around the tank, styled after a cosy cutaway bedroom: pale walls, brown floor, a square concentric rug, a dresser the tank stands on,
-// a wall poster, shelves and window, a bed, desk with a red chair and a wardrobe, plus (for the 3D fish cam) a distant room shell.
-// All flat vertex-colored geometry built in code, merged into a few meshes.
+// The room around the tank, redone: a bright striped-wallpaper wall with a mint wainscot, a wide
+// sideboard the tank stands on (lamp, books, plant and a photo on top), framed prints, a wood floor, a rug, and (for the 3D fish cam) a sofa, side lamp and a
+// distant room shell. All flat vertex-colored geometry built in code, merged into a few meshes.
 import type { MeshBasicMaterialParameters } from "three";
 import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3 } from "three";
 import { TANK } from "../config";
@@ -54,133 +54,137 @@ export function createRoom(): Room {
   const wallZ = -D / 2 - 0.5; // the sideboard sits flush against the wall
   const floorY = -6.7;
   const wallTop = 22;
-  const wainH = 0.6;
+  const wainH = 4.2;
   // props beside the tank were laid out for the Medium tank (8 wide): a wider tank pushes them outward so they don't poke into it
   const sh = Math.max(0, TANK.w / 2 - 4);
   const lamps: [number, number][] = []; // no lamps in the room: the Tank Light is the light source
 
-  // ------------------------------------------------------------------ wall (plain pale walls, like the reference cutaway room)
+  // ------------------------------------------------------------------ wall
   const wallW = 70;
   const wallH = wallTop - floorY;
-  const wall = paint(new PlaneGeometry(wallW, wallH, 70, 22).translate(0, floorY + wallH / 2, wallZ), (x, y, _z, o) => {
-    o.setHex(0xd6d9d4);
-    o.multiplyScalar(0.96 + 0.04 * sstep(y, floorY, floorY + 10)); // a touch deeper near the floor
+  const wall = paint(new PlaneGeometry(wallW, wallH, 234, 22).translate(0, floorY + wallH / 2, wallZ), (x, y, _z, o) => {
+    const i = Math.round((x + wallW / 2) / 0.3);
+    o.setHex(Math.floor(i / 6) % 2 === 0 ? 0x2f6b80 : 0x285d72); // wide soft stripes
+    o.multiplyScalar(0.95 + 0.05 * sstep(y, floorY + wainH, floorY + wainH + 8)); // a touch deeper near the floor
     lit(o, x, y, lamps);
   });
-  group.add(new Mesh(wall, basic()));
-  group.add(new Mesh(merge([box(wallW, 0.5, 0.24, 0xf1f2ee, 0, floorY + 0.25, wallZ + 0.12)]), decorMat)); // baseboard
+  const wain = paint(new PlaneGeometry(wallW, wainH, 234, 3).translate(0, floorY + wainH / 2, wallZ + 0.03), (x, y, _z, o) => {
+    const i = Math.round((x + wallW / 2) / 0.3);
+    o.setHex(i % 2 === 0 ? 0x2c8576 : 0x35957f); // beadboard grooves
+    o.multiplyScalar(0.9 + 0.1 * sstep(y, floorY, floorY + wainH));
+    lit(o, x, y, lamps);
+  });
+  group.add(new Mesh(merge([wall, wain]), basic()));
+  group.add(new Mesh(merge([
+    box(wallW, 0.28, 0.34, CREAM, 0, floorY + wainH + 0.1, wallZ + 0.17), // chair rail
+    box(wallW, 0.6, 0.24, CREAM, 0, floorY + 0.3, wallZ + 0.12), // baseboard
+  ]), decorMat));
 
   // ------------------------------------------------------------------ floor + rug
-  const planks: BufferGeometry[] = [paint(new PlaneGeometry(wallW, 40).rotateX(-Math.PI / 2).translate(0, floorY - 0.01, wallZ + 20), col(0x4a3220))];
+  const planks: BufferGeometry[] = [paint(new PlaneGeometry(wallW, 40).rotateX(-Math.PI / 2).translate(0, floorY - 0.01, wallZ + 20), col(0x4a2c18))];
   const PW = 1.4;
   for (let k = -25; k <= 25; k++) {
     const v = hash(k + 5);
     planks.push(
-      paint(new PlaneGeometry(PW - 0.04, 40, 1, 4).rotateX(-Math.PI / 2).translate(k * PW, floorY, wallZ + 20), (x, _y, z, o) => {
-        o.setHex(0x6f4f2e).offsetHSL((v - 0.5) * 0.01, (v - 0.5) * 0.05, (v - 0.5) * 0.05);
-        o.multiplyScalar(1 - 0.3 * sstep(Math.abs(x), 8, 28));
-        o.multiplyScalar(1 - 0.18 * sstep(wallZ + 4 - z, 0, 4)); // darker where wall meets floor
+      paint(new PlaneGeometry(PW - 0.06, 40, 1, 4).rotateX(-Math.PI / 2).translate(k * PW, floorY, wallZ + 20), (x, _y, z, o) => {
+        o.setHex(0xb87444).offsetHSL((v - 0.5) * 0.02, (v - 0.5) * 0.1, (v - 0.5) * 0.12);
+        o.multiplyScalar(1 - 0.3 * sstep(Math.abs(x), 6, 26));
+        o.multiplyScalar(1 - 0.22 * sstep(wallZ + 4 - z, 0, 4)); // darker where wall meets floor
       }),
     );
   }
   group.add(new Mesh(merge(planks), basic()));
-  // concentric square rug: blue, yellow, red, green centre
-  const rugLayers: BufferGeometry[] = [];
-  [[8.4, 0x4f86c6], [6.9, 0xe9c13e], [5.4, 0xd95b4a], [3.0, 0x57c457]].forEach(([r, hex], i) =>
-    rugLayers.push(paint(new PlaneGeometry(r * 2, r * 2), col(hex)).rotateX(-Math.PI / 2).translate(0, i * 0.004, 0)));
-  const rugMesh = new Mesh(merge(rugLayers), basic());
-  rugMesh.position.set(0, floorY + 0.012, 6.5);
+  const rug = paint(new CircleGeometry(11, 48), (x, y, _z, o) => {
+    const r = Math.hypot(x, y) / 11;
+    o.setHex(r > 0.9 ? 0xe9c36c : r > 0.78 ? 0x2f5d79 : r > 0.7 ? 0xf1e6cc : 0xd8654a);
+  });
+  rug.rotateX(-Math.PI / 2).scale(1.35, 1, 0.55);
+  const rugMesh = new Mesh(rug, basic());
+  rugMesh.position.set(0, floorY + 0.012, 1.4);
   group.add(rugMesh);
 
-  // ------------------------------------------------------------------ dresser (the tank stands on it)
+  // ------------------------------------------------------------------ sideboard (the tank stands on it)
   const SBW = 19, bodyD = D + 0.8, front = bodyD / 2;
   const sb: BufferGeometry[] = [
-    box(SBW + 0.4, 0.35, bodyD + 0.6, 0xe0aa72, 0, -0.55, 0), // top slab
-    box(SBW, 6, bodyD, 0xc98d5a, 0, -3.7, 0), // body
-    box(SBW, 0.5, bodyD - 0.2, 0x8a5a38, 0, floorY + 0.25, 0), // plinth
-    box(Math.max(TANK.w + 1.6, 9), 0.1, bodyD - 0.3, 0xe9e6b4, 0, -0.33, 0), // cream mat under the tank
+    box(SBW + 0.6, 0.35, bodyD + 0.8, 0xd9a566, 0, -0.55, 0), // top slab
+    box(SBW, 6, bodyD, 0x9a6540, 0, -3.7, 0), // body
+    box(SBW, 0.5, bodyD - 0.2, 0x5a3a24, 0, floorY + 0.25, 0), // plinth
   ];
   const panelW = SBW / 4;
   for (let i = 0; i < 4; i++) {
     const px = -SBW / 2 + panelW * (i + 0.5);
-    for (let r = 0; r < 3; r++) {
-      const dy = -1.2 - r * 1.75;
-      sb.push(box(panelW - 0.28, 1.5, 0.1, 0xdca36c, px, dy, front + 0.05)); // drawer front
-      sb.push(box(0.9, 0.14, 0.14, 0x5a4a44, px, dy + 0.15, front + 0.14)); // drawer pull
-    }
+    sb.push(box(panelW - 0.28, 1.0, 0.1, 0xb27a4c, px, -1.4, front + 0.05)); // drawer front
+    sb.push(box(0.5, 0.12, 0.14, 0xf0cf7a, px, -1.4, front + 0.14)); // drawer pull
+    sb.push(box(panelW - 0.28, 3.95, 0.1, 0xb27a4c, px, -4.2, front + 0.05)); // door
+    sb.push(box(panelW - 0.9, 3.3, 0.05, 0x9c6a43, px, -4.2, front + 0.11)); // raised panel
+    const hx = px + (i % 2 === 0 ? 1 : -1) * (panelW / 2 - 0.5);
+    sb.push(paint(new SphereGeometry(0.16, 10, 8), col(0xf0cf7a)).translate(hx, -3.2, front + 0.2)); // knob
   }
   group.add(new Mesh(merge(sb), decorMat));
 
-  // ------------------------------------------------------------------ things on the dresser
+  // ------------------------------------------------------------------ things on the sideboard
   const topY = -0.375;
   const decor: BufferGeometry[] = [];
   // stack of books (left)
   [0xe0584d, 0x3f7fc4, 0xf2c14e].forEach((c, i) => decor.push(box(1.35 - i * 0.12, 0.26, 0.95, c, -5.05 - sh + i * 0.05, topY + 0.13 + i * 0.26, 0.7)));
+  // plant in a pot (right)
+  decor.push(paint(new CylinderGeometry(0.62, 0.44, 0.85, 16), (_x, y, _z, o) => o.setHex(0xd8714a).offsetHSL(0, 0, y * 0.08)).translate(6.2 + sh, topY + 0.43, -0.2));
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const leaf = paint(new IcosahedronGeometry(0.34, 1), (_x, y, _z, o) => o.setHex(i % 2 ? 0x4fa36a : 0x76c585).offsetHSL(0, 0, y * 0.12));
+    leaf.scale(0.62, 1.9, 0.62).rotateZ(Math.cos(a) * 0.5).rotateX(Math.sin(a) * 0.5);
+    leaf.translate(6.2 + sh + Math.cos(a) * 0.3, topY + 1.55 + (i % 3) * 0.12, -0.2 + Math.sin(a) * 0.22);
+    decor.push(leaf);
+  }
+  // little framed photo (right, in front of the plant)
+  decor.push(
+    box(1.15, 1.35, 0.07, CREAM, 5.05 + sh, topY + 0.7, 0.9),
+    paint(new PlaneGeometry(0.9, 1.1), (_x, y, _z, o) => o.setHex(0x8fd0e6).lerp(new Color(0xf6e7b4), sstep(y, -0.3, 0.55))).translate(5.05 + sh, topY + 0.7, 0.95),
+    paint(new CircleGeometry(0.22, 18, 0, Math.PI), col(0x6bbf7a)).translate(4.9 + sh, topY + 0.42, 0.96),
+  );
   group.add(new Mesh(merge(decor), decorMat));
-
-  // ------------------------------------------------------------------ wall: poster, shelves with books, window
+  // ------------------------------------------------------------------ prints on the wall either side of the tank
   const prints: BufferGeometry[] = [];
-  const wz = wallZ;
-  // poster (pale blue with a yellow smiley), left of the tank
-  const px0 = -6.4 - sh;
-  prints.push(paint(new PlaneGeometry(2.6, 3.6, 1, 4).translate(px0, 5.2, wz + 0.05), (_x, y, _z, o) => o.setHex(0x9fd4e2).offsetHSL(0, 0, y * 0.01)));
-  prints.push(paint(new CircleGeometry(0.85, 24).translate(px0, 5.3, wz + 0.07), col(0xf6d84e)));
-  for (const s of [-1, 1]) prints.push(paint(new CircleGeometry(0.1, 8).translate(px0 + s * 0.3, 5.5, wz + 0.08), col(0x4a4a4a)));
-  prints.push(paint(new CircleGeometry(0.45, 14, Math.PI, Math.PI).translate(px0, 5.15, wz + 0.08), col(0xe0584d)));
-  // two wall shelves with coloured books, above the bed
-  const shelfBooks = (cx: number, cy: number, n: number, seed: number) => {
-    prints.push(box(5.2, 0.14, 0.9, 0xd9a566, cx, cy, wz + 0.55));
-    const cols = [0xe0584d, 0xf2c14e, 0x4aa3a0, 0x8e5bb5, 0xe8789a, 0x5aa86b, 0x3f7fc4];
-    let x = cx - 2.3;
-    for (let i = 0; i < n; i++) {
-      const h = 0.7 + hash(seed + i) * 0.45, w = 0.28 + hash(seed * 3 + i) * 0.12;
-      prints.push(box(w, h, 0.6, cols[(i + seed) % cols.length], x + w / 2, cy + 0.07 + h / 2, wz + 0.5));
-      x += w + 0.04;
-    }
+  const frame = (cx: number, cy: number, w: number, h: number, bg: number) => {
+    prints.push(box(w + 0.34, h + 0.34, 0.12, CREAM, cx, cy, wallZ + 0.1));
+    prints.push(paint(new PlaneGeometry(w, h, 1, 4).translate(cx, cy, wallZ + 0.17), (_x, y, _z, o) => o.setHex(bg).offsetHSL(0, 0, (y - cy) * 0.025)));
   };
-  shelfBooks(-15.5, 7.2, 12, 2);
-  shelfBooks(-15.5, 4.7, 11, 5);
-  // window (bright white light), right of the tank
-  const winX = 9.2 + sh * 0.5, winY = 6.2, winW = 4.2, winH = 5.4;
-  prints.push(box(winW + 0.6, winH + 0.6, 0.14, 0xf3f0e6, winX, winY, wz + 0.07));
-  prints.push(paint(new PlaneGeometry(winW, winH, 1, 6).translate(winX, winY, wz + 0.16), (_x, y, _z, o) => o.setHex(0xffffff).lerp(new Color(0xdceaf0), sstep(y, -winH / 2, winH / 2) * 0.4)));
-  prints.push(box(0.16, winH, 0.1, 0xf3f0e6, winX, winY, wz + 0.2), box(winW, 0.16, 0.1, 0xf3f0e6, winX, winY, wz + 0.2));
+  frame(-6.2 - sh, 4.3, 1.7, 2.3, 0x5fb4c9);
+  const fish = (cx: number, cy: number, s: number, hex: number) => {
+    prints.push(paint(new CircleGeometry(0.5 * s, 20).scale(1.35, 0.85, 1).translate(cx, cy, wallZ + 0.18), col(hex)));
+    prints.push(paint(new CircleGeometry(0.4 * s, 3).rotateZ(Math.PI).translate(cx - 0.8 * s, cy, wallZ + 0.18), col(hex)));
+    prints.push(paint(new CircleGeometry(0.07 * s, 10).translate(cx + 0.38 * s, cy + 0.1 * s, wallZ + 0.19), col(0x16303a)));
+  };
+  fish(-5.95 - sh, 4.6, 0.75, 0xf2793a);
+  fish(-6.1 - sh, 3.7, 0.45, 0xf6c34a);
+  frame(6.2 + sh, 4.3, 1.7, 2.3, 0xf4b6a0);
+  prints.push(paint(new CircleGeometry(0.36, 20).translate(6.3 + sh, 4.95, wallZ + 0.18), col(0xfff2a8)));
+  prints.push(paint(new CircleGeometry(0.6, 28, 0, Math.PI).scale(1, 0.9, 1).translate(5.95 + sh, 3.15, wallZ + 0.18), col(0x7cc58a)));
+  prints.push(paint(new CircleGeometry(0.5, 28, 0, Math.PI).scale(1, 0.8, 1).translate(6.55 + sh, 3.15, wallZ + 0.19), col(0x5aa874)));
   group.add(new Mesh(merge(prints), decorMat));
 
-  // ------------------------------------------------------------------ bedroom furniture: bed, desk + chair, wardrobe
+  // ------------------------------------------------------------------ living-room furniture (visible from the 3D fish cam)
   const sofa: BufferGeometry[] = [];
-  // bed (left, headboard against the wall)
-  const bx = -16, bz = wallZ + 2.6;
+  const sfx = 13, sfz = wallZ + 3.2;
+  sofa.push(box(7.2, 1.2, 3, 0x4f8fa3, sfx, floorY + 0.9, sfz));
+  sofa.push(box(7.2, 2.6, 0.9, 0x3f7488, sfx, floorY + 2.1, sfz - 1.05));
+  for (const s of [-1, 1]) sofa.push(box(0.9, 1.9, 3, 0x3f7488, sfx + s * 3.15, floorY + 1.45, sfz));
+  for (const dx of [-1.55, 1.55]) sofa.push(box(2.8, 0.55, 2.2, 0x62a1b4, sfx + dx, floorY + 1.7, sfz + 0.1));
+  sofa.push(box(1.1, 1.1, 0.4, 0xf2c14e, sfx - 2.2, floorY + 2.6, sfz + 0.2).rotateZ(0.2));
+  for (const dx of [-3.2, 3.2]) for (const dz of [-1.2, 1.2]) sofa.push(paint(new CylinderGeometry(0.14, 0.1, 0.4, 8), col(0x5a3b26)).translate(sfx + dx, floorY + 0.2, sfz + dz));
+  const tx = -12.5, tz = wallZ + 3;
   sofa.push(
-    box(9.4, 1.1, 4.6, 0xe9ebe6, bx, floorY + 0.55 + 0.3, bz), // frame
-    box(9.0, 0.7, 4.3, 0x9fd0b8, bx + 0.2, floorY + 1.5, bz), // mattress + cover
-    box(2.0, 0.5, 2.8, 0xb7ddc8, bx - 3.4, floorY + 2.0, bz), // pillow
+    paint(new CylinderGeometry(1.5, 1.5, 0.2, 20), col(0xc99560)).translate(tx, floorY + 3.1, tz),
+    paint(new CylinderGeometry(0.14, 0.2, 3, 8), col(0x5a3b26)).translate(tx, floorY + 1.5, tz),
+    paint(new CylinderGeometry(0.8, 0.9, 0.12, 14), col(0x5a3b26)).translate(tx, floorY + 0.06, tz),
   );
-  // desk (right, under the window) with a chair, a paper and a little lamp
-  const dx = 9.2 + sh * 0.5, dz = wallZ + 1.6;
-  sofa.push(
-    box(6.4, 0.28, 2.8, 0xd9a566, dx, floorY + 4.3, dz), // top
-    box(0.18, 4.2, 0.18, 0xeeeeee, dx - 3.0, floorY + 2.15, dz + 1.2), box(0.18, 4.2, 0.18, 0xeeeeee, dx + 3.0, floorY + 2.15, dz + 1.2),
-    box(0.18, 4.2, 0.18, 0xeeeeee, dx - 3.0, floorY + 2.15, dz - 1.2), box(0.18, 4.2, 0.18, 0xeeeeee, dx + 3.0, floorY + 2.15, dz - 1.2),
-    box(1.0, 0.04, 0.8, 0xffffff, dx - 0.6, floorY + 4.46, dz + 0.2),
-    paint(new CylinderGeometry(0.3, 0.35, 0.3, 10), col(0x3f6fc4)).translate(dx + 2, floorY + 4.6, dz - 0.7),
-    // red chair
-    paint(new CylinderGeometry(1.0, 1.0, 0.3, 14), col(0xd9442f)).translate(dx + 0.2, floorY + 2.6, dz + 3.2),
-    box(1.9, 1.6, 0.3, 0xd9442f, dx + 0.2, floorY + 3.5, dz + 4.3),
-    paint(new CylinderGeometry(0.1, 0.1, 2.4, 8), col(0x3a3a3a)).translate(dx + 0.2, floorY + 1.3, dz + 3.2),
-    paint(new CylinderGeometry(0.8, 0.8, 0.12, 12), col(0x3a3a3a)).translate(dx + 0.2, floorY + 0.06, dz + 3.2),
-  );
-  // wardrobe (far right): two olive doors, wood trim, two drawers underneath
-  const wx = 19.5, wd = 3.4, wz2 = wallZ + wd / 2;
-  sofa.push(
-    box(5.6, 0.5, wd + 0.3, 0xd9a566, wx, floorY + 13.1, wz2), // top cap
-    box(5.4, 13, wd, 0xd9b074, wx, floorY + 6.5, wz2), // body
-    box(2.5, 9.2, 0.12, 0xcdc98a, wx - 1.3, floorY + 8.4, wz2 + wd / 2 + 0.06), // doors
-    box(2.5, 9.2, 0.12, 0xcdc98a, wx + 1.3, floorY + 8.4, wz2 + wd / 2 + 0.06),
-    box(0.14, 1.0, 0.16, 0x4a4a4a, wx - 0.2, floorY + 8.2, wz2 + wd / 2 + 0.15), box(0.14, 1.0, 0.16, 0x4a4a4a, wx + 0.2, floorY + 8.2, wz2 + wd / 2 + 0.15),
-    box(5.0, 1.3, 0.12, 0xe6b88a, wx, floorY + 2.7, wz2 + wd / 2 + 0.06), box(5.0, 1.3, 0.12, 0xe6b88a, wx, floorY + 1.2, wz2 + wd / 2 + 0.06), // drawers
-    box(0.8, 0.14, 0.14, 0x4a4a4a, wx, floorY + 2.7, wz2 + wd / 2 + 0.15), box(0.8, 0.14, 0.14, 0x4a4a4a, wx, floorY + 1.2, wz2 + wd / 2 + 0.15),
-  );
+  sofa.push(paint(new CylinderGeometry(0.9, 0.65, 1.4, 14), col(0xd8714a)).translate(-16, floorY + 0.7, wallZ + 1.2));
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const leaf = paint(new SphereGeometry(0.5, 8, 6), col(i % 2 ? 0x4fa36a : 0x3f8f58)).scale(0.5, 2.6, 0.25);
+    leaf.rotateZ(Math.cos(a) * 0.55).rotateX(Math.sin(a) * 0.55).translate(-16 + Math.cos(a) * 0.6, floorY + 2.7, wallZ + 1.2 + Math.sin(a) * 0.6);
+    sofa.push(leaf);
+  }
   group.add(new Mesh(merge(sofa), decorMat));
 
   // ------------------------------------------------------------------ the rest of the room (3D fish cam only)
@@ -194,7 +198,8 @@ export function createRoom(): Room {
   const midY = (ceilY + floorY) / 2;
   const paper = (x: number, ly: number, _z: number, o: Color) => {
     const y = ly + midY;
-    o.setHex(0xd6d9d4);
+    o.setHex(Math.floor((x + 40) / 1.8) % 2 === 0 ? 0x2f6b80 : 0x285d72);
+    if (y < floorY + wainH) o.setHex(0x2f8a79);
     o.multiplyScalar(MathUtils.lerp(0.8, 1, clamp((y - floorY) / 14, 0, 1)));
   };
   // lit materials here must not fog (the fish cam's water fog would wash far furniture out)
