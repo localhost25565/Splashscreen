@@ -1,11 +1,18 @@
 // Renderer, camera, lights, room, tank frame, gravel floor, water surface and fog.
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
+import { AdditiveBlending, PCFSoftShadowMap, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat } from "./materials";
 import { backgroundTexture, skirtColor, substrateById, substrateColor } from "./look";
 import { createRoom, roomLitMat, type Room } from "./room";
 import { graphics } from "../graphics";
+
+/** let a pet or an item throw and catch real shadows from the Tank Light (High graphics) */
+export function castShadows(o: Object3D) {
+  o.traverse((c) => {
+    if ((c as Mesh).isMesh && !c.userData.noShadow) c.castShadow = c.receiveShadow = true;
+  });
+}
 
 export interface Stage {
   renderer: WebGLRenderer;
@@ -18,7 +25,9 @@ export interface Stage {
   /** the Tank Light's glow over the water only (not the room): its colour and strength (0 = off, 1 = Medium, 1.4 = High) */
   setLightWash(color: number, strength: number): void;
   /** the Tank Light as real light: dims the flat room-ambient, adds a coloured key light from above (so tops glow and undersides fall into shade) and tints the water behind */
-  setLightRig(color: number, strength: number): void;
+  setLightRig(color: number, strength: number, night?: number): void;
+  /** real shadows from the key light: on High graphics only, and only while the light shines */
+  setShadows(on: boolean): void;
   /** show or hide the lid (the hood and its strip) */
   setLid(on: boolean): void;
   /** 2D front-view camera pose, recomputed on resize */
@@ -87,8 +96,24 @@ export function createStage(container: HTMLElement): Stage {
   scene.add(sun);
   // the Tank Light's key light: from above and a little in front, so every top surface catches it and the undersides shade
   const key = new DirectionalLight(0xffffff, 0);
-  key.position.set(-1.5, 12, 4);
+  key.position.set(-5.5, 11, 1.5);
   scene.add(key);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFSoftShadowMap;
+  key.castShadow = graphics.high;
+  key.shadow.autoUpdate = false;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.bias = -0.0006;
+  key.shadow.normalBias = 0.04;
+  key.shadow.radius = 4;
+  key.shadow.intensity = 0.9;
+  {
+    const c = key.shadow.camera;
+    const r = Math.max(TANK.w, TANK.d) * 0.62 + 1;
+    c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 2; c.far = 30;
+    c.updateProjectionMatrix();
+  }
+  graphics.onChange((q) => { key.castShadow = q === "high"; });
   const hemiSky = new Color(0xffffff), hemiGround = new Color(0xa9c9d2);
 
   // ---- room: wallpaper, window, sideboard the tank stands on, floor (see room.ts) ----
@@ -242,6 +267,7 @@ export function createStage(container: HTMLElement): Stage {
   for (let i = 0; i < fp.count; i++) fp.setY(i, floorHeight(fp.getX(i), fp.getZ(i)));
   const floor = paint(fg, (_x, _y, _z, o) => o.setHex(0xffffff), true);
   const floorMesh = new Mesh(floor, floorMat);
+  floorMesh.receiveShadow = true;
   scene.add(floorMesh);
   // front skirt so the gravel bed reads as a solid layer through the glass
   const skirt = paint(new PlaneGeometry(W, TANK.sand + 0.25, 80, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
@@ -304,24 +330,29 @@ export function createStage(container: HTMLElement): Stage {
       washMat.opacity = Math.min(0.75, strength * 0.5);
       darkMat.opacity = Math.min(0.55, strength * 0.4);
     },
-    setLightRig(color, strength) {
+    setLightRig(color, strength, night = 0) {
       const k = Math.min(1, strength);
+      // at night the whole screen is multiplied toward blue: the lit tank pushes back, so it glows in a dark room
+      const boost = 1 + 1.0 * night * k;
       const over = Math.min(0.4, Math.max(0, strength - 1));
       // less flat ambient, so the key light has something to stand out from
-      hemi.intensity = 2.4 - 1.5 * k;
+      hemi.intensity = (2.4 - 1.5 * k) * boost;
       hemiSky.setHex(0xffffff).lerp(backTint.setHex(color), 0.2 * k);
       hemi.color.copy(hemiSky);
       hemiGround.setHex(0xa9c9d2).lerp(backTint.setHex(color).multiplyScalar(0.35), 0.7 * k);
       hemi.groundColor.copy(hemiGround);
       key.color.setHex(color).lerp(backTint.setHex(0xfff8ee), color === 0xeaf6ff ? 0.85 : 0.1);
-      key.intensity = 4.4 * strength;
+      key.intensity = 4.4 * strength * boost;
       // the water behind: deeper and tinted by the light
-      backTint.setHex(color).multiplyScalar(0.42 + 0.1 * over).lerp(backdropWhite, 0.35 * (1 - k));
-      backdropMat.color.copy(backTint).lerp(backdropWhite, 1 - k).lerp(backTint.setHex(color).multiplyScalar(0.55), 0.5 * k);
+      backTint.setHex(color).multiplyScalar((0.42 + 0.1 * over) * boost).lerp(backdropWhite, 0.35 * (1 - k));
+      backdropMat.color.copy(backTint).lerp(backdropWhite, 1 - k).lerp(backTint.setHex(color).multiplyScalar(0.55 * boost), 0.5 * k);
       // the light is for the tank: cancel its tint and brightness on the room's furniture, books and pictures
       const kc = key.color, hs = hemi.color, hi = hemi.intensity, ki = key.intensity * 0.45;
       const ch = (a: number, b: number) => MathUtils.clamp(2.4 / Math.max(0.3, hi * a + ki * b), 0.55, 1.5);
       roomLitMat.color.setRGB(ch(hs.r, kc.r), ch(hs.g, kc.g), ch(hs.b, kc.b));
+    },
+    setShadows(on) {
+      key.shadow.autoUpdate = on;
     },
     setLid(on) {
       hood.visible = on;

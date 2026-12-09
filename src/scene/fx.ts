@@ -162,7 +162,8 @@ export class TankFx {
   }
 
   update(dt: number, t: number, fish: readonly Fish[], mood: FxMood) {
-    // ---- shadows
+    // ---- shadows (the Tank Light throws real ones on High, so the blobs step aside while it shines)
+    this.shadows.visible = !(this.high && mood.lamp > 0.05);
     let n = 0;
     const dim = 1 - mood.night * 0.45;
     (this.shadows.material as MeshBasicMaterial).opacity = 0.4 * dim * (1 - mood.dirt * 0.4);

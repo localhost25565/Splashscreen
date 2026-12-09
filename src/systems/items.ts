@@ -4,7 +4,7 @@ import { catalogById, TANK } from "../config";
 import { decorGeometry, gearGeometry, plantGeometry } from "../models/items";
 import type { Obstacle } from "../entities/fish";
 import { decorMat, plantMat } from "../scene/materials";
-import { floorHeight } from "../scene/stage";
+import { castShadows, floorHeight } from "../scene/stage";
 import type { GameState, ItemSave } from "../save";
 
 const geoCache = new Map<string, BufferGeometry>();
@@ -95,6 +95,7 @@ export class ItemSystem {
     m.userData.floating = !!catalogById(it.id).floating;
     this.poseUproot(it, m);
     this.applySize(it, m);
+    castShadows(m);
     this.group.add(m);
     this.meshes.set(it.uid, m);
   }
@@ -149,6 +150,7 @@ export class ItemSystem {
         grab.position.copy(mid);
         m.add(grab);
       }
+      castShadows(m);
       this.group.add(m);
       this.gearMeshes.set(key, m);
     };

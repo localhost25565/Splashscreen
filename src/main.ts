@@ -4,7 +4,7 @@ import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, 
 import { Fish, type FishWorld } from "./entities/fish";
 import { Critter } from "./entities/critter";
 import { CameraRig, BOOST } from "./controls/player";
-import { createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
+import { castShadows, createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
 import { timeUniform, causticStrength } from "./scene/materials";
 import { FoodSystem, BubbleSystem, SiltSystem } from "./systems/particles";
 import { RippleSystem } from "./systems/ripples";
@@ -151,6 +151,7 @@ function addEscapee(f: Critter, x: number, z: number, face: number, left: number
 function spawnFish(s: FishSave) {
   const f = SPECIES[s.species].kind === "fish" ? new Fish(s) : new Critter(s);
   (f.dead ? corpses : fish).push(f);
+  castShadows(f.model.root);
   scene.add(f.model.root);
   return f;
 }
@@ -205,6 +206,7 @@ function loadWorld() {
   for (const s of state.fish) spawnFish(s);
   for (const e of state.escaped ?? []) {
     const f = new Critter(e.s);
+    castShadows(f.model.root);
     scene.add(f.model.root);
     addEscapee(f, e.x, e.z, e.face, Math.max(60, e.left));
   }
@@ -1687,7 +1689,8 @@ function frame(now: number) {
   const lampColor = lampCol.setHex(env.lightColor).lerp(lampMoon.setHex(LIGHT_MOON), moonMix).getHex();
   // the glow lights the water only (additive, hottest under the bar): strength follows brightness
   stage.setLightWash(lampColor, lampK * lampPower);
-  stage.setLightRig(lampColor, lampK * lampPower);
+  stage.setShadows(lampK * lampPower > 0.02);
+  stage.setLightRig(lampColor, lampK * lampPower, nightAmount(state.time) * (1 - Math.min(0.2, lampK * 0.2 * lampPower)));
   // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
   LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
