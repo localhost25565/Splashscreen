@@ -1,7 +1,7 @@
 // Going Merry, chibi toy style: a stubby white-and-brown bowl hull with a teal band and chunky railings, a big round
 // sheep head with ring eyes and spiral horns on a curly neck, one big pale-green sail with the straw-hat Jolly Roger
 // (facing the viewer), a striped red-and-yellow back sail, crow's nests with black flags and a big dark anchor.
-import { BoxGeometry, BufferGeometry, CircleGeometry, Color, CylinderGeometry, MathUtils, SphereGeometry, TorusGeometry } from "three";
+import { BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, MathUtils, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { lerpHex, merge, paint, solid, tris } from "../geo";
 import { rod } from "./kit";
 
@@ -171,9 +171,19 @@ export function goingMerry(): BufferGeometry {
   parts.push(solid(new BoxGeometry(0.04, 0.4, 0.12).translate(-0.93, -0.1, 0), 0x5a3a22));
 
   // ---- bow: curly white neck and the sheep head
-  parts.push(rod([0.68, 0.0, 0], [0.9, 0.32, 0], 0.17, WHITE, 10));
-  parts.push(rod([0.9, 0.32, 0], [0.98, 0.52, 0], 0.15, WHITE, 10));
-  parts.push(solid(new SphereGeometry(0.15, 10, 8), WHITE).translate(0.9, 0.32, 0));
+  // one smooth curved neck rising from the bow, thicker at the base
+  const neckPath = new CatmullRomCurve3([new Vector3(0.6, -0.04, 0), new Vector3(0.78, 0.14, 0), new Vector3(0.92, 0.36, 0), new Vector3(0.99, 0.58, 0)]);
+  const neck = new TubeGeometry(neckPath, 24, 0.15, 18, false);
+  const np = neck.getAttribute("position");
+  for (let i = 0; i < np.count; i++) {
+    // taper: 1.15x at the bow, 0.9x under the head
+    const t = Math.floor(i / 19) / 24;
+    const c = neckPath.getPointAt(t);
+    const k = 1.15 - 0.25 * t;
+    np.setXYZ(i, c.x + (np.getX(i) - c.x) * k, c.y + (np.getY(i) - c.y) * k, c.z + (np.getZ(i) - c.z) * k);
+  }
+  parts.push(paint(neck, (_x, _y, _z, o) => o.setHex(WHITE), true));
+  parts.push(paint(new SphereGeometry(0.172, 14, 10), (_x, _y, _z, o) => o.setHex(WHITE), true).translate(0.6, -0.04, 0));
   parts.push(solid(new TorusGeometry(0.1, 0.035, 6, 12, 4.2).rotateZ(1.2), WHITE).translate(0.62, 0.1, 0.1));
   parts.push(solid(new TorusGeometry(0.1, 0.035, 6, 12, 4.2).rotateZ(1.2), WHITE).translate(0.62, 0.1, -0.1));
   // the head is oversized, like on the toy ship
