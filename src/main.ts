@@ -21,6 +21,7 @@ import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } fro
 import { PetStore } from "./store/petStore";
 import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
+import { bubbleCover, bubbleOpen } from "./ui/bubbleWipe";
 import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
@@ -361,16 +362,9 @@ const panels = new Panels({
       // The loading screen fades in first, and the reloaded page picks it up from the same place.
       paused = true;
       upgrading = true; // frozen only while the screen changes: the saved game must not open paused
-      const loader = document.createElement("div");
-      loader.id = "loader";
-      loader.setAttribute("aria-label", "Loading");
-      loader.style.opacity = "0";
-      loader.innerHTML = `<span>Setting up your new tank…</span><div class="bubbles"><i></i><i></i><i></i></div>`;
-      document.body.appendChild(loader);
-      requestAnimationFrame(() => requestAnimationFrame(() => (loader.style.opacity = "1")));
       // tell the reloaded page to carry on with this same screen, so it reads as one loading screen, not two
       try { sessionStorage.setItem("splashscreen.upgrading", "1"); } catch { /* private mode */ }
-      setTimeout(() => location.reload(), 900);
+      void bubbleCover("Setting up your new tank…").then(() => setTimeout(() => location.reload(), 150));
     }
     return null;
   },
@@ -1833,13 +1827,14 @@ requestAnimationFrame((t) => {
   (window as unknown as { __booted: boolean }).__booted = true;
   try { sessionStorage.removeItem("splashscreen.reloaded"); } catch { /* private mode */ }
   try { sessionStorage.removeItem("splashscreen.upgrading"); } catch { /* private mode */ }
-  // lift the loading screen once a couple of frames have really been drawn (shaders compiled, tank visible)
+  // lift the loading screen once a couple of frames have really been drawn (shaders compiled, tank visible):
+  // the plain loader hands over to a screen of bubbles, which pop away to show the tank
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       const el = document.getElementById("loader");
       if (!el) return;
-      el.classList.add("done");
-      setTimeout(() => el.remove(), 600);
+      void bubbleOpen(el.querySelector("span")?.textContent ?? "");
+      requestAnimationFrame(() => requestAnimationFrame(() => el.remove()));
     }),
   );
 });

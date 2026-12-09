@@ -2,7 +2,7 @@
 // Swipe (or use the arrow keys) to move between tanks and shelves, tap a fish to look closer,
 // then Buy it or go Back. Stock is limited, random, and sometimes sold out (see stock.ts).
 import { BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, Vector2, Vector3, WebGLRenderer } from "three";
-import { flashLoader } from "../ui/loader";
+import { bubbleWipe } from "../ui/bubbleWipe";
 import { SPECIES, MAX_FISH, lookFacts, petTitle, stockPrice, type SpeciesId } from "../config";
 import { buildFish, releaseFish, type FishModel } from "../models/fish";
 import { decorGeometry, plantGeometry } from "../models/items";
@@ -362,9 +362,16 @@ export class PetStore {
   }
 
   // ------------------------------------------------------------ open / close
+  /** a bubble wipe is running: ignore doors until it is done */
+  private wiping = false;
+
   open() {
-    if (this.isOpen) return;
-    flashLoader("Pet Store");
+    if (this.isOpen || this.wiping) return;
+    this.wiping = true;
+    void bubbleWipe(() => this.openNow(), "Pet Store").finally(() => (this.wiping = false));
+  }
+
+  private openNow() {
     this.isOpen = true;
     if (refreshStock(this.host.state)) this.host.save();
     this.sync(true);
@@ -378,8 +385,12 @@ export class PetStore {
   }
 
   close() {
-    if (!this.isOpen) return;
-    flashLoader("Home");
+    if (!this.isOpen || this.wiping) return;
+    this.wiping = true;
+    void bubbleWipe(() => this.closeNow(), "Home").finally(() => (this.wiping = false));
+  }
+
+  private closeNow() {
     this.isOpen = false;
     this.select(null);
     this.el.classList.add("hidden");
