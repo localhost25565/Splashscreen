@@ -97,25 +97,27 @@ function nest(x: number, y: number, flagH: number): BufferGeometry[] {
 function sheep(hx: number, hy: number): BufferGeometry[] {
   const out: BufferGeometry[] = [];
   const at = (g: BufferGeometry, hex: number, x: number, y: number, z: number) => out.push(paint(g.translate(hx + x, hy + y, z), (_a, _b, _c2, o) => o.setHex(hex), true));
-  at(new SphereGeometry(0.27, 16, 12), 0xffffff, 0, 0, 0);
-  at(new SphereGeometry(0.17, 12, 9).scale(1.1, 0.95, 0.95), 0xffffff, 0.14, -0.05, 0);
-  at(new SphereGeometry(0.03, 6, 5), BLACK, 0.3, -0.01, 0);
+  // round white head with a soft muzzle
+  at(new SphereGeometry(0.28, 20, 14).scale(1.05, 1, 0.97), 0xffffff, 0, 0, 0);
+  at(new SphereGeometry(0.17, 14, 10).scale(1.15, 0.9, 0.95), 0xffffff, 0.2, -0.07, 0);
+  at(new SphereGeometry(0.032, 7, 6), BLACK, 0.36, -0.03, 0);
   for (const s of [-1, 1]) {
-    // ring eye
-    at(new SphereGeometry(0.075, 10, 8).scale(1, 1, 0.3), 0xffffff, 0.13, 0.08, s * 0.232);
-    out.push(solid(new TorusGeometry(0.07, 0.014, 5, 16).translate(hx + 0.13, hy + 0.08, s * 0.25), BLACK));
-    at(new SphereGeometry(0.033, 8, 6).scale(1, 1, 0.5), BLACK, 0.14, 0.08, s * 0.252);
-    // smile and cheek
-    out.push(solid(new TorusGeometry(0.11, 0.009, 4, 12, 2.2).rotateZ(Math.PI + 0.55).translate(hx + 0.17, hy + 0.03, s * 0.215), BLACK));
-    // ear
-    at(new SphereGeometry(0.07, 8, 6).scale(1.2, 0.5, 1), 0xf3f3f3, -0.17, 0.1, s * 0.25);
-    // big spiral horn: a chain of shrinking beads curling back and around
-    for (let k = 0; k <= 24; k++) {
-      const u = k / 24;
-      const th = 1.2 + u * 2.4 * Math.PI;
-      const rho = 0.22 * (1 - 0.72 * u);
-      const r = 0.07 - 0.036 * u;
-      out.push(solid(new SphereGeometry(r, 8, 6), 0x8a6a4a).translate(hx - 0.1 + Math.cos(th) * rho, hy + 0.0 + Math.sin(th) * rho, s * 0.255));
+    // big ring eye: white, thick black ring, black pupil
+    at(new SphereGeometry(0.105, 14, 10).scale(1, 1, 0.3), 0xffffff, 0.12, 0.07, s * 0.236);
+    out.push(solid(new TorusGeometry(0.1, 0.011, 6, 24).translate(hx + 0.12, hy + 0.07, s * 0.252), BLACK));
+    at(new SphereGeometry(0.034, 10, 8).scale(1, 1, 0.45), BLACK, 0.12, 0.07, s * 0.262);
+    // long smile from the muzzle back along the cheek
+    out.push(solid(new TorusGeometry(0.2, 0.012, 4, 18, 1.6).rotateZ(Math.PI + 0.3).translate(hx + 0.22, hy + 0.1, s * 0.2), BLACK));
+    // chunky brown spiral horn at the back of the head, with a smaller grey one behind it
+    for (const [cx, cy, z, scale, hex, turns] of [[-0.2, 0.04, 0.24, 1, 0x8c6b4a, 1.9], [-0.25, 0.12, 0.15, 0.7, 0x5e5a5c, 1.6]] as const) {
+      const N = 64;
+      for (let k = 0; k <= N; k++) {
+        const u = k / N;
+        const th = 1.7 + u * turns * Math.PI;
+        const rho = 0.19 * scale * (1 - 0.75 * u);
+        const r = (0.1 - 0.052 * u) * scale;
+        out.push(paint(new SphereGeometry(r, 8, 6).translate(hx + cx + Math.cos(th) * rho, hy + cy + Math.sin(th) * rho, s * z), (_a, _b, _c2, o) => lerpHex(hex, 0xb89874, u * 0.5, o), true));
+      }
     }
   }
   return out;
