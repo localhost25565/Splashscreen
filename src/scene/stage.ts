@@ -1,5 +1,5 @@
 // Renderer, camera, lights, room, tank frame, gravel floor, water surface and fog.
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat } from "./materials";
@@ -15,7 +15,7 @@ export interface Stage {
   surface: Mesh;
   /** the warm strip on the lid's front edge: lit only while the bought Tank Light is on */
   lidStrip: Mesh;
-  /** the Tank Light's glow over the water only (not the room): its colour and strength (0 = off) */
+  /** the Tank Light's glow over the water only (not the room): its colour and strength (0 = off, 1 = Medium, 1.4 = High) */
   setLightWash(color: number, strength: number): void;
   /** show or hide the lid (the hood and its strip) */
   setLid(on: boolean): void;
@@ -110,24 +110,72 @@ export function createStage(container: HTMLElement): Stage {
   const lidStrip = new Mesh(new BoxGeometry(W + 0.2, 0.06, 0.05), new MeshBasicMaterial({ color: 0x2a3840 }));
   lidStrip.position.set(0, T + 0.4, D / 2 + 0.21);
   scene.add(lidStrip);
-  // the Tank Light's glow: a soft colour wash over the water, strongest under the light and fading toward the gravel.
-  // It only covers the tank, so brightness lights the water without brightening the whole room.
-  const washCanvas = document.createElement("canvas");
-  washCanvas.width = 8;
-  washCanvas.height = 128;
-  const wctx = washCanvas.getContext("2d")!;
-  const grad = wctx.createLinearGradient(0, 0, 0, 128);
-  grad.addColorStop(0, "rgba(255,255,255,1)");
-  grad.addColorStop(0.45, "rgba(255,255,255,0.55)");
-  grad.addColorStop(1, "rgba(255,255,255,0.18)");
-  wctx.fillStyle = grad;
-  wctx.fillRect(0, 0, 8, 128);
-  const washMat = new MeshBasicMaterial({ map: new CanvasTexture(washCanvas), color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false }); // normal blending: a saturated colour shifts the water's hue instead of washing out to white
+  // the Tank Light: real light, not a tint. An additive glow that is hottest right under the LED bar and falls off
+  // quickly with depth and toward the sides (so colour adds light instead of shifting the water's hue), plus a dark
+  // falloff over the lower water and corners so the lit part reads as lit. Both cover the tank only, not the room.
+  const mkTex = (draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) => {
+    const cv = document.createElement("canvas");
+    cv.width = 256;
+    cv.height = 128;
+    draw(cv.getContext("2d")!, 256, 128);
+    const t = new CanvasTexture(cv);
+    t.colorSpace = SRGBColorSpace;
+    return t;
+  };
+  const glowTex = mkTex((c, w, h) => {
+    const v = c.createLinearGradient(0, 0, 0, h);
+    v.addColorStop(0, "rgba(255,255,255,1)");
+    v.addColorStop(0.12, "rgba(255,255,255,0.8)");
+    v.addColorStop(0.4, "rgba(255,255,255,0.25)");
+    v.addColorStop(0.75, "rgba(255,255,255,0.05)");
+    v.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = v;
+    c.fillRect(0, 0, w, h);
+    // brighter pool straight under the bar, fading to the sides
+    c.globalCompositeOperation = "destination-in";
+    const hz = c.createLinearGradient(0, 0, w, 0);
+    hz.addColorStop(0, "rgba(0,0,0,0.35)");
+    hz.addColorStop(0.5, "rgba(0,0,0,1)");
+    hz.addColorStop(1, "rgba(0,0,0,0.35)");
+    c.fillStyle = hz;
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = "source-over";
+    const hot = c.createRadialGradient(w / 2, 0, 0, w / 2, 0, w * 0.5);
+    hot.addColorStop(0, "rgba(255,255,255,0.45)");
+    hot.addColorStop(1, "rgba(255,255,255,0)");
+    c.save();
+    c.scale(1, 0.55);
+    c.fillStyle = hot;
+    c.fillRect(0, 0, w, h * 2);
+    c.restore();
+  });
+  const darkTex = mkTex((c, w, h) => {
+    const v = c.createLinearGradient(0, 0, 0, h);
+    v.addColorStop(0, "rgba(0,8,20,0)");
+    v.addColorStop(0.35, "rgba(0,8,20,0.18)");
+    v.addColorStop(1, "rgba(0,8,20,0.75)");
+    c.fillStyle = v;
+    c.fillRect(0, 0, w, h);
+    const sides = c.createLinearGradient(0, 0, w, 0);
+    sides.addColorStop(0, "rgba(0,8,20,0.5)");
+    sides.addColorStop(0.28, "rgba(0,8,20,0)");
+    sides.addColorStop(0.72, "rgba(0,8,20,0)");
+    sides.addColorStop(1, "rgba(0,8,20,0.5)");
+    c.fillStyle = sides;
+    c.fillRect(0, 0, w, h);
+  });
+  const washMat = new MeshBasicMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: AdditiveBlending });
+  const darkMat = new MeshBasicMaterial({ map: darkTex, transparent: true, opacity: 0, depthWrite: false, fog: false });
   const lightWash = new Mesh(new PlaneGeometry(W, H), washMat);
   lightWash.position.set(0, H / 2, D / 2 + 0.03);
   lightWash.renderOrder = 7;
   lightWash.visible = false;
   scene.add(lightWash);
+  const lightDark = new Mesh(new PlaneGeometry(W, H), darkMat);
+  lightDark.position.set(0, H / 2, D / 2 + 0.025);
+  lightDark.renderOrder = 6;
+  lightDark.visible = false;
+  scene.add(lightDark);
   const frame = new Mesh(merge(frameParts), new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
   scene.add(frame);
 
@@ -228,9 +276,10 @@ export function createStage(container: HTMLElement): Stage {
     surface,
     lidStrip,
     setLightWash(color, strength) {
-      lightWash.visible = strength > 0.002;
+      lightWash.visible = lightDark.visible = strength > 0.002;
       washMat.color.setHex(color);
-      washMat.opacity = strength;
+      washMat.opacity = Math.min(0.8, strength * 0.55);
+      darkMat.opacity = Math.min(0.55, strength * 0.4);
     },
     setLid(on) {
       hood.visible = on;

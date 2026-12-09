@@ -197,7 +197,7 @@ export class TankFx {
       m.rotation.z = b.tilt + Math.sin(t * 0.18 + b.ph) * 0.05;
       m.position.x = b.x + Math.sin(t * 0.11 + b.ph * 2) * 0.3;
       (m.material as MeshBasicMaterial).color.setHex(0xcff4ff).lerp(this.tint.setHex(mood.color ?? 0xcff4ff), 0.85);
-      (m.material as MeshBasicMaterial).opacity = (0.1 + 0.08 * (0.5 + 0.5 * Math.sin(t * 0.35 * b.k + b.ph))) * sun;
+      (m.material as MeshBasicMaterial).opacity = (0.15 + 0.1 * (0.5 + 0.5 * Math.sin(t * 0.35 * b.k + b.ph))) * sun;
     }
     // ---- motes: drift up/sideways, wrap around inside the tank
     const pos = this.motes.geometry.getAttribute("position") as BufferAttribute;

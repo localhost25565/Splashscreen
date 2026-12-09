@@ -1649,10 +1649,8 @@ function frame(now: number) {
   lampK += (dayK + moonMix * 0.3 - lampK) * Math.min(1, dt * 3);
   const lampPower = MathUtils.lerp(env.lightPower, 0.35, moonMix);
   const lampColor = lampCol.setHex(env.lightColor).lerp(lampMoon.setHex(LIGHT_MOON), moonMix).getHex();
-  // the glow is a wash over the water only: strength follows brightness, and a saturated colour gets more of it so the shade shows
-  const lc = lampCol.setHex(lampColor);
-  const sat = (Math.max(lc.r, lc.g, lc.b) - Math.min(lc.r, lc.g, lc.b)) / Math.max(0.001, Math.max(lc.r, lc.g, lc.b));
-  stage.setLightWash(lampColor, lampK * lampPower * (0.09 + 0.26 * sat));
+  // the glow lights the water only (additive, hottest under the bar): strength follows brightness
+  stage.setLightWash(lampColor, lampK * lampPower);
   // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
   LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
