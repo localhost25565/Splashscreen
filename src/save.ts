@@ -128,20 +128,20 @@ const KEY = "splashscreen.save.v1";
 /** save key from before the rename to Splashscreen: still read so nobody loses their tank */
 const OLD_KEY = "fishtank.save.v1";
 
-/** the starter pet: one random pick from the four original fish (never a shrimp or snail; no tetra, which needs a school) */
-const STARTERS: SpeciesId[] = ["betta", "guppy", "goldfish"];
-function starterFish(): FishSave {
-  const pool = STARTERS;
-  const species = pool[Math.floor(Math.random() * pool.length)];
-  const name = FISH_NAMES[Math.floor(Math.random() * FISH_NAMES.length)];
-  return { id: 1, species, variant: SPECIES[species].variants[0].id, name, hunger: 60, happiness: 75, health: 100, x: 0, y: 3, z: 0 };
+/** the starter pets: one random pick from the original fish; a tetra comes as a school of 3, since a lone one is unhappy */
+const STARTERS: SpeciesId[] = ["betta", "guppy", "tetra", "goldfish"];
+function starterFish(): FishSave[] {
+  const species = STARTERS[Math.floor(Math.random() * STARTERS.length)];
+  const n = SPECIES[species].schooling ? 3 : 1;
+  const names = [...FISH_NAMES].sort(() => Math.random() - 0.5);
+  return Array.from({ length: n }, (_, i) => ({ id: i + 1, species, variant: SPECIES[species].variants[0].id, name: names[i], hunger: 60, happiness: 75, health: 100, x: (i - (n - 1) / 2) * 0.8, y: 3, z: 0 }));
 }
 
 export function defaultState(): GameState {
   return {
     version: 1,
     cents: 500,
-    fish: [starterFish()],
+    fish: starterFish(),
     items: [],
     gear: [],
     gearV: 2,
