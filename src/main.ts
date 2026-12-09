@@ -1569,6 +1569,7 @@ function updateWater() {
   // wall, and seeing the room from outside flashed the screen pale for a few frames at the start / end of the swoop
   const inRoom = camera.position.z < stage.roomFrontZ - 0.3;
   // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
+  stage.glare.visible = !rig.orbited && !rig.inPov;
   for (const o of stage.povOnly) o.visible = ((inPov || rig.orbited) && inRoom) || noclip.enabled;
   // the camera's near plane would slice the ceiling light in half as the orbit swings past it: hide it up close
   // (and while just orbiting the tank from outside it is only ever a yellow blob in the way: it belongs to the fish's-eye view)

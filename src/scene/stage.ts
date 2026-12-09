@@ -30,6 +30,8 @@ export interface Stage {
   lidStrip: Mesh;
   /** invisible box around the lid: tapping it shows or hides the lid */
   lidHit: Mesh;
+  /** the faint glare streaks painted just in front of the front glass: only make sense seen from the front */
+  glare: Mesh;
   /** the Tank Light as a real spotlight: it lights (and is blocked by) what is in the tank, so plants, decor and pets catch the beam and throw shadows. (At night the tank is kept out of the night tint while it shines, so it needs no extra push.) */
   setLightRig(color: number, strength: number): void;
   /** real shadows from the Tank Light, only while it shines (Low graphics: a smaller map, refreshed less often) */
@@ -208,7 +210,7 @@ export function createStage(container: HTMLElement): Stage {
     ]),
     new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.07, depthWrite: false, fog: false }),
   );
-  glare.position.z = D / 2 + 0.01;
+  glare.position.z = D / 2 + 0.04; // clear of the gravel skirt (z-fighting made the streaks flicker across it)
   glare.renderOrder = 5;
   scene.add(glare);
 
@@ -222,7 +224,7 @@ export function createStage(container: HTMLElement): Stage {
   floorMesh.receiveShadow = true;
   scene.add(floorMesh);
   // front skirt so the gravel bed reads as a solid layer through the glass
-  const skirt = paint(new PlaneGeometry(W, TANK.sand + 0.25, 80, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
+  const skirt = paint(new PlaneGeometry(W + 0.04, TANK.sand + 0.25, 80, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
   // skirt tops follow the gravel surface at the glass, so no gap (or lip) shows beside the bed when the frame is hidden
   const topFlags = new WeakMap<BufferGeometry, Uint8Array>();
   const SK = TANK.sand + 0.25, SKY = SK / 2 - 0.15; // skirt height and the world y of its centre
@@ -298,6 +300,7 @@ export function createStage(container: HTMLElement): Stage {
     surface,
     lidStrip,
     lidHit,
+    glare,
     setLightRig(color, strength) {
       const k = Math.min(1, strength);
       // with the lamp on, the flat ambient steps back and the lamp does the lighting
