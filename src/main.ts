@@ -956,7 +956,6 @@ function setTool(t: Tool) {
   $("hud2d").classList.toggle("feeding", t === "feed");
   $("hud2d").classList.toggle("look-tool", t === "look");
   $("brush").classList.toggle("hidden", t !== "clean");
-  $("rotateBar").classList.toggle("hidden", t !== "move");
   $("hud2d").classList.toggle("moving", t === "move");
   select(null);
   if (t !== "look") rig.orbitReset(); // the other tools work from the front
@@ -965,7 +964,7 @@ function setTool(t: Tool) {
 let selected: ItemSave | null = null;
 function select(it: ItemSave | null) {
   selected = it;
-  ($("placeItem") as HTMLButtonElement).disabled = !it;
+  $("rotateBar").classList.toggle("hidden", tool !== "move" || !it);
   ($("delItem") as HTMLButtonElement).disabled = !it;
 }
 /** sand kicked up at the foot of an item being moved or turned: a bigger, wider cloud for a bigger item (plants also shake loose a few bubbles) */
