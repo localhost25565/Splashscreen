@@ -101,13 +101,33 @@ function sheep(hx: number, hy: number): BufferGeometry[] {
   at(new SphereGeometry(0.28, 20, 14).scale(1.05, 1, 0.97), 0xffffff, 0, 0, 0);
   at(new SphereGeometry(0.17, 14, 10).scale(1.15, 0.9, 0.95), 0xffffff, 0.2, -0.07, 0);
   at(new SphereGeometry(0.032, 7, 6), BLACK, 0.36, -0.03, 0);
+  // head surface (z) at a given x, y, so the face marks sit on it
+  const surf = (x: number, y: number) => {
+    const e = (cx: number, cy: number, rx: number, ry: number, rz: number) => {
+      const t = 1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2;
+      return t > 0 ? rz * Math.sqrt(t) : 0;
+    };
+    return Math.max(e(0, 0, 0.294, 0.28, 0.272), e(0.2, -0.07, 0.1955, 0.153, 0.1615));
+  };
+  const dot = (x: number, y: number, s: number, r: number, hex: number, lift = 0.0) => out.push(solid(new SphereGeometry(r, 6, 5), hex).translate(hx + x, hy + y, s * (surf(x, y) + lift)));
   for (const s of [-1, 1]) {
-    // big ring eye: white, thick black ring, black pupil
-    at(new SphereGeometry(0.105, 14, 10).scale(1, 1, 0.3), 0xffffff, 0.12, 0.07, s * 0.236);
-    out.push(solid(new TorusGeometry(0.1, 0.011, 6, 24).translate(hx + 0.12, hy + 0.07, s * 0.252), BLACK));
-    at(new SphereGeometry(0.034, 10, 8).scale(1, 1, 0.45), BLACK, 0.12, 0.07, s * 0.262);
-    // long smile from the muzzle back along the cheek
-    out.push(solid(new TorusGeometry(0.2, 0.012, 4, 18, 1.6).rotateZ(Math.PI + 0.3).translate(hx + 0.22, hy + 0.1, s * 0.2), BLACK));
+    // big eye: bold black ring, white inside, round pupil with a shine
+    for (let k = 0; k < 90; k++) {
+      const a2 = (k / 90) * Math.PI * 2;
+      dot(0.12 + 0.11 * Math.cos(a2), 0.07 + 0.115 * Math.sin(a2), s, 0.019, BLACK);
+    }
+    dot(0.12, 0.07, s, 0.04, BLACK, 0.004);
+    for (let k = 0; k < 10; k++) {
+      const a2 = (k / 10) * Math.PI * 2;
+      dot(0.12 + 0.032 * Math.cos(a2), 0.07 + 0.032 * Math.sin(a2), s, 0.026, BLACK, 0.004);
+    }
+    dot(0.133, 0.085, s, 0.012, 0xffffff, 0.02);
+    // smile: a bold curved line from near the muzzle tip, dipping and curling up the cheek
+    for (let k = 0; k <= 60; k++) {
+      const u = k / 60;
+      dot(0.35 - 0.34 * u, -0.1 - 0.05 * Math.sin(Math.PI * Math.min(1, u * 1.15)) + 0.12 * u * u * u, s, 0.0155, BLACK);
+    }
+    dot(0.33, -0.08, s, 0.012, BLACK);
     // chunky brown spiral horn at the back of the head, with a smaller grey one behind it
     for (const [cx, cy, z, scale, hex, turns] of [[-0.2, 0.04, 0.24, 1, 0x8c6b4a, 1.9], [-0.25, 0.12, 0.15, 0.7, 0x5e5a5c, 1.6]] as const) {
       const N = 64;
