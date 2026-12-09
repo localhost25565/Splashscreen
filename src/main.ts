@@ -637,6 +637,7 @@ function updateFish(dt: number) {
   const o2Score = MathUtils.clamp((e.oxygen - 15) / 45, 0, 1);
 
   const dying: Fish[] = [];
+  const hungryNow: string[] = [];
   for (const f of fish) {
     const controlled = rig.fish === f && (rig.mode === "pov" || rig.mode === "toPov");
     if (controlled) {
@@ -697,7 +698,7 @@ function updateFish(dt: number) {
     // a friendly heads-up long before hunger can hurt
     if (f.hunger < 30 && !f.dead && !hungerHinted.has(f.id)) {
       hungerHinted.add(f.id);
-      hud.toast(`${f.name} is getting hungry. Drop in a pinch of food!`, "feed");
+      hungryNow.push(f.name);
     } else if (f.hunger > 55) hungerHinted.delete(f.id);
 
     // neglect: zero health for a long stretch (with a warning first) is fatal
@@ -729,6 +730,10 @@ function updateFish(dt: number) {
     if (f.def.kind === "fish" && Math.random() < dt * 0.08) bubbles.emit(f.pos.x, f.pos.y + 0.05, f.pos.z, 0.03, 0.02, 0.5);
   }
 
+  if (hungryNow.length) {
+    const who = hungryNow.length === 1 ? hungryNow[0] : hungryNow.slice(0, -1).join(", ") + " and " + hungryNow[hungryNow.length - 1];
+    hud.toast(`${who} ${hungryNow.length === 1 ? "is" : "are"} getting hungry. Drop in a pinch of food!`, "feed");
+  }
   for (const f of dying) {
     fish.splice(fish.indexOf(f), 1);
     sound.nope();
