@@ -44,6 +44,8 @@ export interface Stage {
   glassMat: MeshBasicMaterial;
   setBackground(id: string): void;
   setSubstrate(id: string): void;
+  /** framed (dark trim) or glass (rimless) tank */
+  setFrame(style: "framed" | "glass"): void;
   /** green murk overlay just inside the front glass (2D view only) */
   murk: Mesh<PlaneGeometry, MeshBasicMaterial>;
   /** things that should only exist while the fish POV camera is (blending) active */
@@ -309,6 +311,9 @@ export function createStage(container: HTMLElement): Stage {
       const t = backgroundTexture(id);
       backdropMat.map = backdropMat.emissiveMap = t;
       backdropMat.needsUpdate = true;
+    },
+    setFrame(style) {
+      frame.visible = style !== "glass";
     },
     setSubstrate(id) {
       const def = substrateById(id);

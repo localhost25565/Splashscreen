@@ -97,6 +97,7 @@ const stage = createStage($("view"));
 const { scene, camera, renderer } = stage;
 stage.setBackground(state.look.background);
 stage.setSubstrate(state.look.substrate);
+stage.setFrame(state.look.frame ?? "framed");
 
 const env = new Environment(state);
 const items = new ItemSystem(state);
@@ -500,6 +501,11 @@ const panels = new Panels({
       state.look.substrate = id;
       stage.setSubstrate(id);
     }
+    save();
+  },
+  setFrame(style) {
+    state.look.frame = style;
+    stage.setFrame(style);
     save();
   },
   onChange: () => save(),

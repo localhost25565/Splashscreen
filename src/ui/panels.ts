@@ -47,6 +47,7 @@ export interface PanelHost {
   importSave(raw: string): string | null;
   setLook(kind: "background" | "substrate", id: string): void;
   buyLook(kind: "background" | "substrate", id: string): string | null;
+  setFrame(style: "framed" | "glass"): void;
   onChange(): void;
 }
 
@@ -638,6 +639,27 @@ export class Panels {
         } else this.host.buyMedicine();
       });
       row(`<div><label>${icon("fish")} Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more pets.</small></div>`);
+      const fr = row(`<div><label></label><small>Dark trim around the glass, or a clean rimless look.</small></div><div class="seg" role="radiogroup" aria-label="Tank style"></div>`);
+      fr.classList.add("stack");
+      fr.querySelector("label")!.innerHTML = iconText("fish", "Tank style");
+      const fseg2 = fr.querySelector(".seg")!;
+      const curFrame = s.look.frame ?? "framed";
+      (["framed", "glass"] as const).forEach((st) => {
+        const b = document.createElement("button");
+        b.textContent = st === "framed" ? "Framed" : "Glass";
+        b.setAttribute("role", "radio");
+        b.classList.toggle("on", st === curFrame);
+        b.setAttribute("aria-checked", String(st === curFrame));
+        b.addEventListener("click", () => {
+          this.host.setFrame(st);
+          fseg2.querySelectorAll("button").forEach((x) => {
+            const on = x === b;
+            x.classList.toggle("on", on);
+            x.setAttribute("aria-checked", String(on));
+          });
+        });
+        fseg2.appendChild(b);
+      });
       return done();
     }
     if (tab === "Equipment") {
