@@ -5,7 +5,7 @@ import type { MeshBasicMaterialParameters } from "three";
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3 } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
-import { decorMat } from "./materials";
+import { decorMat as tankDecorMat } from "./materials";
 
 export interface Room {
   /** everything in the room (always visible) */
@@ -19,6 +19,10 @@ export interface Room {
   /** the hanging ceiling light (shade + cord), and the point to measure the camera's distance from */
   pendant: { group: Group; center: Vector3 };
 }
+
+/** the room's own lit material (a copy, so the Tank Light's colour can be cancelled out on the furniture without touching the tank's decor) */
+const decorMat = tankDecorMat.clone();
+export const roomLitMat = decorMat;
 
 const sstep = MathUtils.smoothstep;
 const clamp = MathUtils.clamp;

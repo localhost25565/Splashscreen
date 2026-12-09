@@ -67,6 +67,8 @@ let lastClock = "";
 const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="#f0a020" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd84d"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`;
 const MOON = `<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="#8fa3e8" stroke="#5a6bb8" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
 let paused = false;
+/** the page is about to restart for a bigger tank */
+let upgrading = false;
 const pauseBtn = $("btnPause");
 const showPause = () => {
   pauseBtn.innerHTML = icon(paused ? "play" : "pause");
@@ -356,6 +358,7 @@ const panels = new Panels({
       // the tank is built when the page loads, so restart once to set up the new size (everything is already saved).
       // The loading screen fades in first, and the reloaded page picks it up from the same place.
       paused = true;
+      upgrading = true; // frozen only while the screen changes: the saved game must not open paused
       const loader = document.createElement("div");
       loader.id = "loader";
       loader.setAttribute("aria-label", "Loading");
@@ -363,6 +366,8 @@ const panels = new Panels({
       loader.innerHTML = `<span>Setting up your new tank…</span><div class="bubbles"><i></i><i></i><i></i></div>`;
       document.body.appendChild(loader);
       requestAnimationFrame(() => requestAnimationFrame(() => (loader.style.opacity = "1")));
+      // tell the reloaded page to carry on with this same screen, so it reads as one loading screen, not two
+      try { sessionStorage.setItem("splashscreen.upgrading", "1"); } catch { /* private mode */ }
       setTimeout(() => location.reload(), 900);
     }
     return null;
@@ -1479,7 +1484,7 @@ function save() {
   state.env.algae = cleaning.toSave();
   state.env.shells = shells.toSave();
   state.env.food = food.toSave();
-  state.paused = paused;
+  state.paused = paused && !upgrading;
   writeState(state);
 }
 let saveTimer = 0;
@@ -1682,6 +1687,7 @@ function frame(now: number) {
   const lampColor = lampCol.setHex(env.lightColor).lerp(lampMoon.setHex(LIGHT_MOON), moonMix).getHex();
   // the glow lights the water only (additive, hottest under the bar): strength follows brightness
   stage.setLightWash(lampColor, lampK * lampPower);
+  stage.setLightRig(lampColor, lampK * lampPower);
   // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
   LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
@@ -1824,6 +1830,7 @@ requestAnimationFrame((t) => {
   frame(t);
   (window as unknown as { __booted: boolean }).__booted = true;
   try { sessionStorage.removeItem("splashscreen.reloaded"); } catch { /* private mode */ }
+  try { sessionStorage.removeItem("splashscreen.upgrading"); } catch { /* private mode */ }
   // lift the loading screen once a couple of frames have really been drawn (shaders compiled, tank visible)
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {

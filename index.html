@@ -49,6 +49,10 @@
   </head>
   <body>
     <div id="loader" aria-label="Loading"><span>Splashscreen</span><div class="bubbles"><i></i><i></i><i></i></div></div>
+    <script>
+      // after a tank upgrade the game restarts once: carry on with the same "Setting up your new tank" screen
+      try { if (sessionStorage.getItem("splashscreen.upgrading")) document.querySelector("#loader span").textContent = "Setting up your new tank…"; } catch (e) {}
+    </script>
     <div id="app">
       <div id="view"></div>
 
