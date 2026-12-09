@@ -737,3 +737,7 @@ before bettas are tackled.
   instead of a separate Supplies button. Cheapest version: keep the 2D shop grid and make the shelf a tappable sign or
   crate that opens it. Full version: 3D jars, medicine, plants and gear on the shelf with stock cards. That takes
   more bespoke 3D work for every item, so it's parked for now.
+
+### Decor collision and crawling surfaces
+
+Decor and the sword plant are blocked by several tight circles that follow the model's shape (`parts` in `config.ts`), not one big circle, so pets swim between an arch's legs and round a castle's towers. Parts marked `walk` (rock piles, arch feet, driftwood's low end, the chest, the wreck's hull, the pirate ship's hull, moss, anubias) are crawled over: `ItemSystem.surfaceAt` raises the floor under them, so snails and shrimp climb on top and lean with the slope instead of being pushed away.

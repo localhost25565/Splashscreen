@@ -175,30 +175,54 @@ export class ItemSystem {
     }
   }
 
+  /** the rounded tops crawling pets can walk up onto (see surfaceAt) */
+  private surface: { x: number; z: number; r: number; h: number; base: number }[] = [];
+
   refreshObstacles() {
     this.obstacles.length = 0;
+    this.surface.length = 0;
     for (const it of this.s.items) {
       const c = catalogById(it.id);
-      if (c.kind !== "decor" && c.id !== "sword") continue; // fish swim through grass & ferns
-      const o: Obstacle = { x: it.x, z: it.z, r: c.radius ?? 0.4, h: c.height ?? 1 };
-      const hw = c.hollow;
-      if (hw && !it.up) {
-        // turn the room and doorway with the item (same convention as mesh.rotation.y)
-        const cs = Math.cos(it.rot), sn = Math.sin(it.rot);
-        const dlx = Math.sin(hw.door), dlz = Math.cos(hw.door);
-        o.hollow = {
-          x: it.x + hw.cx * cs + hw.cz * sn,
-          z: it.z - hw.cx * sn + hw.cz * cs,
-          r: hw.r,
-          h: hw.h,
-          dx: dlx * cs + dlz * sn,
-          dz: -dlx * sn + dlz * cs,
-          w: hw.doorW,
-          dh: hw.doorH,
-        };
-      }
-      this.obstacles.push(o);
+      const parts = c.parts ?? (c.kind === "decor" ? [{ x: 0, z: 0, r: c.radius ?? 0.4, h: c.height ?? 1 }] : []); // fish swim through grass & ferns
+      if (!parts.length || (it.up && c.kind === "plant")) continue;
+      const cs = Math.cos(it.rot), sn = Math.sin(it.rot);
+      const base = floorHeight(it.x, it.z) - 0.05;
+      parts.forEach((pt, i) => {
+        // turn each part with the item (same convention as mesh.rotation.y)
+        const x = it.x + pt.x * cs + pt.z * sn, z = it.z - pt.x * sn + pt.z * cs;
+        if (pt.walk) this.surface.push({ x, z, r: pt.r, h: pt.h, base });
+        if (c.soft) return;
+        const o: Obstacle = { x, z, r: pt.r, h: pt.h, walk: pt.walk };
+        const hw = c.hollow;
+        if (hw && i === 0 && !it.up) {
+          const dlx = Math.sin(hw.door), dlz = Math.cos(hw.door);
+          o.hollow = {
+            x: it.x + hw.cx * cs + hw.cz * sn,
+            z: it.z - hw.cx * sn + hw.cz * cs,
+            r: hw.r,
+            h: hw.h,
+            dx: dlx * cs + dlz * sn,
+            dz: -dlx * sn + dlz * cs,
+            w: hw.doorW,
+            dh: hw.doorH,
+          };
+        }
+        this.obstacles.push(o);
+      });
     }
+  }
+
+  /** Height of the ground at (x, z): the gravel, or the top of a rock, log, chest... a snail can climb onto. */
+  surfaceAt(x: number, z: number): number {
+    let y = floorHeight(x, z);
+    for (const s of this.surface) {
+      const dx = x - s.x, dz = z - s.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 >= s.r * s.r) continue;
+      const k = Math.min(1, (1 - Math.sqrt(d2) / s.r) / 0.5); // a rounded shoulder over the outer half of the radius
+      y = Math.max(y, s.base + s.h * k * k * (3 - 2 * k));
+    }
+    return y;
   }
 
   /** Nearest plant to p (a resting spot among its leaves); writes it to `out`. */

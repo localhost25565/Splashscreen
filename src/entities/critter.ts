@@ -143,6 +143,7 @@ export class Critter extends Fish {
     const p = this.pos;
     for (const o of w.obstacles) {
       if (this.mode === "swim" && p.y > TANK.sand + o.h + 0.1) continue;
+      if (o.walk && this.mode === "floor") continue; // crawls up over it (the floor rises under it)
       if (o.hollow && hollowCollide(o, p, this.model.length * 0.3)) continue;
       const dx = p.x - o.x, dz = p.z - o.z;
       const rr = o.r + this.model.length * 0.3;

@@ -9,6 +9,8 @@ export interface Obstacle {
   z: number;
   r: number;
   h: number;
+  /** low enough for snails and shrimp to climb onto (they walk over it instead of round it) */
+  walk?: boolean;
   /** hollow decor: the room inside (world centre, radius, height) and its doorway (direction, half-width, height) */
   hollow?: { x: number; z: number; r: number; h: number; dx: number; dz: number; w: number; dh: number };
 }

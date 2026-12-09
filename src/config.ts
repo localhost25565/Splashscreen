@@ -795,6 +795,14 @@ export interface CatalogItem {
   radius?: number;
   height?: number;
   /**
+   * Tight collision shapes, in the model's own coordinates (x, z from the item's origin; r radius; h height above the gravel).
+   * Pets are blocked by each circle below its height (so they swim over, under and around the model, not a big round blob).
+   * `walk` shapes are low enough for snails and shrimp to crawl up onto: they climb over the top instead of being pushed round.
+   */
+  parts?: { x: number; z: number; r: number; h: number; walk?: boolean }[];
+  /** only for crawling pets to stand on (leaves, moss): fish ignore it */
+  soft?: boolean;
+  /**
    * A hollow hideout pets can swim into. The room inside is a circle (centre cx, cz from the item's origin before it is
    * turned, radius r, height h); the doorway faces local angle `door` (0 = toward the front glass) with half-width doorW
    * and height doorH.
@@ -826,20 +834,20 @@ export type FoodType = "flake" | "pellet";
 export const CATALOG: CatalogItem[] = [
   { id: "grass", kind: "plant", name: "Ribbon Grass", scientific: "Vallisneria spiralis", price: 300, blurb: "Tall swaying ribbons. +O₂", o2: 0.16, radius: 0.35, height: 3 },
   { id: "fern", kind: "plant", name: "Fern Stem", scientific: "Microsorum pteropus", price: 400, blurb: "Leafy stems with lots of leaves. +O₂", o2: 0.2, radius: 0.35, height: 2.6 },
-  { id: "sword", kind: "plant", name: "Sword Plant", scientific: "Echinodorus bleheri", price: 500, blurb: "Big broad leaves. ++O₂", o2: 0.26, radius: 0.55, height: 2.2 },
-  { id: "moss", kind: "plant", name: "Java Moss Carpet", scientific: "Taxiphyllum barbieri", price: 350, blurb: "A soft green mat for the floor. +O₂", o2: 0.12, radius: 0.6, height: 0.25 },
-  { id: "anubias", kind: "plant", name: "Anubias", scientific: "Anubias barteri", price: 450, blurb: "Thick, dark, rounded leaves. +O₂", o2: 0.18, radius: 0.4, height: 1.1 },
+  { id: "sword", kind: "plant", name: "Sword Plant", scientific: "Echinodorus bleheri", price: 500, blurb: "Big broad leaves. ++O₂", o2: 0.26, radius: 0.55, height: 2.2, parts: [{ x: 0, z: 0, r: 0.28, h: 2.2 }] },
+  { id: "moss", kind: "plant", name: "Java Moss Carpet", scientific: "Taxiphyllum barbieri", price: 350, blurb: "A soft green mat for the floor. +O₂", o2: 0.12, radius: 0.6, height: 0.25, parts: [{ x: 0, z: 0, r: 0.6, h: 0.25, walk: true }], soft: true },
+  { id: "anubias", kind: "plant", name: "Anubias", scientific: "Anubias barteri", price: 450, blurb: "Thick, dark, rounded leaves. +O₂", o2: 0.18, radius: 0.4, height: 1.1, parts: [{ x: 0, z: 0, r: 0.38, h: 0.4, walk: true }], soft: true },
   { id: "duckweed", kind: "plant", name: "Duckweed", scientific: "Lemna minor", price: 250, blurb: "Tiny leaves floating on the surface. +O₂", o2: 0.1, radius: 0.5, height: 0.05, floating: true },
-  { id: "rocks", kind: "decor", name: "Pebble Rocks", price: 200, blurb: "A cozy rock pile.", radius: 0.55, height: 0.7 },
-  { id: "arch", kind: "decor", name: "Stone Arch", price: 700, blurb: "Fish love to swim through it!", radius: 0.3, height: 1.6 },
-  { id: "castle", kind: "decor", name: "Castle", price: 1000, blurb: "A tiny castle with towers.", radius: 0.75, height: 2.2 },
-  { id: "wood", kind: "decor", name: "Driftwood", price: 500, blurb: "Twisty old branch.", radius: 0.6, height: 1.1 },
-  { id: "chest", kind: "decor", name: "Treasure Chest", price: 800, blurb: "Gold coins and a gem inside!", radius: 0.55, height: 0.85 },
-  { id: "wreck", kind: "decor", name: "Shipwreck", price: 1200, blurb: "A sunken ship with a ragged sail.", radius: 1.0, height: 1.6 },
-  { id: "pot", kind: "decor", name: "Clay Pot", price: 400, blurb: "A cozy hideout on its side. Small pets can swim inside.", radius: 0.45, height: 0.75, hollow: { cx: 0, cz: 0.1, r: 0.27, h: 0.66, door: 0, doorW: 0.22, doorH: 0.62 } },
-  { id: "statue", kind: "decor", name: "Sunken Statue", price: 900, blurb: "An ancient stone head, mossy at the base.", radius: 0.5, height: 1.5 },
-  { id: "pirate", kind: "decor", name: "Pirate Ship", price: 1500, blurb: "A little sheep-headed pirate ship with a skull-and-crossbones sail.", radius: 1.15, height: 2.6 },
-  { id: "pineapple", kind: "decor", name: "Pineapple House", price: 1100, blurb: "A hollow pineapple hut. Small pets can swim in through the door.", radius: 0.62, height: 2.0, hollow: { cx: 0, cz: 0, r: 0.46, h: 1.15, door: 0, doorW: 0.17, doorH: 0.52 } },
+  { id: "rocks", kind: "decor", name: "Pebble Rocks", price: 200, blurb: "A cozy rock pile.", radius: 0.55, height: 0.7, parts: [{ x: 0, z: 0, r: 0.45, h: 0.52, walk: true }, { x: 0.5, z: 0.15, r: 0.3, h: 0.38, walk: true }, { x: -0.42, z: 0.25, r: 0.23, h: 0.26, walk: true }, { x: 0.15, z: 0.45, r: 0.17, h: 0.2, walk: true }] },
+  { id: "arch", kind: "decor", name: "Stone Arch", price: 700, blurb: "Fish love to swim through it!", radius: 0.3, height: 1.6, parts: [{ x: -0.78, z: 0, r: 0.34, h: 0.3, walk: true }, { x: 0.78, z: 0, r: 0.34, h: 0.3, walk: true }, { x: -0.76, z: 0, r: 0.2, h: 1.15 }, { x: 0.76, z: 0, r: 0.2, h: 1.15 }] },
+  { id: "castle", kind: "decor", name: "Castle", price: 1000, blurb: "A tiny castle with towers.", radius: 0.75, height: 2.2, parts: [{ x: 0, z: 0, r: 0.45, h: 1.1 }, { x: -0.6, z: 0, r: 0.28, h: 2.1 }, { x: 0.6, z: 0, r: 0.28, h: 2.1 }] },
+  { id: "wood", kind: "decor", name: "Driftwood", price: 500, blurb: "Twisty old branch.", radius: 0.6, height: 1.1, parts: [{ x: -0.8, z: 0.02, r: 0.15, h: 0.28, walk: true }, { x: -0.3, z: 0.08, r: 0.16, h: 0.5, walk: true }, { x: 0.2, z: -0.03, r: 0.15, h: 0.75 }, { x: 0.65, z: 0.03, r: 0.15, h: 1.15 }] },
+  { id: "chest", kind: "decor", name: "Treasure Chest", price: 800, blurb: "Gold coins and a gem inside!", radius: 0.55, height: 0.85, parts: [{ x: -0.25, z: 0, r: 0.32, h: 0.42, walk: true }, { x: 0.25, z: 0, r: 0.32, h: 0.42, walk: true }, { x: 0, z: -0.3, r: 0.3, h: 0.8 }] },
+  { id: "wreck", kind: "decor", name: "Shipwreck", price: 1200, blurb: "A sunken ship with a ragged sail.", radius: 1.0, height: 1.6, parts: [{ x: -0.65, z: 0, r: 0.45, h: 0.36, walk: true }, { x: 0, z: 0, r: 0.5, h: 0.42, walk: true }, { x: 0.65, z: 0, r: 0.42, h: 0.32, walk: true }, { x: -0.7, z: 0, r: 0.28, h: 0.58 }, { x: 0.15, z: 0, r: 0.1, h: 1.6 }] },
+  { id: "pot", kind: "decor", name: "Clay Pot", price: 400, blurb: "A cozy hideout on its side. Small pets can swim inside.", radius: 0.45, height: 0.75, hollow: { cx: 0, cz: 0.1, r: 0.27, h: 0.66, door: 0, doorW: 0.22, doorH: 0.62 }, parts: [{ x: 0, z: 0, r: 0.34, h: 0.75 }] },
+  { id: "statue", kind: "decor", name: "Sunken Statue", price: 900, blurb: "An ancient stone head, mossy at the base.", radius: 0.5, height: 1.5, parts: [{ x: 0, z: 0, r: 0.45, h: 0.2, walk: true }, { x: 0, z: 0, r: 0.3, h: 1.6 }] },
+  { id: "pirate", kind: "decor", name: "Pirate Ship", price: 1500, blurb: "A little sheep-headed pirate ship with a skull-and-crossbones sail.", radius: 1.15, height: 2.6, parts: [{ x: -0.55, z: 0, r: 0.4, h: 0.55, walk: true }, { x: 0, z: 0, r: 0.44, h: 0.62, walk: true }, { x: 0.55, z: 0, r: 0.38, h: 0.55, walk: true }, { x: 0.05, z: 0, r: 0.14, h: 2.6 }] },
+  { id: "pineapple", kind: "decor", name: "Pineapple House", price: 1100, blurb: "A hollow pineapple hut. Small pets can swim in through the door.", radius: 0.62, height: 2.0, hollow: { cx: 0, cz: 0, r: 0.46, h: 1.15, door: 0, doorW: 0.17, doorH: 0.52 }, parts: [{ x: 0, z: 0, r: 0.52, h: 1.4 }, { x: 0, z: 0, r: 0.3, h: 2.0 }] },
   { id: "bubbler", kind: "gear", name: "Air Bubbler", price: 800, blurb: "Pumps bubbles. Big O₂ boost.", unique: true },
   { id: "heater", kind: "gear", name: "Heater", price: 1000, blurb: "Warms water toward your target temp.", unique: true },
   { id: "chiller", kind: "gear", name: "Chiller", price: 1200, blurb: "Cools water toward your target temp.", unique: true },

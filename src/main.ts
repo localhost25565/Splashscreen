@@ -536,7 +536,7 @@ const world: FishWorld = {
   dt: 0,
   time: 0,
   obstacles: items.obstacles,
-  floorAt: floorHeight,
+  floorAt: (x, z) => items.surfaceAt(x, z),
   nearestFood: (p, out) => food.nearest(p, out, 7),
   schoolCenter(species, out) {
     const s = schoolSum.get(species)!;
