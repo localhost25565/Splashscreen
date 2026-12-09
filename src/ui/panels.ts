@@ -756,14 +756,24 @@ export class Panels {
           b.addEventListener("click", () => setColor(n));
           box.appendChild(b);
         }
-        const pick = document.createElement("input");
-        pick.type = "color";
+        // a custom colour opens our own little picker (the browser's differs on every device)
+        const pick = document.createElement("button");
         pick.className = "sw-pick";
-        pick.value = hex(cur);
-        pick.setAttribute("aria-label", "Custom light colour");
-        pick.addEventListener("input", () => setColor(parseInt(pick.value.slice(1), 16)));
+        pick.innerHTML = "<i></i>";
+        pick.setAttribute("aria-label", "Pick a custom light colour");
+        const paintPick = () => {
+          const c = e.lightColor ?? LIGHT_WHITE;
+          const custom = !LIGHT_COLORS.includes(c as never);
+          pick.classList.toggle("on", custom);
+          (pick.firstChild as HTMLElement).style.background = custom ? hex(c) : "";
+        };
+        pick.addEventListener("click", () => {
+          const before = e.lightColor ?? LIGHT_WHITE;
+          colorPopup("Light colour", before, (n) => { setColor(n); paintPick(); }, () => { setColor(before); paintPick(); });
+        });
         box.appendChild(pick);
         mark(cur);
+        paintPick();
       }
       if (lightTier >= 3) {
         toggle("clock", "Auto day / night", "Detects day and night: shines by day, switches off at night", !!e.lightAuto, true, (v) => {
@@ -969,6 +979,76 @@ export function confirmPopup(title: string, text: string, okLabel: string, onOk:
     field.focus();
     field.select();
   }
+}
+
+const hsv2rgb = (h: number, s: number, v: number): [number, number, number] => {
+  const f = (n: number) => {
+    const k = (n + h / 60) % 6;
+    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+  };
+  return [f(5), f(3), f(1)];
+};
+const rgb2hsv = (r: number, g: number, b: number): [number, number, number] => {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, mx ? d / mx : 0, mx];
+};
+
+/** A simple colour picker popup: drag in the square for shade, along the bar for colour. Changes show live; Cancel puts it back. */
+export function colorPopup(title: string, initial: number, onChange: (rgb: number) => void, onCancel: () => void) {
+  const wrap = document.createElement("div");
+  wrap.id = "confirmPopup";
+  wrap.className = "colorPop";
+  wrap.innerHTML = `<div class="pill"><h2></h2><div class="cp-sv"><i class="cp-knob"></i></div><div class="cp-hue"><i class="cp-knob"></i></div><div class="cp-row"><span class="cp-prev"></span><b class="cp-hex"></b></div><div class="actions"><button class="btn">Cancel</button><button class="btn primary">Select</button></div></div>`;
+  wrap.querySelector("h2")!.textContent = title;
+  const sv = wrap.querySelector<HTMLElement>(".cp-sv")!, hue = wrap.querySelector<HTMLElement>(".cp-hue")!;
+  const svKnob = sv.firstElementChild as HTMLElement, hueKnob = hue.firstElementChild as HTMLElement;
+  const prev = wrap.querySelector<HTMLElement>(".cp-prev")!, label = wrap.querySelector<HTMLElement>(".cp-hex")!;
+  const [r0, g0, b0] = [(initial >> 16) & 255, (initial >> 8) & 255, initial & 255];
+  let [h, sat, val] = rgb2hsv(r0 / 255, g0 / 255, b0 / 255);
+  if (sat < 0.02) h = 200; // a white light has no hue of its own: start the bar somewhere pleasant
+  const current = () => {
+    const [r, g, b] = hsv2rgb(h, sat, val).map((x) => Math.round(x * 255));
+    return (r << 16) | (g << 8) | b;
+  };
+  const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
+  const paint = () => {
+    const c = current();
+    sv.style.backgroundColor = `hsl(${h} 100% 50%)`;
+    svKnob.style.left = sat * 100 + "%";
+    svKnob.style.top = (1 - val) * 100 + "%";
+    hueKnob.style.left = (h / 360) * 100 + "%";
+    prev.style.background = hex(c);
+    label.textContent = hex(c).toUpperCase();
+    onChange(c);
+  };
+  const drag = (el: HTMLElement, move: (x: number, y: number) => void) => {
+    const at = (ev: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      move(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height)));
+      paint();
+    };
+    el.addEventListener("pointerdown", (ev) => {
+      el.setPointerCapture(ev.pointerId);
+      at(ev);
+      const mv = (e2: PointerEvent) => at(e2);
+      const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+      el.addEventListener("pointermove", mv);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+    });
+  };
+  drag(sv, (x, y) => { sat = x; val = 1 - y; });
+  drag(hue, (x) => { h = Math.min(359.9, x * 360); });
+  const [cancel, ok] = wrap.querySelectorAll<HTMLButtonElement>(".actions button");
+  const close = () => wrap.remove();
+  const abort = () => { close(); onCancel(); };
+  cancel.addEventListener("click", abort);
+  wrap.addEventListener("click", (ev) => ev.target === wrap && abort());
+  ok.addEventListener("click", close);
+  document.getElementById("app")!.appendChild(wrap);
+  paint();
 }
 
 /** keep a range input's pink fill in step with its value (the track is painted from --fill) */
