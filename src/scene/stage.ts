@@ -2,7 +2,7 @@
 import { AdditiveBlending, PCFSoftShadowMap, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
-import { floorMat, decorMat } from "./materials";
+import { floorMat, decorMat, plantMat } from "./materials";
 import { backgroundTexture, skirtColor, substrateById, substrateColor } from "./look";
 import { createRoom, roomLitMat, type Room } from "./room";
 import { graphics } from "../graphics";
@@ -105,8 +105,8 @@ export function createStage(container: HTMLElement): Stage {
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.04;
-  key.shadow.radius = 4;
-  key.shadow.intensity = 0.9;
+  key.shadow.radius = 6;
+  key.shadow.intensity = 0.5;
   {
     const c = key.shadow.camera;
     const r = Math.max(TANK.w, TANK.d) * 0.62 + 1;
@@ -336,16 +336,18 @@ export function createStage(container: HTMLElement): Stage {
       const boost = 1 + 1.0 * night * k;
       const over = Math.min(0.4, Math.max(0, strength - 1));
       // less flat ambient, so the key light has something to stand out from
-      hemi.intensity = (2.4 - 1.5 * k) * boost;
+      hemi.intensity = (2.4 - 1.3 * k) * boost;
       hemiSky.setHex(0xffffff).lerp(backTint.setHex(color), 0.2 * k);
       hemi.color.copy(hemiSky);
       hemiGround.setHex(0xa9c9d2).lerp(backTint.setHex(color).multiplyScalar(0.35), 0.7 * k);
       hemi.groundColor.copy(hemiGround);
       key.color.setHex(color).lerp(backTint.setHex(0xfff8ee), color === 0xeaf6ff ? 0.85 : 0.1);
-      key.intensity = 4.4 * strength * boost;
-      // the water behind: deeper and tinted by the light
-      backTint.setHex(color).multiplyScalar((0.42 + 0.1 * over) * boost).lerp(backdropWhite, 0.35 * (1 - k));
-      backdropMat.color.copy(backTint).lerp(backdropWhite, 1 - k).lerp(backTint.setHex(color).multiplyScalar(0.55 * boost), 0.5 * k);
+      key.intensity = 5 * strength * boost;
+      // the water behind goes deep and dark in the lamp's colour, so the lit subjects in front pop
+      backTint.setHex(color).lerp(backdropWhite, 0.15).multiplyScalar((0.27 + 0.06 * over) * boost);
+      backdropMat.color.copy(backdropWhite).lerp(backTint, k);
+      // plants and decor read brighter and richer under the light
+      plantMat.color.setScalar(1 + 0.3 * k);
       // the light is for the tank: cancel its tint and brightness on the room's furniture, books and pictures
       const kc = key.color, hs = hemi.color, hi = hemi.intensity, ki = key.intensity * 0.45;
       const ch = (a: number, b: number) => MathUtils.clamp(2.4 / Math.max(0.3, hi * a + ki * b), 0.55, 1.5);
