@@ -11,6 +11,7 @@ const sm = MathUtils.smoothstep;
 
 export const neonTetra: FishDesign = {
   id: "tetra",
+  shine: 0.55,
   palette: {
     body: [0xe8eef2, 0x18c6ff], // silver, neon stripe
     fin: [0xe62e3c, 0xdfe8ee], // red belly, clear

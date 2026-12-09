@@ -24,6 +24,7 @@ export function glofishDesign(variant?: string): FishDesign {
 
   const d: FishDesign = {
     id: "glofish",
+    glow: 1,
     key: "glofish:" + look.id,
     palette: { body: [base, glow], fin: [base, clear] },
     profile: {

@@ -75,6 +75,10 @@ export interface FishDesign {
   wave?: { k?: number; front?: number; amp?: number; start?: number };
   pectoral: { scale: number; c0?: number; c1?: number; shade?: FinShade };
   bodyColor(spot: BodySpot, out: Color): void;
+  /** fluorescent glow 0..1: the fish gives off its own light, faintly always and much more under the Tank Light (GloFish) */
+  glow?: number;
+  /** shimmer 0..1: sparkling, mirror-like flashes that ripple along the body, brighter under the Tank Light (silver dollar, neon tetra) */
+  shine?: number;
   /** tail, dorsal, anal, ventral fins (pectorals are added automatically) */
   fins(k: FinKit): BufferGeometry[];
 }

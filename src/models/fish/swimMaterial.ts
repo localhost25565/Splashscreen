@@ -21,6 +21,9 @@ export interface FishUniforms {
   uBend: { value: number };
 }
 
+/** shared by every fish: how brightly the Tank Light shines (0..1) and the clock for shimmer */
+export const fishFx = { light: { value: 0 }, time: { value: 0 } };
+
 const baseMaterial = new MeshStandardMaterial({
   vertexColors: true,
   roughness: 0.75,
@@ -29,7 +32,7 @@ const baseMaterial = new MeshStandardMaterial({
 });
 
 /** A per-fish material sharing one compiled program; uniforms are per fish. */
-export function swimMaterial(u: FishUniforms, _seeThrough = false) {
+export function swimMaterial(u: FishUniforms, _seeThrough = false, glow = 0, shine = 0) {
   const m = baseMaterial.clone();
   // fish render in the transparent pass (fin rims / edge-on fins fade smoothly) but still write depth, so bodies
   // and fins occlude correctly; only the faint fin rims of overlapping fish depend on draw order
@@ -38,11 +41,25 @@ export function swimMaterial(u: FishUniforms, _seeThrough = false) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.uniforms.uRim = gfxUniforms.rim;
+    shader.uniforms.uGlowK = { value: glow };
+    shader.uniforms.uShineK = { value: shine };
+    shader.uniforms.uFxLight = fishFx.light;
+    shader.uniforms.uFxTime = fishFx.time;
     shader.fragmentShader = shader.fragmentShader
       // High graphics: a soft rim light so fish pop off the water (uRim is 0 on Low)
       .replace("#include <opaque_fragment>", `#include <opaque_fragment>
-        gl_FragColor.rgb += diffuseColor.rgb * pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0) * uRim * (1.0 - step(0.5, vMem));`)
-      .replace("#include <common>", "#include <common>\nuniform float uRim;\nvarying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;")
+        gl_FragColor.rgb += diffuseColor.rgb * pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0) * uRim * (1.0 - step(0.5, vMem));
+        // fluorescent glow: the colour lights itself, a little always and a lot under the Tank Light
+        gl_FragColor.rgb += diffuseColor.rgb * uGlowK * (0.3 + 0.9 * uFxLight) * (0.94 + 0.06 * sin(uFxTime * 1.7 + vObj.z * 6.0));
+        // shimmer: flashes sweep along the flank and the edges catch the light
+        {
+          vec3 nrm = normalize(normal), vv = normalize(vViewPosition);
+          float edge = pow(1.0 - clamp(abs(dot(nrm, vv)), 0.0, 1.0), 2.0);
+          float band = sin(vObj.z * 22.0 + vObj.y * 9.0 + vObj.x * 30.0 - uFxTime * 2.2) * 0.5 + 0.5;
+          float glint = pow(band, 18.0) * 0.8;
+          gl_FragColor.rgb += vec3(0.9, 0.97, 1.0) * (0.5 * edge + glint) * uShineK * (0.12 + 0.55 * uFxLight) * (1.0 - step(0.5, vMem));
+        }`)
+      .replace("#include <common>", "#include <common>\nuniform float uRim; uniform float uGlowK; uniform float uShineK; uniform float uFxLight; uniform float uFxTime; varying vec3 vObj;\nvarying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;")
       // per-vertex opacity (clear Butterfly fin edges); only matters when the material is transparent
       .replace("#include <alphatest_fragment>", `#include <alphatest_fragment>
         diffuseColor.a *= vAlpha;
@@ -55,13 +72,13 @@ export function swimMaterial(u: FishUniforms, _seeThrough = false) {
         uniform float uPhase; uniform float uAmp; uniform float uPec; uniform float uZ0; uniform float uZ1;
         uniform float uK; uniform float uEA; uniform float uWave; uniform float uBend;
         attribute float aPec; attribute float aFin; attribute float aAlpha; attribute float aMem;
-        varying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;
+        varying vec3 vObj; varying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;
         // travelling body wave: k = wave number along the body, envelope a*s + (1-a)*s^2`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-        vAlpha = aAlpha; vMem = aMem;
+        vAlpha = aAlpha; vMem = aMem; vObj = position;
         // body wave: travels from just behind the head to the tail tip, growing as it goes
         float sw = clamp((uZ0 - position.z) / (uZ0 - uZ1), 0.0, 1.0);
         float amp = uAmp * uWave;

@@ -18,6 +18,7 @@ import { graphics } from "./graphics";
 import { clearState, defaultState, exportSave, importSave, loadState, writeState, type FishSave, type ItemSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
+import { fishFx } from "./models/fish/swimMaterial";
 import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
 import { bubbleCover, bubbleOpen } from "./ui/bubbleWipe";
@@ -1742,6 +1743,8 @@ function frame(now: number) {
   const lampShown = lampPower * (1 - shadeK);
   stage.setShadows(lampK * lampShown > 0.02);
   stage.setLightRig(lampColor, lampK * lampShown);
+  fishFx.light.value = Math.min(1, lampK * lampShown);
+  fishFx.time.value = state.time;
   // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
   LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);

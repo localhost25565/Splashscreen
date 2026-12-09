@@ -12,6 +12,7 @@ const sm = MathUtils.smoothstep;
 
 export const silverDollar: FishDesign = {
   id: "silver",
+  shine: 1,
   palette: {
     body: [0xe6edf0, 0xffffff], // silver, bright flank
     fin: [0xe0a0a0, 0xe6edf0], // faint rose base, clear edge

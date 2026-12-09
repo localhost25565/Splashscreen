@@ -215,7 +215,7 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
     uWave: { value: d.wave?.amp ?? 1 },
     uBend: { value: 0 },
   };
-  const material = swimMaterial(uniforms, b.seeThrough);
+  const material = swimMaterial(uniforms, b.seeThrough, d.glow ?? 0, d.shine ?? 0);
   b.refs++;
   const root = new Group();
   const body = new Mesh(b.geo, material);
