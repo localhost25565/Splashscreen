@@ -4,6 +4,7 @@
 export type SpeciesId =
   | "betta" | "guppy" | "tetra" | "glofish" | "barb" | "goldfish" | "kuhli" | "silver" | "dwarf" | "axolotl"
   | "cherry" | "amano" | "bamboo" | "vampire" | "ghost" | "crystal"
+  | "pompom" | "panther" | "crayfish"
   | "nerite" | "mystery" | "ramshorn" | "mts" | "assassin" | "pond";
 
 /** fish swim; shrimp and snails crawl on the gravel and the glass (shrimp also hop-swim) */
@@ -118,6 +119,17 @@ export interface SpeciesDef {
   rideable?: boolean;
   /** an assassin snail: hunts pest snails */
   hunts?: boolean;
+  /** a crab or crayfish that preys on tank mates now and then (checked every so often; see tryPredation in main.ts) */
+  predator?: {
+    /** chance per check that it goes hunting (when not full up) */
+    chance: number;
+    /** eats snails (not other predators) */
+    snails?: boolean;
+    /** shrimp it eats: "baby" = still growing, "small" = growing or a tiny species, "any" = every shrimp */
+    shrimp?: "baby" | "small" | "any";
+    /** fish: "fry" eats growing ones, "slow" eats slow or bottom-dwelling ones, "nip" only hurts slow long-finned ones */
+    fish?: "fry" | "slow" | "nip";
+  };
   /** how readily it follows the player's fish out of curiosity (fish only; default 1) */
   curiosity?: number;
   /** extra lines for the store card (default: the blurb) */

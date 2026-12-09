@@ -919,6 +919,44 @@ function tryHunt() {
   save();
 }
 
+/** Crabs and crayfish prey on tank mates now and then (what each may catch is its `predator` data). */
+function tryPredation() {
+  for (const hunter of [...fish]) {
+    const pr = hunter.def.predator;
+    if (!pr || hunter.dead || hunter.sick || hunter.grow < 1 || !fish.includes(hunter)) continue;
+    if (hunter.hunger > 85 && Math.random() < 0.6) continue; // full up
+    if (Math.random() > pr.chance) continue;
+    const prey = fish.filter((v) => {
+      if (v === hunter || v.dead || v.def.predator) return false;
+      const d = v.def;
+      if (d.kind === "snail") return !!pr.snails;
+      if (d.kind === "shrimp") return pr.shrimp === "any" || (pr.shrimp === "small" && (v.grow < 1 || d.size <= 0.3)) || (pr.shrimp === "baby" && v.grow < 1);
+      if (pr.fish === "fry") return v.grow < 1;
+      if (pr.fish === "slow") return d.speed <= 0.6 && d.bioload <= 0.6 || d.depth[1] <= 0.4 && d.bioload <= 0.6;
+      if (pr.fish === "nip") return d.speed <= 0.6 && d.depth[0] >= 0.15;
+      return false;
+    }).sort((a, b) => a.grow - b.grow || a.def.bioload - b.def.bioload);
+    const victim = prey[0];
+    if (!victim) continue;
+    const who = `${hunter.name} the ${hunter.def.name.toLowerCase()}`;
+    if (pr.fish === "nip" && victim.def.kind === "fish") {
+      // only a nip: it hurts and upsets the fish but doesn't kill it
+      victim.health = Math.max(5, victim.health - 15);
+      victim.happiness = Math.max(0, victim.happiness - 20);
+      bubbles.emit(victim.pos.x, victim.pos.y, victim.pos.z, 0.03, 0.12, 0.5);
+      hud.toast(`🦞 ${who} nipped ${victim.name}!`, "sick");
+    } else {
+      fish.splice(fish.indexOf(victim), 1);
+      bubbles.emit(victim.pos.x, victim.pos.y + 0.1, victim.pos.z, 0.03, 0.15, 0.6);
+      if (victim.def.kind === "snail") dropShell(victim);
+      else victim.dispose();
+      hunter.hunger = Math.min(100, hunter.hunger + 30);
+      hud.toast(`🦀 ${who} caught ${victim.name} the ${victim.def.name.toLowerCase()}!`, "sick");
+    }
+    save();
+  }
+}
+
 // ------------------------------------------------------------------ parents' check-in
 // schedule the first visit (new game, or a save from before random visits)
 if (state.checkinAt == null || state.checkinAt < state.time || state.checkinAt - state.time > 24 * GAME_HOUR) {
@@ -1741,6 +1779,7 @@ function frame(now: number) {
   if (huntTimer <= 0) {
     huntTimer = 40;
     tryHunt();
+    tryPredation();
   }
 
   // bubbler + filter outflow bubbles

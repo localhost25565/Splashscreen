@@ -3,6 +3,7 @@
 import { Box3, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
 import { SPECIES, type SpeciesId } from "../../config";
 import type { FishModel } from "../fish";
+import { buildCrab, buildCrayfish } from "./crab";
 import { buildShrimp } from "./shrimp";
 import { buildSnail } from "./snail";
 
@@ -39,7 +40,11 @@ function cached(species: SpeciesId, variant: string): Cached {
   const key = species + ":" + variant;
   let c = cache.get(key);
   if (c) return c;
-  const parts = SPECIES[species].kind === "shrimp" ? buildShrimp(species, variant) : buildSnail(species, variant);
+  const parts =
+    species === "pompom" || species === "panther" ? buildCrab(species)
+    : species === "crayfish" ? buildCrayfish(variant)
+    : SPECIES[species].kind === "shrimp" ? buildShrimp(species, variant)
+    : buildSnail(species, variant);
   const box = boxOf(parts.body);
   if (parts.foot) box.union(boxOf(parts.foot));
   const bodyBox = parts.core ?? box.clone();

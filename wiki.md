@@ -276,6 +276,9 @@ behaviour lives in `src/entities/pets/critter.ts` (with `shrimp.ts` and `snail.t
 | Malaysian Trumpet Snail | *Melanoides tuberculata* | $1 | 20–28 °C | 0.25 | Tall cone shell |
 | Assassin Snail | *Clea helena* | $4.50 | 22–28 °C | 0.3 | Yellow and brown spiral bands |
 | Bladder & Pond Snail | *Physa & Lymnaea spp.* | $0.80 | 18–26 °C | 0.25 | Thin honey shell |
+| Freshwater Pom Pom Crab | *Ptychognathus barbatus* | $7 | 22–28 °C | 0.25 | Fluffy pom-pom claws. Peaceful with fast fish; may grab slow fry or very small shrimp |
+| Panther Crab | *Parathelphusa pantherina* | $14 | 22–28 °C | 0.6 | Big, spotted, semi-aggressive. Eats snails, shrimp and slow or bottom-dwelling fish. **Controllable** |
+| Dwarf Crayfish | *Cambarellus species* | $9 (+) | 18–26 °C | 0.35 | Orange (+$0.50), Brown / Tan, Chocolate (+$0.50), Blue (+$1.50, rare); striped or marbled. May nip slow long-finned fish or baby shrimp. Breeds in a clean tank |
 
 - **Moving about:** they graze the gravel, climb the front and back glass (you see their feet from outside), and
   shrimp take short swims, or swim up to floating food. New pets plop in from the top and sink to the gravel.

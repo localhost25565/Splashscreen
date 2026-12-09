@@ -22,6 +22,9 @@ import { bamboo } from "./shrimp/bamboo";
 import { vampire } from "./shrimp/vampire";
 import { ghost } from "./shrimp/ghost";
 import { crystal } from "./shrimp/crystal";
+import { pompom } from "./crabs/pompom";
+import { panther } from "./crabs/panther";
+import { crayfish } from "./crabs/crayfish";
 import { nerite } from "./snails/nerite";
 import { mystery } from "./snails/mystery";
 import { ramshorn } from "./snails/ramshorn";
@@ -36,6 +39,8 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   cherry, amano, bamboo, vampire, ghost, crystal,
   // snails
   nerite, mystery, ramshorn, mts, assassin, pond,
+  // crabs and crayfish
+  pompom, panther, crayfish,
 };
 
 export const SPECIES_IDS = Object.keys(SPECIES) as SpeciesId[];
@@ -83,4 +88,5 @@ export * from "./fish/betta";
 export * from "./fish/guppy";
 export { DWARF_COLORS, DWARF_PATTERNS } from "./fish/dwarfFrog";
 export { GLOFISH_COLORS } from "./fish/glofish";
+export { CRAYFISH_COLORS, CRAYFISH_PATTERNS } from "./crabs/crayfish";
 export { AXOLOTL_COLORS } from "./fish/axolotl";
