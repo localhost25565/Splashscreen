@@ -1,5 +1,5 @@
 // Renderer, camera, lights, room, tank frame, gravel floor, water surface and fog.
-import { AdditiveBlending, PCFSoftShadowMap, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
+import { PCFShadowMap, SpotLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat, plantMat } from "./materials";
@@ -8,6 +8,12 @@ import { createRoom, roomLitMat, type Room } from "./room";
 import { graphics } from "../graphics";
 
 /** let a pet or an item throw and catch real shadows from the Tank Light (High graphics) */
+/** the spotlight's strength per unit of lamp brightness, and how much of it reaches the room's furniture (to cancel it there) */
+const BEAM_POWER = 30;
+/** where the lamp hangs and where it points, shared with the volumetric beam so both match */
+export const BEAM = { pos: new Vector3(0, TANK.h + 0.6, 0.2), target: new Vector3(0, 0, -0.4), angle: 1.05, penumbra: 0.8 };
+const ROOM_SPILL = 0.045;
+
 export function castShadows(o: Object3D) {
   o.traverse((c) => {
     if ((c as Mesh).isMesh && !c.userData.noShadow) c.castShadow = c.receiveShadow = true;
@@ -22,9 +28,7 @@ export interface Stage {
   surface: Mesh;
   /** the warm strip on the lid's front edge: lit only while the bought Tank Light is on */
   lidStrip: Mesh;
-  /** the Tank Light's glow over the water only (not the room): its colour and strength (0 = off, 1 = Medium, 1.4 = High) */
-  setLightWash(color: number, strength: number): void;
-  /** the Tank Light as real light: dims the flat room-ambient, adds a coloured key light from above (so tops glow and undersides fall into shade) and tints the water behind */
+  /** the Tank Light as a real spotlight: it lights (and is blocked by) what is in the tank, so plants, decor and pets catch the beam and throw shadows. `night` pushes back against the night tint so the tank glows in a dark room */
   setLightRig(color: number, strength: number, night?: number): void;
   /** real shadows from the key light: on High graphics only, and only while the light shines */
   setShadows(on: boolean): void;
@@ -94,26 +98,24 @@ export function createStage(container: HTMLElement): Stage {
   const sun = new DirectionalLight(0xfff6e8, 0.55);
   sun.position.set(2, 10, 6);
   scene.add(sun);
-  // the Tank Light's key light: from above and a little in front, so every top surface catches it and the undersides shade
-  const key = new DirectionalLight(0xffffff, 0);
-  key.position.set(-5.5, 11, 1.5);
-  scene.add(key);
+  // the Tank Light: a real spotlight hanging at the lamp's spot, aimed down into the water. It falls off with distance,
+  // lights the back panel, sand, plants and pets, and (on High) is blocked by them, so there is a beam, a lit pool and shade.
+  const beam = new SpotLight(0xffffff, 0, 0, BEAM.angle, BEAM.penumbra, 1.1);
+  beam.position.copy(BEAM.pos);
+  beam.target.position.copy(BEAM.target);
+  scene.add(beam, beam.target);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
-  key.castShadow = graphics.high;
-  key.shadow.autoUpdate = false;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.bias = -0.0006;
-  key.shadow.normalBias = 0.04;
-  key.shadow.radius = 6;
-  key.shadow.intensity = 0.5;
-  {
-    const c = key.shadow.camera;
-    const r = Math.max(TANK.w, TANK.d) * 0.62 + 1;
-    c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.near = 2; c.far = 30;
-    c.updateProjectionMatrix();
-  }
-  graphics.onChange((q) => { key.castShadow = q === "high"; });
+  renderer.shadowMap.type = PCFShadowMap;
+  beam.castShadow = graphics.high;
+  beam.shadow.autoUpdate = false;
+  beam.shadow.mapSize.set(1024, 1024);
+  beam.shadow.camera.near = 0.4;
+  beam.shadow.camera.far = 16;
+  beam.shadow.bias = -0.0005;
+  beam.shadow.normalBias = 0.03;
+  beam.shadow.radius = 5;
+  beam.shadow.intensity = 0.7;
+  graphics.onChange((q) => { beam.castShadow = q === "high"; });
   const hemiSky = new Color(0xffffff), hemiGround = new Color(0xa9c9d2);
 
   // ---- room: wallpaper, window, sideboard the tank stands on, floor (see room.ts) ----
@@ -143,85 +145,6 @@ export function createStage(container: HTMLElement): Stage {
   const lidStrip = new Mesh(new BoxGeometry(W + 0.2, 0.06, 0.05), new MeshBasicMaterial({ color: 0x2a3840 }));
   lidStrip.position.set(0, T + 0.4, D / 2 + 0.21);
   scene.add(lidStrip);
-  // the Tank Light: real light, not a tint. An additive glow that is hottest right under the LED bar and falls off
-  // quickly with depth and toward the sides (so colour adds light instead of shifting the water's hue), plus a dark
-  // falloff over the lower water and corners so the lit part reads as lit. Both cover the tank only, not the room.
-  const mkTex = (draw: (c: CanvasRenderingContext2D, w: number, h: number) => void) => {
-    const cv = document.createElement("canvas");
-    cv.width = 256;
-    cv.height = 128;
-    draw(cv.getContext("2d")!, 256, 128);
-    const t = new CanvasTexture(cv);
-    t.colorSpace = SRGBColorSpace;
-    return t;
-  };
-  const glowTex = mkTex((c, w, h) => {
-    const v = c.createLinearGradient(0, 0, 0, h);
-    v.addColorStop(0, "rgba(255,255,255,1)");
-    v.addColorStop(0.12, "rgba(255,255,255,0.8)");
-    v.addColorStop(0.4, "rgba(255,255,255,0.25)");
-    v.addColorStop(0.75, "rgba(255,255,255,0.05)");
-    v.addColorStop(1, "rgba(255,255,255,0)");
-    c.fillStyle = v;
-    c.fillRect(0, 0, w, h);
-    // brighter pool straight under the bar, fading to the sides
-    c.globalCompositeOperation = "destination-in";
-    const hz = c.createLinearGradient(0, 0, w, 0);
-    hz.addColorStop(0, "rgba(0,0,0,0.35)");
-    hz.addColorStop(0.5, "rgba(0,0,0,1)");
-    hz.addColorStop(1, "rgba(0,0,0,0.35)");
-    c.fillStyle = hz;
-    c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = "source-over";
-    // soft slanted rays fanning down from the bar
-    for (const [x0, x1, wd, a] of [[0.18, 0.1, 22, 0.16], [0.4, 0.36, 30, 0.2], [0.62, 0.7, 26, 0.18], [0.84, 0.95, 20, 0.14]] as const) {
-      const g = c.createLinearGradient(w * x0, 0, w * x1, h);
-      g.addColorStop(0, `rgba(255,255,255,${a})`);
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.moveTo(w * x0 - wd * 0.4, 0);
-      c.lineTo(w * x0 + wd * 0.4, 0);
-      c.lineTo(w * x1 + wd * 1.6, h);
-      c.lineTo(w * x1 - wd * 1.6, h);
-      c.fill();
-    }
-    const hot = c.createRadialGradient(w / 2, 0, 0, w / 2, 0, w * 0.5);
-    hot.addColorStop(0, "rgba(255,255,255,0.45)");
-    hot.addColorStop(1, "rgba(255,255,255,0)");
-    c.save();
-    c.scale(1, 0.55);
-    c.fillStyle = hot;
-    c.fillRect(0, 0, w, h * 2);
-    c.restore();
-  });
-  const darkTex = mkTex((c, w, h) => {
-    const v = c.createLinearGradient(0, 0, 0, h);
-    v.addColorStop(0, "rgba(0,8,20,0)");
-    v.addColorStop(0.3, "rgba(0,8,20,0.3)");
-    v.addColorStop(1, "rgba(0,8,20,0.92)");
-    c.fillStyle = v;
-    c.fillRect(0, 0, w, h);
-    const sides = c.createLinearGradient(0, 0, w, 0);
-    sides.addColorStop(0, "rgba(0,8,20,0.7)");
-    sides.addColorStop(0.3, "rgba(0,8,20,0)");
-    sides.addColorStop(0.7, "rgba(0,8,20,0)");
-    sides.addColorStop(1, "rgba(0,8,20,0.7)");
-    c.fillStyle = sides;
-    c.fillRect(0, 0, w, h);
-  });
-  const washMat = new MeshBasicMaterial({ map: glowTex, color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: AdditiveBlending });
-  const darkMat = new MeshBasicMaterial({ map: darkTex, transparent: true, opacity: 0, depthWrite: false, fog: false });
-  const lightWash = new Mesh(new PlaneGeometry(W, H), washMat);
-  lightWash.position.set(0, H / 2, D / 2 + 0.03);
-  lightWash.renderOrder = 7;
-  lightWash.visible = false;
-  scene.add(lightWash);
-  const lightDark = new Mesh(new PlaneGeometry(W, H), darkMat);
-  lightDark.position.set(0, H / 2, D / 2 + 0.025);
-  lightDark.renderOrder = 6;
-  lightDark.visible = false;
-  scene.add(lightDark);
   const frame = new Mesh(merge(frameParts), new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
   scene.add(frame);
 
@@ -231,9 +154,10 @@ export function createStage(container: HTMLElement): Stage {
   back.position.set(0, T / 2, -D / 2);
   scene.add(back);
   // back panel backdrop (swappable painted background, see look.ts)
-  const backdropMat = new MeshBasicMaterial({ map: backgroundTexture("classic") });
+  // lit by the Tank Light like everything else; with the light off its own emissive glow keeps it looking exactly as before
+  const backdropTex = backgroundTexture("classic");
+  const backdropMat = new MeshStandardMaterial({ map: backdropTex, emissiveMap: backdropTex, emissive: 0xffffff, color: 0x000000, roughness: 1, metalness: 0 });
   const backTint = new Color();
-  const backdropWhite = new Color(0xffffff);
   const backdropMesh = new Mesh(new PlaneGeometry(W, T + 0.4), backdropMat);
   backdropMesh.position.set(0, T / 2, -D / 2 - 0.02);
   scene.add(backdropMesh);
@@ -324,37 +248,27 @@ export function createStage(container: HTMLElement): Stage {
     fog,
     surface,
     lidStrip,
-    setLightWash(color, strength) {
-      lightWash.visible = lightDark.visible = strength > 0.002;
-      washMat.color.setHex(color);
-      washMat.opacity = Math.min(0.75, strength * 0.5);
-      darkMat.opacity = Math.min(0.55, strength * 0.4);
-    },
     setLightRig(color, strength, night = 0) {
       const k = Math.min(1, strength);
       // at night the whole screen is multiplied toward blue: the lit tank pushes back, so it glows in a dark room
       const boost = 1 + 1.0 * night * k;
-      const over = Math.min(0.4, Math.max(0, strength - 1));
-      // less flat ambient, so the key light has something to stand out from
-      hemi.intensity = (2.4 - 1.3 * k) * boost;
-      hemiSky.setHex(0xffffff).lerp(backTint.setHex(color), 0.2 * k);
-      hemi.color.copy(hemiSky);
-      hemiGround.setHex(0xa9c9d2).lerp(backTint.setHex(color).multiplyScalar(0.35), 0.7 * k);
-      hemi.groundColor.copy(hemiGround);
-      key.color.setHex(color).lerp(backTint.setHex(0xfff8ee), color === 0xeaf6ff ? 0.85 : 0.1);
-      key.intensity = 5 * strength * boost;
-      // the water behind goes deep and dark in the lamp's colour, so the lit subjects in front pop
-      backTint.setHex(color).lerp(backdropWhite, 0.15).multiplyScalar((0.27 + 0.06 * over) * boost);
-      backdropMat.color.copy(backdropWhite).lerp(backTint, k);
-      // plants and decor read brighter and richer under the light
-      plantMat.color.setScalar(1 + 0.3 * k);
+      // with the lamp on, the flat ambient steps back and the lamp does the lighting
+      hemi.intensity = (2.4 - 1.4 * k) * boost;
+      hemi.color.setHex(0xffffff).lerp(backTint.setHex(color), 0.2 * k);
+      hemi.groundColor.setHex(0xa9c9d2).lerp(backTint.setHex(color).multiplyScalar(0.35), 0.7 * k);
+      sun.intensity = 0.55 * (1 - 0.8 * k);
+      beam.color.setHex(color).lerp(backTint.setHex(0xfff8ee), color === 0xeaf6ff ? 0.85 : 0.1);
+      beam.intensity = BEAM_POWER * strength * boost;
+      // the back panel: lit by the beam; a faint glow of its own so the unlit corners aren't pure black
+      backdropMat.color.setScalar(k);
+      backdropMat.emissive.setHex(0xffffff).multiplyScalar(1 - k).add(backTint.setHex(color).multiplyScalar(0.07 * k * boost));
       // the light is for the tank: cancel its tint and brightness on the room's furniture, books and pictures
-      const kc = key.color, hs = hemi.color, hi = hemi.intensity, ki = key.intensity * 0.45;
-      const ch = (a: number, b: number) => MathUtils.clamp(2.4 / Math.max(0.3, hi * a + ki * b), 0.55, 1.5);
-      roomLitMat.color.setRGB(ch(hs.r, kc.r), ch(hs.g, kc.g), ch(hs.b, kc.b));
+      const bc = beam.color, hs = hemi.color, hi = hemi.intensity, bi = beam.intensity * ROOM_SPILL;
+      const ch = (a: number, b: number) => MathUtils.clamp(2.4 / Math.max(0.3, hi * a + bi * b + sun.intensity * 0.3), 0.55, 1.5);
+      roomLitMat.color.setRGB(ch(hs.r, bc.r), ch(hs.g, bc.g), ch(hs.b, bc.b));
     },
     setShadows(on) {
-      key.shadow.autoUpdate = on;
+      beam.shadow.autoUpdate = on;
     },
     setLid(on) {
       hood.visible = on;
@@ -371,7 +285,8 @@ export function createStage(container: HTMLElement): Stage {
     sidePanels,
     floorHeight,
     setBackground(id) {
-      backdropMat.map = backgroundTexture(id);
+      const t = backgroundTexture(id);
+      backdropMat.map = backdropMat.emissiveMap = t;
       backdropMat.needsUpdate = true;
     },
     setSubstrate(id) {

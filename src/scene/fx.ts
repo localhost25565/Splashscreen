@@ -1,13 +1,12 @@
 // Extra tank looks, all procedural: grounding shadows under pets (Low + High),
 // and on High: slow light shafts from the lid and drifting motes of floating particles.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, SRGBColorSpace, Scene, Vector3 } from "three";
+import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, SRGBColorSpace, Scene, ShaderMaterial, Vector3 } from "three";
 import { TANK } from "../config";
-import { floorHeight } from "./stage";
+import { BEAM, floorHeight } from "./stage";
 import type { Fish } from "../entities/fish";
 import { graphics } from "../graphics";
 
 const MAX_SHADOWS = 48;
-const SHAFTS = 6;
 const MOTES = 150;
 
 const _m = new Matrix4();
@@ -30,31 +29,42 @@ function radialTexture(stops: [number, string][]) {
   return t;
 }
 
-/** a soft-edged beam: bright at the top, fading to nothing at the bottom and the sides */
-function shaftGeometry(topW: number, botW: number, h: number) {
-  const pos: number[] = [], col: number[] = [], idx: number[] = [];
-  const rows = [0, 0.45, 1];
-  const cols = [-1, -0.5, 0, 0.5, 1];
-  for (const r of rows) {
-    const w = MathUtils.lerp(topW, botW, r);
-    for (const c of cols) {
-      pos.push(c * w * 0.5, -r * h, 0);
-      const edge = 1 - Math.abs(c);
-      const v = Math.pow(edge, 1.3) * Math.pow(1 - r, 1.4);
-      col.push(v, v, v);
-    }
+/** The Tank Light's beam as a volume: for every pixel looking into the tank, march along the ray and add up how much of the
+ *  lamp's cone it passes through (brighter near the lamp, fading with distance and water, broken into rays by the rippling surface). */
+const BEAM_VERT = `varying vec3 vWorld;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const BEAM_FRAG = `varying vec3 vWorld;
+uniform vec3 uCam, uLightPos, uLightDir, uColor, uMin, uMax;
+uniform float uCosO, uCosI, uTime, uPower, uSurf;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  vec3 ro = uCam;
+  vec3 rd = normalize(vWorld - ro);
+  float tEnd = length(vWorld - ro);
+  vec3 inv = 1.0 / rd;
+  vec3 a = (uMin - ro) * inv, b = (uMax - ro) * inv;
+  vec3 tmin = min(a, b);
+  float tIn = min(max(max(max(tmin.x, tmin.y), tmin.z), 0.0), tEnd);
+  float dt = (tEnd - tIn) / 20.0;
+  float jit = hash(gl_FragCoord.xy);
+  float acc = 0.0;
+  for (int i = 0; i < 20; i++) {
+    float t = tIn + dt * (float(i) + jit);
+    vec3 p = ro + rd * t;
+    vec3 L = p - uLightPos;
+    float d = length(L);
+    float c = dot(L / d, uLightDir);
+    float cone = smoothstep(uCosO, uCosI, c);
+    float k = (uLightPos.y - uSurf) / max(0.001, uLightPos.y - p.y);
+    vec2 s = uLightPos.xz + (p.xz - uLightPos.xz) * k;
+    float r1 = sin(s.x * 4.7 + uTime * 0.35 + sin(s.y * 3.1 + uTime * 0.22));
+    float r2 = sin(s.y * 6.3 - uTime * 0.27 + sin(s.x * 2.3 - uTime * 0.18));
+    float rays = 0.05 + 0.95 * smoothstep(0.38, 0.95, 0.5 + 0.25 * (r1 + r2));
+    acc += cone * exp(-0.3 * d) * rays * dt;
   }
-  for (let r = 0; r < rows.length - 1; r++)
-    for (let c = 0; c < cols.length - 1; c++) {
-      const a = r * cols.length + c, b = a + 1, d = a + cols.length, e = d + 1;
-      idx.push(a, d, b, b, d, e);
-    }
-  const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  return g;
-}
+  gl_FragColor = vec4(uColor * acc * uPower, 1.0);
+  #include <colorspace_fragment>
+}`;
 
 export interface FxMood {
   /** 0 … 1: how far the bought Tank Light is on (no light, no light shafts) */
@@ -70,8 +80,7 @@ export interface FxMood {
 export class TankFx {
   private shadows: InstancedMesh;
   private tint = new Color();
-  private shafts: Mesh[] = [];
-  private shaftBase: { x: number; tilt: number; ph: number; k: number }[] = [];
+  private beamMat!: ShaderMaterial;
   private motes: Points;
   private moteData = new Float32Array(MOTES * 4); // phase, speed, ...
   private group = new Group();
@@ -99,27 +108,35 @@ export class TankFx {
     this.shadows.instanceMatrix.setUsage(DynamicDrawUsage);
     scene.add(this.shadows);
 
-    // ---- light shafts (High)
-    for (let i = 0; i < SHAFTS; i++) {
-      const topW = 0.5 + Math.random() * 0.6;
-      const mat = new MeshBasicMaterial({
-        vertexColors: true,
-        color: 0xcff4ff,
-        transparent: true,
-        opacity: 0.2,
-        blending: AdditiveBlending,
-        depthWrite: false,
-        side: DoubleSide,
-        fog: false,
-      });
-      const mesh = new Mesh(shaftGeometry(topW, topW * 2.6, H * 0.95), mat);
-      const x = -W / 2 + 0.7 + ((i + Math.random() * 0.6) / SHAFTS) * (W - 1.4);
-      mesh.position.set(x, H - 0.05, -D * 0.1 + (Math.random() - 0.5) * D * 0.5);
-      mesh.renderOrder = -1; // behind the pets
-      this.shafts.push(mesh);
-      this.shaftBase.push({ x, tilt: 0.2 + Math.random() * 0.12, ph: Math.random() * 6.3, k: 0.6 + Math.random() * 0.4 });
-      this.group.add(mesh);
-    }
+    // ---- the Tank Light's beam (High): a volume the camera looks through, matched to the spotlight
+    const cosO = Math.cos(BEAM.angle), cosI = Math.cos(BEAM.angle * (1 - BEAM.penumbra));
+    this.beamMat = new ShaderMaterial({
+      vertexShader: BEAM_VERT,
+      fragmentShader: BEAM_FRAG,
+      uniforms: {
+        uCam: { value: new Vector3() },
+        uLightPos: { value: BEAM.pos.clone() },
+        uLightDir: { value: BEAM.target.clone().sub(BEAM.pos).normalize() },
+        uColor: { value: new Color(0xffffff) },
+        uMin: { value: new Vector3(-W / 2, TANK.sand, -D / 2) },
+        uMax: { value: new Vector3(W / 2, H, D / 2) },
+        uCosO: { value: cosO },
+        uCosI: { value: cosI },
+        uTime: { value: 0 },
+        uPower: { value: 0 },
+        uSurf: { value: H },
+      },
+      side: BackSide,
+      transparent: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    });
+    const beam = new Mesh(new BoxGeometry(W, H - TANK.sand, D), this.beamMat);
+    beam.position.set(0, (H + TANK.sand) / 2, 0);
+    beam.renderOrder = 3;
+    beam.frustumCulled = false;
+    beam.onBeforeRender = (_r, _s, cam) => this.beamMat.uniforms.uCam.value.copy(cam.position);
+    this.group.add(beam);
 
     // ---- drifting motes (High)
     const pg = new BufferGeometry();
@@ -190,16 +207,12 @@ export class TankFx {
     this.shadows.instanceMatrix.needsUpdate = true;
 
     if (!this.high) return;
-    // ---- shafts: slow sway and a gentle breathing glow; dimmer at night and in dirty water
+    // ---- the beam: dimmer at night and in dirty water
     const sun = mood.lamp * (1 - mood.night * 0.88) * (1 - mood.dirt * 0.7);
-    for (let i = 0; i < this.shafts.length; i++) {
-      const b = this.shaftBase[i];
-      const m = this.shafts[i];
-      m.rotation.z = b.tilt + Math.sin(t * 0.18 + b.ph) * 0.05;
-      m.position.x = b.x + Math.sin(t * 0.11 + b.ph * 2) * 0.3;
-      (m.material as MeshBasicMaterial).color.setHex(0xcff4ff).lerp(this.tint.setHex(mood.color ?? 0xcff4ff), 0.85);
-      (m.material as MeshBasicMaterial).opacity = (0.15 + 0.1 * (0.5 + 0.5 * Math.sin(t * 0.35 * b.k + b.ph))) * sun;
-    }
+    const u = this.beamMat.uniforms;
+    u.uTime.value = t;
+    u.uPower.value = 0.26 * sun;
+    u.uColor.value.setHex(mood.color ?? 0xcff4ff);
     // ---- motes: drift up/sideways, wrap around inside the tank
     const pos = this.motes.geometry.getAttribute("position") as BufferAttribute;
     const a = pos.array as Float32Array;
