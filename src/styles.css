@@ -650,3 +650,4 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 
 /* hidden debug mode is on: the Settings button opens the debug panel */
 #btnSettings.debug { background: #e02f2f; color: #fff; }
+.swatches.light-swatches { display: grid; grid-template-columns: repeat(3, 34px); gap: 10px 14px; justify-content: start; }

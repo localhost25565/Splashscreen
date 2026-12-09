@@ -758,6 +758,7 @@ export class Panels {
         cr.classList.add("stack");
         cr.querySelector("label")!.innerHTML = iconText("sparkle", "Colour");
         const box = cr.querySelector(".swatches")!;
+        box.classList.add("light-swatches");
         const hex = (n: number) => "#" + n.toString(16).padStart(6, "0");
         const cur = e.lightColor ?? LIGHT_WHITE;
         const mark = (n: number) => box.querySelectorAll<HTMLElement>("button.sw").forEach((b) => b.classList.toggle("on", +b.dataset.c! === n));
