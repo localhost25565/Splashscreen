@@ -30,7 +30,7 @@ export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
 };
 
 /** species with a hand-built rig instead of a FishDesign (own parts and animation; see dwarfFrog.ts) */
-const CUSTOM_MODELS: Partial<Record<SpeciesId, (seed?: number) => FishModel>> = {
+const CUSTOM_MODELS: Partial<Record<SpeciesId, (seed?: number, variant?: string) => FishModel>> = {
   dwarf: buildDwarfFrog,
 };
 
@@ -195,7 +195,7 @@ export function designFor(species: SpeciesId, variant?: string, seed?: number): 
 export function buildFish(species: SpeciesId, variant?: string, seed?: number): FishModel {
   if (SPECIES[species].kind !== "fish") return buildCritter(species, variant);
   const custom = CUSTOM_MODELS[species];
-  if (custom) return custom(seed);
+  if (custom) return custom(seed, variant);
   const d = designFor(species, variant, seed);
   const b = buildGeometry(d);
   const uniforms: FishUniforms = {

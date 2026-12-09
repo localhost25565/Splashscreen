@@ -114,6 +114,26 @@ export interface SpeciesDef {
   facts?: string[];
 }
 
+/** African dwarf frog looks: a body colour × a colour pattern (variant id "olive-spotted"), plus the rare albino */
+export const DWARF_COLORS = [
+  { id: "olive", name: "Olive", weight: 3 }, // greenish dorsal coloration
+  { id: "brown", name: "Brown", weight: 3 }, // the common natural colour
+  { id: "gray", name: "Gray", weight: 3 }, // gray or gray-brown
+  { id: "tan", name: "Light Tan", weight: 2 }, // pale brown base
+  { id: "olivegray", name: "Olive-Gray", weight: 2 }, // muted green-gray
+  { id: "darkbrown", name: "Dark Brown", weight: 2 }, // deep brown
+] as const;
+export const DWARF_PATTERNS = [
+  { id: "spotted", name: "Dark Spotted" }, // dark brown or black spots over a lighter base
+  { id: "mottled", name: "Mottled" }, // irregular patches of olive, brown and gray
+  { id: "lightmottled", name: "Light Mottled" }, // tan or beige with scattered dark markings
+  { id: "paleventral", name: "Pale Ventral" }, // cream, beige or pale yellowish underside showing up the flanks
+] as const;
+const DWARF_VARIANTS: Variant[] = [
+  ...DWARF_COLORS.flatMap((c) => DWARF_PATTERNS.map((p) => ({ id: `${c.id}-${p.id}`, name: `${c.name} ${p.name}`, weight: c.weight }))),
+  { id: "albino", name: "Albino", extra: 300, weight: 1 },
+];
+
 export const SPECIES: Record<SpeciesId, SpeciesDef> = {
   betta: {
     id: "betta",
@@ -249,9 +269,7 @@ export const SPECIES: Record<SpeciesId, SpeciesDef> = {
     schooling: false,
     lore: "Gentle, nearsighted little frog that kicks around the bottom, rests on plants and swims up to gulp air.",
     needs: "Plants to rest on, and 2 or more dwarf frogs for company.",
-    variants: [
-      { id: "olive", name: "Olive" },
-    ],
+    variants: DWARF_VARIANTS,
   },
   silver: {
     id: "silver",
