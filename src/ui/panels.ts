@@ -21,6 +21,7 @@ import { icon, iconText, type IconName } from "./icons";
 import { SwipeTabs } from "./swipeTabs";
 import { graphics, type GfxMode } from "../graphics";
 import { haptics } from "../haptics";
+import { prefs } from "../prefs";
 import { sound } from "../audio";
 
 export interface PanelHost {
@@ -220,7 +221,7 @@ export class Panels {
         el.classList.add("hidden");
         el.style.animation = ""; // re-arm the slide-in (switched off while dragging) for the next open
       };
-      if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) { done(); continue; }
+      if (instant || prefs.reducedMotion) { done(); continue; }
       el.style.animation = "";
       el.classList.add("closing");
       this.closeTimers.set(k, window.setTimeout(done, 200));
@@ -377,20 +378,39 @@ export class Panels {
     sync();
     graphics.onChange(() => seg.isConnected && sync());
     body.appendChild(gr);
-    if (haptics.supported) {
+    // on/off rows: haptics, reduced motion and (touch screens) the left-handed 3D layout
+    const switchRow = (ic: IconName, label: string, sub: string, value: boolean, set: (on: boolean) => void, disabled = false) => {
       const h = document.createElement("div");
       h.className = "row";
-      h.innerHTML = `<div style="flex:1"><label></label><small>A short buzz when you feed, buy or earn</small></div><button class="toggle"></button>`;
-      h.querySelector("label")!.innerHTML = iconText("heart", "Haptics");
+      h.innerHTML = `<div style="flex:1"><label></label><small></small></div><button class="toggle" role="switch"></button>`;
+      h.querySelector("label")!.innerHTML = iconText(ic, label);
+      h.querySelector("small")!.textContent = sub;
       const t = h.querySelector<HTMLButtonElement>("button")!;
-      t.classList.toggle("on", haptics.enabled);
+      t.setAttribute("aria-label", label);
+      const show = (on: boolean) => {
+        t.classList.toggle("on", on);
+        t.setAttribute("aria-checked", String(on));
+      };
+      show(value && !disabled);
+      t.disabled = disabled;
       t.addEventListener("click", () => {
         const on = !t.classList.contains("on");
-        t.classList.toggle("on", on);
-        haptics.set(on);
-        sound.click();
+        show(on);
+        set(on);
       });
       body.appendChild(h);
+    };
+    switchRow(
+      "heart",
+      "Haptics",
+      haptics.supported ? "A short buzz when you feed, buy or earn" : "This browser can't vibrate",
+      haptics.enabled,
+      (on) => haptics.set(on),
+      !haptics.supported,
+    );
+    switchRow("swirl", "Reduce motion", "Fewer animations: panels and banners appear at once, and loading is a plain fade", prefs.reducedMotion, (on) => prefs.setReducedMotion(on));
+    if (!matchMedia("(pointer: fine)").matches) {
+      switchRow("boost", "Left-handed 3D controls", "In the fish cam: joystick on the right, dash and exit on the left", prefs.leftHanded, (on) => prefs.setLeftHanded(on));
     }
     group("sparkle", "Music", "Calm background tunes", "music", "musicVol");
     group("bubbles", "Sound effects", "Splashes, coins and clicks", "sfx", "sfxVol");

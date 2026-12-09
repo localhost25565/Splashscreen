@@ -65,7 +65,9 @@ top-right shows the [in-game clock](#day-and-night).
 
 The pause button freezes the whole game: fish, hunger, water, food and the check-in timer. The HUD is hidden and a
 dim "Paused" message shows; **tap anywhere** (or press `Esc`) to resume. Panels close when you pause, and the shop,
-3D mode and tank taps are blocked until you resume. Pause is not saved: reopening the game starts unpaused.
+3D mode and tank taps are blocked until you resume. Pause is saved: a game closed while paused reopens paused, and the
+time it was closed doesn't count against the tank (no [time-away](#saving-and-time-away) catch-up). The restart after
+buying a bigger tank is the exception: it always reopens unpaused.
 
 ### Settings
 
@@ -74,11 +76,17 @@ The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
 - **Music:** on/off switch and a volume slider.
 - **Sound effects:** on/off switch and a volume slider.
 - **Graphics:** **Auto**, **Low** or **High**, applied live (see [Graphics, sound and haptics](#graphics-sound-and-haptics)).
-- **Haptics:** on/off switch for a short vibration on feeding, buying and earning. It only appears on browsers that can vibrate (Android).
+- **Haptics:** on/off switch for a short vibration on feeding, buying and earning. Android browsers vibrate; on iPhone
+  (iOS 18 or later) it's a light system tick instead. On browsers that can do neither the switch is greyed out and says so.
+- **Reduce motion:** on/off switch that cuts the animations: panels and banners appear at once, the floating +$ fades
+  in place instead of rising, and the bubble loading screen becomes a plain fade. Until you touch it, it follows the
+  device's own reduced-motion setting.
+- **Left-handed 3D controls** (touch screens only): moves the fish cam's joystick to the right, and the dash button,
+  close (X) button and pet card to the left.
 - **Updates:** **Check for updates** saves your tank and reloads the game, picking up the newest version if there is one.
 - **Saved data:** **Export** downloads your tank as a `.json` file; **Import** asks you to confirm, then replaces the current tank with a file you pick and reloads. A file that isn't saved-game data is refused with a message.
 - **Start over (reset save):** an in-game confirmation popup, then it wipes the tank and begins a new one with a random starter fish
-  and the beginner kit ($5.00, Small tank). Music, sound and graphics settings are kept.
+  and the beginner kit ($5.00, Small tank). Music, sound, graphics, haptics, motion and layout settings are kept.
 
 Choices are saved on the device (`localStorage`).
 
@@ -102,7 +110,7 @@ bars says what (for example "Wants more room: the tank is crowded").
 
 ### 3D fish cam
 
-- **Mobile:** left joystick to swim and turn, drag the screen to look around and tilt (swim forward to rise or dive),
+- **Mobile:** left joystick (right, with Settings → Left-handed 3D controls) to swim and turn, drag the screen to look around and tilt (swim forward to rise or dive),
   the wind button to dash (the ring shows the cooldown), the close (X) button to exit.
 - **Desktop:** `W`/`S` or `↑`/`↓` swim, `A`/`D` or `←`/`→` turn, mouse drag to look and tilt, `Space`/`Shift` dash (holding the key doesn't repeat it),
   `Esc` exit.
@@ -163,6 +171,7 @@ When you give a fish to a friend, the friend sometimes sends a thank-you gift, b
 average of its health, happiness and hunger; a sick fish counts as zero):
 
 - The **chance** is 0% at or below 40% condition and rises to 100% for a perfectly kept fish.
+- Hunger counts as fully met at 50% fullness, so a pet doesn't have to be stuffed to score well.
 - The **amount** is the fish's price × condition × 0.15 (0.05 for pets bred in your own tank), rounded to $0.05 (minimum $0.05). A healthy $12 betta gives up
   to about $1.80.
 
@@ -215,6 +224,11 @@ Each fish has **hunger**, **happiness** and **health**.
 | Kuhli Loach | *Pangio kuhlii* | $7 | 24–30 °C | 0.5 |
 | Silver Dollar | *Metynnis argenteus* | $9 | 22–28 °C | 1.2 |
 | African Dwarf Frog | *Hymenochirus boettgeri* | $8 | 22–28 °C | 0.4 |
+
+**Sizes** are sensible rather than true to life (real goldfish and silver dollars would crowd these tanks), with the
+betta as the yardstick: goldfish about 1.4× its length, silver dollar 1.3×, kuhli loach 1.1×, guppy 0.7×, neon tetra
+and dwarf frog 0.5×. Shrimp run from about 0.3× (cherry, crystal) to 1× (vampire), and snails from about 0.15× (pond)
+to 0.35× (mystery). Each pet also varies 0.85–1.15× from its seed. The sizes are the `size` values in `SPECIES`.
 
 Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients. Bettas are the
 exception: every store betta has its own random look (see [Bettas in depth](#bettas-in-depth)).
@@ -288,8 +302,13 @@ Each species has a "needs score" from 0 to 1. Unmet needs reduce happiness by up
 - **Guppy:** −0.3 with no plants, −0.35 if any betta is in the tank.
 - **Tetra:** drops to 0.3 if alone, 0.65 with only two tetras, and −0.2 if any betta is in the tank.
 - **Goldfish:** falls as the tank gets crowded past 85% of capacity, and −0.2 if any betta is in the tank.
+- **Silver dollar:** drops to 0.35 if alone, 0.7 with only two, and falls as the tank gets crowded past 85% of capacity.
+- **Kuhli loach:** −0.4 without another kuhli loach, −0.25 with no plants.
+- **African dwarf frog:** −0.35 without another dwarf frog, −0.25 with no plants.
+- **Crystal red shrimp:** falls as cleanliness drops below 75% (up to −0.6).
 
-The About (i) button on a fish row shows its current complaint, for example "Lonely! Neon tetras need a school of 3 or more".
+The score never goes below 0.2. A pet's current complaint shows as the amber line on its card in Tank → Pets, for
+example "Lonely! Neon tetras need a school of 3 or more".
 
 ### Everyday behaviours (all species)
 
@@ -298,14 +317,16 @@ The About (i) button on a fish row shows its current complaint, for example "Lon
 - **Nibbling algae:** a fish swims to the glass and eats an algae spot, which cleans the tank a little.
 - **Feeding crowd:** when you drop food, fish within about 6 units may swim over to the spot and hover under it for
   a few seconds, even when they aren't hungry (guppies and goldfish more often than bettas). Sleeping and sick fish ignore it.
-- **Surface ripples:** food landing, a fish snapping food or gulping air at the top, and bubbles popping all leave a faint ring
-  on the water surface (`systems/ripples.ts`). Each splash is a lead ring plus one or two smaller, fainter rings that
-  follow it (bubble pops get one), and the rings fade in and out smoothly.
+- **Surface ripples:** food landing, a fish snapping food or gulping air at the top, and bubbles popping all leave
+  ripples on the water surface (`systems/ripples.ts`). Each splash is a soft wave packet drawn in a shader: a bright
+  crest with a faint shadow just inside it, then a few wavelets ringing down behind, spreading fast at first and then
+  slowing as it fades. The ripples ride the same rolling waves as the surface, stop at the glass and bounce back off it
+  as fainter mirrored rings, and show from below too in the fish cam.
 - **Food variety:** every flake and pellet gets its own size and shade (flakes vary more than pellets), picked from its
   random seed, so a pinch of food never looks like identical copies (`systems/particles.ts`).
 - **Bubbler play:** fish dart around the stream when the air bubbler is running.
 - **Night rest:** between 9 PM and 7 AM on the [in-game clock](#day-and-night) pets settle down (the blue tint fades
-  in from about 4:48 PM and is full by 6 PM).
+  in from 4 PM and is full by 6 PM).
   - **Fish** swim at a quarter speed to a resting spot and drift around it: among the leaves of the nearest plant;
     with no plants, low down behind the nearest decor (or beside it, when it's against the back glass); with no
     plants or decor, just over the gravel near where they are.
@@ -344,7 +365,7 @@ look mode to replant it.
 ## Day and night
 
 The tank has its own day/night cycle: **6 minutes of day, then 6 minutes of night**. The last minute of each
-period is a dusk (or dawn) that fades the blue night tint in (or out). At night the tint covers the 3D view (the
+period is a dusk (or dawn) that fades the blue night tint in (or out): 4 to 6 PM and 4 to 6 AM on the clock. At night the tint covers the 3D view (the
 buttons and gauges stay bright), and a notification announces dusk and dawn. The top-right **clock** shows the in-game time: the 12-minute cycle is a 24-hour day, with
 day from 6 AM to 6 PM and night from 6 PM to 6 AM. The cycle runs off the saved play time, so it continues where you
 left off, a new game starts in daytime, and it stops while paused.
@@ -361,8 +382,8 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
    medicine. Buy **Fish Medicine ×2** ($4) in Supplies → Food & Care, then press **Give medicine** on the fish's card in Tank → Pets.
    Treatment lasts 45 seconds and heals fast while the water is good. At 55% health the fish is well again. Bad
    water still hurts a medicated fish.
-3. **Very weak.** If health reaches zero you get a warning after 60 seconds.
-4. **Death.** If health stays at zero for 150 seconds, the fish dies. It turns grey, flips belly-up and drifts to the
+3. **Very weak.** If health stays at zero for 90 seconds you get a warning.
+4. **Death.** If health stays at zero for 240 seconds (4 minutes), the fish dies. It turns grey, flips belly-up and drifts to the
    surface. The fish you're swimming as can't die. A snail instead leaves its
    [empty shell](#shrimp--snails) on the gravel to scrub up, and a shrimp simply vanishes (see below).
 5. **Goodbye.** Tap the dead fish (in look mode) to remove it. Dead fish are saved with the tank.
@@ -376,7 +397,7 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 The Shop button opens the Pet Store: real tanks standing on wooden shelves, four per shelf, one per species (fish,
 shrimp and snails). It is open 8 AM to 8 PM in-game; when it is closed the Shop button shows a message instead.
 
-- **Going in and out:** the loading screen flashes for a moment when you enter and leave the store, covering the switch.
+- **Going in and out:** the bubble loading screen plays when you enter and leave the store, covering the switch.
 - **Browse:** swipe left/right to move along a shelf and up/down to change shelf (or use the arrow keys).
 - **Pick:** tap a fish. It swims up to the front glass and turns side-on, a soft glow ring marks the selected fish, and a card shows its look, scientific name,
   price and what it needs, with **Buy** or **Back**. What you see is exactly what you buy.
@@ -455,8 +476,9 @@ plants and gear stay where they are and the tank grows around them.
 - **The Tank lid** is a $6 gear item. Once bought, **Tank → Equipment → Tank lid** turns it on and off. With the lid on, the
   dark hood is on the tank and the view is front-only. With it off (or before you buy it) you can look round the tank.
 - **Escaping snails:** with the lid off, nerite and mystery snails (the ones that really climb out of open tanks) may go over
-  the top, about 6% per 20 seconds each, or 12% when the water is under 50% clean. The snail turns up on the sideboard beside
-  the tank with a red "!" over it. **Tap it** (with any tool) to drop it back in. It crawls slowly meanwhile, and dries out
+  the top, about 6% per 20 seconds each, or 12% when the water is under 50% clean (babies, sick snails and the one you're
+  controlling stay put). The snail turns up on the sideboard beside the tank with a red "!" over it. **Tap it** in look mode
+  (no tool switched on) to drop it back in; when it's off-screen the "!" waits at the edge of the screen and can be tapped instead. It crawls slowly meanwhile, and dries out
   after about 2½ minutes if nobody puts it back. It stays outside through a reload, and it still counts as your pet, so the
   game isn't over while one is waiting there.
 - **An open tank also loses heat:** it swaps heat with the room about twice as fast as a lidded one.
@@ -524,11 +546,13 @@ A guppy is described by a tail shape, a colour pattern and a colour. Variant ids
 ## Saving and time away
 
 Everything saves to `localStorage`: money, fish (including dead ones), items, gear, food, medicine, water state and
-poop (with each poop's size), empty snail shells, food in the water (floating, sinking or on the gravel; after a break of a minute or more it has all sunk, and anything that sat on the gravel over 30 seconds has rotted into poop), the pet store's stock, the tank size, the tank lid and feeder settings, and the Tank Light's level, colour and modes. Music, sound, graphics and haptics choices are separate `localStorage` keys, so Start over and Import leave them alone. A save from before the Splashscreen rename (`fishtank.save.v1`) is still read.
+poop (with each poop's size), empty snail shells, food in the water (floating, sinking or on the gravel; after a break of a minute or more it has all sunk, and anything that sat on the gravel over 30 seconds has rotted into poop), the pet store's stock, the tank size, the tank lid and feeder settings, the Tank Light's level, colour and modes, snails waiting on the sideboard, and whether the game was paused. Music, sound, graphics, haptics, reduce-motion and left-handed choices are separate `localStorage` keys, so Start over and Import leave them alone. A save from before the Splashscreen rename (`fishtank.save.v1`) is still read.
 You can move a tank between devices with **Settings → Saved data → Export / Import**.
 Saves from before v2.1, when every tank came with a Lv 1 filter, keep it: it's added to their gear on load.
 
-While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get a bit hungry. Fish can also
+While you're away (capped at 1 hour, and not counted at all if you left the game paused) the tank gets a bit dirty
+and the fish get a bit hungry, but never below 45% clean or 15% fullness from the time away alone (a tank that was
+already worse than that stays as it was, never better). Fish can also
 **sicken** while you're gone, within sensible limits:
 
 - The first 20 minutes away are a free pass.
@@ -539,7 +563,7 @@ While you're away (capped at 1 hour) the tank gets a bit dirty and the fish get 
   like any sick fish.
 
 Fish still **cannot die** while the game is closed; they only die while it's open. A fish that is close to death
-restarts its 150-second countdown after a reload. The day/night clock does not advance while you're away.
+restarts its 240-second countdown after a reload. The day/night clock does not advance while you're away.
 
 ---
 
@@ -561,9 +585,12 @@ quiet ambient loop. Music and effects each have an on/off switch and volume. Bro
 gesture, and it rebuilds itself if the phone suspends audio (calls, lock screen, other apps).
 
 **Haptics** (`src/haptics.ts`) buzz briefly for taps, coins, purchases and refusals, on browsers that support `navigator.vibrate`.
+On iPhone (iOS 18+) each buzz instead clicks a hidden switch-style checkbox, which gives a single light system tick.
 
-**Loading screen** (`src/ui/loader.ts`): shown at start and flashed briefly when entering or leaving the Pet Store, with bobbing bubbles
-(still when the device asks for reduced motion).
+**Loading screen** (`src/ui/bubbleWipe.ts`): a screen of soap bubbles drawn on one canvas. They rise and swell until they fill the
+screen, the scene changes behind them, then they pop one by one to reveal it. It's the first thing you see (`bubbleBoot.ts` is built
+separately and inlined into the page, so it's up before the game has downloaded) and plays again for the Pet Store doors and the
+tank-upgrade restart. With Settings → Reduce motion on it's a plain fade.
 
 ---
 
@@ -614,7 +641,8 @@ src/
   audio.ts               music and sound effects, generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
   config.ts              tank size, species, shop catalog, payouts
   graphics.ts            Auto / Low / High quality switch and adaptive resolution
-  haptics.ts             vibration feedback on supported phones
+  haptics.ts             vibration feedback on supported phones (a system tick on iPhone)
+  prefs.ts               comfort settings: reduce motion and the left-handed 3D layout
   styles.css             HUD and panel styles
   save.ts                localStorage state
   scene/stage.ts         renderer, camera fit, soft lights, tank frame and lid, back panel, gravel, water surface, fog
@@ -640,15 +668,16 @@ src/
   entities/fish.ts       fish stats + swim AI (wander, food, school, beg, gasp, curiosity,
                          idle play, species behaviours, night rest + sleep pose, death)
   entities/critter.ts    shrimp & snails: crawl on gravel and glass, graze algae, hop-swim, tuck in at night, player control
-  controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger)
+  controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger; none for snails)
   systems/environment.ts water simulation
   systems/daynight.ts    6-minute day / 6-minute night cycle, night tint, in-game clock, parents' visit schedule
   systems/particles.ts   food + bubble instanced pools (food is saved)
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
-  systems/ripples.ts     surface rings: food landing, gulps, bubble pops (instanced, lead + trailing rings)
+  systems/ripples.ts     surface ripples: food landing, gulps, bubble pops (instanced shader wave packets that ride the surface and bounce off the glass)
   systems/shells.ts      empty shells left by snails that died: sink, save, scrub for coins
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move (decor and gear), uprooting
-  ui/loader.ts           loading screen
+  ui/bubbleWipe.ts       bubble loading screen (start, Pet Store doors, tank upgrade)
+  ui/bubbleBoot.ts       inlined boot script that puts the bubble screen up before the game loads
   ui/hud.ts              gauges (shown in the Tank panel), gauge warnings, money, notification banners (tap or flick up to dismiss), floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
   ui/panels.ts           Supplies, Tank (Pets cards, Water gauges, Equipment) + Settings (graphics, sound, updates, start over)
@@ -733,7 +762,7 @@ before bettas are tackled.
   - **Lamps glow more at night:** brighten the sideboard lamp's halo and the shell lamps after dark.
   - **Side panels follow the background:** the tank's side panes are clear glass now, so only the back panel shows the chosen background.
   - **Empty wall above the tank on phones:** add a shelf, clock or similar there (the window was removed from that wall).
-- - **Supplies on the store shelves:** show Supplies as another shelf on the Pet Store wall, below the tank shelves,
+- **Supplies on the store shelves:** show Supplies as another shelf on the Pet Store wall, below the tank shelves,
   instead of a separate Supplies button. Cheapest version: keep the 2D shop grid and make the shelf a tappable sign or
   crate that opens it. Full version: 3D jars, medicine, plants and gear on the shelf with stock cards. That takes
   more bespoke 3D work for every item, so it's parked for now.

@@ -2,6 +2,7 @@
 // changes behind them, then they pop one by one to reveal it. It is the first thing you see on load (see bubbleBoot.ts),
 // and plays again for the Pet Store doors and the tank-upgrade restart. Drawn on one canvas, no images.
 // With "reduce motion" it is a plain fade.
+import { prefs } from "../prefs";
 
 interface Bubble {
   x: number;
@@ -20,7 +21,7 @@ const TAU = Math.PI * 2;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeOutBack = (t: number) => 1 + 2.1 * Math.pow(t - 1, 3) + 1.1 * Math.pow(t - 1, 2);
 
-const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => prefs.reducedMotion;
 
 export class Wipe {
   readonly canvas = document.createElement("canvas");

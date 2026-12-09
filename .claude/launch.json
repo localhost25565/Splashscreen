@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["--hot", "--port", "3000", "./index.html"],
+      "port": 3000
+    }
+  ]
+}

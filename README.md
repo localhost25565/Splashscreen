@@ -29,7 +29,7 @@ bun run typecheck    # TypeScript check
 - With no tool on, tap a fish to swim as it. **Feed** tap or drag over the water · **Clean** drag to scrub ·
   **Move** drag decor and gear · **Tank** your pets (Pets), the water (Water) and the gear (Equipment) · **Shop** the Pet Store (tanks on shelves) and Supplies.
 - Keyboard: `1`–`3` tools (press again to switch off), `S` shop, `Tab` the Tank panel, `Esc` closes panels or resumes a paused game.
-- 3D fish cam: joystick on mobile, `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit. The HUD fades in during the swoop, thin fins fade softly edge-on, and the open-front tank looks out into a living room.
+- 3D fish cam: joystick on mobile (on the right with the left-handed option), `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit. The HUD fades in during the swoop, thin fins fade softly edge-on, and the open-front tank looks out into a living room.
 - The tank stands on a sideboard in a bright living room, with a lamp, books, a plant and framed prints beside it.
 
 ## Fish
@@ -71,6 +71,7 @@ src/
   audio.ts        music and sound effects, generated in code
   graphics.ts     Auto / Low / High quality and adaptive resolution
   haptics.ts      vibration feedback on supported phones
+  prefs.ts        reduce motion and left-handed 3D layout settings
   styles.css      HUD and panel styles
   scene/          renderer and tank, living room, backdrops and substrates, light shafts and other effects, shared materials
   controls/       2D / 3D camera rig and player swim controller
@@ -94,4 +95,4 @@ The adaptive resolution still lowers the pixel ratio if the frame rate dips, on 
 
 ### Auto graphics & haptics
 
-Graphics defaults to **Auto**: phones start on Low, everything else on High, and if High can't hold the frame rate even at the lowest resolution the game drops to Low and remembers it (picking Auto again resets that). **Haptics** (Settings) gives a short vibration on feeding, buying and earning; it only shows on browsers that support vibration (Android).
+Graphics defaults to **Auto**: phones start on Low, everything else on High, and if High can't hold the frame rate even at the lowest resolution the game drops to Low and remembers it (picking Auto again resets that). **Haptics** (Settings) gives a short vibration on feeding, buying and earning; Android vibrates, iPhone (iOS 18+) gets a light system tick, and elsewhere the switch is greyed out. Settings also has **Reduce motion** (follows the device setting until changed) and, on touch screens, **Left-handed 3D controls**.

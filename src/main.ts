@@ -1633,7 +1633,13 @@ function adaptResolution(rawDt: number) {
 // ------------------------------------------------------------------ main loop
 let last = performance.now();
 let bubblerAcc = 0, filterAcc = 0, simAcc = 0, surfTick = false;
-let feederCool = 20, feederSensorCool = 20, feederWarned = false, lastLid = true;
+let feederCool = 20, feederSensorCool = 20, feederWarned = false, lastLid = true, storeWasOpen = false;
+/** while the Pet Store is open the home tank is off screen: silence its sounds and buzzes and skip its "+$" pop-ups */
+function setTankOffstage(on: boolean) {
+  sound.hushed = on;
+  haptics.hushed = on;
+  hud.offstage = on;
+}
 
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -1652,6 +1658,8 @@ function frame(now: number) {
   // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
   if (store.isOpen) {
     sound.setAmbience(false, false); // the home tank is off screen
+    if (!storeWasOpen) hud.clearFloaters(); // a "+$" from just before going in shouldn't float over the store
+    storeWasOpen = true;
     simAcc += frameDt;
     timeUniform.value = state.time + simAcc; // keep plant sway etc. smooth between sim ticks
     if (simAcc < 0.2) {
@@ -1661,7 +1669,12 @@ function frame(now: number) {
     }
     dt = Math.min(0.25, simAcc);
     simAcc = 0;
-  } else simAcc = 0;
+  } else {
+    simAcc = 0;
+    storeWasOpen = false;
+  }
+  // the home tank keeps living while you shop, but you can't hear, feel or see it from there
+  setTankOffstage(store.isOpen);
 
   state.time += dt;
   timeUniform.value = state.time;
@@ -1777,9 +1790,9 @@ function frame(now: number) {
   }
   if (state.food[env.feederFood] > 0) feederWarned = false;
   bubbles.update(dt, state.time);
-  ripples.update(dt);
+  ripples.update(dt, state.time);
   growDuckweed(dt);
-  sound.setAmbience(!!fp, !!bp && env.bubblerActive());
+  sound.setAmbience(!store.isOpen && !!fp, !store.isOpen && !!bp && env.bubblerActive());
   silt.update(dt);
   items.updateFloaters(state.time); // duckweed rides the same waves
   if (graphics.high || ((surfTick = !surfTick))) stage.updateSurface(state.time); // Low: ripple at half rate
@@ -1815,6 +1828,7 @@ function frame(now: number) {
     save();
   }
 
+  setTankOffstage(false); // the store's own sounds (and anything the player does) play as normal
   if (store.isOpen) {
     store.update(frameDt);
     renderer.render(store.scene, store.camera);

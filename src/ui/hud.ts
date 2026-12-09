@@ -1,4 +1,5 @@
 // Heads-up display: money, environment gauges, toasts, floating "+$" text, 2D/3D layer switching.
+import { prefs } from "../prefs";
 import { sound } from "../audio";
 import { Camera, Vector3 } from "three";
 import { icon, iconText, type IconName } from "./icons";
@@ -192,7 +193,15 @@ export class Hud {
   }
 
   /** Floating "+$0.20" at a world position (or screen point). */
+  /** set while the home tank is simulated off screen (Pet Store open): its "+$" pop-ups aren't drawn over the store */
+  offstage = false;
+  /** drop any "+$" still floating (the screen is switching to the store) */
+  clearFloaters() {
+    this.floaters.replaceChildren();
+  }
+
   floatAt(text: string, world: Vector3 | null, camera: Camera, sx = 0, sy = 0, color?: string) {
+    if (this.offstage) return;
     if (world) {
       _v.copy(world).project(camera);
       if (_v.z > 1) return;
@@ -204,12 +213,16 @@ export class Hud {
     el.textContent = text;
     if (color) el.style.color = color;
     this.floaters.appendChild(el);
+    // reduced motion: the +$ fades in and out where it is instead of popping and floating up
+    const still = `translate(${sx}px, ${sy - 20}px) translate(-50%, -50%)`;
     const anim = el.animate(
-      [
+      prefs.reducedMotion
+        ? [{ transform: still, opacity: 0 }, { transform: still, opacity: 1, offset: 0.2 }, { transform: still, opacity: 0 }]
+        : [
         { transform: `translate(${sx}px, ${sy}px) translate(-50%, -50%) scale(0.7)`, opacity: 0 },
         { transform: `translate(${sx}px, ${sy - 20}px) translate(-50%, -50%) scale(1.1)`, opacity: 1, offset: 0.2 },
         { transform: `translate(${sx}px, ${sy - 70}px) translate(-50%, -50%) scale(1)`, opacity: 0 },
-      ],
+          ],
       { duration: 1200, easing: "ease-out" },
     );
     anim.onfinish = () => el.remove();
