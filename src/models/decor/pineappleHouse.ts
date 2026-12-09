@@ -13,6 +13,7 @@ function rAt(y: number) {
   }
   return 0.01;
 }
+const IN = 0.88; // the inner shell's size relative to the outside
 const NAVY = 0x1f2f6e;
 const INSIDE = 0xe2541e;
 const FRONT = Math.PI / 2; // +z faces the player
@@ -27,6 +28,18 @@ function diamond(a: number, y: number) {
 }
 
 /** Remove the triangles of a (non-indexed) shell that fall inside the front arched doorway. */
+const WINDOWS: [number, number][] = [[FRONT, 0.92], [FRONT + 1.35, 0.42], [FRONT - 1.35, 0.42], [FRONT + 2.6, 0.9], [FRONT - 2.4, 0.55]];
+const HOLE = 0.1;
+/** true when a point on the body (angle a round it, height y, radius r) lies inside one of the porthole windows */
+function inWindow(cx: number, cy: number, cz: number) {
+  const a = Math.atan2(cz, cx), r = Math.hypot(cx, cz);
+  for (const [wa, wy] of WINDOWS) {
+    const da = Math.atan2(Math.sin(a - wa), Math.cos(a - wa)) * r;
+    if (Math.hypot(da, cy - wy) < HOLE) return true;
+  }
+  return false;
+}
+
 function cutDoor(g: BufferGeometry, W: number, H: number): BufferGeometry {
   const src = g.index ? g.toNonIndexed() : g;
   const names = ["position", "normal", "color"] as const;
@@ -41,7 +54,7 @@ function cutDoor(g: BufferGeometry, W: number, H: number): BufferGeometry {
       cz += p.getZ(t + k) / 3;
     }
     const inArch = cz > 0 && (cy < H ? Math.abs(cx) < W : Math.hypot(cx, cy - H) < W);
-    if (inArch) continue;
+    if (inArch || inWindow(cx, cy, cz)) continue;
     for (let k = 0; k < 3; k++) attrs.forEach((a, j) => keep[j].push(a.getX(t + k), a.getY(t + k), a.getZ(t + k)));
   }
   const out = new BufferGeometry();
@@ -58,7 +71,12 @@ function onBody(g: BufferGeometry, a: number, y: number, out = 0) {
 
 function porthole(a: number, y: number): BufferGeometry[] {
   const out: BufferGeometry[] = [];
-  out.push(onBody(paint(new CylinderGeometry(0.11, 0.11, 0.05, 20).rotateX(Math.PI / 2), (x, yy, _z, o) => lerpHex(0xb8361a, INSIDE, (x + yy) * 3 + 0.5, o)), a, y, -0.01));
+  // a real opening through the wall: a short tube lines it (seen from inside the tube, so its faces point inward)
+  const depth = rAt(y) * (1 - IN) + 0.03;
+  const tube = new CylinderGeometry(HOLE + 0.005, HOLE + 0.005, depth, 20, 1, true).rotateX(Math.PI / 2);
+  const ix = tube.index!.array as Uint16Array;
+  for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
+  out.push(onBody(paint(tube, (_x, _yy, z, o) => lerpHex(0xa8401a, INSIDE, z / depth + 0.5, o)), a, y, -(rAt(y) * (1 - IN)) / 2));
   out.push(onBody(solid(new TorusGeometry(0.118, 0.026, 8, 24), NAVY), a, y, 0.012));
   for (let k = 0; k < 6; k++) {
     const t = (k / 6) * Math.PI * 2 + 0.3;
@@ -107,7 +125,6 @@ export function pineappleHouse(): BufferGeometry {
   }, true), W, H));
 
   // the inside: a thinner shell facing inward, a floor, and a lining through the thickness of the doorway
-  const IN = 0.88;
   const innerPts: Vector2[] = [];
   for (let i = 48; i >= 0; i--) {
     const y = (i / 48) * 1.38;
@@ -145,7 +162,7 @@ export function pineappleHouse(): BufferGeometry {
   }
 
   // porthole windows: front, both sides and the back
-  parts.push(...porthole(FRONT, 0.92), ...porthole(FRONT + 1.35, 0.42), ...porthole(FRONT - 1.35, 0.42), ...porthole(FRONT + 2.6, 0.9), ...porthole(FRONT - 2.4, 0.55));
+  for (const [a, y] of WINDOWS) parts.push(...porthole(a, y));
 
   // blue elbow pipe on the right side
   const pa = 0.35;
