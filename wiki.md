@@ -222,6 +222,9 @@ Each fish has **hunger**, **happiness** and **health**.
 | Neon Tetra | *Paracheirodon innesi* | $4 | 21–27 °C | 0.4 |
 | Fancy Goldfish | *Carassius auratus* | $15 | 18–24 °C | 2 |
 | Kuhli Loach | *Pangio kuhlii* | $7 | 24–30 °C | 0.5 |
+| GloFish Tetra | *Gymnocorymbus ternetzi* | $6 | 21–27 °C | 0.5 |
+| Tiger Barb | *Puntigrus tetrazona* | $6 | 22–27 °C | 0.6 |
+| Axolotl | *Ambystoma mexicanum* | $35 | 14–21 °C | 1.4 |
 | Silver Dollar | *Metynnis argenteus* | $9 | 22–28 °C | 1.2 |
 | African Dwarf Frog | *Hymenochirus boettgeri* | $8 | 22–28 °C | 0.4 |
 
@@ -245,6 +248,9 @@ behaves differently when nothing urgent is going on.
 | **Betta** | Territorial loner. Flares and chases other bettas first, and otherwise often goes after any tank mate that swims close; the victim bolts away, and each catch nips it (−7 health, −12 happiness). Swims up every 45–90 s to gulp air, over a plant when there is one, leaving a small bubble nest. | Plants to hide in, and no other betta. |
 | **Fancy Guppy** | Playful: quick darts in random directions and games of tag with other guppies. Nervous around bettas. | Plants for cover, and a betta-free tank. |
 | **Neon Tetra** | Swims in a tight school: matches headings, stays together, keeps a little space. Scatters when a betta flares nearby or a fast fish swoops past. | A school of 3 or more tetras. |
+| **GloFish Tetra** | Schools like the neon tetra and is startled the same way. Comes in six colours: Starfire Red, Cosmic Blue, Electric Green, Sunburst Orange, Galactic Purple and Moonrise Pink; any mix schools together. | A school of 3 or more GloFish. Tiger barbs and bettas make it nervous. |
+| **Tiger Barb** | Fast, striped shoaler. Unhappy kept in a small group. | A school of 5 or more tiger barbs. A betta in the tank makes it edgy. |
+| **Axolotl** | Rare in the store (about 1 delivery in 4 brings one) and sold on the Amphibians shelf. Slow, gentle, loves cool water. **Only eats treat pellets**: it ignores flakes. Five colours: Wild Type, Leucistic, Golden Albino, Melanoid and Copper (the last three cost extra). | Cool water (14–21 °C, so a chiller helps), treat pellets, some plants. Tiger barbs stress it badly (they nip its gills); a betta stresses it too. |
 | **Silver Dollar** | Peaceful shoaler: swims in a school like the tetras, cruising the middle of the tank. Every 25–50 s it swims to a plant and nibbles it for about 6 seconds (leaf bits drift off, now and then it leaves a little waste, and about 1 bite in 25 chews the plant loose; tap it to replant, like a goldfish dig). | A school of 3 or more silver dollars, and an uncrowded tank. |
 | **African Dwarf Frog** | Gentle, fully aquatic frog that kick-glides around the bottom. Nocturnal: it dozes by day (resting on the gravel or floating at the surface) and is busier at night. Every minute or so it swims up to gulp air, and now and then it noses slowly along the gravel sniffing for food. | Plants to rest on, and 2 or more dwarf frogs. |
 | **Kuhli Loach** | Shy, slinky bottom dweller that wriggles along the gravel and between plants. | Plants to hide in, and 2 or more kuhli loaches. |
@@ -395,10 +401,17 @@ The **Pet Store is open from 8 AM to 8 PM** in-game. Outside those hours the Sho
 ## Pet Store
 
 The Shop button opens the Pet Store: real tanks standing on wooden shelves, one tank per species, one shelf per section:
-**Fish** on top, **Invertebrates** (shrimp and snails) in the middle and **Amphibians** (the African dwarf frog) at the
-bottom. A tag on the shelf edge under each tank names the pet in it, and the header shows which shelf you're on. A species' shelf comes
+**Fish** on top, **Invertebrates** (shrimp and snails) in the middle and **Amphibians** (the African dwarf frog and the
+axolotl) at the bottom. A tag on the shelf edge under each tank names the pet in it, and the header shows which shelf you're on. A species' shelf comes
 from `section` in its data file (default: fish for fish, invertebrates for shrimp and snails; `STORE_SECTIONS` in
 `config/store.ts` lists the shelves). It is open 8 AM to 8 PM in-game; when it is closed the Shop button shows a message instead.
+
+- **Shuffled and cycled shelves:** a shelf holds at most **8 tanks** (`STORE.maxPerShelf`). Every **20 real minutes**
+  (`STORE.rotateMinutes`) each shelf is reshuffled into a new order. A section with more than 8 species (the
+  invertebrates) shows 8 at a time: a window that slides along a fixed shuffled order, so every species keeps coming back
+  (with 12 invertebrates, each is out in two rotations of every three). The lineup follows from the clock
+  (`shelfLineup` in `store/stock.ts`), so it needs no saving and survives a reload; the shelves change when you next
+  walk in, never under you while you browse. Species off the shelves keep their stock and deliveries.
 
 - **Going in and out:** the bubble loading screen plays when you enter and leave the store, covering the switch.
 - **Browse:** swipe left/right to move along a shelf and up/down to change shelf (or use the arrow keys). Pinch, scroll or `-` / `+` to switch between one tank and a block of four.

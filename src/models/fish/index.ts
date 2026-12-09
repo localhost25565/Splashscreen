@@ -1,6 +1,6 @@
 // Fish model registry + assembly. Each species' look lives in its own file:
-//   designs/  one FishDesign per species (betta, guppy, neonTetra, fancyGoldfish, kuhliLoach, silverDollar)
-//   rigs/     hand-built models with their own animation (dwarfFrog)
+//   designs/  one FishDesign per species (betta, guppy, neonTetra, glofish, tigerBarb, fancyGoldfish, kuhliLoach, silverDollar)
+//   rigs/     hand-built models with their own animation (dwarfFrog, axolotl)
 // This file turns a FishDesign into one merged, swimming mesh.
 import { Box3, BufferAttribute, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, TorusGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -13,8 +13,11 @@ import { buildCritter } from "../critters";
 import { guppy, guppyDesign } from "./designs/guppy";
 import { silverDollar } from "./designs/silverDollar";
 import { buildDwarfFrog } from "./rigs/dwarfFrog";
+import { buildAxolotl } from "./rigs/axolotl";
 import { kuhliLoach } from "./designs/kuhliLoach";
 import { neonTetra } from "./designs/neonTetra";
+import { tigerBarb } from "./designs/tigerBarb";
+import { glofishDesign } from "./designs/glofish";
 import { swimMaterial, type FishUniforms } from "./swimMaterial";
 
 export type { FishUniforms } from "./swimMaterial";
@@ -27,11 +30,13 @@ export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
   goldfish: fancyGoldfish,
   kuhli: kuhliLoach,
   silver: silverDollar,
+  barb: tigerBarb,
 };
 
 /** species with a hand-built rig instead of a FishDesign (own parts and animation; see dwarfFrog.ts) */
 const CUSTOM_MODELS: Partial<Record<SpeciesId, (seed?: number, variant?: string) => FishModel>> = {
   dwarf: buildDwarfFrog,
+  axolotl: buildAxolotl,
 };
 
 export interface FishModel {
@@ -188,6 +193,7 @@ function buildGeometry(d: FishDesign): Built {
 export function designFor(species: SpeciesId, variant?: string, seed?: number): FishDesign {
   if (species === "betta") return bettaDesign(variant, seed);
   if (species === "guppy") return guppyDesign(variant, seed);
+  if (species === "glofish") return glofishDesign(variant);
   return FISH_DESIGNS[species]!;
 }
 

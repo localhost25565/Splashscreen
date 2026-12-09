@@ -60,7 +60,7 @@ export interface PetWorld {
   obstacles: Obstacle[];
   floorAt(x: number, z: number): number;
   /** nearest food position within range, or null */
-  nearestFood(p: Vector3, out: Vector3): boolean;
+  nearestFood(p: Vector3, out: Vector3, diet?: "flake" | "pellet"): boolean;
   schoolCenter(species: SpeciesId, out: Vector3): number;
   /** after dark fish rest by plants */
   night: boolean;

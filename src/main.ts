@@ -538,7 +538,7 @@ const world: PetWorld = {
   time: 0,
   obstacles: items.obstacles,
   floorAt: (x, z) => items.surfaceAt(x, z),
-  nearestFood: (p, out) => food.nearest(p, out, 7),
+  nearestFood: (p, out, diet) => food.nearest(p, out, 7, false, diet),
   schoolCenter(species, out) {
     const s = schoolSum.get(species)!;
     if (s.n) out.set(s.x / s.n, s.y / s.n, s.z / s.n);
@@ -652,10 +652,10 @@ function updateFish(dt: number) {
       _fwd.set(0, 0, 1).applyQuaternion(f.model.root.quaternion);
       _mouth.copy(f.pos).addScaledVector(_fwd, f.model.noseZ * 0.92);
       const r = Math.max(0.2, f.model.length * 0.35);
-      let ate = food.eatAt(_mouth, controlled ? r * 1.6 : r, f.model.down + 0.3);
+      let ate = food.eatAt(_mouth, controlled ? r * 1.6 : r, f.model.down + 0.3, f.def.diet);
       if (!ate && controlled) {
         _mouth.copy(f.pos).addScaledVector(_fwd, f.model.noseZ * 0.45); // the head
-        ate = food.eatAt(_mouth, Math.max(0.25, f.model.radius * 1.2), f.model.down + 0.3);
+        ate = food.eatAt(_mouth, Math.max(0.25, f.model.radius * 1.2), f.model.down + 0.3, f.def.diet);
       }
       if (ate) {
         onEat(f, ate);

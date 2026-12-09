@@ -2,7 +2,7 @@
 // Behaviour that needs code (swim AI, crawling) lives in src/entities/pets; the 3D look in src/models.
 
 export type SpeciesId =
-  | "betta" | "guppy" | "tetra" | "goldfish" | "kuhli" | "silver" | "dwarf"
+  | "betta" | "guppy" | "tetra" | "glofish" | "barb" | "goldfish" | "kuhli" | "silver" | "dwarf" | "axolotl"
   | "cherry" | "amano" | "bamboo" | "vampire" | "ghost" | "crystal"
   | "nerite" | "mystery" | "ramshorn" | "mts" | "assassin" | "pond";
 
@@ -126,6 +126,10 @@ export interface SpeciesDef {
   finBeat?: number;
   /** how much more waste it leaves after eating (default 1) */
   messy?: number;
+  /** fish only: the only food it will eat (default: any) */
+  diet?: "flake" | "pellet";
+  /** chance (0..1) that a store delivery brings any at all (default: always) */
+  rare?: number;
   /** what this species wants from the tank (plants, friends, space…); no function = always content */
   habitat?(t: HabitatContext): HabitatResult;
 }

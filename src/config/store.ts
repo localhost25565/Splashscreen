@@ -20,6 +20,10 @@ export const STORE = {
   outOfStockChance: 0.2,
   /** …and how soon an empty / sold-out tank gets its next delivery */
   emptyRestockMinutes: 3,
+  /** most tanks on one shelf; a section with more species shows them in turns */
+  maxPerShelf: 8,
+  /** how often the shelves are reshuffled (and the next species on a full shelf rotate in) */
+  rotateMinutes: 20,
   /** pets per tank [min, max], from each species' `stock` */
   stock: Object.fromEntries(SPECIES_IDS.map((id) => [id, SPECIES[id].stock])) as Record<SpeciesId, [number, number]>,
 };

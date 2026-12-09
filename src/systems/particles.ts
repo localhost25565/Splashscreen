@@ -171,10 +171,10 @@ export class FoodSystem {
   }
 
   /** nearest food to p (any type). Returns true and writes position. */
-  nearest(p: Vector3, out: Vector3, maxDist = 99, settledOnly = false): boolean {
+  nearest(p: Vector3, out: Vector3, maxDist = 99, settledOnly = false, diet?: FoodType): boolean {
     let best = maxDist * maxDist;
     let found = false;
-    for (const pool of [this.flakes, this.pellets]) {
+    for (const pool of diet === "pellet" ? [this.pellets] : diet === "flake" ? [this.flakes] : [this.flakes, this.pellets]) {
       for (let i = 0; i < pool.n; i++) {
         if (settledOnly && !pool.settled[i]) continue;
         const dx = pool.x[i] - p.x, dy = pool.y[i] - p.y, dz = pool.z[i] - p.z;
@@ -190,9 +190,10 @@ export class FoodSystem {
   }
 
   /** Try to eat any food within r of p. Returns the type eaten or null. */
-  eatAt(p: Vector3, r: number, reachDown = 0): FoodType | null {
+  eatAt(p: Vector3, r: number, reachDown = 0, diet?: FoodType): FoodType | null {
     const r2 = r * r;
     for (const [pool, type] of [[this.pellets, "pellet"], [this.flakes, "flake"]] as const) {
+      if (diet && diet !== type) continue;
       for (let i = 0; i < pool.n; i++) {
         let dy = pool.y[i] - p.y;
         // food on the sand: a fish hovering just above can dip down and pick it up
