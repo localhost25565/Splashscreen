@@ -105,6 +105,8 @@ export interface GameState {
   nextId: number;
   time: number; // play seconds
   savedAt: number; // epoch ms
+  /** the game was paused when last saved: reopening it stays paused and counts no time away */
+  paused?: boolean;
   stats: { earned: number; fed: number; scrubbed: number };
   /** pet store tanks (generated on first visit) */
   store?: StoreTankSave[];

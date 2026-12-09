@@ -82,11 +82,15 @@ function setPaused(p: boolean) {
   if (p) panels.close();
   showPause();
   sound.click();
+  save();
 }
 pauseBtn.addEventListener("click", () => setPaused(true));
 // the HUD is hidden while paused: a tap anywhere resumes
 $("pauseOverlay").addEventListener("click", () => setPaused(false));
 let state = loadState();
+// a game saved while paused opens paused, and the time away doesn't count against the tank
+paused = !!state.paused;
+showPause();
 const stage = createStage($("view"));
 const { scene, camera, renderer } = stage;
 stage.setBackground(state.look.background);
@@ -159,7 +163,7 @@ food.onRot = (x, z) => cleaning.addWaste(x, floorHeight(x, z) + 0.05, z, 0.6);
 
 // ------------------------------------------------------------------ offline catch-up
 function applyOffline() {
-  const away = Math.min(3600, Math.max(0, (Date.now() - state.savedAt) / 1000));
+  const away = state.paused ? 0 : Math.min(3600, Math.max(0, (Date.now() - state.savedAt) / 1000));
   if (away < 60) return;
   const e = state.env;
   e.cleanliness = Math.max(45, e.cleanliness - away * 0.008);
@@ -206,7 +210,7 @@ function loadWorld() {
   for (let i = 0; i + 1 < w.length; i += 2) cleaning.addWaste(w[i], floorHeight(w[i], w[i + 1]) + 0.03, w[i + 1], state.env.wasteK?.[i / 2] ?? 1);
   for (const sh of state.env.shells ?? []) shells.load(sh);
   // food survives a reload; after a real break (a minute or more) it has all sunk, and some will have rotted into waste
-  const away = Math.max(0, (Date.now() - state.savedAt) / 1000);
+  const away = state.paused ? 0 : Math.max(0, (Date.now() - state.savedAt) / 1000);
   food.load(state.env.food ?? [], away >= 60 ? away : 0);
   // older saves: a snail that died floats like a fish; leave its shell on the gravel instead (a dead shrimp is long gone)
   for (const f of [...corpses]) if (f.def.kind !== "fish") {
@@ -1449,6 +1453,7 @@ function save() {
   state.env.algae = cleaning.toSave();
   state.env.shells = shells.toSave();
   state.env.food = food.toSave();
+  state.paused = paused;
   writeState(state);
 }
 let saveTimer = 0;
