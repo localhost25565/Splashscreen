@@ -210,8 +210,8 @@ export function goingMerry(): BufferGeometry {
 
   // ---- big mast with the pale-green Jolly Roger sail, crow's nest and flag
   parts.push(paint(new CylinderGeometry(0.035, 0.05, 1.75, 8).translate(0.05, 0.875, 0), (_x, y, _z, o) => lerpHex(0x9c6f3c, TAN, y / 1.75, o), true));
-  parts.push(...sail(0.05, 0.42, 1.45, 1.0));
-  parts.push(...jollyRoger(0.05, 0.95, 1.0));
+  // the big sail turns on its mast against the ship's turn (see the end) so it faces the viewer straight on
+  parts.push(merge([...sail(0.05, 0.42, 1.45, 1.0), ...jollyRoger(0.05, 0.95, 1.0)]).translate(-0.05, 0, 0).rotateY(0.3).translate(0.05, 0, 0));
   parts.push(...nest(0.05, 1.68, 0.4));
   // ---- back mast with the striped red-and-yellow sail
   parts.push(paint(new CylinderGeometry(0.03, 0.045, 1.4, 8).translate(-0.58, 0.7, 0), (_x, y, _z, o) => lerpHex(0x9c6f3c, TAN, y / 1.4, o), true));
