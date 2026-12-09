@@ -355,11 +355,7 @@ export class PetStore {
   /** build one missing fish in the current tank (or, unless `here`, a neighbouring one) */
   private buildNext(here = false) {
     const stock = this.host.state.store ?? [];
-    const list = here ? [this.index] : [this.index, this.index + 1, this.index - 1, this.index + COLS, this.index - COLS];
-    if (!here && this.zoomTarget === 1) {
-      const { c0, r0 } = this.block();
-      for (let r = r0; r < r0 + 2; r++) for (let c = c0; c < c0 + 2; c++) list.push(r * COLS + c);
-    }
+    const list = here ? [this.index] : [this.index, ...this.tanks.map((_, i) => i).filter((i) => i !== this.index && this.tanks[i].group.visible), this.index + 1, this.index - 1, this.index + COLS, this.index - COLS];
     for (const i of list) {
       const t = stock[i], tank = this.tanks[i];
       if (!t || !tank) continue;
@@ -454,8 +450,6 @@ export class PetStore {
     this.zoomTarget = z;
     this.select(null);
     this.el.classList.toggle("overview", z === 1);
-    ($("storeZoomIn") as HTMLButtonElement).disabled = z === 0;
-    ($("storeZoomOut") as HTMLButtonElement).disabled = z === 1;
     $("storeHint").textContent = z === 1 ? "Tap a tank to zoom in" : "Swipe to browse the shelves";
     this.cardKey = "";
     this.renderUi();
@@ -496,16 +490,17 @@ export class PetStore {
     this.curDist = MathUtils.lerp(this.dist * zoom, this.distAll, z);
     this.camera.position.set(this.camX, this.camY + look + 0.35, this.curDist + D / 2);
     this.camera.lookAt(this.camX, this.camY + look, 0);
+    // tanks off screen are skipped (fish meshes are never frustum-culled). Judged from where the camera actually is, so
+    // nothing pops in or out while it glides between tanks or blocks
+    const halfH = this.curDist * Math.tan(MathUtils.degToRad(this.camera.fov / 2)) * 1.1;
+    const halfW = halfH * this.camera.aspect;
+    const lookY = this.camY + look;
+    this.tanks.forEach((t) => {
+      t.group.visible = Math.abs(t.group.position.x - this.camX) < halfW + W / 2 + 0.4 && Math.abs(t.group.position.y + H / 2 - lookY) < halfH + H / 2 + 0.4;
+    });
     this.buildNext();
-    this.tanks.forEach((t, i) => {
-      // tanks off screen are skipped (fish meshes are never frustum-culled): the ones round the current tank, and
-      // when zoomed out the ring round its block of four
-      const col = i % COLS, row = Math.floor(i / COLS);
-      const nearOne = Math.abs(col - (this.index % COLS)) <= 1 && Math.abs(row - Math.floor(this.index / COLS)) <= 1;
-      const nearAll = z > 0.01 && Math.abs(col - (c0 + 0.5)) <= 2 && Math.abs(row - (r0 + 0.5)) <= 2;
-      const near = nearOne || nearAll;
-      t.group.visible = near;
-      if (!near) return; // out of view
+    this.tanks.forEach((t) => {
+      if (!t.group.visible) return;
       for (const f of t.fish) f.update(dt, f === this.selected, !!this.selected && f !== this.selected);
     });
     this.placeMarker();
@@ -635,8 +630,6 @@ export class PetStore {
       wheelAt = performance.now();
       this.setZoom(e.deltaY > 0 ? 1 : 0);
     }, { passive: false });
-    $("storeZoomIn").addEventListener("click", () => this.setZoom(0));
-    $("storeZoomOut").addEventListener("click", () => this.setZoom(1));
     $("storeClose").addEventListener("click", () => this.close());
     $("storeSupplies").addEventListener("click", () => this.host.openSupplies());
     window.addEventListener("keydown", (e) => {
