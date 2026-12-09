@@ -30,7 +30,7 @@ export interface Stage {
   lidStrip: Mesh;
   /** the Tank Light as a real spotlight: it lights (and is blocked by) what is in the tank, so plants, decor and pets catch the beam and throw shadows. `night` pushes back against the night tint so the tank glows in a dark room */
   setLightRig(color: number, strength: number, night?: number): void;
-  /** real shadows from the key light: on High graphics only, and only while the light shines */
+  /** real shadows from the Tank Light, only while it shines (Low graphics: a smaller map, refreshed less often) */
   setShadows(on: boolean): void;
   /** show or hide the lid (the hood and its strip) */
   setLid(on: boolean): void;
@@ -106,7 +106,8 @@ export function createStage(container: HTMLElement): Stage {
   scene.add(beam, beam.target);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  beam.castShadow = graphics.high;
+  beam.castShadow = true;
+  let lowShadows = false, shadowTick = 0;
   beam.shadow.autoUpdate = false;
   beam.shadow.mapSize.set(1024, 1024);
   beam.shadow.camera.near = 0.4;
@@ -115,7 +116,17 @@ export function createStage(container: HTMLElement): Stage {
   beam.shadow.normalBias = 0.03;
   beam.shadow.radius = 5;
   beam.shadow.intensity = 0.7;
-  graphics.onChange((q) => { beam.castShadow = q === "high"; });
+  // Low graphics keep the shadows too, just cheaper: a smaller, harder map that refreshes a third as often
+  graphics.onChange((q) => {
+    lowShadows = q !== "high";
+    const size = lowShadows ? 512 : 1024;
+    if (beam.shadow.mapSize.x !== size) {
+      beam.shadow.mapSize.set(size, size);
+      beam.shadow.map?.dispose();
+      beam.shadow.map = null;
+    }
+    beam.shadow.radius = lowShadows ? 2 : 5;
+  });
   const hemiSky = new Color(0xffffff), hemiGround = new Color(0xa9c9d2);
 
   // ---- room: wallpaper, window, sideboard the tank stands on, floor (see room.ts) ----
@@ -268,7 +279,10 @@ export function createStage(container: HTMLElement): Stage {
       roomLitMat.color.setRGB(ch(hs.r, bc.r), ch(hs.g, bc.g), ch(hs.b, bc.b));
     },
     setShadows(on) {
-      beam.shadow.autoUpdate = on;
+      if (lowShadows) {
+        beam.shadow.autoUpdate = false;
+        if (on && ++shadowTick % 3 === 0) beam.shadow.needsUpdate = true;
+      } else beam.shadow.autoUpdate = on;
     },
     setLid(on) {
       hood.visible = on;

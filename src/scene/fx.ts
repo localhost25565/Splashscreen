@@ -35,7 +35,7 @@ const BEAM_VERT = `varying vec3 vWorld;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const BEAM_FRAG = `varying vec3 vWorld;
 uniform vec3 uCam, uLightPos, uLightDir, uColor, uMin, uMax;
-uniform float uCosO, uCosI, uTime, uPower, uSurf;
+uniform float uCosO, uCosI, uTime, uPower, uSurf, uSteps;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
   vec3 ro = uCam;
@@ -45,10 +45,11 @@ void main() {
   vec3 a = (uMin - ro) * inv, b = (uMax - ro) * inv;
   vec3 tmin = min(a, b);
   float tIn = min(max(max(max(tmin.x, tmin.y), tmin.z), 0.0), tEnd);
-  float dt = (tEnd - tIn) / 20.0;
+  float dt = (tEnd - tIn) / uSteps;
   float jit = hash(gl_FragCoord.xy);
   float acc = 0.0;
   for (int i = 0; i < 20; i++) {
+    if (float(i) >= uSteps) break;
     float t = tIn + dt * (float(i) + jit);
     vec3 p = ro + rd * t;
     vec3 L = p - uLightPos;
@@ -81,6 +82,8 @@ export class TankFx {
   private shadows: InstancedMesh;
   private tint = new Color();
   private beamMat!: ShaderMaterial;
+  private beamMesh!: Mesh;
+  private shown = true;
   private motes: Points;
   private moteData = new Float32Array(MOTES * 4); // phase, speed, ...
   private group = new Group();
@@ -125,18 +128,20 @@ export class TankFx {
         uTime: { value: 0 },
         uPower: { value: 0 },
         uSurf: { value: H },
+        uSteps: { value: this.high ? 20 : 8 },
       },
       side: BackSide,
       transparent: true,
       blending: AdditiveBlending,
       depthWrite: false,
     });
-    const beam = new Mesh(new BoxGeometry(W, H - TANK.sand, D), this.beamMat);
-    beam.position.set(0, (H + TANK.sand) / 2, 0);
-    beam.renderOrder = 3;
-    beam.frustumCulled = false;
-    beam.onBeforeRender = (_r, _s, cam) => this.beamMat.uniforms.uCam.value.copy(cam.position);
-    this.group.add(beam);
+    this.beamMesh = new Mesh(new BoxGeometry(W, H - TANK.sand, D), this.beamMat);
+    this.beamMesh.position.set(0, (H + TANK.sand) / 2, 0);
+    this.beamMesh.renderOrder = 3;
+    this.beamMesh.frustumCulled = false;
+    this.beamMesh.visible = false;
+    this.beamMesh.onBeforeRender = (_r, _s, cam) => this.beamMat.uniforms.uCam.value.copy(cam.position);
+    scene.add(this.beamMesh); // on every quality: Low samples the beam less often
 
     // ---- drifting motes (High)
     const pg = new BufferGeometry();
@@ -169,6 +174,7 @@ export class TankFx {
     graphics.onChange((q) => {
       this.high = q === "high";
       this.group.visible = this.high;
+      this.beamMat.uniforms.uSteps.value = this.high ? 20 : 8;
     });
   }
 
@@ -176,11 +182,12 @@ export class TankFx {
   setVisible(v: boolean) {
     this.shadows.visible = v;
     this.group.visible = v && this.high;
+    this.shown = v;
   }
 
   update(dt: number, t: number, fish: readonly Fish[], mood: FxMood) {
-    // ---- shadows (the Tank Light throws real ones on High, so the blobs step aside while it shines)
-    this.shadows.visible = !(this.high && mood.lamp > 0.05);
+    // ---- shadows (the Tank Light throws real ones, so the blobs step aside while it shines)
+    this.shadows.visible = this.shown && !(mood.lamp > 0.05);
     let n = 0;
     const dim = 1 - mood.night * 0.45;
     (this.shadows.material as MeshBasicMaterial).opacity = 0.4 * dim * (1 - mood.dirt * 0.4);
@@ -206,13 +213,14 @@ export class TankFx {
     this.shadows.count = n;
     this.shadows.instanceMatrix.needsUpdate = true;
 
-    if (!this.high) return;
     // ---- the beam: dimmer at night and in dirty water
     const sun = mood.lamp * (1 - mood.night * 0.88) * (1 - mood.dirt * 0.7);
     const u = this.beamMat.uniforms;
     u.uTime.value = t;
     u.uPower.value = 0.26 * sun;
     u.uColor.value.setHex(mood.color ?? 0xcff4ff);
+    this.beamMesh.visible = this.shown && sun > 0.01;
+    if (!this.high) return;
     // ---- motes: drift up/sideways, wrap around inside the tank
     const pos = this.motes.geometry.getAttribute("position") as BufferAttribute;
     const a = pos.array as Float32Array;
