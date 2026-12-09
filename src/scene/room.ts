@@ -2,7 +2,7 @@
 // sideboard the tank stands on (lamp, books, plant and a photo on top), framed prints, a wood floor, a rug, and (for the 3D fish cam) a sofa, side lamp and a
 // distant room shell. All flat vertex-colored geometry built in code, merged into a few meshes.
 import type { MeshBasicMaterialParameters } from "three";
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3 } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { decorMat as tankDecorMat } from "./materials";
@@ -40,7 +40,7 @@ const box = (w: number, h: number, d: number, hex: number, x: number, y: number,
 const WARM = new Color(0xffb878);
 const CREAM = 0xfbf4e4;
 
-/** Glow of a lamp on the wall + soft darkening toward the edges and the floor. */
+/** Soft darkening toward the edges and the floor. */
 function lit(o: Color, x: number, y: number, lamps: [number, number][]) {
   let g = 0;
   for (const [lx, ly] of lamps) g = Math.max(g, Math.exp(-(((x - lx) / 4.2) ** 2 + ((y - ly) / 4.6) ** 2)));
@@ -57,9 +57,7 @@ export function createRoom(): Room {
   const wainH = 4.2;
   // props beside the tank were laid out for the Medium tank (8 wide): a wider tank pushes them outward so they don't poke into it
   const sh = Math.max(0, TANK.w / 2 - 4);
-  const lampX = -6.4 - sh;
-  const lampTop = -0.35 + 2.3;
-  const lamps: [number, number][] = [[lampX, lampTop]];
+  const lamps: [number, number][] = []; // no lamps in the room: the Tank Light is the light source
 
   // ------------------------------------------------------------------ wall
   const wallW = 70;
@@ -127,13 +125,7 @@ export function createRoom(): Room {
   // ------------------------------------------------------------------ things on the sideboard
   const topY = -0.375;
   const decor: BufferGeometry[] = [];
-  // table lamp (left)
-  decor.push(
-    paint(new CylinderGeometry(0.55, 0.65, 0.16, 18), col(0x5a3b26)).translate(lampX, topY + 0.08, -0.3),
-    paint(new CylinderGeometry(0.28, 0.4, 1.0, 14), col(0x4aa3a0)).translate(lampX, topY + 0.66, -0.3),
-    paint(new CylinderGeometry(0.06, 0.06, 0.8, 8), col(0xd8b25a)).translate(lampX, topY + 1.5, -0.3),
-  );
-  // stack of books (left, next to the lamp)
+  // stack of books (left)
   [0xe0584d, 0x3f7fc4, 0xf2c14e].forEach((c, i) => decor.push(box(1.35 - i * 0.12, 0.26, 0.95, c, -5.05 - sh + i * 0.05, topY + 0.13 + i * 0.26, 0.7)));
   // plant in a pot (right)
   decor.push(paint(new CylinderGeometry(0.62, 0.44, 0.85, 16), (_x, y, _z, o) => o.setHex(0xd8714a).offsetHSL(0, 0, y * 0.08)).translate(6.2 + sh, topY + 0.43, -0.2));
@@ -151,17 +143,6 @@ export function createRoom(): Room {
     paint(new CircleGeometry(0.22, 18, 0, Math.PI), col(0x6bbf7a)).translate(4.9 + sh, topY + 0.42, 0.96),
   );
   group.add(new Mesh(merge(decor), decorMat));
-  // lamp shade (glowing) + soft halo on the wall behind it
-  const shade = new Mesh(paint(new CylinderGeometry(0.62, 0.98, 0.95, 20, 1, true), (_x, y, _z, o) => o.setHex(0xffe3a0).offsetHSL(0, 0, y * 0.06)), basic({ side: DoubleSide }));
-  shade.position.set(lampX, topY + 1.9, -0.3);
-  group.add(shade);
-  const halo = new Mesh(
-    paint(new CircleGeometry(3.4, 36), (x, y, _z, o) => o.setHex(0xffd88a).multiplyScalar(Math.max(0, 1 - Math.hypot(x, y) / 3.4) ** 1.5)),
-    new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.4, depthWrite: false, blending: AdditiveBlending }),
-  );
-  halo.position.set(lampX, lampTop, wallZ + 0.05);
-  group.add(halo);
-
   // ------------------------------------------------------------------ prints on the wall either side of the tank
   const prints: BufferGeometry[] = [];
   const frame = (cx: number, cy: number, w: number, h: number, bg: number) => {
@@ -350,7 +331,7 @@ export function createRoom(): Room {
   farPrints.push(paint(new CircleGeometry(0.6, 3).rotateZ(0).rotateY(Math.PI).translate(-9.55, 5.7, zf - 0.2), col(0xf2793a)));
   addShell(farPrints, basic());
 
-  // armchair + plant + floor lamp near the far wall, a plant by each side wall, a pendant light
+  // armchair + plants near the far wall, a plant by each side wall, a pendant light
   const chair: BufferGeometry[] = [];
   const ax = -6.5, az = zf - 4.5;
   chair.push(box(3.6, 1.2, 3.2, 0xf2793a, ax, floorY + 1.0, az), box(3.6, 2.6, 0.8, 0xd9622a, ax, floorY + 2.2, az + 1.2));
@@ -369,24 +350,14 @@ export function createRoom(): Room {
   plantAt(5.5, zf - 1.8, 5, 0.9);
   plantAt(-sideX + 1.8, (zf + wallZ) / 2 + 10, 4.5, 0.8);
   plantAt(sideX - 1.8, (zf + wallZ) / 2 - 2, 4.5, 0.8);
-  // floor lamp
-  chair.push(
-    paint(new CylinderGeometry(0.7, 0.8, 0.16, 16), col(0x3a3a40)).translate(-11, floorY + 0.08, zf - 2.2),
-    paint(new CylinderGeometry(0.07, 0.07, 6.2, 8), col(0x3a3a40)).translate(-11, floorY + 3.2, zf - 2.2),
-  );
   // side tables with books under the side windows' view
   chair.push(box(4, 0.25, 2.2, 0xc99560, sideX - 2.2, floorY + 2.6, (zf + wallZ) / 2 + 4), box(0.3, 2.6, 2, 0x8a5a38, sideX - 1.2, floorY + 1.3, (zf + wallZ) / 2 + 4), box(0.3, 2.6, 2, 0x8a5a38, sideX - 3.2, floorY + 1.3, (zf + wallZ) / 2 + 4));
   addShell(chair, litMat);
-  const glow = [
-    new Mesh(paint(new CylinderGeometry(1.1, 1.7, 1.6, 20, 1, true), col(0xffe2a0)), basic({ side: DoubleSide })),
-    new Mesh(paint(new CylinderGeometry(1.0, 1.7, 1.5, 20, 1, true), col(0xffe9b5)), basic({ side: DoubleSide })),
-  ];
-  glow[0].position.set(-11, floorY + 6.8, zf - 2.2); // floor lamp shade
-  glow[1].position.set(0, ceilY - 3.6, (zf + wallZ) / 2 + 4); // pendant shade
-  povOnly.add(glow[0]);
+  const glow = [new Mesh(paint(new CylinderGeometry(1.0, 1.7, 1.5, 20, 1, true), col(0xffe9b5)), basic({ side: DoubleSide }))];
+  glow[0].position.set(0, ceilY - 3.6, (zf + wallZ) / 2 + 4); // pendant shade
   // the pendant (shade + cord) is its own group so it can be hidden when the orbiting camera gets close to it
   const pendant = new Group();
-  pendant.add(glow[1], new Mesh(merge([paint(new CylinderGeometry(0.05, 0.05, 2.6, 6), col(0x3a3a40)).translate(0, ceilY - 1.3, (zf + wallZ) / 2 + 4)]), litMat));
+  pendant.add(glow[0], new Mesh(merge([paint(new CylinderGeometry(0.05, 0.05, 2.6, 6), col(0x3a3a40)).translate(0, ceilY - 1.3, (zf + wallZ) / 2 + 4)]), litMat));
   povOnly.add(pendant);
   return {
     group, povOnly, frontZ, bounds: { x: sideX, yMin: floorY, yMax: ceilY, zMin: wallZ, zMax: zf },
