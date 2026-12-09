@@ -100,7 +100,9 @@ function sheep(hx: number, hy: number): BufferGeometry[] {
   // round white head with a soft muzzle
   at(new SphereGeometry(0.28, 20, 14).scale(1.05, 1, 0.97), 0xffffff, 0, 0, 0);
   at(new SphereGeometry(0.17, 14, 10).scale(1.15, 0.9, 0.95), 0xffffff, 0.2, -0.07, 0);
-  at(new SphereGeometry(0.032, 7, 6), BLACK, 0.36, -0.03, 0);
+  at(new SphereGeometry(0.05, 10, 8).scale(0.6, 0.7, 1.1), 0xf28a9c, 0.385, -0.035, 0);
+  for (const [x, y, z, r] of [[-0.02, 0.27, 0, 0.09], [0.06, 0.25, 0.06, 0.07], [0.06, 0.25, -0.06, 0.07], [-0.1, 0.24, 0.07, 0.075], [-0.1, 0.24, -0.07, 0.075], [0.11, 0.21, 0, 0.065]] as const)
+    at(new SphereGeometry(r, 10, 8), 0xf6f1e6, x, y, z);
   // head surface (z) at a given x, y, so the face marks sit on it
   const surf = (x: number, y: number) => {
     const e = (cx: number, cy: number, rx: number, ry: number, rz: number) => {
@@ -111,21 +113,16 @@ function sheep(hx: number, hy: number): BufferGeometry[] {
   };
   const dot = (x: number, y: number, s: number, r: number, hex: number, lift = 0.0) => out.push(solid(new SphereGeometry(r, 6, 5), hex).translate(hx + x, hy + y, s * (surf(x, y) + lift)));
   for (const s of [-1, 1]) {
-    // big eye like the Funko: thin black outline, a white ring, then a big glossy black pupil with a shine
-    for (let k = 0; k < 90; k++) {
-      const a2 = (k / 90) * Math.PI * 2;
-      dot(0.12 + 0.112 * Math.cos(a2), 0.07 + 0.116 * Math.sin(a2), s, 0.0105, BLACK);
-    }
-    dot(0.12, 0.07, s, 0.045, BLACK, 0.004);
-    for (const [rr, n, r] of [[0.03, 12, 0.04], [0.055, 20, 0.03]] as const)
-      for (let k = 0; k < n; k++) dot(0.12 + rr * Math.cos((k / n) * Math.PI * 2), 0.07 + rr * Math.sin((k / n) * Math.PI * 2), s, r, BLACK, 0.004);
-    dot(0.148, 0.098, s, 0.016, 0xffffff, 0.05);
-    dot(0.1, 0.045, s, 0.009, 0xffffff, 0.05);
-    // tiny cat-like mouth near the muzzle: a short nose line and a little "w"
-    for (let k = 0; k <= 3; k++) dot(0.31, -0.015 - 0.0105 * k, s, 0.0085, BLACK);
-    for (const c of [0.283, 0.337]) for (let k = 0; k <= 8; k++) {
-      const t = Math.PI + (k / 8) * Math.PI;
-      dot(c + 0.027 * Math.cos(t), -0.047 + 0.03 * Math.sin(t) * 0.7, s, 0.0085, BLACK);
+    // tall glossy oval eye with two sparkles
+    at(new SphereGeometry(0.062, 16, 12).scale(0.72, 1, 0.4), BLACK, 0.13, 0.08, s * (surf(0.13, 0.08) - 0.006));
+    dot(0.142, 0.11, s, 0.016, 0xffffff, 0.02);
+    dot(0.118, 0.05, s, 0.009, 0xffffff, 0.02);
+    // rosy cheek
+    at(new SphereGeometry(0.045, 14, 10).scale(1.25, 0.75, 0.3), 0xf6a6b6, 0.22, -0.03, s * (surf(0.22, -0.03) - 0.006));
+    // small happy smile under the nose
+    for (let k = 0; k <= 10; k++) {
+      const t = Math.PI * (1.05 + 0.55 * (k / 10));
+      dot(0.33 + 0.045 * Math.cos(t), -0.075 + 0.035 * Math.sin(t), s, 0.0085, 0x4a2a2a);
     }
     // chunky brown spiral horn at the back of the head, with a smaller grey one behind it
     for (const [cx, cy, z, scale, hex, turns] of [[-0.2, 0.04, 0.24, 1, 0x8c6b4a, 1.9], [-0.25, 0.12, 0.15, 0.7, 0x5e5a5c, 1.6]] as const) {
