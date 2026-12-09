@@ -1,12 +1,10 @@
-// Pineapple House: SpongeBob's home. A plump orange pineapple covered in raised diamond scales, a big crown of curled
-// green leaves, a round brown door with a frame, knob and doorstep, two round porthole windows, stepping stones
-// and a little patch of sea flowers on a sandy mound.
-import { BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, LatheGeometry, OctahedronGeometry, SphereGeometry, TorusGeometry, Vector2 } from "three";
-import { lerpHex, merge, paint, rng, solid } from "../geo";
-import { rod } from "./kit";
+// Pineapple House: an aquarium-ornament pineapple hut. A quilted yellow-orange body with a diagonal diamond pattern,
+// a crown of broad layered green leaves, an open arched doorway and porthole windows (navy frames with white studs,
+// warm orange inside) and a blue elbow pipe on the side.
+import { BufferGeometry, CatmullRomCurve3, CylinderGeometry, LatheGeometry, MathUtils, PlaneGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
+import { lerpHex, merge, paint, solid } from "../geo";
 
-const PROFILE: [number, number][] = [[0.01, 0], [0.28, 0.015], [0.42, 0.12], [0.5, 0.38], [0.52, 0.65], [0.49, 0.95], [0.4, 1.2], [0.26, 1.36], [0.01, 1.42]];
-/** body radius at height y (piecewise linear through the lathe profile) */
+const PROFILE: [number, number][] = [[0.5, 0], [0.57, 0.18], [0.59, 0.42], [0.55, 0.8], [0.46, 1.1], [0.33, 1.3], [0.16, 1.4], [0.01, 1.42]];
 function rAt(y: number) {
   for (let i = 1; i < PROFILE.length; i++) {
     const [r0, y0] = PROFILE[i - 1];
@@ -15,92 +13,130 @@ function rAt(y: number) {
   }
   return 0.01;
 }
-const slopeAt = (y: number) => (rAt(y + 0.02) - rAt(y - 0.02)) / 0.04;
+const NAVY = 0x1f2f6e;
+const INSIDE = 0xe2541e;
+const FRONT = Math.PI / 2; // +z faces the player
 
-function leaf(len: number, width: number, bend: number, spread: number, angle: number, topY: number, shade: number): BufferGeometry {
-  const g = new ConeGeometry(width, len, 5, 6).translate(0, len / 2, 0).scale(1, 1, 0.45);
+/** diamond grid value: 0 on a groove, 1 in the middle of a diamond */
+function diamond(a: number, y: number) {
+  const u = a * (4.5 / Math.PI) + y * 3.2;
+  const v = a * (4.5 / Math.PI) - y * 3.2;
+  const du = Math.abs(u - Math.round(u));
+  const dv = Math.abs(v - Math.round(v));
+  return Math.min(du, dv) * 2;
+}
+
+/** place a front-facing (+z) local piece on the body at angle a, height y */
+function onBody(g: BufferGeometry, a: number, y: number, out = 0) {
+  const slope = (rAt(y + 0.02) - rAt(y - 0.02)) / 0.04;
+  const r = rAt(y) + out;
+  return g.rotateX(Math.atan(slope)).rotateY(Math.PI / 2 - a).translate(Math.cos(a) * r, y, Math.sin(a) * r);
+}
+
+function porthole(a: number, y: number): BufferGeometry[] {
+  const out: BufferGeometry[] = [];
+  out.push(onBody(paint(new CylinderGeometry(0.11, 0.11, 0.05, 20).rotateX(Math.PI / 2), (x, yy, _z, o) => lerpHex(0xb8361a, INSIDE, (x + yy) * 3 + 0.5, o)), a, y, -0.01));
+  out.push(onBody(solid(new TorusGeometry(0.118, 0.026, 8, 24), NAVY), a, y, 0.012));
+  for (let k = 0; k < 6; k++) {
+    const t = (k / 6) * Math.PI * 2 + 0.3;
+    out.push(onBody(solid(new SphereGeometry(0.012, 6, 5), 0xf2f2f2).translate(Math.cos(t) * 0.118, Math.sin(t) * 0.118, 0.026), a, y, 0.012));
+  }
+  return out;
+}
+
+function leaf(len: number, width: number, spread: number, angle: number, baseY: number, light: number): BufferGeometry {
+  const g = new SphereGeometry(1, 14, 10).scale(0.04, len / 2, width).translate(0, len / 2, 0);
   const p = g.getAttribute("position");
-  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + bend * (p.getY(i) / len) ** 2 * len);
-  g.rotateZ(-spread).rotateY(angle).translate(0, topY, 0);
-  return paint(g, (_x, y, _z, o) => {
-    lerpHex(0x1d6f30, shade ? 0x9be05a : 0x7acb4e, (y - topY) / (len * 0.9), o);
-  }, true);
+  for (let i = 0; i < p.count; i++) {
+    const t = MathUtils.clamp((p.getY(i) - len * 0.45) / (len * 0.55), 0, 1);
+    p.setZ(i, p.getZ(i) * (1 - 0.6 * t ** 2)); // rounded, slightly pointed tip
+    p.setX(i, p.getX(i) + 0.05 * (p.getY(i) / len) ** 2); // slight outward curl
+  }
+  g.rotateZ(-spread).rotateY(angle).translate(0, baseY, 0);
+  return paint(g, (_x, y, _z, o) => lerpHex(0x4f9a52, light, (y - baseY) / (len * 0.8), o), true);
 }
 
 export function pineappleHouse(): BufferGeometry {
   const parts: BufferGeometry[] = [];
-  const front = Math.PI / 2; // +z faces the player
 
-  // sandy mound
-  parts.push(paint(new SphereGeometry(1, 20, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.75, 0.07, 0.66), (_x, y, _z, o) => lerpHex(0xcdb27a, 0xe6d39e, y / 0.07, o), true));
-
-  // body: darker grooves, raised diamond scales on top
-  const pts = PROFILE.map(([x, y]) => new Vector2(x, y));
-  parts.push(paint(new LatheGeometry(pts, 28), (_x, y, _z, o) => {
-    lerpHex(0xc4600d, 0xe08a22, y / 1.4, o);
-    if (y < 0.1) o.lerp(lerpHex(0x7a4210, 0x7a4210, 0, o), 0.4);
+  // body: smooth lathe with quilted diamonds (grooves pressed in, colour darker along them)
+  const pts: Vector2[] = [];
+  for (let i = 0; i <= 48; i++) {
+    const y = (i / 48) * 1.42;
+    pts.push(new Vector2(Math.max(0.01, rAt(y)), y));
+  }
+  const body = new LatheGeometry(pts, 64);
+  const bp = body.getAttribute("position");
+  for (let i = 0; i < bp.count; i++) {
+    const x = bp.getX(i);
+    const y = bp.getY(i);
+    const z = bp.getZ(i);
+    const d = diamond(Math.atan2(z, x), y);
+    const k = 1 + 0.025 * (Math.sqrt(d) - 0.6) * MathUtils.clamp(y / 0.1, 0, 1) * MathUtils.clamp((1.38 - y) / 0.15, 0, 1);
+    bp.setXYZ(i, x * k, y, z * k);
+  }
+  parts.push(paint(body, (x, y, z, o) => {
+    const d = diamond(Math.atan2(z, x), y);
+    lerpHex(0xf09a1c, 0xffc93a, MathUtils.clamp(0.3 + d * 0.8 + (y - 0.6) * 0.2, 0, 1), o);
+    if (d < 0.16) o.lerp(lerpHex(0xb85e10, 0xb85e10, 0, o.clone()), 0.75 * (1 - d / 0.16));
   }, true));
-  const rand = rng(7);
-  const scaleGeo = new OctahedronGeometry(1, 0).scale(0.065, 0.056, 0.03);
-  for (let row = 0, y = 0.13; y < 1.32; row++, y += 0.095) {
-    const r = rAt(y);
-    const n = Math.max(6, Math.round((Math.PI * 2 * r) / 0.135));
-    for (let i = 0; i < n; i++) {
-      const a = ((i + (row % 2) * 0.5) / n) * Math.PI * 2;
-      const da = Math.abs(((a - front + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-      if (y < 1.0 && da < 0.62) continue; // keep the front clear for the door and windows
-      const k = 0.9 + rand() * 0.2;
-      const b = paint(scaleGeo.clone(), (_x, _y, z, o) => {
-        lerpHex(0xe8902a, 0xffd25a, (z / 0.03 + 1) / 2, o);
-        o.multiplyScalar(k);
-      });
-      b.rotateX(Math.atan(slopeAt(y))).rotateY(Math.PI / 2 - a).translate(Math.cos(a) * (r + 0.004), y, Math.sin(a) * (r + 0.004));
-      parts.push(b);
+
+  // arched doorway on the front: warm orange inside, navy frame with white studs
+  const W = 0.2;
+  const H = 0.36;
+  // a fine grid squeezed into the arch shape, so it follows the curve of the body without dipping into it
+  const hole = new PlaneGeometry(2 * W, H + W, 14, 18).translate(0, (H + W) / 2, 0);
+  const hp = hole.getAttribute("position");
+  for (let i = 0; i < hp.count; i++) {
+    let x = hp.getX(i);
+    let y = hp.getY(i);
+    if (y > H) {
+      const d = Math.hypot(x, y - H);
+      if (d > W) {
+        x *= W / d;
+        y = H + (y - H) * (W / d);
+      }
     }
+    hp.setXYZ(i, x, y, Math.sqrt(Math.max(0, rAt(y) ** 2 - x * x)) + 0.055);
+  }
+  parts.push(paint(hole, (x, y, _z, o) => lerpHex(0x8a2a10, INSIDE, MathUtils.clamp(0.25 + y * 1.4 - Math.abs(x) * 1.5, 0, 1), o)));
+  const framePts: Vector3[] = [];
+  const surfZ = (x: number, y: number) => Math.sqrt(Math.max(0, rAt(y) ** 2 - x * x)) + 0.06;
+  for (let i = 0; i <= 4; i++) framePts.push(new Vector3(-W, (H * i) / 4, 0));
+  for (let i = 1; i < 12; i++) {
+    const t = Math.PI - (i / 12) * Math.PI;
+    framePts.push(new Vector3(Math.cos(t) * W, H + Math.sin(t) * W, 0));
+  }
+  for (let i = 0; i <= 4; i++) framePts.push(new Vector3(W, H - (H * i) / 4, 0));
+  for (const v of framePts) v.z = surfZ(v.x, v.y);
+  const frameCurve = new CatmullRomCurve3(framePts);
+  parts.push(solid(new TubeGeometry(frameCurve, 48, 0.03, 8, false), NAVY));
+  for (let k = 0; k <= 8; k++) {
+    const v = frameCurve.getPointAt(0.03 + (k / 8) * 0.94);
+    parts.push(solid(new SphereGeometry(0.014, 6, 5), 0xf2f2f2).translate(v.x, v.y, v.z + 0.028));
   }
 
-  // crown: layers of curled leaves, outer ones drooping
-  const ring = (n: number, len: number, w: number, bend: number, spread: number, off: number, shadeSeed: number) => {
-    for (let i = 0; i < n; i++) parts.push(leaf(len, w, bend, spread, (i / n) * Math.PI * 2 + off, 1.36, (i + shadeSeed) % 2));
+  // porthole windows: front, both sides and the back
+  parts.push(...porthole(FRONT, 0.92), ...porthole(FRONT + 1.35, 0.42), ...porthole(FRONT - 1.35, 0.42), ...porthole(FRONT + 2.6, 0.9), ...porthole(FRONT - 2.4, 0.55));
+
+  // blue elbow pipe on the right side
+  const pa = 0.35;
+  const py = 1.02;
+  const base = new Vector3(Math.cos(pa) * (rAt(py) - 0.03), py, Math.sin(pa) * (rAt(py) - 0.03));
+  const elbow = base.clone().add(new Vector3(Math.cos(pa), 0, Math.sin(pa)).multiplyScalar(0.18));
+  const top = elbow.clone().add(new Vector3(0, 0.22, 0));
+  const pipe = new CatmullRomCurve3([base, base.clone().lerp(elbow, 0.6), elbow.clone().add(new Vector3(0, 0.05, 0)).lerp(elbow, 0.3), elbow.clone().add(new Vector3(0, 0.08, 0)), top]);
+  parts.push(paint(new TubeGeometry(pipe, 24, 0.045, 12, false), (_x, y, _z, o) => lerpHex(0x1d3a9a, 0x3157c8, (y - py) / 0.25, o), true));
+  parts.push(solid(new CylinderGeometry(0.06, 0.05, 0.06, 14).translate(top.x, top.y, top.z), 0x2446b0));
+  parts.push(solid(new CylinderGeometry(0.035, 0.035, 0.062, 12).translate(top.x, top.y + 0.002, top.z), 0x0f1d4a));
+
+  // crown: broad layered leaves, outer ones opening wide
+  const ring = (n: number, len: number, w: number, spread: number, off: number, light: number) => {
+    for (let i = 0; i < n; i++) parts.push(leaf(len, w, spread, (i / n) * Math.PI * 2 + off, 1.3, light));
   };
-  ring(12, 0.62, 0.095, 0.22, 1.05, 0, 0);
-  ring(9, 0.72, 0.09, 0.14, 0.62, 0.3, 1);
-  ring(6, 0.8, 0.085, 0.07, 0.3, 0.7, 0);
-  parts.push(leaf(0.9, 0.08, 0, 0, 0, 1.36, 1));
-
-  // front door: frame, planks, knob, step
-  const zDoor = rAt(0.33);
-  parts.push(solid(new CylinderGeometry(0.165, 0.165, 0.06, 20).rotateX(Math.PI / 2).translate(0, 0.33, zDoor), 0x3b1f0c));
-  parts.push(paint(new CylinderGeometry(0.15, 0.15, 0.07, 20).rotateX(Math.PI / 2).translate(0, 0.33, zDoor + 0.005), (x, _y, _z, o) => lerpHex(0x8a4a22, 0x6e3818, Math.abs(Math.sin(x * 26)), o)));
-  for (const x of [-0.075, 0, 0.075]) parts.push(solid(new BoxGeometry(0.008, 2 * Math.sqrt(0.15 ** 2 - x * x) - 0.02, 0.01).translate(x, 0.33, zDoor + 0.042), 0x4a2610));
-  parts.push(solid(new TorusGeometry(0.152, 0.012, 5, 22).translate(0, 0.33, zDoor + 0.035), 0x2e1708));
-  parts.push(solid(new SphereGeometry(0.026, 8, 6), 0xf1d14a).translate(0.085, 0.31, zDoor + 0.075));
-  parts.push(solid(new CylinderGeometry(0.2, 0.22, 0.05, 16).scale(1, 1, 0.8).translate(0, 0.025, zDoor + 0.13), 0xd8c9a8));
-  for (const [z, x] of [[zDoor + 0.3, 0.04]]) parts.push(solid(new CylinderGeometry(0.075, 0.08, 0.025, 10).translate(x, 0.012, z), 0xcbbd9c));
-
-  // round porthole windows
-  for (const x of [-0.2, 0.2]) {
-    const z = Math.sqrt(rAt(0.82) ** 2 - x * x);
-    parts.push(solid(new CylinderGeometry(0.11, 0.11, 0.05, 18).rotateX(Math.PI / 2).translate(x, 0.82, z + 0.005), 0x9ed8f2));
-    parts.push(solid(new SphereGeometry(0.03, 6, 5).scale(1, 0.6, 0.3), 0xe9f8ff).translate(x - 0.04, 0.87, z + 0.032));
-    parts.push(solid(new TorusGeometry(0.11, 0.02, 6, 20).translate(x, 0.82, z + 0.03), 0xf5f1e6));
-    parts.push(solid(new BoxGeometry(0.2, 0.012, 0.01).translate(x, 0.82, z + 0.032), 0xf5f1e6));
-    parts.push(solid(new BoxGeometry(0.012, 0.2, 0.01).translate(x, 0.82, z + 0.032), 0xf5f1e6));
-  }
-
-  // sea flowers beside the door
-  const flower = (x: number, z: number, h: number, petal: number, centre: number, lean: number) => {
-    parts.push(rod([x, 0.04, z], [x + lean, h, z], 0.011, 0x3f9a3a, 5));
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      parts.push(solid(new SphereGeometry(0.036, 6, 5).scale(1, 0.6, 1), petal).translate(x + lean + Math.cos(a) * 0.05, h + 0.005, z + Math.sin(a) * 0.05));
-    }
-    parts.push(solid(new SphereGeometry(0.03, 6, 5), centre).translate(x + lean, h + 0.015, z));
-    parts.push(solid(new SphereGeometry(0.03, 6, 5).scale(1.6, 0.4, 0.8), 0x4faa44).translate(x + lean * 0.3 + 0.03, h * 0.45, z));
-  };
-  flower(-0.52, 0.42, 0.3, 0xf58bb8, 0xffd34a, 0.02);
-  flower(-0.63, 0.3, 0.22, 0xb58cf0, 0xfff1a8, -0.02);
-  flower(0.55, 0.38, 0.27, 0xff9a52, 0xffe27a, -0.015);
-  flower(0.64, 0.25, 0.19, 0xf58bb8, 0xffd34a, 0.02);
+  ring(7, 0.62, 0.27, 1.05, 0, 0x9ed08a);
+  ring(6, 0.7, 0.26, 0.7, 0.45, 0x96cc82);
+  ring(5, 0.72, 0.22, 0.38, 0.9, 0xa8d894);
+  ring(3, 0.7, 0.18, 0.12, 0.2, 0xb2e09e);
   return merge(parts);
 }
