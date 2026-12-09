@@ -219,14 +219,16 @@ export function goingMerry(): BufferGeometry {
   const A: [number, number, number] = [-1.0, 0.72, 0];
   const B: [number, number, number] = [-0.18, 1.32, 0];
   const C: [number, number, number] = [-0.5, 0.62, 0.05];
-  parts.push(rod(A, B, 0.025, 0x8a5a2c, 6));
+  const back: BufferGeometry[] = [rod(A, B, 0.025, 0x8a5a2c, 6)];
   for (let i = 0; i < 6; i++) {
     const p = (t: number): [number, number, number] => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, 0];
     const p0 = p(i / 6);
     const p1 = p((i + 1) / 6);
     const hex = i % 2 ? 0xd8322c : 0xf6c23a;
-    parts.push(solid(tris([...p0, ...p1, ...C]), hex), solid(tris([...p0, ...C, ...p1]), hex));
+    back.push(solid(tris([...p0, ...p1, ...C]), hex), solid(tris([...p0, ...C, ...p1]), hex));
   }
+  // like the big sail, it turns on its mast against the ship's turn so it faces the viewer straight on
+  parts.push(merge(back).translate(0.58, 0, 0).rotateY(0.3).translate(-0.58, 0, 0));
 
   const all = merge(parts);
   all.rotateY(-0.3);

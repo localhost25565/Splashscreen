@@ -7,7 +7,7 @@ import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { TANK } from "../config";
 import { floorHeight } from "../scene/stage";
 import type { FishSave } from "../save";
-import { Fish, type FishWorld } from "./fish";
+import { Fish, type FishWorld, hollowCollide } from "./fish";
 
 type Mode = "floor" | "front" | "back" | "swim";
 type Task = "wander" | "food" | "graze" | "climb" | "descend" | "tuck";
@@ -143,6 +143,7 @@ export class Critter extends Fish {
     const p = this.pos;
     for (const o of w.obstacles) {
       if (this.mode === "swim" && p.y > TANK.sand + o.h + 0.1) continue;
+      if (o.hollow && hollowCollide(o, p, this.model.length * 0.3)) continue;
       const dx = p.x - o.x, dz = p.z - o.z;
       const rr = o.r + this.model.length * 0.3;
       const d2 = dx * dx + dz * dz;

@@ -1,8 +1,8 @@
 // Pineapple House: an aquarium-ornament pineapple hut. A quilted yellow-orange body with a diagonal diamond pattern,
-// a crown of broad layered green leaves, an open arched doorway and porthole windows (navy frames with white studs,
+// a crown of broad layered green leaves, an open arched doorway into a hollow inside and porthole windows (navy frames with white studs,
 // warm orange inside) and a blue elbow pipe on the side.
-import { BufferGeometry, CatmullRomCurve3, CylinderGeometry, LatheGeometry, MathUtils, PlaneGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
-import { lerpHex, merge, paint, solid } from "../geo";
+import { BufferGeometry, CatmullRomCurve3, CircleGeometry, CylinderGeometry, Float32BufferAttribute, LatheGeometry, MathUtils, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
+import { lerpHex, merge, paint, solid, tris } from "../geo";
 
 const PROFILE: [number, number][] = [[0.5, 0], [0.57, 0.18], [0.59, 0.42], [0.55, 0.8], [0.46, 1.1], [0.33, 1.3], [0.16, 1.4], [0.01, 1.42]];
 function rAt(y: number) {
@@ -24,6 +24,29 @@ function diamond(a: number, y: number) {
   const du = Math.abs(u - Math.round(u));
   const dv = Math.abs(v - Math.round(v));
   return Math.min(du, dv) * 2;
+}
+
+/** Remove the triangles of a (non-indexed) shell that fall inside the front arched doorway. */
+function cutDoor(g: BufferGeometry, W: number, H: number): BufferGeometry {
+  const src = g.index ? g.toNonIndexed() : g;
+  const names = ["position", "normal", "color"] as const;
+  const attrs = names.map((n) => src.getAttribute(n));
+  const keep: number[][] = names.map(() => []);
+  const p = attrs[0];
+  for (let t = 0; t < p.count; t += 3) {
+    let cx = 0, cy = 0, cz = 0;
+    for (let k = 0; k < 3; k++) {
+      cx += p.getX(t + k) / 3;
+      cy += p.getY(t + k) / 3;
+      cz += p.getZ(t + k) / 3;
+    }
+    const inArch = cz > 0 && (cy < H ? Math.abs(cx) < W : Math.hypot(cx, cy - H) < W);
+    if (inArch) continue;
+    for (let k = 0; k < 3; k++) attrs.forEach((a, j) => keep[j].push(a.getX(t + k), a.getY(t + k), a.getZ(t + k)));
+  }
+  const out = new BufferGeometry();
+  names.forEach((n, j) => out.setAttribute(n, new Float32BufferAttribute(keep[j], 3)));
+  return out;
 }
 
 /** place a front-facing (+z) local piece on the body at angle a, height y */
@@ -75,33 +98,27 @@ export function pineappleHouse(): BufferGeometry {
     const k = 1 + 0.025 * (Math.sqrt(d) - 0.6) * MathUtils.clamp(y / 0.1, 0, 1) * MathUtils.clamp((1.38 - y) / 0.15, 0, 1);
     bp.setXYZ(i, x * k, y, z * k);
   }
-  parts.push(paint(body, (x, y, z, o) => {
+  const W = 0.2; // doorway half-width
+  const H = 0.36; // height where the arch starts
+  parts.push(cutDoor(paint(body, (x, y, z, o) => {
     const d = diamond(Math.atan2(z, x), y);
     lerpHex(0xf09a1c, 0xffc93a, MathUtils.clamp(0.3 + d * 0.8 + (y - 0.6) * 0.2, 0, 1), o);
     if (d < 0.16) o.lerp(lerpHex(0xb85e10, 0xb85e10, 0, o.clone()), 0.75 * (1 - d / 0.16));
-  }, true));
+  }, true), W, H));
 
-  // arched doorway on the front: warm orange inside, navy frame with white studs
-  const W = 0.2;
-  const H = 0.36;
-  // a fine grid squeezed into the arch shape, so it follows the curve of the body without dipping into it
-  const hole = new PlaneGeometry(2 * W, H + W, 14, 18).translate(0, (H + W) / 2, 0);
-  const hp = hole.getAttribute("position");
-  for (let i = 0; i < hp.count; i++) {
-    let x = hp.getX(i);
-    let y = hp.getY(i);
-    if (y > H) {
-      const d = Math.hypot(x, y - H);
-      if (d > W) {
-        x *= W / d;
-        y = H + (y - H) * (W / d);
-      }
-    }
-    hp.setXYZ(i, x, y, Math.sqrt(Math.max(0, rAt(y) ** 2 - x * x)) + 0.055);
+  // the inside: a thinner shell facing inward, a floor, and a lining through the thickness of the doorway
+  const IN = 0.88;
+  const innerPts: Vector2[] = [];
+  for (let i = 48; i >= 0; i--) {
+    const y = (i / 48) * 1.38;
+    innerPts.push(new Vector2(Math.max(0.01, rAt(y) * IN), y));
   }
-  parts.push(paint(hole, (x, y, _z, o) => lerpHex(0x8a2a10, INSIDE, MathUtils.clamp(0.25 + y * 1.4 - Math.abs(x) * 1.5, 0, 1), o)));
+  parts.push(cutDoor(paint(new LatheGeometry(innerPts, 48), (_x, y, _z, o) => lerpHex(0x8a2a10, INSIDE, y / 1.2, o), true), W, H));
+  parts.push(paint(new CircleGeometry(rAt(0) * IN, 32).rotateX(-Math.PI / 2).translate(0, 0.01, 0), (x, _y, z, o) => lerpHex(0x6a200c, 0x9a3414, 1 - Math.hypot(x, z) / 0.45, o)));
+
+  // arched doorway on the front: navy frame with white studs
   const framePts: Vector3[] = [];
-  const surfZ = (x: number, y: number) => Math.sqrt(Math.max(0, rAt(y) ** 2 - x * x)) + 0.06;
+  const surfZ = (x: number, y: number) => Math.sqrt(Math.max(0, rAt(y) ** 2 - x * x)) + 0.01;
   for (let i = 0; i <= 4; i++) framePts.push(new Vector3(-W, (H * i) / 4, 0));
   for (let i = 1; i < 12; i++) {
     const t = Math.PI - (i / 12) * Math.PI;
@@ -110,10 +127,21 @@ export function pineappleHouse(): BufferGeometry {
   for (let i = 0; i <= 4; i++) framePts.push(new Vector3(W, H - (H * i) / 4, 0));
   for (const v of framePts) v.z = surfZ(v.x, v.y);
   const frameCurve = new CatmullRomCurve3(framePts);
-  parts.push(solid(new TubeGeometry(frameCurve, 48, 0.03, 8, false), NAVY));
+  // lining: a strip through the wall all round the doorway, seen from both sides
+  const lining: number[] = [];
+  for (let k = 0; k < 40; k++) {
+    const a0 = frameCurve.getPointAt(k / 40);
+    const a1 = frameCurve.getPointAt((k + 1) / 40);
+    const zin = (v: Vector3) => Math.sqrt(Math.max(0, (rAt(v.y) * IN) ** 2 - v.x * v.x)) - 0.01;
+    const o0 = [a0.x, a0.y, a0.z], o1 = [a1.x, a1.y, a1.z];
+    const i0 = [a0.x, a0.y, zin(a0)], i1 = [a1.x, a1.y, zin(a1)];
+    lining.push(...o0, ...o1, ...i1, ...o0, ...i1, ...i0, ...o0, ...i1, ...o1, ...o0, ...i0, ...i1);
+  }
+  parts.push(paint(tris(lining), (_x, y, _z, o) => lerpHex(0xa8401a, INSIDE, y / 0.6, o)));
+  parts.push(solid(new TubeGeometry(frameCurve, 48, 0.036, 8, false), NAVY));
   for (let k = 0; k <= 8; k++) {
     const v = frameCurve.getPointAt(0.03 + (k / 8) * 0.94);
-    parts.push(solid(new SphereGeometry(0.014, 6, 5), 0xf2f2f2).translate(v.x, v.y, v.z + 0.028));
+    parts.push(solid(new SphereGeometry(0.014, 6, 5), 0xf2f2f2).translate(v.x, v.y, v.z + 0.034));
   }
 
   // porthole windows: front, both sides and the back

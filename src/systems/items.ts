@@ -178,7 +178,24 @@ export class ItemSystem {
     for (const it of this.s.items) {
       const c = catalogById(it.id);
       if (c.kind !== "decor" && c.id !== "sword") continue; // fish swim through grass & ferns
-      this.obstacles.push({ x: it.x, z: it.z, r: c.radius ?? 0.4, h: c.height ?? 1 });
+      const o: Obstacle = { x: it.x, z: it.z, r: c.radius ?? 0.4, h: c.height ?? 1 };
+      const hw = c.hollow;
+      if (hw && !it.up) {
+        // turn the room and doorway with the item (same convention as mesh.rotation.y)
+        const cs = Math.cos(it.rot), sn = Math.sin(it.rot);
+        const dlx = Math.sin(hw.door), dlz = Math.cos(hw.door);
+        o.hollow = {
+          x: it.x + hw.cx * cs + hw.cz * sn,
+          z: it.z - hw.cx * sn + hw.cz * cs,
+          r: hw.r,
+          h: hw.h,
+          dx: dlx * cs + dlz * sn,
+          dz: -dlx * sn + dlz * cs,
+          w: hw.doorW,
+          dh: hw.doorH,
+        };
+      }
+      this.obstacles.push(o);
     }
   }
 

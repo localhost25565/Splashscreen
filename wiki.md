@@ -415,10 +415,10 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Driftwood | $5 | Twisty old branch |
 | | Treasure Chest | $8 | Gold coins and a gem inside |
 | | Shipwreck | $12 | A sunken ship with a ragged sail |
-| | Clay Pot | $4 | A cozy hideout on its side |
+| | Clay Pot | $4 | A cozy hideout on its side. It is hollow: small pets swim in through the mouth, and rest inside at night |
 | | Sunken Statue | $9 | An ancient stone head, mossy at the base |
 | | Going Merry | $15 | Chibi toy-style pirate ship: big sheep head with spiral horns, pale-green sail with the straw-hat Jolly Roger, striped back sail, crow's nests, anchor |
-| | Pineapple House | $11 | A quilted pineapple hut: leafy crown, arched doorway and porthole windows with navy studded frames, a blue pipe |
+| | Pineapple House | $11 | A quilted pineapple hut: leafy crown, arched doorway and porthole windows with navy studded frames, a blue pipe. It is hollow: small pets swim in through the doorway, and rest inside at night |
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |

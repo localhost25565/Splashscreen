@@ -9,6 +9,45 @@ export interface Obstacle {
   z: number;
   r: number;
   h: number;
+  /** hollow decor: the room inside (world centre, radius, height) and its doorway (direction, half-width, height) */
+  hollow?: { x: number; z: number; r: number; h: number; dx: number; dz: number; w: number; dh: number };
+}
+
+/** In the doorway channel of a hollow obstacle: the strip running from the room's centre out through its door. */
+export function inDoorway(o: Obstacle, x: number, z: number, y: number, pr: number) {
+  const h = o.hollow;
+  if (!h) return false;
+  const rx = x - h.x, rz = z - h.z;
+  const along = rx * h.dx + rz * h.dz;
+  const across = Math.abs(rx * h.dz - rz * h.dx);
+  return along > -0.05 && across < h.w - pr * 0.6 && y < TANK.sand + h.dh - pr * 0.4;
+}
+
+/** Inside the room of a hollow obstacle. */
+export function inRoom(o: Obstacle, x: number, z: number, y: number) {
+  const h = o.hollow;
+  return !!h && (x - h.x) ** 2 + (z - h.z) ** 2 < h.r * h.r && y < TANK.sand + h.h;
+}
+
+/**
+ * Collision with a hollow obstacle. In the doorway: free to pass. In the room: kept inside its wall and under its roof.
+ * Returns false when p is outside, so the caller treats the obstacle as solid.
+ */
+export function hollowCollide(o: Obstacle, p: Vector3, pr: number): boolean {
+  const h = o.hollow;
+  if (!h) return false;
+  if (inDoorway(o, p.x, p.z, p.y, pr)) return true;
+  if (!inRoom(o, p.x, p.z, p.y)) return false;
+  const rx = p.x - h.x, rz = p.z - h.z;
+  const d = Math.hypot(rx, rz);
+  const lim = Math.max(0.02, h.r - pr * 0.6);
+  if (d > lim) {
+    p.x = h.x + (rx / d) * lim;
+    p.z = h.z + (rz / d) * lim;
+  }
+  const roof = TANK.sand + h.h - pr * 0.5;
+  if (p.y > roof) p.y = roof;
+  return true;
 }
 
 export interface FishWorld {
@@ -64,6 +103,7 @@ const _origin = new Vector3();
 const _look = new Vector3();
 const _c1 = new Vector3();
 const _c2 = new Vector3();
+const _door = new Vector3();
 const _deadTint = new Color(0.55, 0.57, 0.62);
 
 export class Fish {
@@ -792,6 +832,12 @@ export class Fish {
       if (d2 < bd) { bd = d2; best = o; }
     }
     if (!best) return false;
+    const hw = best.hollow;
+    if (hw && this.fitsIn(best)) {
+      out.set(hw.x, 0, hw.z);
+      out.y = Math.min(w.floorAt(out.x, out.z) + this.model.down + 0.15, TANK.sand + hw.dh - this.model.up - 0.05);
+      return true;
+    }
     const gap = best.r + this.radius + 0.25;
     const back = -TANK.d / 2 + this.wallMargin;
     // behind it (toward the back glass) when there's room, else beside it on the side we're on
@@ -801,6 +847,12 @@ export class Fish {
     return true;
   }
 
+  /** small enough to swim through this hollow decor's door */
+  fitsIn(o: Obstacle) {
+    const h = o.hollow;
+    return !!h && this.radius < h.w * 0.85 && this.model.up + this.model.down < h.dh * 0.8;
+  }
+
   /** Keep a swim target inside the water, off the glass and floor. */
   private keepTargetInside(w: FishWorld) {
     const m = this.wallMargin;
@@ -808,6 +860,10 @@ export class Fish {
     t.x = MathUtils.clamp(t.x, -TANK.w / 2 + m, TANK.w / 2 - m);
     t.z = MathUtils.clamp(t.z, -TANK.d / 2 + m, TANK.d / 2 - m);
     t.y = MathUtils.clamp(t.y, w.floorAt(t.x, t.z) + this.model.down + 0.3, TANK.h - this.model.up - 0.2);
+    for (const o of w.obstacles)
+      if (o.hollow && inRoom(o, t.x, t.z, TANK.sand + 0.05) && this.fitsIn(o)) {
+        t.y = MathUtils.clamp(t.y, w.floorAt(t.x, t.z) + this.model.down + 0.08, TANK.sand + o.hollow.dh - this.model.up - 0.05);
+      }
   }
 
   avoid(w: FishWorld, desired: Vector3, speed: number) {
@@ -825,6 +881,22 @@ export class Fish {
     if (p.y < lo) desired.y = Math.max(desired.y, 0) + speed * Math.min(1.5, (lo - p.y) / 0.3);
     if (p.y > hi) desired.y = Math.min(desired.y, 0) - speed * Math.min(1.5, (p.y - hi) / 0.3);
     for (const o of w.obstacles) {
+      if (o.hollow) {
+        const h = o.hollow;
+        if (inDoorway(o, p.x, p.z, p.y, this.radius) || inRoom(o, p.x, p.z, p.y)) continue;
+        // heading for a spot inside: go round to the doorway first, low enough to fit under its top
+        if (this.fitsIn(o) && inRoom(o, this.target.x, this.target.z, this.target.y)) {
+          const reach = o.r + this.radius + 0.35;
+          _door.set(h.x + h.dx * reach, Math.min(p.y, TANK.sand + h.dh * 0.45), h.z + h.dz * reach);
+          if ((p.x - _door.x) ** 2 + (p.z - _door.z) ** 2 > 0.04) {
+            desired.subVectors(_door, p).setLength(speed);
+            continue;
+          }
+          // at the door: line up with it and swim straight in
+          desired.set(-h.dx * speed, Math.min(0, TANK.sand + h.dh * 0.45 - p.y), -h.dz * speed);
+          continue;
+        }
+      }
       const dx = p.x - o.x, dz = p.z - o.z;
       const rr = o.r + this.radius + 0.15;
       const d2 = dx * dx + dz * dz;
@@ -844,6 +916,7 @@ export class Fish {
     this.pos.addScaledVector(this.vel, dt);
     // hard collision with decor columns
     for (const o of w.obstacles) {
+      if (o.hollow && hollowCollide(o, this.pos, this.radius)) continue;
       const dx = this.pos.x - o.x, dz = this.pos.z - o.z;
       const rr = o.r + this.radius * 0.5;
       const d2 = dx * dx + dz * dz;
