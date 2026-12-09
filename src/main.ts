@@ -171,8 +171,9 @@ function applyOffline() {
   const away = state.paused ? 0 : Math.min(3600, Math.max(0, (Date.now() - state.savedAt) / 1000));
   if (away < 60) return;
   const e = state.env;
-  e.cleanliness = Math.max(45, e.cleanliness - away * 0.008);
-  for (const f of state.fish) f.hunger = Math.max(15, f.hunger - away * 0.02);
+  // the floors only stop the drop: a tank already worse than them must not get better while you're away
+  e.cleanliness = Math.min(e.cleanliness, Math.max(45, e.cleanliness - away * 0.008));
+  for (const f of state.fish) f.hunger = Math.min(f.hunger, Math.max(15, f.hunger - away * 0.02));
   e.temp += (22 - e.temp) * Math.min(1, away / 1800);
 
   // Fish can sicken while you're away, within sensible limits:
@@ -190,7 +191,7 @@ function applyOffline() {
       const before = f.health;
       const loss = Math.min(75, grace * 0.045 * factor);
       f.health = Math.max(Math.min(before, 25), before - loss);
-      f.happiness = Math.max(20, f.happiness - grace * 0.01);
+      f.happiness = Math.min(f.happiness, Math.max(20, f.happiness - grace * 0.01));
       if (before >= 30 && f.health < 30) sickened.push(f.name);
     }
   }
@@ -1523,6 +1524,8 @@ let lastDashNope = -99;
 function refreshBoost() {
   const cd = rig.boostCooldown / BOOST.cooldown;
   boostRing.style.strokeDashoffset = String(100.5 * cd);
+  // snails can't dash: no button while playing as one
+  boostBtn.classList.toggle("hidden", rig.fish?.def.kind === "snail");
   const tired = !!rig.fish && rig.fish.hunger < BOOST.minHunger;
   if (rig.boostDenied) {
     rig.boostDenied = false;

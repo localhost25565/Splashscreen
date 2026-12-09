@@ -277,7 +277,7 @@ behaviour lives in `src/entities/critter.ts`.
   is removed on load.
 - **Controlling them (3D cam):** only the big ones: bamboo shrimp, vampire shrimp and mystery snail. Tapping a tiny pet
   shows a message instead. Walk with the joystick and turn with the view. Shrimp swim when you push forward while
-  looking up, or boost with a tail flick; snails get a slime dash. Controlling a pet on the glass drops it to the gravel.
+  looking up, or boost with a tail flick; snails can't dash (the dash button is hidden). Controlling a pet on the glass drops it to the gravel.
 - **Store:** each has its own tank. They are shown a touch bigger than at home so you can see them.
 
 ### Needs and happiness

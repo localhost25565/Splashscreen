@@ -159,6 +159,8 @@ export class CameraRig {
     inp.lookX = 0;
     inp.lookY = 0;
 
+    // snails plod: they have no dash at all (the button is hidden for them too)
+    if (f.def.kind === "snail") inp.boost = false;
     if (inp.boost && this.boostCooldown <= 0) {
       if (f.hunger < BOOST.minHunger) this.boostDenied = true;
       else {
