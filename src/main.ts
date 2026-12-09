@@ -78,12 +78,12 @@ const showPause = () => {
   $("pauseOverlay").classList.toggle("hidden", !paused);
 };
 showPause();
-function setPaused(p: boolean, quiet = false) {
+function setPaused(p: boolean) {
   if (p === paused) return;
   paused = p;
   if (p) panels.close();
   showPause();
-  if (!quiet) sound.click();
+  sound.click();
   save();
 }
 pauseBtn.addEventListener("click", () => setPaused(true));
@@ -1522,17 +1522,9 @@ function save() {
   writeState(state);
 }
 let saveTimer = 0;
-// leaving the game (another tab or app, or the window losing focus) pauses it, so the tank doesn't carry on unseen
-const autoPause = () => {
-  if (!resetting && !upgrading) setPaused(true, true);
-};
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) {
-    autoPause();
-    save();
-  }
+  if (document.hidden) save();
 });
-window.addEventListener("blur", autoPause);
 window.addEventListener("pagehide", save);
 
 // ------------------------------------------------------------------ HUD refresh
