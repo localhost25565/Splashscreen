@@ -111,23 +111,22 @@ function sheep(hx: number, hy: number): BufferGeometry[] {
   };
   const dot = (x: number, y: number, s: number, r: number, hex: number, lift = 0.0) => out.push(solid(new SphereGeometry(r, 6, 5), hex).translate(hx + x, hy + y, s * (surf(x, y) + lift)));
   for (const s of [-1, 1]) {
-    // big eye: bold black ring, white inside, round pupil with a shine
+    // big eye like the Funko: thin black outline, a white ring, then a big glossy black pupil with a shine
     for (let k = 0; k < 90; k++) {
       const a2 = (k / 90) * Math.PI * 2;
-      dot(0.12 + 0.11 * Math.cos(a2), 0.07 + 0.115 * Math.sin(a2), s, 0.019, BLACK);
+      dot(0.12 + 0.112 * Math.cos(a2), 0.07 + 0.116 * Math.sin(a2), s, 0.0105, BLACK);
     }
-    dot(0.12, 0.07, s, 0.04, BLACK, 0.004);
-    for (let k = 0; k < 10; k++) {
-      const a2 = (k / 10) * Math.PI * 2;
-      dot(0.12 + 0.032 * Math.cos(a2), 0.07 + 0.032 * Math.sin(a2), s, 0.026, BLACK, 0.004);
+    dot(0.12, 0.07, s, 0.045, BLACK, 0.004);
+    for (const [rr, n, r] of [[0.03, 12, 0.04], [0.055, 20, 0.03]] as const)
+      for (let k = 0; k < n; k++) dot(0.12 + rr * Math.cos((k / n) * Math.PI * 2), 0.07 + rr * Math.sin((k / n) * Math.PI * 2), s, r, BLACK, 0.004);
+    dot(0.148, 0.098, s, 0.016, 0xffffff, 0.05);
+    dot(0.1, 0.045, s, 0.009, 0xffffff, 0.05);
+    // tiny cat-like mouth near the muzzle: a short nose line and a little "w"
+    for (let k = 0; k <= 3; k++) dot(0.31, -0.015 - 0.0105 * k, s, 0.0085, BLACK);
+    for (const c of [0.283, 0.337]) for (let k = 0; k <= 8; k++) {
+      const t = Math.PI + (k / 8) * Math.PI;
+      dot(c + 0.027 * Math.cos(t), -0.047 + 0.03 * Math.sin(t) * 0.7, s, 0.0085, BLACK);
     }
-    dot(0.133, 0.085, s, 0.012, 0xffffff, 0.02);
-    // smile: a bold curved line from near the muzzle tip, dipping and curling up the cheek
-    for (let k = 0; k <= 60; k++) {
-      const u = k / 60;
-      dot(0.35 - 0.34 * u, -0.1 - 0.05 * Math.sin(Math.PI * Math.min(1, u * 1.15)) + 0.12 * u * u * u, s, 0.0155, BLACK);
-    }
-    dot(0.33, -0.08, s, 0.012, BLACK);
     // chunky brown spiral horn at the back of the head, with a smaller grey one behind it
     for (const [cx, cy, z, scale, hex, turns] of [[-0.2, 0.04, 0.24, 1, 0x8c6b4a, 1.9], [-0.25, 0.12, 0.15, 0.7, 0x5e5a5c, 1.6]] as const) {
       const N = 64;
