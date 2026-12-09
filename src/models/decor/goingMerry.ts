@@ -37,6 +37,7 @@ function sail(mx: number, y0: number, y1: number, w: number): BufferGeometry[] {
   const cloth = new BoxGeometry(0.014, h, w, 1, 4, 10).translate(mx + 0.05, (y0 + y1) / 2, 0);
   const g = paint(cloth, (_x, y, z, o) => {
     lerpHex(0xdccfa8, 0xfbf6e6, (y - y0) / h, o);
+    if (y - y0 < 0.03) o.setHex(0xf0a030);
     o.multiplyScalar(Math.round(((z + w / 2) / w) * 10) % 2 ? 0.95 : 1);
   });
   billow(g, w);
@@ -129,10 +130,11 @@ export function goingMerry(): BufferGeometry {
   // ---- hull: planks, cream trim band and a verdigris copper bottom
   const hullGeo = taperZ(new SphereGeometry(1, 30, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(HL, HD, HW));
   parts.push(paint(hullGeo, (_x, y, _z, o) => {
-    lerpHex(0x5a3219, 0xa8733f, (y + HD) / HD, o);
+    lerpHex(0x9a6a3a, 0xd9a868, (y + HD) / HD, o);
     o.multiplyScalar(0.88 + 0.12 * Math.sin(y * 52));
     if (y < -0.27) o.lerp(_c.setHex(0x2f6a5c), MathUtils.clamp((-0.27 - y) / 0.08, 0, 1));
-    if (y > -0.1 && y < -0.04) o.setHex(0xe6d2a0);
+    if (y > -0.1 && y < -0.045) o.setHex(0xf8f1e2);
+    else if (y >= -0.045 && y < -0.02) o.setHex(0xee9a2c);
   }, true));
   parts.push(paint(taperZ(new CircleGeometry(1, 30).rotateX(-Math.PI / 2).scale(HL, 1, HW)), (_x, _y, _z, o) => o.setHex(0xa9794a)));
   // deck plank lines
@@ -174,6 +176,12 @@ export function goingMerry(): BufferGeometry {
   parts.push(rod([0.7, 0.05, 0], [1.2, 0.24, 0], 0.024, WOOD, 6));
   parts.push(rod([1.04, 0.08, 0], [1.1, 0.3, 0], 0.055, 0x8a5a30, 7));
   parts.push(...sheepHead(1.12, 0.37));
+
+  // white wool-like curls swirling along the bow, as on the real ship
+  for (const sd of [-1, 1]) for (const [x, y, r] of [[0.42, 0.0, 0.07], [0.6, 0.0, 0.06], [0.76, 0.0, 0.05]] as const) {
+    parts.push(solid(new TorusGeometry(r, 0.016, 5, 14, 4.8).rotateZ(0.6), 0xfffaee).translate(x, y - 0.02, sd * (beam(x) * 0.985 + 0.004)));
+    parts.push(solid(new SphereGeometry(r * 0.28, 6, 5), 0xfffaee).translate(x, y - 0.02, sd * (beam(x) * 0.985 + 0.004)));
+  }
 
   // ---- cannons and anchor
   for (const s of [-1, 1]) for (const x of [-0.2, 0.12, 0.44]) {
