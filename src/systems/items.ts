@@ -1,10 +1,10 @@
 // Places plants, decor and gear in the tank from saved state; provides obstacles & drag-to-move.
-import { Box3, BoxGeometry, BufferGeometry, Camera, Color, Group, MathUtils, Mesh, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
+import { Box3, BoxGeometry, BufferGeometry, Camera, Color, Group, MathUtils, Mesh, MeshBasicMaterial, Plane, Quaternion, Raycaster, Vector2, Vector3 } from "three";
 import { catalogById, TANK } from "../config";
 import { decorGeometry, gearGeometry, plantGeometry } from "../models/items";
 import type { Obstacle } from "../entities/fish";
 import { decorMat, plantMat } from "../scene/materials";
-import { castShadows, floorHeight } from "../scene/stage";
+import { castShadows, floorHeight, surfaceWave } from "../scene/stage";
 import type { GameState, ItemSave } from "../save";
 
 const geoCache = new Map<string, BufferGeometry>();
@@ -58,6 +58,10 @@ interface DragTarget {
   z: number;
   up?: boolean;
 }
+
+const _up = new Vector3(0, 1, 0);
+const _n = new Vector3();
+const _tilt = new Quaternion();
 
 export class ItemSystem {
   readonly group = new Group();
@@ -246,6 +250,20 @@ export class ItemSystem {
 
   private floaters() {
     return this.s.items.filter((it) => catalogById(it.id).floating);
+  }
+
+  /** Floating plants ride the water: they bob with the rippling surface, tilt along the wave and drift a little with it. */
+  updateFloaters(t: number) {
+    for (const it of this.floaters()) {
+      const m = this.meshes.get(it.uid);
+      if (!m || this.dragging?.mesh === m) continue;
+      const k = it.size ?? 1;
+      const x = it.x + Math.sin(t * 0.6 + it.uid) * 0.05 * k, z = it.z + Math.cos(t * 0.5 + it.uid * 1.7) * 0.04 * k;
+      const w = surfaceWave(x, z, t);
+      m.position.set(x - w.dx * 0.8, TANK.h + w.h, z - w.dz * 0.8); // slides down each swell
+      _tilt.setFromUnitVectors(_up, _n.set(-w.dx, 1, -w.dz).normalize());
+      m.quaternion.setFromAxisAngle(_up, it.rot).premultiply(_tilt);
+    }
   }
 
   /** how much of the surface floating plants cover (sum of raft sizes) */

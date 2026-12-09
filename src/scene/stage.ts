@@ -60,6 +60,15 @@ export interface Stage {
 export const WATER_CLEAN = new Color(0x9fd8e8);
 export const WATER_DIRTY = new Color(0x6f8a3a);
 
+/** Height of the rippling water surface at (x, z) and the slope of its wave (floating plants ride on this). */
+export function surfaceWave(x: number, z: number, t: number): { h: number; dx: number; dz: number } {
+  return {
+    h: Math.sin(x * 1.6 + t * 1.4) * 0.035 + Math.cos(z * 2.1 + t * 1.1) * 0.03,
+    dx: Math.cos(x * 1.6 + t * 1.4) * 0.035 * 1.6,
+    dz: -Math.sin(z * 2.1 + t * 1.1) * 0.03 * 2.1,
+  };
+}
+
 /** Gentle procedural gravel height. Floor top is ~TANK.sand. */
 export function floorHeight(x: number, z: number) {
   return TANK.sand + 0.12 * Math.sin(x * 0.9 + 1.3) * Math.cos(z * 0.8) + (-z / TANK.d) * 0.18;
@@ -336,7 +345,7 @@ export function createStage(container: HTMLElement): Stage {
       const arr = sPos.array as Float32Array;
       for (let i = 0; i < sPos.count; i++) {
         const x = sBase[i * 3], z = sBase[i * 3 + 2];
-        arr[i * 3 + 1] = Math.sin(x * 1.6 + t * 1.4) * 0.035 + Math.cos(z * 2.1 + t * 1.1) * 0.03;
+        arr[i * 3 + 1] = surfaceWave(x, z, t).h;
       }
       sPos.needsUpdate = true;
       sg.computeVertexNormals();

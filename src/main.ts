@@ -10,7 +10,7 @@ import { FoodSystem, BubbleSystem, SiltSystem } from "./systems/particles";
 import { RippleSystem } from "./systems/ripples";
 import { CleaningSystem } from "./systems/cleaning";
 import { ShellSystem } from "./systems/shells";
-import { Environment } from "./systems/environment";
+import { Environment, matShade } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
 import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, clockInfo, isRestTime, isShopOpen, nextCheckinTime, nightAmount } from "./systems/daynight";
 import { TankFx } from "./scene/fx";
@@ -120,6 +120,7 @@ const shells = new ShellSystem();
 scene.add(items.group, food.group, bubbles.mesh, ripples.mesh, silt.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
 // the Tank Light gear: a cool downlight that fades in/out, and softens the night tint while on
 let lampK = env.lightK(state.time);
+let shadeK = 0; // how much the duckweed mat shades the tank right now
 const LID_ON = new Color(0xfff0c0);
 const lampCol = new Color();
 const lampMoon = new Color();
@@ -1681,12 +1682,15 @@ function frame(now: number) {
   const lampPower = MathUtils.lerp(env.lightPower, 0.35, moonMix);
   const lampColor = lampCol.setHex(env.lightColor).lerp(lampMoon.setHex(LIGHT_MOON), moonMix).getHex();
   // the glow lights the water only (additive, hottest under the bar): strength follows brightness
-  stage.setShadows(lampK * lampPower > 0.02);
-  stage.setLightRig(lampColor, lampK * lampPower, nightAmount(state.time) * (1 - Math.min(0.38, lampK * 0.38 * lampPower)));
+  // a thick mat of duckweed shades the water: the lamp's beam, glow and light shafts all weaken under it
+  shadeK += (matShade(items.surfaceCover()) - shadeK) * Math.min(1, dt * 1.5);
+  const lampShown = lampPower * (1 - shadeK);
+  stage.setShadows(lampK * lampShown > 0.02);
+  stage.setLightRig(lampColor, lampK * lampShown, nightAmount(state.time) * (1 - Math.min(0.38, lampK * 0.38 * lampPower)));
   // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
   LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
-  items.setLightGlow(lampColor, lampK, lampPower);
+  items.setLightGlow(lampColor, lampK, lampShown);
   const nightDim = 1 - Math.min(0.38, lampK * 0.38 * lampPower); // keep the room dark at night: only the water glows
   const dn = nightTint.update(state.time, nightDim);
   const ck = clockInfo(state.time);
@@ -1774,6 +1778,7 @@ function frame(now: number) {
   growDuckweed(dt);
   sound.setAmbience(!!fp, !!bp && env.bubblerActive());
   silt.update(dt);
+  items.updateFloaters(state.time); // duckweed rides the same waves
   if (graphics.high || ((surfTick = !surfTick))) stage.updateSurface(state.time); // Low: ripple at half rate
 
   // parents' check-in: random visits between 8 AM and 8 PM in-game
@@ -1792,7 +1797,7 @@ function frame(now: number) {
   rig.update(dt);
   noclip.update(dt);
   updateWater();
-  fx.update(dt, state.time, fish, { lamp: Math.min(1.3, lampK * lampPower), color: lampColor, night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
+  fx.update(dt, state.time, fish, { lamp: Math.min(1.3, lampK * lampShown), color: lampColor, night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
 
   hudTimer -= dt;
   if (hudTimer <= 0) {

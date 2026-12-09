@@ -741,3 +741,7 @@ before bettas are tackled.
 ### Decor collision and crawling surfaces
 
 Decor and the sword plant are blocked by several tight circles that follow the model's shape (`parts` in `config.ts`), not one big circle, so pets swim between an arch's legs and round a castle's towers. Parts marked `walk` (rock piles, arch feet, driftwood's low end, the chest, the wreck's hull, the pirate ship's hull, moss, anubias) are crawled over: `ItemSystem.surfaceAt` raises the floor under them, so snails and shrimp climb on top and lean with the slope instead of being pushed away.
+
+### Duckweed rides the waves and shades the tank
+
+Floating rafts bob, tilt and drift with the rippling water surface (`surfaceWave` in `scene/stage.ts`, applied by `ItemSystem.updateFloaters`). Once they cover more than about one raft's worth of the surface they also **shade the tank** (`matShade` in `systems/environment.ts`, up to 60% at about 4 rafts): the Tank Light's beam, glow and light shafts weaken, the light's oxygen bonus for plants shrinks, and plants make up to 35% less oxygen. Skim the surface with the Clean tool to bring the light back.

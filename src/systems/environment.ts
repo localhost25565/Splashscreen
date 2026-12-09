@@ -15,6 +15,9 @@ export interface EnvInputs {
   surfaceCover?: number;
 }
 
+/** how much a mat of floating plants shades the tank (0 clear ... 0.6 thick): a raft or so is fine, more starts to block the light */
+export const matShade = (cover: number) => Math.min(0.6, Math.max(0, cover - 1) * 0.2);
+
 export class Environment {
   constructor(private s: GameState) {}
 
@@ -146,7 +149,9 @@ export class Environment {
     // a thick mat of duckweed blocks the surface gas exchange
     const smother = 1 - Math.min(0.6, Math.max(0, ((inp.surfaceCover ?? 0) - 2) * 0.2));
     const surface = ((100 - e.oxygen) * (0.006 + this.filterLevel * 0.0015) / (hot * 0.5 + 0.5)) * smother;
-    const produce = inp.plantO2 * (1 + 0.5 * this.lightPower * this.lightK(t) * this.lightSpectrum) + (this.bubblerActive() ? 0.9 : 0);
+    // a thick mat of duckweed also shades the water: the Tank Light does much less for the plants, and they photosynthesise less
+    const shade = matShade(inp.surfaceCover ?? 0);
+    const produce = inp.plantO2 * (1 - 0.35 * shade) * (1 + 0.5 * this.lightPower * this.lightK(t) * this.lightSpectrum * (1 - shade)) + (this.bubblerActive() ? 0.9 : 0);
     e.oxygen += (produce + surface - consume) * dt;
     e.oxygen = Math.max(0, Math.min(100, e.oxygen));
 
