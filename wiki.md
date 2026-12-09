@@ -417,7 +417,7 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Shipwreck | $12 | A sunken ship with a ragged sail |
 | | Clay Pot | $4 | A cozy hideout on its side. It is hollow: small pets swim in through the mouth, and rest inside at night |
 | | Sunken Statue | $9 | An ancient stone head, mossy at the base |
-| | Going Merry | $15 | Chibi toy-style pirate ship: big sheep head with spiral horns, pale-green sail with the straw-hat Jolly Roger, striped back sail, crow's nests, anchor |
+| | Pirate Ship | $15 | Chibi toy-style pirate ship: sheep-head figurehead with spiral horns, a pale-green sail with a skull and crossbones, striped back sail, crow's nests, anchor |
 | | Pineapple House | $11 | A quilted pineapple hut: leafy crown, arched doorway and porthole windows with navy studded frames, a blue pipe. It is hollow: small pets swim in through the doorway, and rest inside at night |
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
@@ -633,7 +633,7 @@ src/
                          index.ts (assembly + leg / feeler animation)
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts · duckweed.ts (+ kit.ts)
   models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts · treasureChest.ts ·
-                         shipwreck.ts · clayPot.ts · sunkenStatue.ts · goingMerry.ts · pineappleHouse.ts (+ kit.ts)
+                         shipwreck.ts · clayPot.ts · sunkenStatue.ts · pirateShip.ts · pineappleHouse.ts (+ kit.ts)
   models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts · light.ts (Lv 1–3 looks) · feeder.ts · lid.ts (+ kit.ts, tankKit.ts)
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste

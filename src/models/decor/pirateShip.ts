@@ -1,6 +1,6 @@
-// Going Merry, chibi toy style: a stubby white-and-brown bowl hull with a teal band and chunky railings, a big round
-// sheep head with ring eyes and spiral horns on a curly neck, one big pale-green sail with the straw-hat Jolly Roger
-// (facing the viewer), a striped red-and-yellow back sail, crow's nests with black flags and a big dark anchor.
+// Pirate Ship, chibi toy style: a stubby white-and-brown bowl hull with a teal band and chunky railings, a big round
+// sheep-head figurehead with spiral horns on a curved neck, a big pale-green sail with a skull and crossbones (facing the
+// viewer), a striped red-and-yellow back sail, crow's nests with black flags and a big dark anchor.
 import { BoxGeometry, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, MathUtils, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { lerpHex, merge, paint, solid, tris } from "../geo";
 import { rod } from "./kit";
@@ -32,8 +32,8 @@ function billow(g: BufferGeometry, sx: number, w: number) {
   return g;
 }
 
-/** straw-hat skull and crossbones, painted on both faces of a sail that faces +z / -z */
-function jollyRoger(sx: number, cy: number, w: number): BufferGeometry[] {
+/** skull and crossbones, painted on both faces of a sail that faces +z / -z */
+function skullAndBones(sx: number, cy: number, w: number): BufferGeometry[] {
   const out: BufferGeometry[] = [];
   for (const side of [1, -1]) {
     const flat = (g: BufferGeometry, hex: number, x: number, y: number, thick: number, lift: number) => {
@@ -61,10 +61,6 @@ function jollyRoger(sx: number, cy: number, w: number): BufferGeometry[] {
     for (const e of [-1, 1]) flat(new SphereGeometry(0.052, 9, 7).scale(1, 1.15, 1), BLACK, e * 0.08, cy - 0.01, 0.06, 0.03);
     flat(new CylinderGeometry(0.0001, 0.03, 0.05, 3).rotateX(Math.PI), BLACK, 0, cy - 0.06, 0.2, 0.03);
     for (const e of [-0.045, -0.015, 0.015, 0.045]) flat(new BoxGeometry(0.008, 0.05, 0.006).translate(0, -0.155, 0), BLACK, e, cy, 1, 0.03);
-    // straw hat: wide brim, dome and red band
-    flat(new SphereGeometry(0.31, 16, 8).scale(1, 0.17, 1), 0xd9a53a, 0, cy + 0.17, 0.05, 0.02);
-    flat(new SphereGeometry(0.19, 14, 9).scale(1, 0.62, 1), 0xf3cd55, 0, cy + 0.2, 0.08, 0.026);
-    flat(new BoxGeometry(0.33, 0.05, 0.008), 0xc8312c, 0, cy + 0.185, 1, 0.045);
   }
   return out;
 }
@@ -132,7 +128,7 @@ function sheep(hx: number, hy: number): BufferGeometry[] {
   return out;
 }
 
-export function goingMerry(): BufferGeometry {
+export function pirateShip(): BufferGeometry {
   const parts: BufferGeometry[] = [];
 
   // ---- bowl hull: white top, teal band, brown bottom
@@ -160,7 +156,7 @@ export function goingMerry(): BufferGeometry {
       parts.push(solid(new SphereGeometry(0.045, 7, 6), WHITE).translate(x + r * 0.9, y + r * 0.3, z));
     }
   }
-  // stern: raised white castle, flag staff with the straw-hat flag, rudder
+  // stern: raised white castle, flag staff with a skull flag, rudder
   parts.push(solid(taperZ(new BoxGeometry(0.3, 0.2, 0.5, 4, 1, 1).translate(-0.72, 0.1, 0)), WHITE));
   parts.push(solid(taperZ(new BoxGeometry(0.34, 0.04, 0.54, 4, 1, 1).translate(-0.72, 0.22, 0)), 0xe9e4d6));
   parts.push(rod([-0.8, 0.22, 0], [-0.8, 0.95, 0], 0.016, TAN, 5));
@@ -168,7 +164,6 @@ export function goingMerry(): BufferGeometry {
     const face = (g: BufferGeometry) => g.translate(0.13, 0, 0).rotateY(0.3).translate(-0.8, 0, 0);
     parts.push(face(solid(new BoxGeometry(0.26, 0.22, 0.012).translate(0, 0.84, s * 0.002), BLACK)));
     parts.push(face(solid(new SphereGeometry(0.05, 8, 6).scale(1, 1, 0.2), WHITE).translate(0, 0.83, s * 0.01)));
-    parts.push(face(solid(new SphereGeometry(0.06, 8, 5).scale(1, 0.3, 0.2), 0xf3cd55).translate(0, 0.895, s * 0.012)));
   }
   parts.push(solid(new BoxGeometry(0.04, 0.4, 0.12).translate(-0.93, -0.1, 0), 0x5a3a22));
 
@@ -211,7 +206,7 @@ export function goingMerry(): BufferGeometry {
   // ---- big mast with the pale-green Jolly Roger sail, crow's nest and flag
   parts.push(paint(new CylinderGeometry(0.035, 0.05, 1.75, 8).translate(0.05, 0.875, 0), (_x, y, _z, o) => lerpHex(0x9c6f3c, TAN, y / 1.75, o), true));
   // the big sail turns on its mast against the ship's turn (see the end) so it faces the viewer straight on
-  parts.push(merge([...sail(0.05, 0.42, 1.45, 1.0), ...jollyRoger(0.05, 0.95, 1.0)]).translate(-0.05, 0, 0).rotateY(0.3).translate(0.05, 0, 0));
+  parts.push(merge([...sail(0.05, 0.42, 1.45, 1.0), ...skullAndBones(0.05, 0.95, 1.0)]).translate(-0.05, 0, 0).rotateY(0.3).translate(0.05, 0, 0));
   parts.push(...nest(0.05, 1.68, 0.4));
   // ---- back mast with the striped red-and-yellow sail
   parts.push(paint(new CylinderGeometry(0.03, 0.045, 1.4, 8).translate(-0.58, 0.7, 0), (_x, y, _z, o) => lerpHex(0x9c6f3c, TAN, y / 1.4, o), true));

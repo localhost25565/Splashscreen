@@ -1,15 +1,15 @@
 // Plant / decor / gear model registry. Each model lives in its own file:
 //   plants/  ribbonGrass · fernStem · swordPlant · javaMoss · anubias · duckweed
-//   decor/   pebbleRocks · stoneArch · castle · driftwood · treasureChest · shipwreck · clayPot · sunkenStatue · goingMerry · pineappleHouse
+//   decor/   pebbleRocks · stoneArch · castle · driftwood · treasureChest · shipwreck · clayPot · sunkenStatue · pirateShip · pineappleHouse
 //   gear/    bubbler · heater · chiller · filter · light · feeder
 // Every model is deterministic (same shape every time): smooth-shaded vertex colors, no textures.
 import type { BufferGeometry } from "three";
 import { castle } from "./decor/castle";
 import { clayPot } from "./decor/clayPot";
 import { driftwood } from "./decor/driftwood";
-import { goingMerry } from "./decor/goingMerry";
 import { pebbleRocks } from "./decor/pebbleRocks";
 import { pineappleHouse } from "./decor/pineappleHouse";
+import { pirateShip } from "./decor/pirateShip";
 import { shipwreck } from "./decor/shipwreck";
 import { stoneArch } from "./decor/stoneArch";
 import { sunkenStatue } from "./decor/sunkenStatue";
@@ -50,7 +50,7 @@ export const DECOR_MODELS: Record<string, Builder> = {
   wreck: shipwreck,
   pot: clayPot,
   statue: sunkenStatue,
-  merry: goingMerry,
+  pirate: pirateShip,
   pineapple: pineappleHouse,
 };
 
