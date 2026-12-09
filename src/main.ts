@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed } from "./config";
+import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed } from "./config";
 import { Critter, createPet, type Pet, type PetWorld } from "./entities/pets";
 import { CameraRig, BOOST } from "./controls/player";
 import { castShadows, createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -18,6 +18,7 @@ import { graphics } from "./graphics";
 import { clearState, defaultState, exportSave, importSave, loadState, writeState, type FishSave, type ItemSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
+import { GlowHalos } from "./systems/glowHalos";
 import { fishFx } from "./models/fish/swimMaterial";
 import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
@@ -64,6 +65,7 @@ settingsBtn.addEventListener("click", () => {
 });
 // pause: freezes the whole simulation (fish, hunger, water, timers) until resumed
 const nightTint = new NightTint($("view"));
+const halos = new GlowHalos($("view"));
 let lastClock = "";
 const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="#f0a020" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd84d"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`;
 const MOON = `<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="#8fa3e8" stroke="#5a6bb8" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
@@ -1698,7 +1700,10 @@ function frame(now: number) {
   // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
   if (store.isOpen) {
     sound.setAmbience(false, false); // the home tank is off screen
-    if (!storeWasOpen) hud.clearFloaters(); // a "+$" from just before going in shouldn't float over the store
+    if (!storeWasOpen) {
+      hud.clearFloaters(); // a "+$" from just before going in shouldn't float over the store
+      halos.hide();
+    }
     storeWasOpen = true;
     simAcc += frameDt;
     timeUniform.value = state.time + simAcc; // keep plant sway etc. smooth between sim ticks
@@ -1754,6 +1759,12 @@ function frame(now: number) {
   const tankLit = Math.min(1, lampK);
   const dn = nightTint.update(state.time, nightDim, tankLit, tankLit > 0.004 ? tankOutline() : null);
   const ck = clockInfo(state.time);
+  // fluorescent fish glow in the dark: halos above the night tint (the Tank Light, when it shines, already lights them)
+  halos.update(
+    fish.filter((f) => f.def.id === "glofish" && !f.dead).map((f) => ({ pos: f.pos, radius: f.model.total * 0.5, color: GLOFISH_COLORS.find((c) => c.id === f.variant)?.color ?? 0xff2a3a })),
+    camera,
+    nightAmount(state.time) * (1 - tankLit),
+  );
   if (ck.text !== lastClock) {
     lastClock = ck.text;
     $("btnShop").classList.toggle("closed", !isShopOpen(state.time));

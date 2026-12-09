@@ -59,7 +59,7 @@ export function swimMaterial(u: FishUniforms, _seeThrough = false, glow = 0, shi
           float b1 = sin(vObj.z * 14.0 + vObj.y * 7.0 - uFxTime * 1.3) * 0.5 + 0.5;
           float b2 = sin(vObj.z * 9.0 - vObj.y * 11.0 + vObj.x * 20.0 + uFxTime * 0.9 + 2.0) * 0.5 + 0.5;
           float glint = pow(b1 * b2, 5.0) * 1.6;
-          gl_FragColor.rgb += vec3(0.9, 0.97, 1.0) * (0.5 * edge + glint) * uShineK * (0.12 + 0.55 * uFxLight) * (1.0 - step(0.5, vMem));
+          gl_FragColor.rgb += vec3(0.9, 0.97, 1.0) * (0.5 * edge + glint) * uShineK * (0.65 * uFxLight) * (1.0 - step(0.5, vMem));
         }`)
       .replace("#include <common>", "#include <common>\nuniform float uRim; uniform float uGlowK; uniform float uShineK; uniform float uFxLight; uniform float uFxTime; varying vec3 vObj;\nvarying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;")
       // per-vertex opacity (clear Butterfly fin edges); only matters when the material is transparent
