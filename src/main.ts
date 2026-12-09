@@ -965,7 +965,7 @@ function setTool(t: Tool) {
 let selected: ItemSave | null = null;
 function select(it: ItemSave | null) {
   selected = it;
-  $("rotLabel").textContent = it ? catalogById(it.id).name : "Tap a plant or decoration";
+  ($("placeItem") as HTMLButtonElement).disabled = !it;
   ($("delItem") as HTMLButtonElement).disabled = !it;
 }
 /** sand kicked up at the foot of an item being moved or turned: a bigger, wider cloud for a bigger item (plants also shake loose a few bubbles) */
@@ -987,6 +987,7 @@ function rotateItem(it: ItemSave, steps: number) {
   haptics.buzz("buy");
   save();
 }
+$("placeItem").addEventListener("click", () => select(null));
 $("delItem").addEventListener("click", () => {
   const it = selected;
   if (!it) return;
