@@ -64,31 +64,55 @@ export function isShopOpen(time: number): boolean {
   return h >= SHOP_OPEN_HOUR && h < SHOP_CLOSE_HOUR;
 }
 
-/** A moonlit-blue multiply tint laid over the 3D view. */
+/** multiply by white = unchanged; by a deep blue = night */
+const tintColor = (n: number) =>
+  `rgb(${Math.round(255 - n * (255 - 34))},${Math.round(255 - n * (255 - 48))},${Math.round(255 - n * (255 - 104))})`;
+
+/** Where the tank sits on screen, for the night tint: a convex outline in 0..1 view coordinates,
+ *  or null when the camera is inside the tank (it fills the view). */
+export type TankOutline = [number, number][] | null;
+
+/** A moonlit-blue multiply tint laid over the 3D view. While the Tank Light shines the tank is cut out of it
+ *  and gets its own, lighter tint, so a lit tank looks the same at night as by day while the room goes dark. */
 export class NightTint {
-  private el: HTMLDivElement;
-  private last = -1;
+  private room: HTMLDivElement;
+  private tank: HTMLDivElement;
+  private lastRoom = "";
+  private lastTank = "";
+  private lastClip = "";
   private wasNight: boolean | null = null;
 
   constructor(parent: HTMLElement) {
-    this.el = document.createElement("div");
-    this.el.id = "nightTint";
-    parent.appendChild(this.el);
+    this.room = document.createElement("div");
+    this.room.id = "nightTint";
+    this.tank = document.createElement("div");
+    this.tank.id = "nightTintTank";
+    parent.append(this.room, this.tank);
   }
 
   /** returns "dusk" / "dawn" the moment the night crosses halfway, else null.
-   *  `dim` (0..1) scales how dark the tint gets: the tank light keeps the view brighter at night. */
-  update(time: number, dim = 1): "dusk" | "dawn" | null {
+   *  `dim` (0..1) scales how dark the room gets; `lit` (0..1) is how much the Tank Light holds the night off the tank. */
+  update(time: number, dim = 1, lit = 0, outline: TankOutline = null): "dusk" | "dawn" | null {
     const raw = nightAmount(time);
-    const n = raw * dim;
-    if (Math.abs(n - this.last) > 0.004) {
-      this.last = n;
-      // multiply by white = unchanged; by a deep blue = night
-      const r = Math.round(255 - n * (255 - 34));
-      const g = Math.round(255 - n * (255 - 48));
-      const b = Math.round(255 - n * (255 - 104));
-      this.el.style.backgroundColor = `rgb(${r},${g},${b})`;
+    const roomCol = tintColor(raw * dim);
+    const tankCol = tintColor(raw * (1 - lit));
+    const split = raw > 0.002 && roomCol !== tankCol;
+    let clip = "";
+    if (split) {
+      const pts = (outline ?? []).map(([x, y]) => `${(x * 100).toFixed(2)}% ${(y * 100).toFixed(2)}%`);
+      // camera inside the tank: the tank fills the view; else the room keeps a tank-shaped hole (the bridge to it cancels out under evenodd)
+      clip = outline ? `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, ${pts.join(", ")}, ${pts[0]}, 0% 0%)|polygon(${pts.join(", ")})` : "none|none";
     }
+    if (clip !== this.lastClip) {
+      this.lastClip = clip;
+      const [roomClip, tankClip] = clip ? clip.split("|") : ["none", "none"];
+      this.room.style.display = clip && !outline ? "none" : "";
+      this.room.style.clipPath = roomClip;
+      this.tank.style.display = clip ? "block" : "none";
+      this.tank.style.clipPath = tankClip;
+    }
+    if (roomCol !== this.lastRoom) this.room.style.backgroundColor = this.lastRoom = roomCol;
+    if (tankCol !== this.lastTank) this.tank.style.backgroundColor = this.lastTank = tankCol;
     const night = raw > 0.5;
     const ev = this.wasNight === null || night === this.wasNight ? null : night ? "dusk" : "dawn";
     this.wasNight = night;

@@ -28,8 +28,8 @@ export interface Stage {
   surface: Mesh;
   /** the warm strip on the lid's front edge: lit only while the bought Tank Light is on */
   lidStrip: Mesh;
-  /** the Tank Light as a real spotlight: it lights (and is blocked by) what is in the tank, so plants, decor and pets catch the beam and throw shadows. `night` pushes back against the night tint so the tank glows in a dark room */
-  setLightRig(color: number, strength: number, night?: number): void;
+  /** the Tank Light as a real spotlight: it lights (and is blocked by) what is in the tank, so plants, decor and pets catch the beam and throw shadows. (At night the tank is kept out of the night tint while it shines, so it needs no extra push.) */
+  setLightRig(color: number, strength: number): void;
   /** real shadows from the Tank Light, only while it shines (Low graphics: a smaller map, refreshed less often) */
   setShadows(on: boolean): void;
   /** show or hide the lid (the hood and its strip) */
@@ -268,20 +268,18 @@ export function createStage(container: HTMLElement): Stage {
     fog,
     surface,
     lidStrip,
-    setLightRig(color, strength, night = 0) {
+    setLightRig(color, strength) {
       const k = Math.min(1, strength);
-      // at night the whole screen is multiplied toward blue: the lit tank pushes back, so it glows in a dark room
-      const boost = 1 + 2.2 * night * k;
       // with the lamp on, the flat ambient steps back and the lamp does the lighting
-      hemi.intensity = (2.4 - 1.4 * k) * boost;
+      hemi.intensity = 2.4 - 1.4 * k;
       hemi.color.setHex(0xffffff).lerp(backTint.setHex(color), 0.2 * k);
       hemi.groundColor.setHex(0xa9c9d2).lerp(backTint.setHex(color).multiplyScalar(0.35), 0.7 * k);
       sun.intensity = 0.55 * (1 - 0.8 * k);
       beam.color.setHex(color).lerp(backTint.setHex(0xfff8ee), color === 0xeaf6ff ? 0.85 : 0.1);
-      beam.intensity = BEAM_POWER * strength * boost;
+      beam.intensity = BEAM_POWER * strength;
       // the back panel: lit by the beam; a faint glow of its own so the unlit corners aren't pure black
       backdropMat.color.setScalar(k);
-      backdropMat.emissive.setHex(0xffffff).multiplyScalar(1 - k).add(backTint.setHex(color).multiplyScalar(0.07 * k * boost));
+      backdropMat.emissive.setHex(0xffffff).multiplyScalar(1 - k).add(backTint.setHex(color).multiplyScalar(0.07 * k));
       // the light is for the tank: cancel its tint and brightness on the room's furniture, books and pictures
       const bc = beam.color, hs = hemi.color, hi = hemi.intensity, bi = beam.intensity * ROOM_SPILL;
       const ch = (a: number, b: number) => MathUtils.clamp(2.4 / Math.max(0.3, hi * a + bi * b + sun.intensity * 0.3), 0.55, 1.5);

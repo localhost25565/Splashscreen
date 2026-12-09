@@ -438,10 +438,11 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #gameOver.hidden { display: none; }
 
 #confirmPopup { position: absolute; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(10, 30, 40, 0.5); pointer-events: auto; }
-#nightTint { position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: multiply; background: #fff; }
+#nightTint, #nightTintTank { position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: multiply; background: #fff; }
+#nightTintTank { display: none; }
 
 /* the pet store is always lit: the day/night tint never applies inside it */
-#app.in-store #nightTint { display: none; }
+#app.in-store #nightTint, #app.in-store #nightTintTank { display: none !important; }
 
 /* gauges live in the Tank panel */
 #tankPanel #gauges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 0 8px; margin: 0; width: auto; }

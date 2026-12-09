@@ -11,7 +11,7 @@ import { CleaningSystem } from "./systems/cleaning";
 import { ShellSystem } from "./systems/shells";
 import { Environment, matShade } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
-import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, clockInfo, isRestTime, isShopOpen, nextCheckinTime, nightAmount } from "./systems/daynight";
+import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, type TankOutline, clockInfo, isRestTime, isShopOpen, nextCheckinTime, nightAmount } from "./systems/daynight";
 import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
@@ -117,8 +117,34 @@ const cleaning = new CleaningSystem();
 /** empty shells left by snails that died: scrub them up like waste */
 const shells = new ShellSystem();
 scene.add(items.group, food.group, bubbles.mesh, ripples.mesh, silt.mesh, cleaning.algaeMesh, cleaning.wasteMesh, shells.group);
-// the Tank Light gear: a cool downlight that fades in/out, and softens the night tint while on
+// the Tank Light gear: a cool downlight that fades in/out, and keeps the night tint off the tank while on
 let lampK = env.lightK(state.time);
+/** the glass box (gravel to rim) as a convex outline on screen, in 0..1 view coordinates; null when the camera is in or right up against it */
+const tankCorners = [-1, 1].flatMap((sx) => [-0.2, TANK.h + TANK.head].flatMap((y) => [-1, 1].map((sz) => new Vector3((sx * TANK.w) / 2, y, (sz * TANK.d) / 2))));
+const _corner = new Vector3();
+function tankOutline(): TankOutline {
+  camera.updateMatrixWorld();
+  const pts: [number, number][] = [];
+  for (const c of tankCorners) {
+    // a corner level with or behind the camera can't be projected: the tank fills the view
+    if (_corner.copy(c).applyMatrix4(camera.matrixWorldInverse).z > -camera.near) return null;
+    _corner.copy(c).project(camera);
+    pts.push([(_corner.x + 1) / 2, (1 - _corner.y) / 2]);
+  }
+  // convex hull (monotone chain)
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: [number, number][]) => {
+    const h: [number, number][] = [];
+    for (const p of list) {
+      while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+      h.push(p);
+    }
+    h.pop();
+    return h;
+  };
+  return [...half(pts), ...half([...pts].reverse())];
+}
 let shadeK = 0; // how much the duckweed mat shades the tank right now
 const LID_ON = new Color(0xfff0c0);
 const lampCol = new Color();
@@ -1660,13 +1686,15 @@ function frame(now: number) {
   shadeK += (matShade(items.surfaceCover()) - shadeK) * Math.min(1, dt * 1.5);
   const lampShown = lampPower * (1 - shadeK);
   stage.setShadows(lampK * lampShown > 0.02);
-  stage.setLightRig(lampColor, lampK * lampShown, nightAmount(state.time) * (1 - Math.min(0.38, lampK * 0.38 * lampPower)));
+  stage.setLightRig(lampColor, lampK * lampShown);
   // the lid strip and the light bar's face glow in the light's colour (warm white when it is the plain white light)
   LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
   items.setLightGlow(lampColor, lampK, lampShown);
   const nightDim = 1 - Math.min(0.38, lampK * 0.38 * lampPower); // keep the room dark at night: only the water glows
-  const dn = nightTint.update(state.time, nightDim);
+  // a tank light is steady: while it shines, the tank keeps its daytime look and only the room goes dark
+  const tankLit = Math.min(1, lampK);
+  const dn = nightTint.update(state.time, nightDim, tankLit, tankLit > 0.004 ? tankOutline() : null);
   const ck = clockInfo(state.time);
   if (ck.text !== lastClock) {
     lastClock = ck.text;
@@ -1771,7 +1799,7 @@ function frame(now: number) {
   rig.update(dt);
   noclip.update(dt);
   updateWater();
-  fx.update(dt, state.time, fish, { lamp: Math.min(1.3, lampK * lampShown), color: lampColor, night: nightAmount(state.time) * nightDim, dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
+  fx.update(dt, state.time, fish, { lamp: Math.min(1.3, lampK * lampShown), color: lampColor, night: nightAmount(state.time) * (1 - tankLit), dirt: Math.pow(1 - state.env.cleanliness / 100, 1.3) });
 
   hudTimer -= dt;
   if (hudTimer <= 0) {
