@@ -756,13 +756,22 @@ export class Panels {
           b.addEventListener("click", () => setColor(n));
           box.appendChild(b);
         }
-        const pick = document.createElement("input");
-        pick.type = "color";
+        // custom colour: a rainbow circle (a dot of your colour in the middle once picked) over the browser's own colour picker
+        const pick = document.createElement("label");
         pick.className = "sw-pick";
-        pick.value = hex(cur);
-        pick.setAttribute("aria-label", "Custom light colour");
-        pick.addEventListener("input", () => setColor(parseInt(pick.value.slice(1), 16)));
+        pick.innerHTML = '<i></i><input type="color" aria-label="Pick a custom light colour">';
+        const input = pick.querySelector("input")!;
+        const dot = pick.querySelector("i") as HTMLElement;
+        const paintPick = () => {
+          const c = e.lightColor ?? LIGHT_WHITE;
+          const custom = !LIGHT_COLORS.includes(c as never);
+          pick.classList.toggle("on", custom);
+          dot.style.background = custom ? hex(c) : "";
+          input.value = hex(c);
+        };
+        input.addEventListener("input", () => { setColor(parseInt(input.value.slice(1), 16)); paintPick(); });
         box.appendChild(pick);
+        paintPick();
         mark(cur);
       }
       if (lightTier >= 3) {
