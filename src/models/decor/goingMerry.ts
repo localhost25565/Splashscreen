@@ -89,8 +89,9 @@ function nest(x: number, y: number, flagH: number): BufferGeometry[] {
     solid(new TorusGeometry(0.15, 0.02, 5, 14).rotateX(Math.PI / 2).translate(x, y + 0.06, 0), 0xd8b070),
     rod([x, y + 0.06, 0], [x, y + flagH, 0], 0.018, TAN, 5),
     solid(new SphereGeometry(0.03, 6, 5), 0xe7b84a).translate(x, y + flagH + 0.02, 0),
-    solid(new BoxGeometry(0.26, 0.11, 0.014).translate(x - 0.15, y + flagH - 0.07, 0), BLACK),
-    solid(new BoxGeometry(0.045, 0.045, 0.02).translate(x - 0.15, y + flagH - 0.07, 0), WHITE),
+    // flags turn against the ship's turn (see the end) so they face the viewer straight on
+    solid(new BoxGeometry(0.26, 0.11, 0.014).translate(-0.15, 0, 0).rotateY(0.3).translate(x, y + flagH - 0.07, 0), BLACK),
+    solid(new BoxGeometry(0.045, 0.045, 0.02).translate(-0.15, 0, 0).rotateY(0.3).translate(x, y + flagH - 0.07, 0), WHITE),
   ];
 }
 
@@ -164,15 +165,16 @@ export function goingMerry(): BufferGeometry {
   parts.push(solid(taperZ(new BoxGeometry(0.34, 0.04, 0.54, 4, 1, 1).translate(-0.72, 0.22, 0)), 0xe9e4d6));
   parts.push(rod([-0.8, 0.22, 0], [-0.8, 0.95, 0], 0.016, TAN, 5));
   for (const s of [-1, 1]) {
-    parts.push(solid(new BoxGeometry(0.26, 0.22, 0.012).translate(-0.67, 0.84, 0).translate(0, 0, s * 0.002), BLACK));
-    parts.push(solid(new SphereGeometry(0.05, 8, 6).scale(1, 1, 0.2), WHITE).translate(-0.67, 0.83, s * 0.01));
-    parts.push(solid(new SphereGeometry(0.06, 8, 5).scale(1, 0.3, 0.2), 0xf3cd55).translate(-0.67, 0.895, s * 0.012));
+    const face = (g: BufferGeometry) => g.translate(0.13, 0, 0).rotateY(0.3).translate(-0.8, 0, 0);
+    parts.push(face(solid(new BoxGeometry(0.26, 0.22, 0.012).translate(0, 0.84, s * 0.002), BLACK)));
+    parts.push(face(solid(new SphereGeometry(0.05, 8, 6).scale(1, 1, 0.2), WHITE).translate(0, 0.83, s * 0.01)));
+    parts.push(face(solid(new SphereGeometry(0.06, 8, 5).scale(1, 0.3, 0.2), 0xf3cd55).translate(0, 0.895, s * 0.012)));
   }
   parts.push(solid(new BoxGeometry(0.04, 0.4, 0.12).translate(-0.93, -0.1, 0), 0x5a3a22));
 
   // ---- bow: curly white neck and the sheep head
   // one smooth curved neck rising from the bow, thicker at the base
-  const neckPath = new CatmullRomCurve3([new Vector3(0.6, -0.04, 0), new Vector3(0.78, 0.14, 0), new Vector3(0.92, 0.36, 0), new Vector3(0.99, 0.58, 0)]);
+  const neckPath = new CatmullRomCurve3([new Vector3(0.6, -0.04, 0), new Vector3(0.75, 0.08, 0), new Vector3(0.86, 0.22, 0), new Vector3(0.92, 0.38, 0)]);
   const neck = new TubeGeometry(neckPath, 24, 0.15, 18, false);
   const np = neck.getAttribute("position");
   for (let i = 0; i < np.count; i++) {
@@ -187,7 +189,7 @@ export function goingMerry(): BufferGeometry {
   parts.push(solid(new TorusGeometry(0.1, 0.035, 6, 12, 4.2).rotateZ(1.2), WHITE).translate(0.62, 0.1, 0.1));
   parts.push(solid(new TorusGeometry(0.1, 0.035, 6, 12, 4.2).rotateZ(1.2), WHITE).translate(0.62, 0.1, -0.1));
   // the head is oversized, like on the toy ship
-  parts.push(merge(sheep(0, 0)).scale(1.3, 1.3, 1.3).translate(1.04, 0.78, 0));
+  parts.push(merge(sheep(0, 0)).scale(1.3, 1.3, 1.3).translate(0.98, 0.6, 0));
 
   // ---- big dark anchor on each side
   for (const s of [-1, 1]) {
