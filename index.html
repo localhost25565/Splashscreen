@@ -95,10 +95,14 @@
         <div id="storeTouch"></div>
         <header class="store-top">
           <button id="storeClose" class="round" aria-label="Leave the store" data-icon="close"></button>
-          <div class="store-title"><b>Pet Store</b><small>Swipe to browse the shelves</small></div>
+          <div class="store-title"><b>Pet Store</b><small id="storeHint">Swipe to browse the shelves</small></div>
           <span class="pill small-money">$<b id="storeMoney">0.00</b></span>
           <button id="storeSupplies" class="btn"><i data-icon="plant"></i> Supplies</button>
         </header>
+        <div id="storeZoom" class="store-zoom">
+          <button id="storeZoomIn" class="round" aria-label="Zoom in to one tank" disabled>+</button>
+          <button id="storeZoomOut" class="round" aria-label="Zoom out to see four tanks">&minus;</button>
+        </div>
         <div id="storeSign" class="store-sign hidden"></div>
         <div id="storeMarker" class="store-marker hidden"></div>
         <div class="store-bottom">

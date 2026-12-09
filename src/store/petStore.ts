@@ -216,6 +216,12 @@ export class PetStore {
   private cardKey = "";
   private dist = 10;
   private lookY = 1.2;
+  /** zoom: 0 = look at one tank, 1 = a 2×2 block of four. `zoomK` eases toward it. */
+  private zoomTarget: 0 | 1 = 0;
+  private zoomK = 0;
+  private distAll = 16;
+  private lookAll = 0;
+  private curDist = 10;
   private el = $("store");
   private card = $("storeCard");
   private marker = $("storeMarker");
@@ -349,7 +355,12 @@ export class PetStore {
   /** build one missing fish in the current tank (or, unless `here`, a neighbouring one) */
   private buildNext(here = false) {
     const stock = this.host.state.store ?? [];
-    for (const i of here ? [this.index] : [this.index, this.index + 1, this.index - 1, this.index + COLS, this.index - COLS]) {
+    const list = here ? [this.index] : [this.index, this.index + 1, this.index - 1, this.index + COLS, this.index - COLS];
+    if (!here && this.zoomTarget === 1) {
+      const { c0, r0 } = this.block();
+      for (let r = r0; r < r0 + 2; r++) for (let c = c0; c < c0 + 2; c++) list.push(r * COLS + c);
+    }
+    for (const i of list) {
       const t = stock[i], tank = this.tanks[i];
       if (!t || !tank) continue;
       const s = t.fish.find((x) => !tank.fish.some((f) => f.stock === x));
@@ -373,6 +384,9 @@ export class PetStore {
 
   private openNow() {
     this.isOpen = true;
+    this.zoomTarget = 1; // setZoom(0) below resets everything the zoom touches
+    this.setZoom(0);
+    this.zoomK = 0;
     if (refreshStock(this.host.state)) this.host.save();
     this.sync(true);
     this.camX = tankX(this.index);
@@ -411,11 +425,40 @@ export class PetStore {
 
   /** move along the shelves: dc columns across, dr shelves down (stays put if there's no tank there) */
   move(dc: number, dr: number) {
+    if (this.zoomTarget === 1) {
+      // zoomed out: jump a whole block of four at a time
+      const col = (this.index % COLS) + dc * 2;
+      const row = Math.floor(this.index / COLS) + dr * 2;
+      if (col < 0 || col >= COLS || row < 0 || row * COLS >= this.tanks.length) return;
+      this.goTo(Math.min(row * COLS + col, this.tanks.length - 1));
+      return;
+    }
     const col = (this.index % COLS) + dc;
     const row = Math.floor(this.index / COLS) + dr;
     if (col < 0 || col >= COLS || row < 0) return;
     const i = row * COLS + col;
     if (i < this.tanks.length) this.goTo(i);
+  }
+
+  // ------------------------------------------------------------ zoom: one tank, or four
+  /** the 2×2 block of tanks that holds the current one (the last block shifts up so it always has two rows) */
+  private block() {
+    const rows = Math.max(1, Math.ceil(this.tanks.length / COLS));
+    const c0 = (Math.floor((this.index % COLS) / 2)) * 2;
+    const r0 = Math.max(0, Math.min(Math.floor(Math.floor(this.index / COLS) / 2) * 2, rows - 2));
+    return { c0, r0 };
+  }
+
+  setZoom(z: 0 | 1) {
+    if (z === this.zoomTarget) return;
+    this.zoomTarget = z;
+    this.select(null);
+    this.el.classList.toggle("overview", z === 1);
+    ($("storeZoomIn") as HTMLButtonElement).disabled = z === 0;
+    ($("storeZoomOut") as HTMLButtonElement).disabled = z === 1;
+    $("storeHint").textContent = z === 1 ? "Tap a tank to zoom in" : "Swipe to browse the shelves";
+    this.cardKey = "";
+    this.renderUi();
   }
 
   // ------------------------------------------------------------ camera
@@ -429,20 +472,38 @@ export class PetStore {
     const wantH = H + (aspect < 1 ? 3.6 : 2.4); // room for the header and the info card
     this.dist = Math.max(wantH / (2 * t), wantW / (2 * t * aspect));
     this.lookY = H / 2 - (aspect < 1 ? 0.9 : 0.45);
+    // four tanks (2 across, 2 down) with a little room round them
+    const allW = SPACING + W + (aspect < 1 ? 0.6 : 1.8);
+    const allH = ROW_H + H + (aspect < 1 ? 3.4 : 2.2);
+    this.distAll = Math.max(allH / (2 * t), allW / (2 * t * aspect));
+    this.lookAll = H / 2 - (aspect < 1 ? 0.8 : 0.3);
     this.camera.updateProjectionMatrix();
   }
 
   update(dt: number) {
     const k = Math.min(1, dt * (this.drag || this.dragY ? 20 : 7));
-    this.camX += (tankX(this.index) + this.drag - this.camX) * k;
-    this.camY += (tankY(this.index) + this.dragY - this.camY) * k;
+    this.zoomK += (this.zoomTarget - this.zoomK) * Math.min(1, dt * 6);
+    if (Math.abs(this.zoomTarget - this.zoomK) < 0.002) this.zoomK = this.zoomTarget;
+    const z = this.zoomK;
+    const { c0, r0 } = this.block();
+    // where the camera wants to look: the tank, or the middle of its block of four
+    const tx = MathUtils.lerp(tankX(this.index), (c0 + 0.5) * SPACING, z);
+    const ty = MathUtils.lerp(tankY(this.index), -(r0 + 0.5) * ROW_H, z);
+    this.camX += (tx + this.drag - this.camX) * k;
+    this.camY += (ty + this.dragY - this.camY) * k;
     const zoom = this.selected ? 0.82 : 1;
-    this.camera.position.set(this.camX, this.camY + this.lookY + 0.35, this.dist * zoom + D / 2);
-    this.camera.lookAt(this.camX, this.camY + this.lookY, 0);
+    const look = MathUtils.lerp(this.lookY, this.lookAll, z);
+    this.curDist = MathUtils.lerp(this.dist * zoom, this.distAll, z);
+    this.camera.position.set(this.camX, this.camY + look + 0.35, this.curDist + D / 2);
+    this.camera.lookAt(this.camX, this.camY + look, 0);
     this.buildNext();
     this.tanks.forEach((t, i) => {
-      // tanks more than one shelf-slot away are off screen: skip drawing them (fish meshes are never frustum-culled)
-      const near = Math.abs((i % COLS) - (this.index % COLS)) <= 1 && Math.abs(Math.floor(i / COLS) - Math.floor(this.index / COLS)) <= 1;
+      // tanks off screen are skipped (fish meshes are never frustum-culled): the ones round the current tank, and
+      // when zoomed out the ring round its block of four
+      const col = i % COLS, row = Math.floor(i / COLS);
+      const nearOne = Math.abs(col - (this.index % COLS)) <= 1 && Math.abs(row - Math.floor(this.index / COLS)) <= 1;
+      const nearAll = z > 0.01 && Math.abs(col - (c0 + 0.5)) <= 2 && Math.abs(row - (r0 + 0.5)) <= 2;
+      const near = nearOne || nearAll;
       t.group.visible = near;
       if (!near) return; // out of view
       for (const f of t.fish) f.update(dt, f === this.selected, !!this.selected && f !== this.selected);
@@ -481,7 +542,7 @@ export class PetStore {
     const worldPerPx = () => {
       const size = this.renderer.getSize(new Vector2());
       const t = Math.tan(MathUtils.degToRad(this.camera.fov / 2));
-      return (2 * t * this.dist) / size.y;
+      return (2 * t * this.curDist) / size.y;
     };
     let axis: "" | "x" | "y" = "";
     const sheetOpen = () => !$("shop").classList.contains("hidden");
@@ -491,7 +552,22 @@ export class PetStore {
       $("shop").classList.add("hidden");
       e.stopPropagation();
     }, true);
+    // two fingers: pinch in to look at one tank, pinch out to see four
+    const ptrs = new Map<number, { x: number; y: number }>();
+    let pinch0 = 0, pinched = false;
+    const spread = () => {
+      const [a, b] = [...ptrs.values()];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
     touch.addEventListener("pointerdown", (e) => {
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 2) {
+        pinch0 = spread();
+        pinched = true;
+        dragging = false;
+        this.drag = this.dragY = 0;
+        return;
+      }
       if (id !== -1) return;
       id = e.pointerId;
       x0 = e.clientX; y0 = e.clientY; t0 = performance.now();
@@ -500,6 +576,15 @@ export class PetStore {
       touch.setPointerCapture(id);
     });
     touch.addEventListener("pointermove", (e) => {
+      if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 2) {
+        if (pinch0 > 0) {
+          const ratio = spread() / pinch0;
+          if (ratio < 0.8) { this.setZoom(1); pinch0 = 0; }
+          else if (ratio > 1.25) { this.setZoom(0); pinch0 = 0; }
+        }
+        return;
+      }
       if (e.pointerId !== id) return;
       const dx = e.clientX - x0, dy = e.clientY - y0;
       if (!dragging && Math.max(Math.abs(dx), Math.abs(dy)) > 12) {
@@ -521,8 +606,11 @@ export class PetStore {
       }
     });
     const end = (e: PointerEvent) => {
+      ptrs.delete(e.pointerId);
+      if (ptrs.size === 0) pinched = false;
       if (e.pointerId !== id) return;
       id = -1;
+      if (pinched) { dragging = false; this.drag = this.dragY = 0; return; } // a pinch is not a swipe or a tap
       const dx = e.clientX - x0, dy = e.clientY - y0;
       const d = axis === "x" ? dx : dy;
       const fast = Math.abs(d) / Math.max(1, performance.now() - t0) > 0.5;
@@ -540,6 +628,15 @@ export class PetStore {
     };
     touch.addEventListener("pointerup", end);
     touch.addEventListener("pointercancel", end);
+    let wheelAt = 0;
+    touch.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (performance.now() - wheelAt < 350 || Math.abs(e.deltaY) < 4) return;
+      wheelAt = performance.now();
+      this.setZoom(e.deltaY > 0 ? 1 : 0);
+    }, { passive: false });
+    $("storeZoomIn").addEventListener("click", () => this.setZoom(0));
+    $("storeZoomOut").addEventListener("click", () => this.setZoom(1));
     $("storeClose").addEventListener("click", () => this.close());
     $("storeSupplies").addEventListener("click", () => this.host.openSupplies());
     window.addEventListener("keydown", (e) => {
@@ -548,6 +645,8 @@ export class PetStore {
         if (e.code === "Escape") $("shop").classList.add("hidden");
         return;
       }
+      if (e.key === "+" || e.key === "=") this.setZoom(0);
+      if (e.key === "-" || e.key === "_") this.setZoom(1);
       if (e.code === "ArrowLeft") this.move(-1, 0);
       if (e.code === "ArrowRight") this.move(1, 0);
       if (e.code === "ArrowUp") this.move(0, -1);
@@ -561,8 +660,25 @@ export class PetStore {
 
   /** pick the fish nearest the tap (generous radius: fish are small on phones) */
   private tap(cx: number, cy: number) {
-    const tank = this.tanks[this.index];
     const size = this.renderer.getSize(new Vector2());
+    if (this.zoomTarget === 1) {
+      // zoomed out: a tap picks the tank under it and zooms in on it
+      let bi = -1, bd = Infinity;
+      this.tanks.forEach((t, i) => {
+        if (!t.group.visible) return;
+        _v.copy(t.group.position);
+        _v.y += H / 2;
+        _v.project(this.camera);
+        const d = ((_v.x * 0.5 + 0.5) * size.x - cx) ** 2 + ((-_v.y * 0.5 + 0.5) * size.y - cy) ** 2;
+        if (d < bd) { bd = d; bi = i; }
+      });
+      if (bi >= 0) {
+        this.index = bi;
+        this.setZoom(0);
+      }
+      return;
+    }
+    const tank = this.tanks[this.index];
     let best: StoreFish | null = null, bestD = 70 * 70;
     for (const f of tank?.fish ?? []) {
       _v.copy(f.pos).add(tank.group.position);
