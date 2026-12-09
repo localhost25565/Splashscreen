@@ -116,6 +116,8 @@ export class CameraRig {
     // start with the fish's current heading
     _fwd.set(0, 0, 1).applyQuaternion(f.model.root.quaternion);
     this.yaw = Math.atan2(_fwd.x, _fwd.z);
+    // a critter on the glass faces up, so the heading says nothing: face the glass it is stuck to
+    if (f.def.kind !== "fish" && Math.hypot(_fwd.x, _fwd.z) < 0.05 && Math.abs(f.pos.z) > TANK.d / 2 - 0.1) this.yaw = f.pos.z < 0 ? Math.PI : 0;
     this.pitch = 0;
     this.mode = "toPov";
     this.orbitReset(); // swoop in from wherever the camera is: it eases back to the front as it goes

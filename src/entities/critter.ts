@@ -431,12 +431,44 @@ export class Critter extends Fish {
     const dt = w.dt, c = this.def.crawl!, p = this.pos;
     const vig = this.computeVigor(w.temp, w.oxygen);
     this.rest = 0;
-    if (this.mode === "front" || this.mode === "back") {
+    const boosting = boost > 1;
+    const mv = Math.max(-0.4, moveY);
+    const onGlass = this.mode === "front" || this.mode === "back";
+    if (onGlass && c.climb > 0 && !boosting) {
+      // crawling on the glass: steer in the plane of the glass (turn = sideways, look up/down or turn round = up/down)
+      const front = this.mode === "front";
+      this.hd = front ? PI / 2 - yaw : yaw - PI / 2;
+      const sp = c.speed * 2.4 * vig * boost;
+      _d.set(Math.cos(this.hd) * sp * mv, Math.sin(this.hd) * sp * mv, 0);
+      this.vel.lerp(_d, Math.min(1, dt * 5));
+      p.x += this.vel.x * dt;
+      p.y += this.vel.y * dt;
+      if (p.y <= this.floorAt(w, p.x, p.z) + 0.05 && this.vel.y < 0) {
+        // back down onto the gravel
+        this.mode = "floor";
+        this.vel.set(0, 0, 0);
+        p.z += front ? -0.05 : 0.05;
+      }
+      this.clampToTank(w);
+      this.orient(dt, w);
+      return;
+    }
+    if (onGlass) {
       this.mode = "floor"; // peel off the glass
       p.y = this.floorAt(w, p.x, p.z);
     }
-    const boosting = boost > 1;
-    const mv = Math.max(-0.4, moveY);
+    // walk into the front or back glass and keep going: up the wall
+    if (this.mode === "floor" && c.climb > 0 && mv > 0.1) {
+      const edge = TANK.d / 2 - this.wallMargin;
+      if (p.z >= edge - 0.03 && Math.cos(yaw) > 0.3) this.mode = "front";
+      else if (p.z <= -edge + 0.03 && Math.cos(yaw) < -0.3) this.mode = "back";
+      if (this.mode === "front" || this.mode === "back") {
+        this.vel.set(0, 0, 0);
+        this.clampToTank(w);
+        this.orient(dt, w);
+        return;
+      }
+    }
     // shrimp: push forward while looking up, or flick the tail (boost), to swim
     if (c.hop > 0 && this.mode === "floor" && (boosting || (moveY > 0.2 && pitch > 0.3))) this.mode = "swim";
     if (this.mode === "swim") {
