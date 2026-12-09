@@ -177,8 +177,6 @@ export function createRoom(): Room {
     paint(new CylinderGeometry(1.5, 1.5, 0.2, 20), col(0xc99560)).translate(tx, floorY + 3.1, tz),
     paint(new CylinderGeometry(0.14, 0.2, 3, 8), col(0x5a3b26)).translate(tx, floorY + 1.5, tz),
     paint(new CylinderGeometry(0.8, 0.9, 0.12, 14), col(0x5a3b26)).translate(tx, floorY + 0.06, tz),
-    paint(new CylinderGeometry(0.4, 0.5, 0.7, 12), col(0xf1e6cc)).translate(tx, floorY + 3.65, tz),
-    paint(new CylinderGeometry(0.08, 0.08, 0.8, 6), col(0x2a2f36)).translate(tx, floorY + 4.3, tz),
   );
   sofa.push(paint(new CylinderGeometry(0.9, 0.65, 1.4, 14), col(0xd8714a)).translate(-16, floorY + 0.7, wallZ + 1.2));
   for (let i = 0; i < 12; i++) {
@@ -188,9 +186,6 @@ export function createRoom(): Room {
     sofa.push(leaf);
   }
   group.add(new Mesh(merge(sofa), decorMat));
-  const sideShade = new Mesh(paint(new CylinderGeometry(0.7, 1.05, 1.1, 18, 1, true), col(0xffe2a0)), basic({ side: DoubleSide }));
-  sideShade.position.set(tx, floorY + 4.9, tz);
-  group.add(sideShade);
 
   // ------------------------------------------------------------------ the rest of the room (3D fish cam only)
   // Looking out of the tank you see the far wall, the side walls and the floor between: a big picture window
