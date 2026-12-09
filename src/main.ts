@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { FISH_NAMES, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed } from "./config";
+import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed } from "./config";
 import { Fish, type FishWorld } from "./entities/fish";
 import { Critter } from "./entities/critter";
 import { CameraRig, BOOST } from "./controls/player";
@@ -167,7 +167,7 @@ function applyOffline() {
   if (away < 60) return;
   const e = state.env;
   e.cleanliness = Math.max(45, e.cleanliness - away * 0.008);
-  for (const f of state.fish) f.hunger = Math.max(15, f.hunger - away * 0.05);
+  for (const f of state.fish) f.hunger = Math.max(15, f.hunger - away * 0.02);
   e.temp += (22 - e.temp) * Math.min(1, away / 1800);
 
   // Fish can sicken while you're away, within sensible limits:
@@ -526,6 +526,8 @@ function envInputs() {
   return envIn;
 }
 
+/** pets already told about being hungry (so the hint shows once per hungry spell) */
+const hungerHinted = new Set<number>();
 const schoolSum = new Map<SpeciesId, { x: number; y: number; z: number; n: number }>();
 for (const id of Object.keys(SPECIES) as SpeciesId[]) schoolSum.set(id, { x: 0, y: 0, z: 0, n: 0 });
 
@@ -662,7 +664,7 @@ function updateFish(dt: number) {
 
     // stats
     f.tick(dt);
-    f.hunger = Math.max(0, f.hunger - f.def.hungerRate * dt);
+    f.hunger = Math.max(0, f.hunger - f.def.hungerRate * HUNGER_PACE * dt);
     const crawl = f.def.crawl;
     if (crawl) {
       // shrimp & snails graze film off everything: a little free cleaning, and they never starve in a healthy tank
@@ -673,11 +675,16 @@ function updateFish(dt: number) {
     speciesNeeds(f, species, ratio);
     // a fish whose species needs aren't met is less happy (up to 30%)
     f.happiness += (target * (0.7 + 0.3 * f.need) - f.happiness) * Math.min(1, dt * 0.06);
-    const suffering = f.happiness < 30 || f.hunger <= 0 || e.oxygen < 10;
-    // a sick fish won't mend on its own: good care keeps it from getting worse, but it needs medicine
-    const mend = f.sick ? (f.treated > 0 ? 0.8 : 0) : 0.25;
+    // trouble drains health gently and in proportion: starving or gasping hurts most, a gloomy mood only a little (a pet takes ~15 min to wear down)
+    let drain = 0;
+    if (f.hunger <= 0) drain += 0.1;
+    if (e.oxygen < 10) drain += 0.15;
+    if (f.happiness < 30) drain += 0.03 + ((30 - f.happiness) / 30) * 0.04;
+    const suffering = drain > 0;
+    // a sick fish heals slowly in good care, and quickly with medicine
+    const mend = f.sick ? (f.treated > 0 ? 0.8 : 0.05) : 0.25;
     if (f.treated > 0) f.treated = Math.max(0, f.treated - dt);
-    f.health = MathUtils.clamp(f.health + (suffering ? -0.35 : mend) * dt, 0, 100);
+    f.health = MathUtils.clamp(f.health + (suffering ? -drain : mend) * dt, 0, 100);
     if (!f.sick && f.health < 30) {
       f.sick = true;
       hud.toast(`${f.name} is sick! Fix the tank, then give medicine (Tank → Pets).`, "sick");
@@ -687,15 +694,20 @@ function updateFish(dt: number) {
       hud.toast(`${f.name} feels better!`, "happy");
     }
     f.updateTint();
+    // a friendly heads-up long before hunger can hurt
+    if (f.hunger < 30 && !f.dead && !hungerHinted.has(f.id)) {
+      hungerHinted.add(f.id);
+      hud.toast(`${f.name} is getting hungry. Drop in a pinch of food!`, "feed");
+    } else if (f.hunger > 55) hungerHinted.delete(f.id);
 
     // neglect: zero health for a long stretch (with a warning first) is fatal
     if (f.health <= 0 && !controlled) {
       f.critical += dt;
-      if (f.critical > 60 && !f.warned) {
+      if (f.critical > 90 && !f.warned) {
         f.warned = true;
         hud.toast(`${f.name} is very weak! Feed them and fix the water, quick!`, "warning");
       }
-      if (f.critical > 150) dying.push(f);
+      if (f.critical > 240) dying.push(f);
     } else {
       f.critical = 0;
       f.warned = false;
@@ -940,7 +952,16 @@ function checkin() {
   const crowdMult = ratio <= 1 ? 1 : Math.max(0.3, 1 - (ratio - 1));
   const pay = Math.round((PAY.checkinMax * score * crowdMult) / 5) * 5;
   if (score < 0.45 || pay <= 0) {
-    hud.toast("Dad checked the tank: \"It needs some love before allowance!\"", "look");
+    // struggling tank: no allowance, but the parents leave a little help (only when you're out of it, so it can't be farmed)
+    const sickOne = fish.some((f) => f.sick);
+    if (sickOne && state.medicine <= 0) {
+      state.medicine = 1;
+      hud.toast("Dad checked the tank: \"It needs some love. I left a bottle of medicine by the tank.\"", "pill");
+    } else if (!(state.conditioner ?? 0)) {
+      state.conditioner = 1;
+      hud.toast("Dad checked the tank: \"It needs some love. I left some water conditioner to help.\"", "pill");
+    } else hud.toast("Dad checked the tank: \"It needs some love before allowance!\"", "look");
+    save();
     return;
   }
   const who = Math.random() < 0.5 ? "Mom" : "Dad";

@@ -128,8 +128,8 @@ const KEY = "splashscreen.save.v1";
 /** save key from before the rename to Splashscreen: still read so nobody loses their tank */
 const OLD_KEY = "fishtank.save.v1";
 
-/** the starter pet: one random pick from the four original fish (never a shrimp or snail, and none of the later species) */
-const STARTERS: SpeciesId[] = ["betta", "guppy", "tetra", "goldfish"];
+/** the starter pet: one random pick from the four original fish (never a shrimp or snail; no tetra, which needs a school) */
+const STARTERS: SpeciesId[] = ["betta", "guppy", "goldfish"];
 function starterFish(): FishSave {
   const pool = STARTERS;
   const species = pool[Math.floor(Math.random() * pool.length)];
@@ -147,7 +147,7 @@ export function defaultState(): GameState {
     gearV: 2,
     tank: "small",
     food: { flake: 25, pellet: 3 },
-    medicine: 0,
+    medicine: 1,
     env: {
       cleanliness: 88,
       oxygen: 80,

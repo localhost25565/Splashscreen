@@ -152,7 +152,7 @@ export class Environment {
 
     // ---- cleanliness ----
     // tuned so a starter tank stays spotless ~6 min and takes about an hour to get really dirty
-    const drain = 0.012 + this.lightExcess(t, inp.plantCount) * 0.0025 + inp.bioload * 0.014 * over + inp.wasteCount * 0.004 + inp.rottingFood * 0.008 + inp.deadFish * 0.02; // a dead fish fouls the water fast (so algae blooms)
+    const drain = 0.012 + this.lightExcess(t, inp.plantCount) * 0.0025 + inp.bioload * 0.014 * over + inp.wasteCount * 0.004 + inp.rottingFood * 0.008 + Math.min(inp.deadFish, 2) * 0.012; // a dead fish fouls the water (so algae blooms), but a few don't snowball into a wipe-out
     const filter = this.filterLevel * 0.008;
     // water conditioner: dirt builds up much slower for a few minutes
     let calm = 1;

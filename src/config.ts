@@ -869,6 +869,9 @@ export const FISH_NAMES = [
   "Marble", "Gizmo", "Coco", "Turbo", "Peanut", "Squiggle", "Rocket", "Ripple", "Maple", "Zoom",
 ];
 
+/** Real fish eat about once a day, so the game keeps hunger slow: a full pet lasts ~15-20 minutes and one pinch of flakes ~7. */
+export const HUNGER_PACE = 0.3;
+
 export const PAY = {
   feedFlake: 5, // per flake piece eaten while hungry (4 pieces per pinch)
   feedPellet: 20, // below the 25¢ a treat pellet costs, so feeding never turns a profit
