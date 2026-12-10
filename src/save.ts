@@ -3,7 +3,7 @@
 // The game can have several tanks. In memory, GameState is flat: the active tank's fields (fish, items, gear, env, …)
 // sit beside the player's own (money, food, stats, …), so every system works on "the tank" as before. The other tanks
 // wait in `tanks`. On disk (version 2) the tank fields live only inside `tanks`; writeState packs the active tank in.
-import { CATALOG, FISH_NAMES, MAX_TANKS, SPECIES, TANK_SIZES, type SpeciesId, type TankSize } from "./config";
+import { CATALOG, FISH_NAMES, MAX_TANKS, SPECIES, TANK_SIZES, normalizeVariant, type SpeciesId, type TankSize } from "./config";
 
 export interface FishSave {
   id: number;
@@ -317,7 +317,7 @@ function cleanFish(f: unknown): FishSave | null {
   const out: FishSave = {
     id: int(f.id, 0),
     species,
-    variant: str(f.variant, SPECIES[species].variants[0].id, 64),
+    variant: normalizeVariant(species, typeof f.variant === "string" ? f.variant : undefined),
     name: str(f.name, "Fishy"),
     hunger: num(f.hunger, 60, 0, 100),
     happiness: num(f.happiness, 70, 0, 100),
@@ -358,7 +358,7 @@ function cleanEnv(e: unknown): GameState["env"] | undefined {
       const a = nums(v, 2000);
       if (a) out[k] = a;
     } else if (k === "shells") {
-      out[k] = list(v, (x) => (isObj(x) && typeof x.s === "string" && Object.prototype.hasOwnProperty.call(SPECIES, x.s) ? { s: x.s as SpeciesId, v: str(x.v, "", 64), x: num(x.x, 0, -50, 50), z: num(x.z, 0, -50, 50), k: num(x.k, 1, 0.1, 5), r: num(x.r, 0, -100, 100) } : null), 100);
+      out[k] = list(v, (x) => (isObj(x) && typeof x.s === "string" && Object.prototype.hasOwnProperty.call(SPECIES, x.s) ? { s: x.s as SpeciesId, v: normalizeVariant(x.s as SpeciesId, typeof x.v === "string" ? x.v : undefined), x: num(x.x, 0, -50, 50), z: num(x.z, 0, -50, 50), k: num(x.k, 1, 0.1, 5), r: num(x.r, 0, -100, 100) } : null), 100);
     }
   }
   return out as GameState["env"];
@@ -414,7 +414,7 @@ export function sanitizeSave(raw: unknown): any | null {
   if (raw.paused === true) out.paused = true;
   for (const k of ["checkinAt", "checkinFrom", "checkinTimer"]) if (typeof raw[k] === "number" && Number.isFinite(raw[k])) out[k] = raw[k];
   if (Array.isArray(raw.store)) {
-    out.store = list(raw.store, (t) => (isObj(t) && typeof t.species === "string" && Object.prototype.hasOwnProperty.call(SPECIES, t.species) ? { species: t.species as SpeciesId, restockAt: num(t.restockAt, 0, 0, 1e14), fish: list(t.fish, (f) => (isObj(f) ? { variant: str(f.variant, "", 64), seed: num(f.seed, 0) } : null), 50) } : null), 50);
+    out.store = list(raw.store, (t) => (isObj(t) && typeof t.species === "string" && Object.prototype.hasOwnProperty.call(SPECIES, t.species) ? { species: t.species as SpeciesId, restockAt: num(t.restockAt, 0, 0, 1e14), fish: list(t.fish, (f) => (isObj(f) ? { variant: normalizeVariant(t.species as SpeciesId, typeof f.variant === "string" ? f.variant : undefined), seed: num(f.seed, 0) } : null), 50) } : null), 50);
   }
   if (raw.version === 2) {
     if (!Array.isArray(raw.tanks)) return null;

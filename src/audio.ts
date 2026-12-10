@@ -6,7 +6,15 @@ type Pref = { music: boolean; sfx: boolean; musicVol: number; sfxVol: number };
 const DEFAULTS: Pref = { music: true, sfx: true, musicVol: 1, sfxVol: 1 };
 function loadPref(): Pref {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "{}") ?? {};
+    // saved values can be anything (an old or edited save): keep only the right types, volumes within 0..1
+    const vol = (x: unknown, d: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : d);
+    return {
+      music: typeof v.music === "boolean" ? v.music : DEFAULTS.music,
+      sfx: typeof v.sfx === "boolean" ? v.sfx : DEFAULTS.sfx,
+      musicVol: vol(v.musicVol, DEFAULTS.musicVol),
+      sfxVol: vol(v.sfxVol, DEFAULTS.sfxVol),
+    };
   } catch {
     return { ...DEFAULTS };
   }
@@ -117,7 +125,11 @@ class AudioEngine {
   /** change music / sound-effect settings (on/off and 0..1 volume), save and apply them */
   setPref(p: Partial<Pref>) {
     Object.assign(this.pref, p);
-    localStorage.setItem(KEY, JSON.stringify(this.pref));
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.pref));
+    } catch {
+      /* storage full / blocked: the setting still applies for this visit */
+    }
     this.applyPref();
   }
 

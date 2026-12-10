@@ -4,7 +4,7 @@
 // This file turns a FishDesign into one merged, swimming mesh.
 import { Box3, BufferAttribute, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, TorusGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { BASE_FISH_SCALE, SPECIES, sizeFromSeed, type SpeciesId } from "../../config";
+import { BASE_FISH_SCALE, SPECIES, normalizeVariant, sizeFromSeed, type SpeciesId } from "../../config";
 import { paint } from "../geo";
 import { betta, bettaDesign } from "./designs/betta";
 import { fancyGoldfish } from "./designs/fancyGoldfish";
@@ -199,6 +199,8 @@ export function designFor(species: SpeciesId, variant?: string, seed?: number): 
 
 /** Create a swimming fish model for a species look. */
 export function buildFish(species: SpeciesId, variant?: string, seed?: number): FishModel {
+  // whatever the caller has (a saved or imported value included) becomes a look the models know
+  variant = normalizeVariant(species, variant);
   if (SPECIES[species].kind !== "fish") return buildCritter(species, variant);
   const custom = CUSTOM_MODELS[species];
   if (custom) return custom(seed, variant);
