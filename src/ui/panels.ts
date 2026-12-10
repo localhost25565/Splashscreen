@@ -1034,13 +1034,12 @@ export class Panels {
     };
 
     if (tab === "Water") {
-      // ---- Water: the six gauges, then the filter and how crowded the tank is
+      // ---- Water: the six gauges, then the filter and conditioner
       body.appendChild(this.gaugesEl);
       group("swirl", "Water care");
       row(info.filter
         ? `<div><label>${icon("swirl")} Filter level ${info.filter}</label><small>Slows dirt buildup. Upgrade it in Supplies → Gear.</small></div>`
         : `<div><label>${icon("swirl")} No filter</label><small>The water gets dirty fast. Buy a filter in Supplies → Gear.</small></div>`);
-      row(`<div><label>${icon("fish")} Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more pets.</small></div>`);
       const cn = s.conditioner ?? 0;
       const cr = row(`<div style="flex:1;min-width:0"><label>${icon("bubbles")} Water conditioner: ${Math.trunc(Number(cn)) || 0}</label><small>${(e.conditionerT ?? 0) > 0 ? "Working: dirt builds up slowly" : "+20% clean and slower dirt for 3 minutes"}</small></div><button class="btn"></button>`);
       const cb = cr.querySelector("button")!;
