@@ -1629,29 +1629,18 @@ window.addEventListener("keydown", (e) => {
 // iPhone Safari has no full-screen API for pages, so there it only hides the HUD (the installed app is already full screen).
 const WALL_HOLD_MS = 650;
 const WALL_EXIT_MS = 800;
-// ---- battery saver: in wallpaper mode, while nobody is touching it and the device is running on battery, draw at
-// 30 fps instead of the screen's full rate. Anything you do (a touch, a key, a tank switch, the ripple) brings full
-// speed straight back, for 2.5 s after the last of it, so fish reacting to a glass tap stay smooth. Charging state comes
-// from the Battery Status API (Chrome, Edge, Android); where there's none (Safari, Firefox) it's treated as charging,
-// so nothing is capped.
+// ---- battery saver: in wallpaper mode, while nobody is touching it, draw at 30 fps instead of the screen's full rate.
+// Fish move about a pixel per frame, so it's hard to see. Anything you do (a touch, a key, a tank switch, the ripple)
+// brings full speed straight back, for 2.5 s after the last of it, so fish reacting to a glass tap stay smooth.
 const WALL_IDLE_FPS = 30;
 const WALL_ACTIVE_MS = 2500;
-let onBattery = false;
 let wallActiveUntil = 0;
-type BatteryLike = EventTarget & { charging: boolean };
-void (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery?.()
-  .then((b) => {
-    const read = () => (onBattery = !b.charging);
-    read();
-    b.addEventListener("chargingchange", read);
-  })
-  .catch(() => {});
 /** something happened in wallpaper mode: full frame rate for a while */
 function wallActive() {
   wallActiveUntil = performance.now() + WALL_ACTIVE_MS;
 }
 function wallIdleCapped(now: number) {
-  return wallpaper && onBattery && press.id === -1 && now > wallActiveUntil && !screenRipple.active && !document.hidden;
+  return wallpaper && press.id === -1 && now > wallActiveUntil && !screenRipple.active && !document.hidden;
 }
 /** px from the bottom of the screen where a sideways swipe changes tank (the toolbar's strip) */
 const WALL_SWIPE_ZONE = 140;
@@ -2408,7 +2397,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
-if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, get tool() { return tool; }, setOnBattery: (v: boolean) => (onBattery = v), get capped() { return wallIdleCapped(performance.now()); } };
+if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, get tool() { return tool; }, get capped() { return wallIdleCapped(performance.now()); } };
 
 requestAnimationFrame((t) => {
   last = t;
