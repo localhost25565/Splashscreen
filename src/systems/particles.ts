@@ -94,13 +94,14 @@ export class FoodSystem {
       const pool = data[k] === 1 ? this.pellets : this.flakes;
       if (pool.n >= pool.max) continue;
       const i = pool.n++;
-      pool.x[i] = data[k + 1];
-      pool.z[i] = data[k + 3];
+      // a saved game can hold anything: keep every piece inside the water
+      pool.x[i] = MathUtils.clamp(data[k + 1], -TANK.w / 2 + 0.2, TANK.w / 2 - 0.2);
+      pool.z[i] = MathUtils.clamp(data[k + 3], -TANK.d / 2 + 0.2, TANK.d / 2 - 0.2);
       pool.vx[i] = pool.vz[i] = 0;
       pool.spin[i] = Math.random() * 6;
       const settled = data[k + 4] === 1 || away > 0;
       pool.settled[i] = settled ? 1 : 0;
-      pool.y[i] = settled ? floorHeight(pool.x[i], pool.z[i]) + 0.03 : data[k + 2];
+      pool.y[i] = settled ? floorHeight(pool.x[i], pool.z[i]) + 0.03 : MathUtils.clamp(data[k + 2], 0, TANK.h + 0.02);
       // food that had to sink while you were away starts rotting from when it landed (about now - away)
       pool.age[i] = data[k + 4] === 1 ? data[k + 5] + away : away;
       pool.float[i] = settled ? 0 : data[k + 6];

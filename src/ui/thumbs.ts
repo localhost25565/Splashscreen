@@ -7,6 +7,12 @@ import { bubbler } from "../models/gear/bubbler";
 import { decorMat } from "../scene/materials";
 
 const cache = new Map<string, string>();
+/** most pictures kept: store fish are one of a kind, so a long visit would otherwise fill the cache without end */
+const CACHE_MAX = 300;
+function remember(key: string, url: string) {
+  cache.set(key, url);
+  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!); // oldest first
+}
 let W = 160, H = 120;
 
 let scene: Scene | null = null;
@@ -71,7 +77,7 @@ export function fishThumb(renderer: WebGLRenderer, species: SpeciesId, variant?:
     m.uniforms.uAmp.value = 0.04;
     url = snap(renderer, m.root, true, big ? 2 : 1);
     releaseFish(m);
-    cache.set(key, url);
+    remember(key, url);
   }
   return url;
 }
@@ -125,7 +131,7 @@ export function itemThumb(renderer: WebGLRenderer, id: string) {
       obj = id === "bubbler" ? new Mesh(bubbler(0.75), decorMat) : meshFor(id);
     }
     url = snap(renderer, obj, c.kind === "gear", 1, id.startsWith("tank") ? WATER_BG : KIND_BG[c.kind]);
-    cache.set(key, url);
+    remember(key, url);
   }
   return url;
 }
