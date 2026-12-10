@@ -39,14 +39,30 @@ top-right shows the [in-game clock](tank-simulation.md#day-and-night).
 In look mode, **hold the tank** (somewhere with no fish under your finger, about 0.65 s) to turn the game into a live
 wallpaper. A ripple rolls out from your finger, like NameDrop on an iPhone, the HUD, toasts and "+$" pop-ups hide, the
 camera eases back to the front view and the page asks to go full screen when you lift your finger. Orbiting and zooming are
-off, but the scrub brush works: drag to clean as usual. **Hold still for 0.8 s** anywhere, press `Esc` or leave full
+off, but the scrub brush works: drag to clean as usual (the brush ring only shows while you touch), and a **tap knocks on
+the glass** so nearby fish dart off or come to look. **Hold still for 0.8 s** anywhere, press `Esc` or leave full
 screen to go back to the tool you had before.
 
+- **Other tanks:** with more than one tank, swipe left/right along the bottom of the screen (where the toolbar usually
+  is), or press `A`/`D` (or `←`/`→`), to go to the next or previous tank. It changes in place under a ripple, so full
+  screen stays on; the tank's name shows for a moment.
+- **The screen stays awake** while wallpaper mode is on (the Screen Wake Lock API, where the browser has it), and
+  sleeps as normal again when you leave.
+- **Markers:** with the HUD hidden, anything that needs you pulses as a marker at the top centre, with a chime the first
+  time it shows. Tap one to leave wallpaper mode where you can fix it:
+  | Marker | Shows when | Tapping it |
+  | --- | --- | --- |
+  | red **!** | a snail climbed out of the tank | Look tool: tap the snail's own marker to put it back |
+  | broken heart | a pet died | Look tool: tap it to say goodbye |
+  | sick face | a pet is sick | opens the Tank panel (medicine is in Pets) |
+  | food | a pet's hunger is under 30% | Feed tool |
+  | bubbles | the water is dirty (under 40%), low on oxygen (under 30%) or the wrong temperature | opens the Tank panel |
+
+  A marker pulses faster when it's urgent (a snail about to dry out, a pet nearly starved or very ill, very dirty or
+  airless water). Game over ends wallpaper mode.
 - iPhone Safari has no full-screen API for web pages, so there wallpaper mode only hides the HUD. The installed app
   (Add to Home Screen) already runs full screen.
-- If a snail climbs out of the tank, its red **!** marker pulses at the top centre of the screen. Tap it to leave
-  wallpaper mode in the Look tool, then tap the snail's own marker to put it back. Game over ends wallpaper mode.
-- With **Reduce motion** on, the ripple is skipped.
+- With **Reduce motion** on, the ripple and the markers' pulse are skipped.
 - The ripple is a post pass (`src/scene/screenRipple.ts`) that only runs for the ~1 s it plays.
 
 ### Pause

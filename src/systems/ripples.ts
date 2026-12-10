@@ -88,6 +88,13 @@ export class RippleSystem {
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   }
 
+  /** the tank size changed: rings stop at the new glass; any rings still spreading are dropped */
+  resize() {
+    this.mat.uniforms.uHalf.value = [TANK.w / 2 - 0.01, TANK.d / 2 - 0.01];
+    this.n = 0;
+    this.mesh.count = 0;
+  }
+
   /** a splash at (x, z) on the surface. `size` is how far the ring spreads, `power` its brightness (0..1) */
   emit(x: number, z: number, size = 0.5, power = 0.5) {
     this.ring(x, z, size, power);

@@ -142,6 +142,15 @@ export class CleaningSystem {
     return out;
   }
 
+  /** empty the tank of algae and waste (switching tanks; the new tank's are loaded after) */
+  clear() {
+    this.algae = 0;
+    this.waste = 0;
+    this.algaeMesh.count = 0;
+    this.wasteMesh.count = 0;
+    this.dirty = true;
+  }
+
   /** Put saved algae back exactly as it was (same spots, sizes and growth). */
   load(a: number[]) {
     for (let k = 0; k + 7 < a.length && this.algae < this.maxAlgae; k += 8) {

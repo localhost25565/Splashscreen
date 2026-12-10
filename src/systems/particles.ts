@@ -60,6 +60,14 @@ export class FoodSystem {
     return this.flakes.n + this.pellets.n;
   }
 
+  /** empty the tank of food (switching tanks) */
+  clear() {
+    for (const p of [this.flakes, this.pellets]) {
+      p.n = 0;
+      p.mesh.count = 0;
+    }
+  }
+
   drop(type: FoodType, x: number, z: number) {
     const pool = type === "flake" ? this.flakes : this.pellets;
     const pieces = type === "flake" ? 4 : 1;
@@ -257,6 +265,11 @@ export class BubbleSystem {
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   }
 
+  clear() {
+    this.n = 0;
+    this.mesh.count = 0;
+  }
+
   emit(x: number, y: number, z: number, size = 0.05, spread = 0.05, speed = 1) {
     if (this.n >= this.max) return;
     const i = this.n++;
@@ -349,6 +362,11 @@ export class SiltSystem {
   }
 
   /** tint the cloud (the substrate colour) */
+  clear() {
+    this.n = 0;
+    this.mesh.count = 0;
+  }
+
   setColor(hex: number) {
     (this.mat.uniforms.uColor.value as Color).setHex(hex).lerp(_c.setHex(0xffffff), 0.1);
   }

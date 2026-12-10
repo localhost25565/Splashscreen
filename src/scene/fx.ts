@@ -178,6 +178,27 @@ export class TankFx {
     });
   }
 
+  /** the tank size changed: fit the light beam's volume and the drifting motes to the new water */
+  resize() {
+    const { w: W, h: H, d: D } = TANK;
+    const u = this.beamMat.uniforms;
+    u.uMin.value.set(-W / 2, TANK.sand, -D / 2);
+    u.uMax.value.set(W / 2, H, D / 2);
+    u.uSurf.value = H;
+    this.beamMesh.geometry.dispose();
+    this.beamMesh.geometry = new BoxGeometry(W, H - TANK.sand, D);
+    this.beamMesh.position.set(0, (H + TANK.sand) / 2, 0);
+    const pos = this.motes.geometry.getAttribute("position") as BufferAttribute;
+    const a = pos.array as Float32Array;
+    for (let i = 0; i < MOTES; i++) {
+      a[i * 3] = (Math.random() - 0.5) * (W - 0.4);
+      a[i * 3 + 1] = TANK.sand + Math.random() * (H - TANK.sand);
+      a[i * 3 + 2] = (Math.random() - 0.5) * (D - 0.4);
+    }
+    pos.needsUpdate = true;
+    this.shadows.count = 0;
+  }
+
   /** hide everything while the pet store is on screen */
   setVisible(v: boolean) {
     this.shadows.visible = v;
