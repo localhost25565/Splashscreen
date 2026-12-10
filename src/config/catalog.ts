@@ -75,7 +75,7 @@ export const CATALOG: CatalogItem[] = [
   { id: "heater", kind: "gear", name: "Heater", price: 1000, blurb: "Warms water toward your target temp.", unique: true },
   { id: "chiller", kind: "gear", name: "Chiller", price: 1200, blurb: "Cools water toward your target temp.", unique: true },
   { id: "light", kind: "gear", name: "Tank Light Lv 1", price: 900, blurb: "LED bar with 3 brightness levels: plants make more O₂, and the tank glows at night.", unique: true },
-  { id: "light2", kind: "gear", name: "Tank Light Lv 2", price: 1500, blurb: "Adds RGB: pick any colour for your tank.", unique: true, requires: "light" },
+  { id: "light2", kind: "gear", name: "Tank Light Lv 2", price: 1500, blurb: "Adds RGB: pick any colour for your tank, and move where the beam shines from.", unique: true, requires: "light" },
   { id: "light3", kind: "gear", name: "Tank Light Lv 3", price: 2500, blurb: "Auto mode: detects day and night, on in the day and off at night.", unique: true, requires: "light2" },
   { id: "feeder", kind: "gear", name: "Auto Feeder Lv 1", price: 1500, blurb: "Drops a pinch on a timer you set, and you pick the food: flakes or treat pellets. Uses your stock.", unique: true },
   { id: "feeder2", kind: "gear", name: "Auto Feeder Lv 2", price: 2000, blurb: "Adds portion control: choose how many pinches it drops each time.", unique: true, requires: "feeder" },

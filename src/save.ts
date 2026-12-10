@@ -106,6 +106,11 @@ export interface GameState {
     lightAuto?: boolean;
     /** Tank Light Lv 3: glow dim blue at night instead of switching off (needs auto mode) */
     lightMoon?: boolean;
+    /** Tank Light Lv 2: where the lamp's vertex sits, -1..1 left/right along the bar and back/front (older saves: centred) */
+    lightX?: number;
+    lightZ?: number;
+    /** Tank Light Lv 2: how wide the beam's cone is, 0 narrow ... 1 wide (older saves: 0.5, the original cone) */
+    lightWidth?: number;
     waste: number[]; // flattened x,z pairs
     /** algae spots on the glass (see CleaningSystem.toSave); older saves grow them back from cleanliness */
     algae?: number[];

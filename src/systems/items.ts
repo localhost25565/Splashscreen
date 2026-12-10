@@ -347,6 +347,12 @@ export class ItemSystem {
   private lightFace: Mesh | null = null;
   private _lc = new Color();
 
+  /** slide the light bar front/back so it hangs over the lamp's vertex (Lv 2 Position) */
+  setLightBarZ(z: number) {
+    const m = this.gearMeshes.get("light");
+    if (m) m.position.z = GEAR_SPOTS.light.z + z;
+  }
+
   /** the light bar's face: dark when off, glowing in the light's colour when on (brighter on High) */
   setLightGlow(color: number, k: number, power: number) {
     const f = this.lightFace;

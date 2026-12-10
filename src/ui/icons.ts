@@ -71,6 +71,8 @@ const ICONS: Record<string, [Tone, string]> = {
   tank: ["slate", `<path d="${cog(8, 7.2, 9.6)}" ${T}/><circle cx="12" cy="12" r="2.8"/>`],
   // a fishbowl: rim, round bowl, tinted water under the water line, a fish and two bubbles (the Tanks button)
   aquarium: ["teal", `<path d="M4.6 10h14.8c.6 1.4.9 2.8.9 4 0 3.5-2.9 6.5-6.3 6.5h-4c-3.4 0-6.3-3-6.3-6.5 0-1.2.3-2.6.9-4z" ${T}/><path d="M4.5 4h15"/><path d="M7 4C5 6.2 3.7 10.4 3.7 14c0 3.5 2.9 6.5 6.3 6.5h4c3.4 0 6.3-3 6.3-6.5 0-3.6-1.3-7.8-3.3-10"/><path d="M4.6 10h14.8"/><path d="M9.6 15.6c.8-1 1.8-1.5 2.9-1.5 1.1 0 2.2.6 3.1 1.5-.9.9-2 1.5-3.1 1.5-1.1 0-2.1-.5-2.9-1.5z"/><path d="M9.6 15.6l-1.5-1.2v2.4z" ${S}/><circle cx="16.6" cy="11.9" r=".8" ${S}/><circle cx="16" cy="13.4" r=".6" ${S}/>`],
+  // a square with a solid top and dashed sides and bottom (Tank style: framed vs rimless glass)
+  tankStyle: ["slate", `<path d="M14 21h1"/><path d="M21 14v1"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2"/><path d="M3 9v1"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 21h1"/>`],
   // two arrows trading places (switch to another tank)
   swap: ["slate", `<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>`],
   // a phone buzzing (the Haptics setting)
@@ -138,7 +140,7 @@ const ICONS: Record<string, [Tone, string]> = {
 };
 
 export type IconName =
-  | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "aquarium" | "swap" | "vibrate" | "joystick" | "calm" | "music" | "cloudSync" | "database" | "alert" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
+  | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "aquarium" | "tankStyle" | "swap" | "vibrate" | "joystick" | "calm" | "music" | "cloudSync" | "database" | "alert" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
   | "heart" | "heartBroken" | "sparkle" | "bubbles" | "temp" | "fish" | "boost" | "close" | "check" | "plant"
   | "sprout" | "decor" | "wrench" | "pill" | "flame" | "bulb" | "sun" | "moon" | "clock" | "snowflake" | "swirl" | "pencil" | "info" | "happy"
   | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear" | "rotateCw" | "rotateCcw";

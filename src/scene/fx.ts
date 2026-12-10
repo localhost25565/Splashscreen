@@ -219,6 +219,11 @@ export class TankFx {
     u.uTime.value = t;
     u.uPower.value = 0.26 * sun;
     u.uColor.value.setHex(mood.color ?? 0xcff4ff);
+    // the lamp can be moved (Lv 2 Position): follow the spotlight
+    u.uLightPos.value.copy(BEAM.pos);
+    u.uLightDir.value.copy(BEAM.target).sub(BEAM.pos).normalize();
+    u.uCosO.value = Math.cos(BEAM.angle);
+    u.uCosI.value = Math.cos(BEAM.angle * (1 - BEAM.penumbra));
     this.beamMesh.visible = this.shown && sun > 0.01;
     if (!this.high) return;
     // ---- motes: drift up/sideways, wrap around inside the tank

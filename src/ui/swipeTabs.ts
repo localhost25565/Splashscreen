@@ -73,7 +73,7 @@ export class SwipeTabs {
     body.addEventListener("dragstart", (e) => e.preventDefault());
     body.addEventListener("pointerdown", (e) => {
       if (pid !== -1 || (e.pointerType === "mouse" && e.button !== 0)) return;
-      if ((e.target as HTMLElement).closest("input, textarea")) return;
+      if ((e.target as HTMLElement).closest("input, textarea, [role=slider]")) return;
       pid = e.pointerId;
       x0 = e.clientX;
       y0 = e.clientY;

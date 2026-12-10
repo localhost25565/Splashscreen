@@ -14,7 +14,7 @@ src/
   audio.ts               music and sound effects, generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
   config/                game data, split by topic; `import … from "./config"` gets all of it (index.ts re-exports)
     tank.ts              tank sizes and the water volume (the active tank's size, read once at load)
-    species/             types.ts (SpeciesDef, LookCodec, HabitatContext) · index.ts (the SPECIES registry + look helpers) · util.ts
+    species/             types.ts (SpeciesDef, LookCodec, HabitatContext) · index.ts (the SPECIES registry + look helpers, incl. lookParts / withLookPart for the debug spawner) · util.ts
       fish/              betta.ts (+ betta designer tables) · guppy.ts (+ guppy designer tables) · tetra.ts · glofish.ts (+ six glow colours) ·
                          tigerBarb.ts · goldfish.ts · kuhli.ts · silverDollar.ts · axolotl.ts (+ colours) · dwarfFrog.ts (+ colour × pattern looks)
       shrimp/            cherry · amano · bamboo · vampire · ghost · crystal
@@ -28,7 +28,8 @@ src/
   prefs.ts               comfort settings: reduce motion and the left-handed 3D layout
   styles.css             HUD and panel styles
   save.ts                localStorage state: save version 2 keeps a list of tanks (TankSave); the active one is unpacked flat into GameState
-  scene/stage.ts         renderer, camera fit, soft lights, tank frame and lid, back panel, gravel, water surface, fog
+  scene/stage.ts         renderer, camera fit, soft lights, the Tank Light spotlight (BEAM, movable from Lv 2), tank frame or rimless
+                         glass edges, glass sheen, lid, back panel, gravel, water surface, fog
   scene/room.ts          living room: striped wallpaper, mint wainscot, wood floor, rug, a wide drawer-and-door
                          sideboard the tank stands on (lamp, books, plant and photo on top, spaced out to suit wider tanks), framed prints, plus
                          (3D view) a sofa, side lamp, plant and a distant room shell
@@ -70,6 +71,7 @@ src/
   ui/hud.ts              gauges (shown in the Tank panel), gauge warnings, money, notification banners (tap or flick up to dismiss), floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
   ui/panels.ts           Supplies, Tank (Pets cards, Water gauges, Equipment), Tanks (every tank: go, rename) + Settings (graphics, sound, updates, start over)
+                         + the hidden Debug panel (money, time, water, game speed, pet spawner with look pickers)
   ui/swipeTabs.ts        tab row with a sliding highlight + swipe between pages (Supplies, Tank)
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models

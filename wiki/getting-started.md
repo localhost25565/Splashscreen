@@ -26,7 +26,7 @@ Feed, Clean and Move are **toggles**: tap one to switch it on, tap it again (or 
 | **Feed** | `1` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `2` | Drag to scrub algae off the glass and vacuum poop and empty snail shells off the gravel. |
 | **Move** | `3` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. Tap a plant or decoration to select it: a bar shows its name, with a **Remove** button on the right that takes it out of the tank for good (it asks first, and there is no refund); a tap on the tank turns the selected item a step, as do the `R` key and the mouse wheel. Gear moves too: the **air bubbler** goes anywhere on the gravel (its airline and bubble stream come along), the **heater** and **chiller** slide left/right along the back glass, and the **filter** slides along the back rim (its outflow bubbles follow). The **tank light** hangs under the lid and doesn't move. Gear spots are saved. |
-| **Tank** | `Tab` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature and the heater/chiller/bubbler/light switches). |
+| **Tank** | `Tab` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature, the heater/chiller/bubbler/feeder/light switches and settings, and at the bottom the **Tank style**: **Framed** with dark trim, or rimless **Glass** with teal-tinted glass edges). |
 | **Shop** | `S` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 
 `Esc` closes any open panel.
@@ -62,6 +62,26 @@ The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
   and the beginner kit ($5.00, Tiny Tank). Music, sound, graphics, haptics, motion and layout settings are kept.
 
 Choices are saved on the device (`localStorage`).
+
+### Debug mode (hidden)
+
+**Hold the Settings button for 4 seconds** to turn debug mode on; the button turns red. While it's on, a **single tap**
+still opens Settings and a **double tap** opens the **Debug** panel (single taps wait about 0.3 s for a second tap, only
+in debug mode). Hold 4 s again to turn it off. It lasts across reloads in the same browser tab (`sessionStorage`) and
+ends when the tab closes. The Debug panel has:
+
+- **Money:** +$1 / +$10 / +$100 / +$1000.
+- **Time of day:** jump to morning, noon, dusk, night or dawn, or call the parent check-in now.
+- **Camera:** a noclip fly camera (WASD, Space/E up, Shift/Q down, drag to look, R resets).
+- **Water:** set cleanliness, oxygen or temperature to a preset.
+- **Game speed:** 1×, 2×, 5× or 10× for the whole simulation (not saved).
+- **Pets:** heal everyone, make one sick, starve all, fill all up.
+- **Spawn a pet:** pick any species (grouped by fish, shrimp & crabs, snails) and its look part by part: bettas by tail,
+  pattern, colour and fin band (the colours offered follow the pattern), guppies by tail, pattern and colour, crayfish
+  by colour and pattern, and every other species from its list of looks. A live preview shows the look and its seed;
+  **Random look** and **New seed** reroll them (the seed shapes patterns unique to each fish, like marble, koi or
+  mosaic). Give it a name (random if empty) and spawn ×1, ×3 or ×5: the first comes out exactly as previewed, the rest
+  get their own seeds. Spawning is free and still respects the tank's pet limit.
 
 ### Tank → Pets
 

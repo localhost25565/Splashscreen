@@ -10,14 +10,20 @@ import {
   MAX_TANKS,
   extraTankPrice,
   SPECIES,
+  TANK,
   TANK_SIZES,
   catalogById,
+  lookParts,
   petTitle,
+  randomSeed,
+  randomVariant,
+  withLookPart,
   type CatalogItem,
   type SpeciesId,
 } from "../config";
 import type { GameState } from "../save";
 import { $, fmtMoney } from "./hud";
+import { BEAM_RANGE } from "../scene/stage";
 import { BACKGROUNDS, SUBSTRATES, backgroundTexture, substrateThumb } from "../scene/look";
 import { fishThumb, itemThumb } from "./thumbs";
 import { icon, iconText, type IconName } from "./icons";
@@ -69,7 +75,11 @@ export interface DebugHost {
   noclip(): boolean;
   setNoclip(on: boolean): void;
   setWater(k: "cleanliness" | "oxygen" | "temp", value: number): void;
-  spawn(species: SpeciesId): string | null;
+  /** add `count` pets of one look (the first with `seed` and `name`, if given); an error message, or null */
+  spawn(species: SpeciesId, variant: string, seed: number, name: string, count: number): string | null;
+  /** simulation speed multiplier (1 = normal) */
+  speed(): number;
+  setSpeed(k: number): void;
   healAll(): void;
   makeSick(): string | null;
   setNeeds(hunger: number, happiness: number): void;
@@ -362,20 +372,108 @@ export class Panels {
       ["Oxygen 100", () => d.setWater("oxygen", 100)], ["Oxygen 15", () => d.setWater("oxygen", 15)],
       ["Cold 16°C", () => d.setWater("temp", 16)], ["Warm 25°C", () => d.setWater("temp", 25)], ["Hot 33°C", () => d.setWater("temp", 33)],
     ]);
-    const pick = document.createElement("select");
-    pick.className = "dbg-select";
-    for (const [id, def] of Object.entries(SPECIES)) pick.add(new Option(def.name, id));
-    const go = document.createElement("button");
-    go.className = "btn primary";
-    go.textContent = "Spawn";
-    go.addEventListener("click", () => { say(d.spawn(pick.value as SpeciesId)); sound.click(); });
-    const spawnRow = document.createElement("span");
-    spawnRow.className = "dbg-spawn";
-    spawnRow.append(pick, go);
+    // game speed: fast-forward hunger, water, growth and the clock
+    const spd = document.createElement("div");
+    spd.className = "seg";
+    spd.setAttribute("role", "radiogroup");
+    spd.setAttribute("aria-label", "Game speed");
+    for (const k of [1, 2, 5, 10]) {
+      const b = document.createElement("button");
+      b.textContent = k + "×";
+      b.setAttribute("role", "radio");
+      const mark = () => spd.querySelectorAll("button").forEach((x) => {
+        const on = x.textContent === d.speed() + "×";
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-checked", String(on));
+      });
+      b.addEventListener("click", () => { d.setSpeed(k); mark(); sound.click(); });
+      spd.appendChild(b);
+      queueMicrotask(mark);
+    }
+    spd.style.width = "100%";
+    section("Game speed", [], spd);
     section("Pets", [
       ["Heal everyone", () => d.healAll()], ["Make one sick", () => say(d.makeSick())],
       ["Starve all", () => d.setNeeds(5, 40)], ["Fill all up", () => d.setNeeds(100, 100)],
-    ], spawnRow);
+    ]);
+    body.appendChild(this.debugSpawner(d, say));
+  }
+
+  /** debug: spawn any species with exactly the look you pick, part by part, with a live preview */
+  private spawnPick: { species: SpeciesId; variant: string; seed: number } | null = null;
+  private debugSpawner(d: DebugHost, say: (m: string | null) => void) {
+    const r = document.createElement("div");
+    r.className = "row stack dbg-spawner";
+    r.innerHTML = `<div class="row-head"><div><label>Spawn a pet</label><small>Pick a species and its look part by part.</small></div></div>
+      <div class="dbg-preview"><img alt=""><div><b class="dbg-title"></b><small class="dbg-seed"></small></div></div>
+      <select class="dbg-select dbg-species" aria-label="Species"></select>
+      <div class="dbg-parts"></div>
+      <div class="dbg-btns"><button class="btn ghost dbg-random">Random look</button><button class="btn ghost dbg-reseed">New seed</button></div>
+      <input class="dbg-select dbg-name" type="text" maxlength="24" placeholder="Name (random if empty)" aria-label="Name">
+      <div class="dbg-spawn"><div class="seg dbg-count" role="radiogroup" aria-label="How many"></div><button class="btn primary dbg-go">Spawn</button></div>`;
+    const q = <T extends HTMLElement>(sel: string) => r.querySelector<T>(sel)!;
+    const spSel = q<HTMLSelectElement>(".dbg-species");
+    const partsEl = q(".dbg-parts");
+    const img = q<HTMLImageElement>(".dbg-preview img");
+    // species, grouped by kind
+    const groups: Record<string, HTMLOptGroupElement> = {};
+    for (const [id, def] of Object.entries(SPECIES)) {
+      const label = def.kind === "fish" ? "Fish" : def.kind === "shrimp" ? "Shrimp & crabs" : "Snails";
+      if (!groups[label]) { groups[label] = document.createElement("optgroup"); groups[label].label = label; spSel.appendChild(groups[label]); }
+      groups[label].appendChild(new Option(def.name, id));
+    }
+    // remember the last pick while the panel is reopened
+    const pick = (this.spawnPick ??= { species: spSel.value as SpeciesId, variant: "", seed: randomSeed() });
+    if (!pick.variant) pick.variant = randomVariant(pick.species);
+    spSel.value = pick.species;
+    let count = 1;
+    const draw = () => {
+      img.src = fishThumb(this.host.renderer, pick.species, pick.variant, true, pick.seed);
+      q(".dbg-title").textContent = petTitle(pick.species, pick.variant);
+      q(".dbg-seed").textContent = `${pick.variant} · seed ${pick.seed}`;
+      partsEl.replaceChildren();
+      for (const part of lookParts(pick.species, pick.variant)) {
+        const lab = document.createElement("label");
+        lab.className = "dbg-part";
+        lab.innerHTML = `<span></span><select class="dbg-select"></select>`;
+        lab.querySelector("span")!.textContent = part.label;
+        const sel = lab.querySelector("select")!;
+        for (const o of part.options) sel.add(new Option(o.name, o.id));
+        sel.value = part.value;
+        sel.addEventListener("change", () => { pick.variant = withLookPart(pick.species, pick.variant, part.key, sel.value); draw(); });
+        partsEl.appendChild(lab);
+      }
+    };
+    spSel.addEventListener("change", () => {
+      pick.species = spSel.value as SpeciesId;
+      pick.variant = randomVariant(pick.species);
+      draw();
+    });
+    q(".dbg-random").addEventListener("click", () => { pick.variant = randomVariant(pick.species); pick.seed = randomSeed(); draw(); sound.click(); });
+    q(".dbg-reseed").addEventListener("click", () => { pick.seed = randomSeed(); draw(); sound.click(); });
+    const cnt = q(".dbg-count");
+    for (const n of [1, 3, 5]) {
+      const b = document.createElement("button");
+      b.textContent = "×" + n;
+      b.setAttribute("role", "radio");
+      b.classList.toggle("on", n === count);
+      b.setAttribute("aria-checked", String(n === count));
+      b.addEventListener("click", () => {
+        count = n;
+        cnt.querySelectorAll("button").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", String(on)); });
+      });
+      cnt.appendChild(b);
+    }
+    const nameIn = q<HTMLInputElement>(".dbg-name");
+    q(".dbg-go").addEventListener("click", () => {
+      say(d.spawn(pick.species, pick.variant, pick.seed, nameIn.value.trim(), count));
+      sound.click();
+      nameIn.value = "";
+      pick.seed = randomSeed(); // the next one gets its own pattern
+      draw();
+    });
+    draw();
+    return r;
   }
 
   /** Settings sheet: music and sound effects, each with an on/off switch and a volume slider */
@@ -707,31 +805,10 @@ export class Panels {
         } else this.host.buyMedicine();
       });
       row(`<div><label>${icon("fish")} Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more pets.</small></div>`);
-      const fr = row(`<div><label></label><small>Dark trim around the glass, or a clean rimless look.</small></div><div class="seg" role="radiogroup" aria-label="Tank style"></div>`);
-      fr.classList.add("stack");
-      fr.querySelector("label")!.innerHTML = iconText("fish", "Tank style");
-      const fseg2 = fr.querySelector(".seg")!;
-      const curFrame = s.look.frame ?? "framed";
-      (["framed", "glass"] as const).forEach((st) => {
-        const b = document.createElement("button");
-        b.textContent = st === "framed" ? "Framed" : "Glass";
-        b.setAttribute("role", "radio");
-        b.classList.toggle("on", st === curFrame);
-        b.setAttribute("aria-checked", String(st === curFrame));
-        b.addEventListener("click", () => {
-          this.host.setFrame(st);
-          fseg2.querySelectorAll("button").forEach((x) => {
-            const on = x === b;
-            x.classList.toggle("on", on);
-            x.setAttribute("aria-checked", String(on));
-          });
-        });
-        fseg2.appendChild(b);
-      });
       return done();
     }
     if (tab === "Equipment") {
-      // ---- Equipment: target temperature and the gear switches
+      // ---- Equipment: target temperature, the gear switches, then the tank's style
       const tr = row(`<div style="flex:1"><label>Target temperature: <b id="tt"></b></label><small>Heater warms, chiller cools toward this.</small><input id="ttr" type="range" min="18" max="30" step="0.5"></div>`);
       const tt = tr.querySelector<HTMLElement>("#tt")!;
       const ttr = tr.querySelector<HTMLInputElement>("#ttr")!;
@@ -884,6 +961,82 @@ export class Panels {
         paintPick();
         mark(cur);
       }
+      if (lightTier >= 2) {
+        // Lv 2: move the lamp. A top-down map of the tank (back at the top): drag the dot to where the beam should start
+        const pr = row(`<div class="row-head"><div><label></label><small>Drag to move where the beam shines from.</small></div><button class="btn">Centre</button></div><div class="lamp-pad" role="slider" tabindex="0" aria-label="Light position"><span class="lamp-pad-back">Back</span><span class="lamp-pad-front">Front</span><i class="lamp-pad-bar"></i><b class="lamp-pad-dot"></b></div>`);
+        pr.classList.add("stack");
+        pr.querySelector("label")!.innerHTML = iconText("move", "Position");
+        const pad = pr.querySelector<HTMLElement>(".lamp-pad")!;
+        const dot = pad.querySelector<HTMLElement>(".lamp-pad-dot")!;
+        const bar = pad.querySelector<HTMLElement>(".lamp-pad-bar")!;
+        pad.style.aspectRatio = `${TANK.w} / ${TANK.d}`;
+        // the bar spans the lamp's real width; the dot slides along it, and the bar slides front/back with it
+        bar.style.width = (Math.min(5.6, TANK.w - 0.6) / TANK.w) * 100 + "%";
+        const clamp1 = (v: number) => Math.min(1, Math.max(-1, v));
+        const place = () => {
+          const sx = e.lightX ?? 0, sz = e.lightZ ?? 0;
+          const z = sz < 0 ? sz * BEAM_RANGE.zBack : sz * BEAM_RANGE.zFront;
+          const v = (z / TANK.d + 0.5) * 100;
+          dot.style.left = ((sx * BEAM_RANGE.x) / TANK.w + 0.5) * 100 + "%";
+          dot.style.top = bar.style.top = v + "%";
+          pad.setAttribute("aria-valuetext", `${Math.round(sx * 100)}% right, ${Math.round(sz * 100)}% front`);
+        };
+        const setFrom = (cx: number, cy: number) => {
+          const r = pad.getBoundingClientRect();
+          const x = ((cx - r.left) / r.width - 0.5) * TANK.w, z = ((cy - r.top) / r.height - 0.5) * TANK.d;
+          e.lightX = BEAM_RANGE.x ? clamp1(x / BEAM_RANGE.x) : 0;
+          e.lightZ = z < 0 ? (BEAM_RANGE.zBack ? clamp1(z / BEAM_RANGE.zBack) : 0) : BEAM_RANGE.zFront ? clamp1(z / BEAM_RANGE.zFront) : 0;
+          place();
+        };
+        pad.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          pad.setPointerCapture(ev.pointerId);
+          pad.classList.add("drag");
+          setFrom(ev.clientX, ev.clientY);
+        });
+        pad.addEventListener("pointermove", (ev) => {
+          if (pad.hasPointerCapture(ev.pointerId)) setFrom(ev.clientX, ev.clientY);
+        });
+        const end = (ev: PointerEvent) => {
+          if (!pad.classList.contains("drag")) return;
+          pad.classList.remove("drag");
+          if (pad.hasPointerCapture(ev.pointerId)) pad.releasePointerCapture(ev.pointerId);
+          this.host.onChange();
+        };
+        pad.addEventListener("pointerup", end);
+        pad.addEventListener("pointercancel", end);
+        // arrow keys nudge the lamp
+        pad.addEventListener("keydown", (ev) => {
+          const step = 0.1, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
+          if (!d) return;
+          ev.preventDefault();
+          e.lightX = clamp1((e.lightX ?? 0) + d[0]);
+          e.lightZ = clamp1((e.lightZ ?? 0) + d[1]);
+          place();
+          this.host.onChange();
+        });
+        pr.querySelector<HTMLButtonElement>(".btn")!.addEventListener("click", () => {
+          e.lightX = 0;
+          e.lightZ = 0;
+          place();
+          this.host.onChange();
+        });
+        place();
+        // Lv 2: how wide the cone is. Wide reaches the top corners; narrow makes a focused spotlight
+        const wr = row(`<div style="flex:1"><label></label><small>Wide reaches the corners; narrow makes a focused spotlight.</small><input type="range" min="0" max="1" step="0.05" aria-label="Beam width"></div>`);
+        const wl = wr.querySelector("label")!;
+        const wIn = wr.querySelector<HTMLInputElement>("input")!;
+        const wName = (v: number) => (v < 0.3 ? "Narrow" : v < 0.7 ? "Medium" : "Wide");
+        const showW = () => (wl.innerHTML = iconText("sun", "Beam width: ") + `<b>${wName(+wIn.value)}</b>`);
+        wIn.value = String(Math.min(1, Math.max(0, e.lightWidth ?? 0.5)));
+        fillRange(wIn);
+        showW();
+        wIn.addEventListener("input", () => {
+          e.lightWidth = +wIn.value;
+          showW();
+        });
+        wIn.addEventListener("change", () => this.host.onChange());
+      }
       if (lightTier >= 3) {
         toggle("clock", "Auto day / night", "Detects day and night: shines by day, switches off at night", !!e.lightAuto, true, (v) => {
           e.lightAuto = v;
@@ -899,6 +1052,27 @@ export class Panels {
         lightNote = nr.querySelector<HTMLElement>(".light-note")!;
         refreshLightNote();
       }
+      const fr = row(`<div><label></label><small>Dark trim around the glass, or a clean rimless look.</small></div><div class="seg" role="radiogroup" aria-label="Tank style"></div>`);
+      fr.classList.add("stack");
+      fr.querySelector("label")!.innerHTML = iconText("tankStyle", "Tank style");
+      const fseg2 = fr.querySelector(".seg")!;
+      const curFrame = s.look.frame ?? "framed";
+      (["framed", "glass"] as const).forEach((st) => {
+        const b = document.createElement("button");
+        b.textContent = st === "framed" ? "Framed" : "Glass";
+        b.setAttribute("role", "radio");
+        b.classList.toggle("on", st === curFrame);
+        b.setAttribute("aria-checked", String(st === curFrame));
+        b.addEventListener("click", () => {
+          this.host.setFrame(st);
+          fseg2.querySelectorAll("button").forEach((x) => {
+            const on = x === b;
+            x.classList.toggle("on", on);
+            x.setAttribute("aria-checked", String(on));
+          });
+        });
+        fseg2.appendChild(b);
+      });
       return done();
     }
 

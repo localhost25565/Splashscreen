@@ -4,6 +4,9 @@
 // below. TypeScript then points at what else is missing (a model in src/models, and, if it behaves differently
 // from its kind, a class in src/entities/pets/species). See "Adding a new pet" in wiki.md.
 import type { LookCodec, SpeciesDef, SpeciesId } from "./types";
+import { BETTA_BANDS, BETTA_PATTERNS, BETTA_TAILS, bettaVariant, colorsFor, parseBetta, type BettaLook } from "./fish/betta";
+import { GUPPY_COLORS, GUPPY_PATTERNS, GUPPY_TAILS, guppyVariant, parseGuppy, type GuppyLook } from "./fish/guppy";
+import { CRAYFISH_COLORS, CRAYFISH_PATTERNS } from "./crabs/crayfish";
 import { pickWeighted } from "./util";
 
 import { betta } from "./fish/betta";
@@ -81,6 +84,64 @@ export const randomVariant = (species: SpeciesId) => LOOKS[species].random();
 
 /** Store price of one pet: species price plus a little extra for rare looks. */
 export const stockPrice = (species: SpeciesId, variant: string) => SPECIES[species].price + LOOKS[species].extra(variant);
+
+/** One pickable part of a pet's look (debug spawner): e.g. a betta's tail, pattern or colour. */
+export interface LookPart {
+  key: string;
+  label: string;
+  value: string;
+  options: { id: string; name: string }[];
+}
+
+/**
+ * The parts a look is built from, for a picker: bettas, guppies and crayfish by part, every other species as one list
+ * of its variants (none if it has only one look). Options can depend on other parts (a betta's colours on its pattern).
+ */
+export function lookParts(species: SpeciesId, variant: string): LookPart[] {
+  const opts = (xs: readonly { id: string; name: string }[]) => xs.map((x) => ({ id: x.id, name: x.name }));
+  if (species === "betta") {
+    const l = parseBetta(variant);
+    const parts: LookPart[] = [
+      { key: "tail", label: "Tail", value: l.tail, options: opts(BETTA_TAILS) },
+      { key: "pattern", label: "Pattern", value: l.pattern, options: opts(BETTA_PATTERNS) },
+    ];
+    const colors = colorsFor(l.pattern);
+    if (colors.length) parts.push({ key: "color", label: "Colour", value: l.color, options: opts(colors) });
+    if (l.pattern === "butterfly") parts.push({ key: "band", label: "Fin band", value: l.band ?? "white", options: opts(BETTA_BANDS) });
+    return parts;
+  }
+  if (species === "guppy") {
+    const l = parseGuppy(variant);
+    return [
+      { key: "tail", label: "Tail", value: l.tail, options: opts(GUPPY_TAILS) },
+      { key: "pattern", label: "Pattern", value: l.pattern, options: opts(GUPPY_PATTERNS) },
+      { key: "color", label: "Colour", value: l.color, options: opts(GUPPY_COLORS) },
+    ];
+  }
+  if (species === "crayfish") {
+    const [c, p] = normalizeVariant(species, variant).split("-");
+    return [
+      { key: "color", label: "Colour", value: c, options: opts(CRAYFISH_COLORS) },
+      { key: "pattern", label: "Pattern", value: p, options: opts(CRAYFISH_PATTERNS) },
+    ];
+  }
+  const vs = SPECIES[species].variants;
+  return vs.length > 1 ? [{ key: "look", label: "Look", value: normalizeVariant(species, variant), options: opts(vs) }] : [];
+}
+
+/** The variant with one part changed (other parts kept where they still fit). */
+export function withLookPart(species: SpeciesId, variant: string, key: string, id: string): string {
+  return normalizeVariant(species, rawWithPart(species, variant, key, id));
+}
+function rawWithPart(species: SpeciesId, variant: string, key: string, id: string): string {
+  if (species === "betta") return bettaVariant({ ...parseBetta(variant), [key]: id } as BettaLook);
+  if (species === "guppy") return guppyVariant({ ...parseGuppy(variant), [key]: id } as GuppyLook);
+  if (species === "crayfish") {
+    const [c, p] = normalizeVariant(species, variant).split("-");
+    return key === "color" ? `${id}-${p}` : `${c}-${id}`;
+  }
+  return normalizeVariant(species, id);
+}
 
 export type * from "./types";
 export { pickWeighted, pickOne, randomSeed, BASE_FISH_SCALE, sizeFromSeed } from "./util";

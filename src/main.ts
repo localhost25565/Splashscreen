@@ -3,7 +3,7 @@ import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3
 import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed, TANK_SIZES, MAX_TANKS, extraTankPrice } from "./config";
 import { Critter, createPet, type Pet, type PetWorld } from "./entities/pets";
 import { CameraRig, BOOST } from "./controls/player";
-import { castShadows, createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
+import { BEAM, castShadows, createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
 import { timeUniform, causticStrength } from "./scene/materials";
 import { FoodSystem, BubbleSystem, SiltSystem } from "./systems/particles";
 import { RippleSystem } from "./systems/ripples";
@@ -39,9 +39,21 @@ hydrateIcons();
 initSound();
 const settingsBtn = $("btnSettings");
 settingsBtn.innerHTML = icon("gear");
-// holding the Settings button for 4 s toggles hidden debug mode (the click after the hold is swallowed):
-// while it's on, tapping Settings opens the debug panel; hold 4 s again to switch it off. Lasts until reload.
-let holdTimer = 0, heldOpen = false, debugMode = false;
+// holding the Settings button for 4 s toggles hidden debug mode (the click after the hold is swallowed). While it's on,
+// the button is red: a single tap still opens Settings, a double tap opens the debug panel. It survives reloads in
+// this browser tab (handy while the dev server reloads on every edit) and is gone once the tab is closed.
+const DEBUG_KEY = "splashscreen.debug";
+/** how long a single tap waits for a second one (only in debug mode; otherwise Settings opens at once) */
+const DOUBLE_TAP_MS = 280;
+let holdTimer = 0, heldOpen = false, debugMode = false, tapTimer = 0;
+/** debug panel: how fast the simulation runs (1 = normal; not saved) */
+let debugSpeed = 1;
+const setDebugMode = (on: boolean) => {
+  debugMode = on;
+  settingsBtn.classList.toggle("debug", on);
+  try { if (on) sessionStorage.setItem(DEBUG_KEY, "1"); else sessionStorage.removeItem(DEBUG_KEY); } catch { /* private mode */ }
+};
+try { setDebugMode(sessionStorage.getItem(DEBUG_KEY) === "1"); } catch { /* private mode */ }
 const cancelHold = () => clearTimeout(holdTimer);
 settingsBtn.addEventListener("pointerdown", () => {
   heldOpen = false;
@@ -49,10 +61,11 @@ settingsBtn.addEventListener("pointerdown", () => {
   holdTimer = window.setTimeout(() => {
     if (store.isOpen || rig.inPov) return;
     heldOpen = true;
+    clearTimeout(tapTimer);
+    tapTimer = 0;
     sound.unlock();
     haptics.buzz("tap");
-    debugMode = !debugMode;
-    settingsBtn.classList.toggle("debug", debugMode);
+    setDebugMode(!debugMode);
     if (debugMode) panels.openDebug(debugHost);
     else { panels.close(); hud.toast("Debug mode off"); }
   }, 4000);
@@ -63,8 +76,13 @@ settingsBtn.addEventListener("click", () => {
   if (heldOpen) { heldOpen = false; return; }
   if (store.isOpen || rig.inPov) return;
   sound.unlock();
-  if (debugMode) panels.openDebug(debugHost);
-  else panels.openSettings();
+  if (!debugMode) return panels.openSettings();
+  if (tapTimer) {
+    // second tap in time: the debug panel
+    clearTimeout(tapTimer);
+    tapTimer = 0;
+    panels.openDebug(debugHost);
+  } else tapTimer = window.setTimeout(() => { tapTimer = 0; panels.openSettings(); }, DOUBLE_TAP_MS);
 });
 // pause: freezes the whole simulation (fish, hunger, water, timers) until resumed
 const nightTint = new NightTint($("view"));
@@ -316,7 +334,17 @@ const debugHost: DebugHost = {
   setNoclip(on) { noclip.setEnabled(on); },
   checkinNow() { state.checkinAt = state.time; },
   setWater(k, v) { state.env[k] = v; save(); },
-  spawn(species) { return addFish(species, randomVariant(species), randomSeed(), 0); },
+  spawn(species, variant, seed, name, count) {
+    // the first takes the previewed seed (so a seeded pattern comes out as shown), the rest get their own
+    let made = 0, err: string | null = null;
+    for (let i = 0; i < count && !err; i++) {
+      err = addFish(species, variant, i ? randomSeed() : seed, 0, i === 0 && name ? name : undefined);
+      if (!err) made++;
+    }
+    return err && made ? `Spawned ${made}: ${err}` : err;
+  },
+  speed: () => debugSpeed,
+  setSpeed(k) { debugSpeed = k; },
   healAll() {
     for (const f of fish) if (!f.dead) { f.health = 100; f.sick = false; f.treated = 0; f.hunger = Math.max(f.hunger, 60); f.happiness = Math.max(f.happiness, 60); }
     save();
@@ -339,7 +367,7 @@ function unusedName() {
 }
 
 /** a fish bought in the pet store moves into your tank */
-function addFish(species: SpeciesId, variant: string, seed: number, price: number): string | null {
+function addFish(species: SpeciesId, variant: string, seed: number, price: number, name?: string): string | null {
   const def = SPECIES[species];
   if (fish.length >= MAX_FISH) return sound.nope(), "Tank full";
   if (state.cents < price) return sound.nope(), "Not enough";
@@ -349,7 +377,7 @@ function addFish(species: SpeciesId, variant: string, seed: number, price: numbe
     species,
     variant: normalizeVariant(species, variant),
     seed,
-    name: unusedName(),
+    name: name || unusedName(),
     hunger: 70,
     happiness: 70,
     health: 100,
@@ -1696,7 +1724,6 @@ function updateWater() {
   // wall, and seeing the room from outside flashed the screen pale for a few frames at the start / end of the swoop
   const inRoom = camera.position.z < stage.roomFrontZ - 0.3;
   // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
-  stage.glare.visible = !rig.orbited && !rig.inPov;
   for (const o of stage.povOnly) o.visible = ((inPov || rig.orbited) && inRoom) || noclip.enabled;
   // the camera's near plane would slice the ceiling light in half as the orbit swings past it: hide it up close
   // (and while just orbiting the tank from outside it is only ever a yellow blob in the way: it belongs to the fish's-eye view)
@@ -1807,6 +1834,7 @@ function frame(now: number) {
   // the home tank keeps living while you shop, but you can't hear, feel or see it from there
   setTankOffstage(store.isOpen);
 
+  dt *= debugSpeed; // debug panel: fast-forward the whole simulation
   state.time += dt;
   timeUniform.value = state.time;
   world.dt = dt;
@@ -1833,6 +1861,8 @@ function frame(now: number) {
   shadeK += (matShade(items.surfaceCover()) - shadeK) * Math.min(1, dt * 1.5);
   const lampShown = lampPower * (1 - shadeK);
   stage.setShadows(lampK * lampShown > 0.02);
+  stage.setBeamSpot(env.lightSpotX, env.lightSpotZ, env.lightWidth);
+  items.setLightBarZ(BEAM.pos.z - 0.2);
   stage.setLightRig(lampColor, lampK * lampShown);
   fishFx.light.value = Math.min(1, lampK * lampShown);
   fishFx.time.value = state.time;

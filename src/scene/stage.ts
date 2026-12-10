@@ -1,5 +1,5 @@
 // Renderer, camera, lights, room, tank frame, gravel floor, water surface and fog.
-import { PCFShadowMap, SpotLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
+import { AdditiveBlending, PCFShadowMap, ShaderMaterial, SpotLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat, plantMat } from "./materials";
@@ -12,7 +12,23 @@ import { graphics } from "../graphics";
 const BEAM_POWER = 30;
 /** where the lamp hangs and where it points, shared with the volumetric beam so both match */
 export const BEAM = { pos: new Vector3(0, TANK.h + 0.6, 0.2), target: new Vector3(0, 0, -0.4), angle: 1.05, penumbra: 0.8 };
+/** the default aim, kept when the lamp moves: straight down and a little towards the back */
+const BEAM_AIM = BEAM.target.clone().sub(BEAM.pos);
+/** how far the lamp's vertex may travel (Lv 2 "Position"): along the bar left/right, and the bar itself front/back,
+ *  kept clear of the filter and feeder on the back rim and the lid strip at the front */
+export const BEAM_RANGE = { x: Math.min(5.6, TANK.w - 0.6) / 2 - 0.35, zBack: Math.max(0, TANK.d / 2 - 0.85), zFront: Math.max(0, TANK.d / 2 - 0.45) };
+/** the cone's half-angle for a 0..1 Beam width (Lv 2): 0.5 is the original 1.05 rad, 1 floods the top corners too */
+export function beamAngle(width: number) {
+  return MathUtils.lerp(0.65, 1.45, MathUtils.clamp(width, 0, 1));
+}
+/** lamp vertex for a -1..1 spot: x along the bar, z = where the bar hangs (the vertex sits 0.2 in front of the bar's middle) */
+export function lampSpot(sx: number, sz: number, out = new Vector3()) {
+  const x = MathUtils.clamp(sx, -1, 1) * BEAM_RANGE.x;
+  const z = sz < 0 ? sz * BEAM_RANGE.zBack : sz * BEAM_RANGE.zFront;
+  return out.set(x, TANK.h + 0.6, MathUtils.clamp(z, -BEAM_RANGE.zBack, BEAM_RANGE.zFront) + 0.2);
+}
 const ROOM_SPILL = 0.045;
+const _spot = new Vector3();
 
 export function castShadows(o: Object3D) {
   o.traverse((c) => {
@@ -30,10 +46,10 @@ export interface Stage {
   lidStrip: Mesh;
   /** invisible box around the lid: tapping it shows or hides the lid */
   lidHit: Mesh;
-  /** the faint glare streaks painted just in front of the front glass: only make sense seen from the front */
-  glare: Mesh;
   /** the Tank Light as a real spotlight: it lights (and is blocked by) what is in the tank, so plants, decor and pets catch the beam and throw shadows. (At night the tank is kept out of the night tint while it shines, so it needs no extra push.) */
   setLightRig(color: number, strength: number): void;
+  /** move the lamp's vertex (Lv 2 Position, -1..1 each way) and set the cone's width (0..1); the spotlight and the light shafts both follow */
+  setBeamSpot(sx: number, sz: number, width: number): void;
   /** real shadows from the Tank Light, only while it shines (Low graphics: a smaller map, refreshed less often) */
   setShadows(on: boolean): void;
   /** show or hide the lid (the hood and its strip) */
@@ -202,17 +218,74 @@ export function createStage(container: HTMLElement): Stage {
     scene.add(side);
     sidePanels.push(side);
   }
-  // front glass glare streaks
-  const glare = new Mesh(
-    merge([
-      paint(new PlaneGeometry(0.25, H * 1.1), (_x, _y, _z, o) => o.setHex(0xffffff)).rotateZ(-0.5).translate(-W * 0.32, H / 2, 0),
-      paint(new PlaneGeometry(0.1, H * 1.1), (_x, _y, _z, o) => o.setHex(0xffffff)).rotateZ(-0.5).translate(-W * 0.24, H / 2, 0),
-    ]),
-    new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.07, depthWrite: false, fog: false }),
-  );
-  glare.position.z = D / 2 + 0.04; // clear of the gravel skirt (z-fighting made the streaks flicker across it)
-  glare.renderOrder = 5;
-  scene.add(glare);
+  // rimless (Glass style) edges: with no frame, the panes' polished edges show as thin teal-green lines, the way thick
+  // aquarium glass looks edge-on. The bottom edges, where you look through the base pane's whole width, are deeper.
+  const gyB = -0.375, gyT = T + 0.15, gx = W / 2 + 0.02, gz = D / 2 + 0.03, gt = 0.05;
+  const edgeParts: BufferGeometry[] = [];
+  const pale = col(0xa8eadb), deep = col(0x5cc3aa);
+  for (const x of [-gx, gx]) for (const z of [-gz, gz]) edgeParts.push(paint(new BoxGeometry(gt, gyT - gyB, gt), pale).translate(x, (gyT + gyB) / 2, z));
+  for (const z of [-gz, gz]) {
+    edgeParts.push(paint(new BoxGeometry(W + 0.04 + gt, gt, gt), pale).translate(0, gyT, z));
+    edgeParts.push(paint(new BoxGeometry(W + 0.04 + gt, 0.1, gt), deep).translate(0, gyB + 0.05, z));
+  }
+  for (const x of [-gx, gx]) {
+    edgeParts.push(paint(new BoxGeometry(gt, gt, D + 0.06), pale).translate(x, gyT, 0));
+    edgeParts.push(paint(new BoxGeometry(gt, 0.1, D + 0.06), deep).translate(x, gyB + 0.05, 0));
+  }
+  const glassEdges = new Mesh(merge(edgeParts), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false }));
+  glassEdges.renderOrder = 4;
+  glassEdges.visible = false;
+  scene.add(glassEdges);
+
+  // glass sheen on the front and side panes: instead of painted streaks, a soft reflection that slides as the camera
+  // moves (as a window reflected in real glass does) and grows at glancing angles. It fades out well before every edge
+  // of its pane, so the quad itself never shows. Back-face culled: seen only from outside the tank, not in POV.
+  const sheenMat = new ShaderMaterial({
+    uniforms: { uCam: { value: new Vector3() }, uSize: { value: new Vector3() } },
+    vertexShader: `varying vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    // uCam is the camera in the pane's own space (x across, y up, z out of the glass)
+    fragmentShader: `varying vec2 vUv;
+uniform vec3 uCam, uSize;
+void main() {
+  vec2 p = (vUv - 0.5) * uSize.xy;
+  vec3 v = normalize(vec3(p, 0.0) - uCam);
+  float fres = pow(1.0 - abs(v.z), 3.0);
+  // a slanted coordinate across the pane; the reflection drifts as the camera moves
+  // (driven by the viewing angle and capped, so even a glancing view keeps the band on the pane)
+  float z = max(uCam.z, 0.5);
+  float d = p.x + p.y * 0.6 + clamp(uCam.x / z, -1.5, 1.5) * uSize.x * 0.12 + clamp(uCam.y / z, -1.0, 1.0) * uSize.y * 0.1 + uSize.x * 0.2 - uSize.y * 0.18;
+  float wide = exp(-pow(d / (uSize.x * 0.16), 2.0));
+  float thin = exp(-pow((d - uSize.x * 0.11) / (uSize.x * 0.025), 2.0));
+  float band = (wide * 0.55 + thin * 0.45) * smoothstep(-0.2, 0.8, vUv.y); // stronger up top, gone by the gravel
+  // fade to nothing near every edge of the quad
+  vec2 e = min(vUv, 1.0 - vUv) * uSize.xy;
+  band *= smoothstep(0.0, 0.6, min(e.x, e.y));
+  float a = band * (0.2 + 0.2 * fres);
+  gl_FragColor = vec4(vec3(0.9, 0.97, 1.0) * a, 1.0);
+}`,
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    fog: false,
+  });
+  const _camL = new Vector3();
+  const addSheen = (w: number, x: number, z: number, rotY: number) => {
+    const m = new Mesh(new PlaneGeometry(w, T), sheenMat);
+    m.position.set(x, T / 2, z);
+    m.rotation.y = rotY;
+    m.renderOrder = 5;
+    // each pane sees the camera from its own side: hand the shared material this pane's size and camera before drawing
+    m.onBeforeRender = (_r, _s, cam) => {
+      m.updateMatrixWorld();
+      sheenMat.uniforms.uCam.value.copy(m.worldToLocal(_camL.copy(cam.position)));
+      sheenMat.uniforms.uSize.value.set(w, T, 0);
+      sheenMat.uniformsNeedUpdate = true;
+    };
+    scene.add(m);
+  };
+  addSheen(W, 0, D / 2 + 0.04, 0); // front: clear of the gravel skirt (z-fighting made it flicker)
+  for (const sx of [-1, 1]) addSheen(D, sx * (W / 2 + 0.05), 0, sx * Math.PI / 2);
 
   // ---- gravel floor (smooth undulating plane with pebble-tinted vertices) ----
   const fg = new PlaneGeometry(W, D, 80, 40);
@@ -300,7 +373,6 @@ export function createStage(container: HTMLElement): Stage {
     surface,
     lidStrip,
     lidHit,
-    glare,
     setLightRig(color, strength) {
       const k = Math.min(1, strength);
       // with the lamp on, the flat ambient steps back and the lamp does the lighting
@@ -317,6 +389,18 @@ export function createStage(container: HTMLElement): Stage {
       const bc = beam.color, hs = hemi.color, hi = hemi.intensity, bi = beam.intensity * ROOM_SPILL;
       const ch = (a: number, b: number) => MathUtils.clamp(2.4 / Math.max(0.3, hi * a + bi * b + sun.intensity * 0.3), 0.55, 1.5);
       roomLitMat.color.setRGB(ch(hs.r, bc.r), ch(hs.g, bc.g), ch(hs.b, bc.b));
+    },
+    setBeamSpot(sx, sz, width) {
+      lampSpot(sx, sz, _spot);
+      const angle = beamAngle(width);
+      if (_spot.equals(BEAM.pos) && angle === BEAM.angle) return;
+      BEAM.angle = beam.angle = angle;
+      BEAM.pos.copy(_spot);
+      BEAM.target.copy(_spot).add(BEAM_AIM);
+      beam.position.copy(BEAM.pos);
+      beam.target.position.copy(BEAM.target);
+      beam.target.updateMatrixWorld();
+      beam.shadow.needsUpdate = true;
     },
     setShadows(on) {
       if (lowShadows) {
@@ -345,6 +429,7 @@ export function createStage(container: HTMLElement): Stage {
     },
     setFrame(style) {
       frame.visible = style !== "glass";
+      glassEdges.visible = style === "glass";
     },
     setSubstrate(id) {
       const def = substrateById(id);

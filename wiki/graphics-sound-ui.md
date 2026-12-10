@@ -14,6 +14,16 @@
 
 Switching is live (shader uniforms change, no reload). Adaptive resolution runs on either mode: see [Technical notes](#technical-notes).
 
+**Glass** (`scene/stage.ts`): the front and both side panes carry a soft **sheen**, a faint diagonal reflection that
+drifts with the viewing angle (capped so it stays on the pane), brightens a little at glancing angles and fades out well
+before the edges of the pane, so it never shows as a shape. It's only drawn from outside the tank, not in the fish cam.
+With the rimless **Glass** tank style (Tank → Equipment) the frame is hidden and the panes' edges show as thin
+teal-green lines, deeper along the bottom, like thick aquarium glass seen edge-on.
+
+**Tank Light** (`scene/stage.ts`, `scene/fx.ts`): a real spotlight under the lid plus a light-shaft volume, both driven by
+one shared `BEAM` (position, aim and cone angle). The Lv 2 light's **Position** and **Beam width** settings move it live
+([Supplies](supplies.md)).
+
 **Sound** (`src/audio.ts`) is synthesised with Web Audio, with no audio files. A calm generative aquarium music loop plays on its own bus, and
 short effects (click, bubble, plop, pop, scrub, coin, buy, "nope", whoosh, welcome, notify, delivery) on another; the filter and bubbler add a
 quiet ambient loop. Music and effects each have an on/off switch and volume. Browsers only allow audio after a tap, so it wakes on the first

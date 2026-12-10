@@ -95,6 +95,17 @@ export class Environment {
   get lightColor() {
     return this.lightTier >= 2 ? this.e.lightColor ?? LIGHT_WHITE : LIGHT_WHITE;
   }
+  /** where the lamp's vertex sits (-1..1 each way): movable from Lv 2, centred otherwise */
+  get lightSpotX() {
+    return this.lightTier >= 2 ? Math.min(1, Math.max(-1, this.e.lightX ?? 0)) : 0;
+  }
+  get lightSpotZ() {
+    return this.lightTier >= 2 ? Math.min(1, Math.max(-1, this.e.lightZ ?? 0)) : 0;
+  }
+  /** how wide the beam's cone is (0..1): adjustable from Lv 2, the original cone otherwise */
+  get lightWidth() {
+    return this.lightTier >= 2 ? Math.min(1, Math.max(0, this.e.lightWidth ?? 0.5)) : 0.5;
+  }
   /** Lv 3 auto mode is bought and switched on */
   get lightAuto() {
     return this.lightTier >= 3 && !!this.e.lightAuto;
