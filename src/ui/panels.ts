@@ -1455,7 +1455,8 @@ export class Panels {
         care.appendChild(b);
       } else if (f.treated) {
         const pct = Math.max(8, Math.round(100 - (Math.min(45, f.treatLeft) / 45) * 100));
-        care.innerHTML = `<div class="healing">${iconText("pill", "Medicine working")}<div class="bar"><i style="width:${pct}%"></i></div><small>Keep the water clean while ${f.name} heals</small></div>`;
+        care.innerHTML = `<div class="healing">${iconText("pill", "Medicine working")}<div class="bar"><i style="width:${pct}%"></i></div><small></small></div>`;
+        care.querySelector("small")!.textContent = `Keep the water clean while ${f.name} heals`;
       }
       if (!care.childElementCount) care.remove();
 
