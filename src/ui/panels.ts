@@ -7,7 +7,10 @@ import {
   LIGHT_LEVELS,
   LIGHT_WHITE,
   MAX_ITEMS,
+  MAX_TANKS,
+  extraTankPrice,
   SPECIES,
+  TANK_SIZES,
   catalogById,
   petTitle,
   type CatalogItem,
@@ -33,6 +36,11 @@ export interface PanelHost {
   buyMedicine(): void;
   swimAs(id: number): void;
   rehome(id: number): void;
+  /** move a pet into another of the player's tanks; returns an error message, or null */
+  moveToTank(id: number, tank: number): string | null;
+  /** go to another tank (saves, swaps and reloads behind the bubble screen) */
+  goToTank(tank: number): void;
+  renameTank(tank: number, name: string): void;
   rename(id: number, name: string): void;
   treat(id: number): string | null;
   useConditioner(): string | null;
@@ -93,7 +101,7 @@ export class Panels {
     document.querySelectorAll<HTMLButtonElement>("[data-close]").forEach((b) =>
       b.addEventListener("click", () => this.close(b.dataset.close!)),
     );
-    for (const id of ["shop", "tankPanel", "settingsPanel"]) this.swipeToClose($(id), id);
+    for (const id of ["shop", "tankPanel", "settingsPanel", "tanksPanel"]) this.swipeToClose($(id), id);
     this.shopTabs = new SwipeTabs($("shopTabs"), $("shopGrid"), TABS.map(([, l, ic]) => [l, ic]), () => this.renderShop());
     this.tankTabs = new SwipeTabs($("tankTabs"), $("tankBody"), TANK_TABS, () => this.renderTank());
   }
@@ -205,14 +213,14 @@ export class Panels {
   }
 
   isOpen() {
-    return ["shop", "tankPanel", "settingsPanel"].some((id) => { const c = $(id).classList; return !c.contains("hidden") && !c.contains("closing"); });
+    return ["shop", "tankPanel", "settingsPanel", "tanksPanel"].some((id) => { const c = $(id).classList; return !c.contains("hidden") && !c.contains("closing"); });
   }
 
   private closeTimers = new Map<string, number>();
 
   /** hide a sheet; unless `instant`, it plays its slide-out first */
   close(id?: string, instant = false) {
-    for (const k of ["shop", "tankPanel", "settingsPanel"]) {
+    for (const k of ["shop", "tankPanel", "settingsPanel", "tanksPanel"]) {
       if (id && id !== k) continue;
       const el = $(k);
       if (el.classList.contains("hidden")) continue;
@@ -244,6 +252,62 @@ export class Panels {
     this.reveal("shop");
     this.renderShop();
     this.swipeHint();
+  }
+
+  /** the Tanks panel: every tank the player owns, go to one or rename it */
+  openTanks() {
+    this.close();
+    this.reveal("tanksPanel");
+    this.renderTanks();
+  }
+
+  renderTanks() {
+    const s = this.host.state;
+    const body = $("tanksBody");
+    body.innerHTML = "";
+    const thumb = { tiny: "tankExtra", small: "tankS", medium: "tankM", large: "tankL" } as const;
+    s.tanks.forEach((t, i) => {
+      const here = i === s.active;
+      // the tank you're looking at is live: its pets and items are the running ones, not the saved copy
+      const pets = here ? this.host.fishList().length : t.fish.filter((f) => !f.dead).length;
+      const items = here ? s.items.length : t.items.length;
+      const size = TANK_SIZES[here ? s.tank ?? "tiny" : t.tank];
+      const away = Math.max(0, Math.round((Date.now() - t.savedAt) / 60000));
+      const card = document.createElement("div");
+      card.className = "tank-card" + (here ? " here" : "");
+      card.innerHTML = `<img alt=""><div class="tc-main"><h3><span></span><button class="tc-rename" title="Rename" aria-label="Rename">${icon("pencil")}</button></h3><small class="tc-size"></small><small class="tc-when"></small></div>`;
+      card.querySelector("img")!.src = itemThumb(this.host.renderer, thumb[here ? s.tank ?? "tiny" : t.tank]);
+      card.querySelector("h3 span")!.textContent = t.name;
+      card.querySelector(".tc-size")!.textContent = `${size.name} · ${pets}/${size.maxPets} pets · ${items}/${size.maxItems} plants & decor`;
+      card.querySelector(".tc-when")!.textContent = here ? "You're here" : away < 1 ? "Visited just now" : away < 60 ? `Visited ${away} min ago` : `Visited ${Math.floor(away / 60)} h ago`;
+      card.querySelector(".tc-rename")!.addEventListener("click", () =>
+        confirmPopup("Rename tank", "What should this tank be called?", "Save", (n) => {
+          this.host.renameTank(i, n);
+          this.renderTanks();
+        }, t.name, false),
+      );
+      if (here) {
+        const tag = document.createElement("span");
+        tag.className = "tc-here";
+        tag.innerHTML = iconText("check", "Here");
+        card.appendChild(tag);
+      } else {
+        const go = document.createElement("button");
+        go.className = "btn primary tc-go";
+        go.innerHTML = icon("swap");
+        go.title = `Go to ${t.name}`;
+        go.setAttribute("aria-label", `Go to ${t.name}`);
+        go.addEventListener("click", () => this.host.goToTank(i));
+        card.appendChild(go);
+      }
+      body.appendChild(card);
+    });
+    const foot = document.createElement("p");
+    foot.className = "tanks-foot";
+    foot.textContent = s.tanks.length < MAX_TANKS
+      ? `You have ${s.tanks.length} of ${MAX_TANKS} tanks. Get another one in the Shop → Supplies → Gear (Extra Tank). Only the tank you're looking at runs; the others count time away.`
+      : `You have all ${MAX_TANKS} tanks. Only the tank you're looking at runs; the others count time away.`;
+    body.appendChild(foot);
   }
 
   openSettings() {
@@ -402,25 +466,25 @@ export class Panels {
       body.appendChild(h);
     };
     switchRow(
-      "heart",
+      "vibrate",
       "Haptics",
       haptics.supported ? "A short buzz when you feed, buy or earn" : "This browser can't vibrate",
       haptics.enabled,
       (on) => haptics.set(on),
       !haptics.supported,
     );
-    switchRow("swirl", "Reduce motion", "Fewer animations: panels and banners appear at once, and loading is a plain fade", prefs.reducedMotion, (on) => prefs.setReducedMotion(on));
+    switchRow("calm", "Reduce motion", "Fewer animations: panels and banners appear at once, and loading is a plain fade", prefs.reducedMotion, (on) => prefs.setReducedMotion(on));
     if (!matchMedia("(pointer: fine)").matches) {
-      switchRow("boost", "Left-handed 3D controls", "In the fish cam: joystick on the right, dash and exit on the left", prefs.leftHanded, (on) => prefs.setLeftHanded(on));
+      switchRow("joystick", "Controls on the left", "Fish cam: dash and exit buttons on the left, joystick on the right", prefs.leftHanded, (on) => prefs.setLeftHanded(on));
     }
-    group("sparkle", "Music", "Calm background tunes", "music", "musicVol");
+    group("music", "Music", "Calm background tunes", "music", "musicVol");
     group("bubbles", "Sound effects", "Splashes, coins and clicks", "sfx", "sfxVol");
     body.appendChild(this.updateRow());
     body.appendChild(this.dataRow());
     const zone = document.createElement("div");
     zone.className = "danger-zone";
-    zone.innerHTML = `<h3></h3><p>Erases your fish, decorations, supplies, money and progress, then starts a brand new tank with the beginner kit. This can't be undone, and music, sound and graphics settings are kept.</p><button class="btn danger big"></button>`;
-    zone.querySelector("h3")!.innerHTML = iconText("sick", "Start Over");
+    zone.innerHTML = `<h3></h3><p>Erases all your tanks, fish, decorations, supplies, money and progress, then starts a brand new tank with the beginner kit. This can't be undone, and music, sound and graphics settings are kept.</p><button class="btn danger big"></button>`;
+    zone.querySelector("h3")!.innerHTML = iconText("alert", "Start Over");
     const reset = zone.querySelector<HTMLButtonElement>("button")!;
     reset.textContent = "Start Over";
     reset.addEventListener("click", () => {
@@ -433,8 +497,8 @@ export class Panels {
   private dataRow() {
     const r = document.createElement("div");
     r.className = "row stack";
-    r.innerHTML = `<div><label></label><small>Export downloads your tank as a file. Import replaces this tank with a file you choose.</small></div><div class="data-btns"><button class="btn ghost" data-act="export">Export</button><button class="btn ghost" data-act="import">Import</button></div><input type="file" accept=".json,application/json" hidden>`;
-    r.querySelector("label")!.innerHTML = iconText("swirl", "Saved data");
+    r.innerHTML = `<div><label></label><small>Keep a copy of your whole game, every tank included, in a file. Load it here or on another device to carry on. Loading replaces the game you have now.</small></div><div class="data-btns"><button class="btn ghost" data-act="export">Save backup</button><button class="btn ghost" data-act="import">Load backup</button></div><input type="file" accept=".json,application/json" hidden>`;
+    r.querySelector("label")!.innerHTML = iconText("database", "Backup");
     const say = (m: string) => this.host.toast(m);
     const file = r.querySelector<HTMLInputElement>('input[type="file"]')!;
     r.querySelector('[data-act="export"]')!.addEventListener("click", () => {
@@ -476,7 +540,7 @@ export class Panels {
     const r = document.createElement("div");
     r.className = "row update-row";
     r.innerHTML = `<div style="flex:1;min-width:0"><label></label><small>Reload the game to get the newest content</small></div><button class="btn ghost">Check for updates</button>`;
-    r.querySelector("label")!.innerHTML = iconText("swirl", "Updates");
+    r.querySelector("label")!.innerHTML = iconText("cloudSync", "Updates");
     const btn = r.querySelector<HTMLButtonElement>("button")!;
     btn.addEventListener("click", async () => {
       sound.click();
@@ -545,14 +609,18 @@ export class Panels {
   private itemCard(c: CatalogItem) {
     const s = this.host.state;
     let block: string | null = null;
-    if (c.unique && s.gear.includes(c.id)) block = "Owned";
+    if (c.extraTank) {
+      if (s.tanks.length >= MAX_TANKS) block = "Owned";
+    } else if (c.unique && s.gear.includes(c.id)) block = "Owned";
     else if (c.requires && !s.gear.includes(c.requires)) block = "Needs " + catalogById(c.requires).name;
     else if ((c.kind === "plant" || c.kind === "decor") && s.items.length >= MAX_ITEMS) block = "No room";
     let meta = "";
     if (c.kind === "plant") meta = `+${(c.o2! * 60).toFixed(0)} O₂/min`;
     if (c.kind === "food") meta = `You have ${c.food!.type === "flake" ? s.food.flake : s.food.pellet}`;
     if (c.kind === "care") meta = `You have ${c.care!.type === "conditioner" ? s.conditioner ?? 0 : s.medicine}`;
-    return this.card(itemThumb(this.host.renderer, c.id), c.name, c.scientific, c.blurb, meta, c.price, block, () => this.host.buyItem(c.id));
+    if (c.extraTank) meta = `You have ${s.tanks.length} of ${MAX_TANKS}`;
+    const price = c.extraTank ? extraTankPrice(s.tanks.length) : c.price;
+    return this.card(itemThumb(this.host.renderer, c.id), c.name, c.scientific, c.blurb, meta, price, block, () => this.host.buyItem(c.id));
   }
 
   private card(img: string, name: string, scientific: string | undefined, blurb: string, meta: string, price: number, block: string | null, buy: () => string | null) {
@@ -961,7 +1029,7 @@ export class Panels {
       det.hidden = !open;
       if (open) {
         det.innerHTML = `<small class="sci"></small><p class="lore"></p><p class="needs"></p><p class="note"></p>
-          <div class="pet-more-actions"><button class="btn ghost ren">${iconText("pencil", "Rename")}</button><button class="btn danger give">${iconText("wave", "Give to a friend")}</button></div>`;
+          <div class="pet-more-actions"><button class="btn ghost ren">${iconText("pencil", "Rename")}</button>${s.tanks.length > 1 ? `<button class="btn ghost move">${iconText("move", "Move tank")}</button>` : ""}<button class="btn danger give">${iconText("wave", "Give to a friend")}</button></div>`;
         det.querySelector(".sci")!.textContent = sp.scientific;
         det.querySelector(".lore")!.textContent = sp.lore;
         det.querySelector(".needs")!.textContent = "Needs: " + sp.needs;
@@ -969,6 +1037,19 @@ export class Panels {
         if (f.note && st[0] < 3) noteEl.remove(); // already shown on the card
         else noteEl.innerHTML = f.note ? iconText("worried", f.note) : iconText("happy", "Everything this pet needs is in the tank.");
         det.querySelector(".ren")!.addEventListener("click", rename);
+        det.querySelector(".move")?.addEventListener("click", () => {
+          const options = s.tanks.map((t, i) => {
+            const pets = t.fish.filter((x) => !x.dead).length;
+            const max = TANK_SIZES[t.tank].maxPets;
+            return { i, label: t.name, sub: `${TANK_SIZES[t.tank].name} · ${pets}/${max} pets`, full: pets >= max };
+          }).filter((o) => o.i !== s.active);
+          choicePopup(`Move ${f.name}?`, `${f.name} will swim in the other tank from now on.`, options.map((o) => ({ label: o.label, sub: o.full ? "Full" : o.sub, disabled: o.full })), (k) => {
+            const err = this.host.moveToTank(f.id, options[k].i);
+            if (err) return this.host.toast(err);
+            this.openPets.delete(f.id);
+            this.renderTank();
+          });
+        });
         det.querySelector(".give")!.addEventListener("click", () => {
           confirmPopup(`Give ${f.name} away?`, `${f.name} will go live in a friend's tank. This frees up space.`, "Give away", () => {
             this.openPets.delete(f.id);
@@ -1020,6 +1101,33 @@ export function confirmPopup(title: string, text: string, okLabel: string, onOk:
     field.focus();
     field.select();
   }
+}
+
+/** In-game popup with a list of choices (one button each) and Cancel. */
+function choicePopup(title: string, text: string, options: { label: string; sub: string; disabled?: boolean }[], onPick: (index: number) => void) {
+  const wrap = document.createElement("div");
+  wrap.id = "confirmPopup";
+  wrap.innerHTML = `<div class="pill"><h2></h2><p></p><div class="choices"></div><div class="actions"><button class="btn">Cancel</button></div></div>`;
+  wrap.querySelector("h2")!.textContent = title;
+  wrap.querySelector("p")!.textContent = text;
+  const close = () => wrap.remove();
+  const list = wrap.querySelector(".choices")!;
+  options.forEach((o, k) => {
+    const b = document.createElement("button");
+    b.className = "btn choice";
+    b.disabled = !!o.disabled;
+    b.innerHTML = "<b></b><small></small>";
+    b.querySelector("b")!.textContent = o.label;
+    b.querySelector("small")!.textContent = o.sub;
+    b.addEventListener("click", () => {
+      close();
+      onPick(k);
+    });
+    list.appendChild(b);
+  });
+  wrap.querySelector(".actions button")!.addEventListener("click", close);
+  wrap.addEventListener("click", (e) => e.target === wrap && close());
+  document.getElementById("app")!.appendChild(wrap);
 }
 
 /** keep a range input's pink fill in step with its value (the track is painted from --fill) */

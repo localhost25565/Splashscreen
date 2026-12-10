@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed } from "./config";
+import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed, TANK_SIZES, MAX_TANKS, extraTankPrice } from "./config";
 import { Critter, createPet, type Pet, type PetWorld } from "./entities/pets";
 import { CameraRig, BOOST } from "./controls/player";
 import { castShadows, createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -15,14 +15,14 @@ import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, type TankOutline, clo
 import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
-import { clearState, defaultState, exportSave, importSave, loadState, writeState, type FishSave, type ItemSave } from "./save";
+import { clearState, defaultState, exportSave, importSave, loadState, newTank, switchTank, writeState, type FishSave, type ItemSave } from "./save";
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
 import { GlowHalos } from "./systems/glowHalos";
 import { fishFx } from "./models/fish/swimMaterial";
 import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
-import { bubbleCover, bubbleOpen } from "./ui/bubbleWipe";
+import { bubbleBoot, bubbleCover, bubbleHandoff, bubbleOpen } from "./ui/bubbleWipe";
 import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
@@ -30,6 +30,9 @@ import { hydrateIcons, icon, type IconName } from "./ui/icons";
 import { initSound, sound } from "./audio";
 
 // ------------------------------------------------------------------ state & world
+// the bubble screen first, before the tank is built (a no-op in production builds, where the page's inlined boot
+// script already put it up; the dev server has no inlined script, so this covers the page as early as it can)
+bubbleBoot();
 preventZoom();
 fitApp();
 hydrateIcons();
@@ -225,11 +228,13 @@ function applyOffline() {
     }
   }
   const mins = Math.round(away / 60);
+  // with several tanks, say which one (the time away is counted per tank)
+  const where = state.tanks.length > 1 ? ` from ${state.tanks[state.active].name}` : "";
   setTimeout(() => {
     if (sickened.length) {
       const who = sickened.length === 1 ? sickened[0] : sickened.slice(0, -1).join(", ") + " and " + sickened[sickened.length - 1];
-      hud.toast(`You were away ${mins} min. ${who} got sick while you were gone! Fix the tank and give medicine.`, "sick");
-    } else hud.toast(`Welcome back! You were away ${mins} min. The fish missed you!`, "fish");
+      hud.toast(`You were away${where} ${mins} min. ${who} got sick while you were gone! Fix the tank and give medicine.`, "sick");
+    } else hud.toast(`Welcome back! You were away${where} ${mins} min. The fish missed you!`, "fish");
   }, 600);
 }
 
@@ -362,11 +367,29 @@ function addFish(species: SpeciesId, variant: string, seed: number, price: numbe
   return null;
 }
 
+/** the tank size upgrades in Supplies → Gear, and the size each one grows the tank to */
+const TANK_UPGRADES: Record<string, "small" | "medium" | "large"> = { tankS: "small", tankM: "medium", tankL: "large" };
+
 const panels = new Panels({
   state,
   renderer,
   buyItem(id: string) {
     const c = catalogById(id);
+    if (c.extraTank) {
+      // a whole new tank: added to the list (it's bought in the Pet Store, so the player goes to it from the Tanks button)
+      const price = extraTankPrice(state.tanks.length);
+      if (state.tanks.length >= MAX_TANKS) return sound.nope(), "Owned";
+      if (state.cents < price) return sound.nope(), "Not enough";
+      state.cents -= price;
+      const name = `Tank ${state.tanks.length + 1}`;
+      state.tanks.push(newTank(name));
+      sound.buy();
+      haptics.buzz("buy");
+      hud.toast(`Bought ${name}! Go to it with the Tanks button under the clock.`, "star");
+      save();
+      renderTankSwitch();
+      return null;
+    }
     if (state.cents < c.price) return sound.nope(), "Not enough";
     state.cents -= c.price;
     if (c.kind === "food") {
@@ -377,7 +400,7 @@ const panels = new Panels({
       else state.medicine += c.care!.amount;
     } else if (c.kind === "gear") {
       state.gear.push(id);
-      if (id === "tankM" || id === "tankL") state.tank = id === "tankM" ? "medium" : "large";
+      if (TANK_UPGRADES[id]) state.tank = TANK_UPGRADES[id];
       if (id === "lid") state.env.lidOn = true;
       items.rebuildGear();
     } else {
@@ -388,12 +411,15 @@ const panels = new Panels({
     haptics.buzz("buy");
     hud.toast(`Bought ${c.name}!`);
     save();
-    if (id === "tankM" || id === "tankL") {
+    if (TANK_UPGRADES[id]) {
       // the tank is built when the page loads, so restart once to set up the new size (everything is already saved).
       // The loading screen fades in first, and the reloaded page picks it up from the same place.
       paused = true;
       upgrading = true; // frozen only while the screen changes: the saved game must not open paused
-      void bubbleCover().then(() => setTimeout(() => location.reload(), 150));
+      void bubbleCover().then(() => {
+        bubbleHandoff();
+        location.reload();
+      });
     }
     return null;
   },
@@ -459,6 +485,32 @@ const panels = new Panels({
       hud.toast(bye, "wave");
     }
     save();
+  },
+  goToTank: (i) => goToTank(i),
+  renameTank(i, name) {
+    if (!state.tanks[i] || !name.trim()) return;
+    state.tanks[i].name = name.trim().slice(0, 16);
+    renderTankSwitch();
+    save();
+  },
+  moveToTank(id, to) {
+    const t = state.tanks[to];
+    const f = fish.find((x) => x.id === id);
+    if (!t || to === state.active || !f) return null;
+    const size = TANK_SIZES[t.tank];
+    if (t.fish.filter((x) => !x.dead).length >= size.maxPets) return sound.nope(), `${t.name} is full`;
+    // it arrives somewhere in the middle of the other tank (that tank may be a different size)
+    const s = f.toSave();
+    s.x = +((Math.random() - 0.5) * size.w * 0.5).toFixed(2);
+    s.y = +(size.h * 0.6).toFixed(2);
+    s.z = 0;
+    t.fish.push(s);
+    f.dispose();
+    fish.splice(fish.indexOf(f), 1);
+    sound.click();
+    hud.toast(`${f.name} moved to ${t.name}!`, "wave");
+    save();
+    return null;
   },
   envInfo: () => {
     const inp = envInputs();
@@ -1524,6 +1576,40 @@ function save() {
   state.paused = paused && !upgrading;
   writeState(state);
 }
+// ------------------------------------------------------------------ several tanks
+/** a pet is still alive in one of the tanks on the shelf (so an empty active tank isn't game over) */
+function otherTanksAlive() {
+  return state.tanks.some((t, i) => i !== state.active && (t.fish.some((f) => !f.dead) || !!t.escaped?.length));
+}
+/** switch to another tank: the scene is built for one tank size when the page loads, so save, swap and reload */
+function goToTank(i: number) {
+  if (i === state.active || !state.tanks[i] || upgrading || resetting || store.isOpen || rig.inPov) return;
+  save();
+  paused = true;
+  upgrading = true;
+  panels.close();
+  sound.click();
+  void bubbleCover().then(() => {
+    switchTank(state, i);
+    resetting = true; // the pagehide save must not write the old tank over the new one
+    bubbleHandoff(); // the next page carries on with the same bubbles: one loading screen, not two
+    location.reload();
+  });
+}
+/** the Tanks button under the clock (icon only; its label names the tank you're looking at); it opens the Tanks panel */
+function renderTankSwitch() {
+  const label = `Tanks: ${state.tanks[state.active].name}`;
+  $("btnTanks").title = label;
+  $("btnTanks").setAttribute("aria-label", label);
+}
+$("btnTanks").addEventListener("click", () => {
+  if (store.isOpen || rig.inPov || upgrading) return;
+  sound.unlock();
+  sound.click();
+  panels.openTanks();
+});
+renderTankSwitch();
+
 let saveTimer = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) save();
@@ -1862,7 +1948,7 @@ function frame(now: number) {
 
   // game over: nothing alive, the dead cleared out, and too little money for even the cheapest fish
   const cheapest = Math.min(...Object.values(SPECIES).map((d) => d.price));
-  if (!fish.length && !corpses.length && !escaped.length && state.cents < cheapest) {
+  if (!fish.length && !corpses.length && !escaped.length && state.cents < cheapest && !otherTanksAlive()) {
     $("gameOver").classList.remove("hidden");
   }
 
@@ -1902,6 +1988,7 @@ requestAnimationFrame((t) => {
   last = t;
   frame(t);
   (window as unknown as { __booted: boolean }).__booted = true;
+  document.documentElement.classList.add("booted");
   try { sessionStorage.removeItem("splashscreen.reloaded"); } catch { /* private mode */ }
   // lift the loading screen once a couple of frames have really been drawn (shaders compiled, tank visible):
   // the page has been under a screen of bubbles since it first loaded: pop them to show the tank

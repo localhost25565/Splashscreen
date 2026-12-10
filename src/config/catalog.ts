@@ -34,6 +34,8 @@ export interface CatalogItem {
   floating?: boolean;
   unique?: boolean;
   requires?: string;
+  /** a whole new tank: bought again for each one (up to MAX_TANKS), at a price that rises with the tanks already owned */
+  extraTank?: boolean;
   food?: { type: FoodType; amount: number };
   /** fish care supplies (medicine doses) */
   care?: { type: "medicine" | "conditioner"; amount: number };
@@ -79,15 +81,24 @@ export const CATALOG: CatalogItem[] = [
   { id: "feeder2", kind: "gear", name: "Auto Feeder Lv 2", price: 2000, blurb: "Adds portion control: choose how many pinches it drops each time.", unique: true, requires: "feeder" },
   { id: "feeder3", kind: "gear", name: "Auto Feeder Lv 3", price: 3000, blurb: "Adds a hunger sensor: when a fish begs at the top of the tank, it dispenses food straight away.", unique: true, requires: "feeder2" },
   { id: "lid", kind: "gear", name: "Tank Lid", price: 600, blurb: "Keeps snails from climbing out and holds the heat in. Switch it on or off in Tank → Equipment. Off lets you look in from the side and top.", unique: true },
-  { id: "tankM", kind: "gear", name: "Medium Tank", price: 1500, blurb: "A roomier tank: more pets, plants and decor. The game restarts once to set it up. Your pets and gear stay.", unique: true },
-  { id: "tankL", kind: "gear", name: "Large Tank", price: 3500, blurb: "The biggest tank: room for lots of pets and a real underwater garden. Needs the Medium Tank.", unique: true, requires: "tankM" },
+  { id: "tankS", kind: "gear", name: "Small Tank", price: 2000, blurb: "Grows the tank you're looking at out of the Tiny Tank: 12 pets, 10 plants and decor, and room for every kind of gear. Your pets and gear stay.", unique: true },
+  { id: "tankM", kind: "gear", name: "Medium Tank", price: 6000, blurb: "A roomier tank: 30 pets, 16 plants and decor. Your pets and gear stay. Needs the Small Tank.", unique: true, requires: "tankS" },
+  { id: "tankL", kind: "gear", name: "Large Tank", price: 15000, blurb: "The biggest tank: 40 pets, 24 plants and decor, a real underwater garden. Needs the Medium Tank.", unique: true, requires: "tankM" },
   { id: "filter1", kind: "gear", name: "Filter Lv 1", price: 400, blurb: "Keeps the water cleaner and makes room for more fish.", unique: true },
   { id: "filter2", kind: "gear", name: "Filter Lv 2", price: 1000, blurb: "Cleaner water, room for more fish.", unique: true, requires: "filter1" },
   { id: "filter3", kind: "gear", name: "Filter Lv 3", price: 2000, blurb: "Best filter. Even more room.", unique: true, requires: "filter2" },
+  { id: "tankExtra", kind: "gear", name: "Extra Tank", price: 1000, blurb: "A new Tiny Tank with its own pets, gear and look, ready to grow with the tank upgrades. Switch tanks with the Tanks button under the clock.", extraTank: true },
   { id: "flakes", kind: "food", name: "Flake Food ×25", price: 150, blurb: "Floats, then drifts down slowly.", food: { type: "flake", amount: 25 } },
   { id: "pellets", kind: "food", name: "Treat Pellets ×10", price: 250, blurb: "Sinks fast. Extra filling + happy!", food: { type: "pellet", amount: 10 } },
   { id: "conditioner", kind: "care", name: "Water Conditioner ×3", price: 300, blurb: "A quick fix for dirty water: +20% clean and slower dirt for 3 minutes. Use it in Tank → Water.", care: { type: "conditioner", amount: 3 } },
   { id: "medicine", kind: "care", name: "Fish Medicine ×2", price: 400, blurb: "Cures a sick fish. Treat from Tank → Pets.", care: { type: "medicine", amount: 2 } },
 ];
+
+/** the most tanks a player can own */
+export const MAX_TANKS = 4;
+/** what an Extra Tank costs (cents): the same every time; it arrives Tiny, and growing it is the real expense */
+export function extraTankPrice(_owned: number): number {
+  return 1000;
+}
 
 export const catalogById = (id: string) => CATALOG.find((c) => c.id === id)!;

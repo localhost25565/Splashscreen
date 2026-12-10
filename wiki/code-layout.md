@@ -10,10 +10,10 @@ server.ts                static server for ./dist (bun run preview)
 scripts/build.ts         production build + PWA manifest, icons and service worker
 scripts/icon.ts          procedural app icon → PNG
 src/
-  main.ts                bootstrap, main loop, tools/input, economy, check-ins, predation (crabs), saving
+  main.ts                bootstrap, main loop, tools/input, economy, check-ins, predation (crabs), saving, switching tanks and moving pets
   audio.ts               music and sound effects, generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
   config/                game data, split by topic; `import … from "./config"` gets all of it (index.ts re-exports)
-    tank.ts              tank sizes and the water volume
+    tank.ts              tank sizes and the water volume (the active tank's size, read once at load)
     species/             types.ts (SpeciesDef, LookCodec, HabitatContext) · index.ts (the SPECIES registry + look helpers) · util.ts
       fish/              betta.ts (+ betta designer tables) · guppy.ts (+ guppy designer tables) · tetra.ts · glofish.ts (+ six glow colours) ·
                          tigerBarb.ts · goldfish.ts · kuhli.ts · silverDollar.ts · axolotl.ts (+ colours) · dwarfFrog.ts (+ colour × pattern looks)
@@ -27,7 +27,7 @@ src/
   haptics.ts             vibration feedback on supported phones (a system tick on iPhone)
   prefs.ts               comfort settings: reduce motion and the left-handed 3D layout
   styles.css             HUD and panel styles
-  save.ts                localStorage state
+  save.ts                localStorage state: save version 2 keeps a list of tanks (TankSave); the active one is unpacked flat into GameState
   scene/stage.ts         renderer, camera fit, soft lights, tank frame and lid, back panel, gravel, water surface, fog
   scene/room.ts          living room: striped wallpaper, mint wainscot, wood floor, rug, a wide drawer-and-door
                          sideboard the tank stands on (lamp, books, plant and photo on top, spaced out to suit wider tanks), framed prints, plus
@@ -69,7 +69,7 @@ src/
   ui/bubbleBoot.ts       inlined boot script that puts the bubble screen up before the game loads
   ui/hud.ts              gauges (shown in the Tank panel), gauge warnings, money, notification banners (tap or flick up to dismiss), floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
-  ui/panels.ts           Supplies, Tank (Pets cards, Water gauges, Equipment) + Settings (graphics, sound, updates, start over)
+  ui/panels.ts           Supplies, Tank (Pets cards, Water gauges, Equipment), Tanks (every tank: go, rename) + Settings (graphics, sound, updates, start over)
   ui/swipeTabs.ts        tab row with a sliding highlight + swipe between pages (Supplies, Tank)
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models

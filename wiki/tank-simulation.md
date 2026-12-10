@@ -20,7 +20,7 @@ are getting hungry. Time to feed them!"), at most once every 90 seconds per gaug
   (up to 8 plants count). Overcrowding speeds up dirt, drains oxygen, lowers happiness and cuts allowance.
 - **Food** that isn't eaten sinks, rots on the gravel and turns into waste.
 
-Limits depend on the [tank size](supplies.md#tank-sizes-and-the-lid): Small **12 pets / 10 plants + decor**, Medium **30 / 16**, Large **40 / 24** (pets are fish, shrimp and snails together; gear is separate).
+Limits depend on the [tank size](supplies.md#tank-sizes-and-the-lid): Tiny **4 pets / 4 plants + decor**, Small **12 / 10**, Medium **30 / 16**, Large **40 / 24** (pets are fish, shrimp and snails together; gear is separate).
 
 ## Day and night
 

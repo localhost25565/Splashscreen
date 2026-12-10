@@ -12,7 +12,7 @@ You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep
 drop by at random times during the day (8 AM to 8 PM in-game) and pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
 plants, decor, tank backgrounds, substrates, gear, food and medicine from Supplies. Neglect has consequences: pets
 get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (a betta, guppy, neon tetra or goldfish; never a
-loach, silver dollar, frog, shrimp or snail) in an empty **Small** tank with **no filter**, **no lid** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
+loach, silver dollar, frog, shrimp or snail) in an empty **Tiny Tank** with **no filter**, **no lid** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
 empty and you can't afford even the cheapest pet, it's [game over](economy.md#game-over).
 
 ## How to play
@@ -54,12 +54,12 @@ The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
 - **Reduce motion:** on/off switch that cuts the animations: panels and banners appear at once, the floating +$ fades
   in place instead of rising, and the bubble loading screen becomes a plain fade. Until you touch it, it follows the
   device's own reduced-motion setting.
-- **Left-handed 3D controls** (touch screens only): moves the fish cam's joystick to the right, and the dash button,
+- **Controls on the left** (touch screens only; the left-handed layout): moves the fish cam's joystick to the right, and the dash button,
   close (X) button and pet card to the left.
 - **Updates:** **Check for updates** saves your tank and reloads the game, picking up the newest version if there is one.
-- **Saved data:** **Export** downloads your tank as a `.json` file; **Import** asks you to confirm, then replaces the current tank with a file you pick and reloads. A file that isn't saved-game data is refused with a message.
+- **Backup:** **Save backup** downloads your whole game (every tank) as a `.json` file; **Load backup** asks you to confirm, then replaces the current game with a file you pick and reloads. A file that isn't saved-game data is refused with a message.
 - **Start over (reset save):** an in-game confirmation popup, then it wipes the tank and begins a new one with a random starter fish
-  and the beginner kit ($5.00, Small tank). Music, sound, graphics, haptics, motion and layout settings are kept.
+  and the beginner kit ($5.00, Tiny Tank). Music, sound, graphics, haptics, motion and layout settings are kept.
 
 Choices are saved on the device (`localStorage`).
 
@@ -83,7 +83,7 @@ bars says what (for example "Wants more room: the tank is crowded").
 
 ### 3D fish cam
 
-- **Mobile:** left joystick (right, with Settings → Left-handed 3D controls) to swim and turn, drag the screen to look around and tilt (swim forward to rise or dive),
+- **Mobile:** left joystick (right, with Settings → Controls on the left) to swim and turn, drag the screen to look around and tilt (swim forward to rise or dive),
   the wind button to dash (the ring shows the cooldown), the close (X) button to exit.
 - **Desktop:** `W`/`S` or `↑`/`↓` swim, `A`/`D` or `←`/`→` turn, mouse drag to look and tilt, `Space`/`Shift` dash (holding the key doesn't repeat it),
   `Esc` exit.

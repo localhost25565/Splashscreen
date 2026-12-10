@@ -23,6 +23,26 @@ const easeOutBack = (t: number) => 1 + 2.1 * Math.pow(t - 1, 3) + 1.1 * Math.pow
 
 const reduced = () => prefs.reducedMotion;
 
+/**
+ * Handing the bubble screen across a page reload (switching tanks, a tank upgrade): the page about to reload stores the
+ * bubbles' layout seed and a picture of the last frame. The new page's head script shows the picture on its very first
+ * paint (see index.html), then bubbleBoot rebuilds the same bubbles in the same places, bobbing in step (their motion
+ * runs on the wall clock), so it looks like one loading screen, not two.
+ */
+const SEED_KEY = "splashscreen.wipeSeed";
+const SNAP_KEY = "splashscreen.wipeSnap";
+
+/** small seeded random generator (mulberry32), so a layout can be rebuilt exactly */
+function seeded(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export class Wipe {
   readonly canvas = document.createElement("canvas");
   private ctx = this.canvas.getContext("2d")!;
@@ -38,8 +58,12 @@ export class Wipe {
   private revealEnd = 0;
   private onCovered: (() => void) | null = null;
   private onDone: (() => void) | null = null;
+  readonly seed: number;
+  private rand: () => number;
 
-  constructor() {
+  constructor(seed = Math.floor(Math.random() * 2 ** 31)) {
+    this.seed = seed;
+    this.rand = seeded(seed);
     const c = this.canvas;
     c.id = "bubbleWipe";
     c.setAttribute("aria-hidden", "true");
@@ -59,13 +83,13 @@ export class Wipe {
     const unit = Math.min(w, h) / 700;
     const list: Bubble[] = [];
     const add = (r: number) => {
-      const y = Math.random() * (h + r) ;
-      list.push({ x: Math.random() * w, y, r, grow: clamp01((h - y) / h) * 0.5 + Math.random() * 0.12, pop: Math.random() * 0.55, wob: Math.random() * TAU });
+      const y = this.rand() * (h + r) ;
+      list.push({ x: this.rand() * w, y, r, grow: clamp01((h - y) / h) * 0.5 + this.rand() * 0.12, pop: this.rand() * 0.55, wob: this.rand() * TAU });
     };
     const big = 7 + Math.round(unit * 2);
-    for (let i = 0; i < big; i++) add((90 + Math.random() * 90) * unit);
+    for (let i = 0; i < big; i++) add((90 + this.rand() * 90) * unit);
     const n = Math.min(260, Math.round((w * h) / 5200));
-    for (let i = 0; i < n; i++) add((10 + Math.pow(Math.random(), 2.2) * 80) * unit);
+    for (let i = 0; i < n; i++) add((10 + Math.pow(this.rand(), 2.2) * 80) * unit);
     list.sort((a, b) => b.r - a.r); // big ones underneath, small ones on top
     this.bubbles = list;
     this.coverEnd = Math.max(...list.map((b) => b.grow)) + SWELL;
@@ -104,7 +128,8 @@ export class Wipe {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
     const since = (now - this.phaseAt) / 1000;
-    const alive = (now - this.t0) / 1000;
+    // the drift and bob run on the wall clock, so a page that picks the screen up after a reload carries on in step
+    const alive = ((performance.timeOrigin + now) / 1000) % 3600;
 
     if (this.phase === "cover" && since >= this.coverEnd) {
       this.phase = "hold";
@@ -285,9 +310,39 @@ export async function bubbleOpen(hold = 150) {
 /** start the covered screen at once (called by the tiny script at the top of the page) */
 export function bubbleBoot() {
   if (current || (window as unknown as { __bubbleBoot?: Wipe }).__bubbleBoot) return;
-  const w = new Wipe();
+  // after a reload behind the bubbles, rebuild the very same ones
+  let seed: number | undefined;
+  try {
+    const s = sessionStorage.getItem(SEED_KEY);
+    if (s) seed = +s;
+    sessionStorage.removeItem(SEED_KEY);
+    sessionStorage.removeItem(SNAP_KEY);
+  } catch {
+    /* private mode */
+  }
+  const w = new Wipe(seed);
   w.startCovered();
   (window as unknown as { __bubbleBoot?: Wipe }).__bubbleBoot = w;
+  // once the live bubbles have drawn (they cover everything), drop the still picture the page started with
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove("resume");
+      document.getElementById("wipeSnap")?.remove();
+    }),
+  );
+}
+
+/** the screen is covered and the page is about to reload: store what the next page needs to carry the bubbles on */
+export function bubbleHandoff() {
+  const w = current;
+  try {
+    if (w instanceof Wipe && !reduced()) {
+      sessionStorage.setItem(SEED_KEY, String(w.seed));
+      sessionStorage.setItem(SNAP_KEY, w.canvas.toDataURL("image/jpeg", 0.85));
+    } else sessionStorage.setItem(SNAP_KEY, "color"); // reduced motion: a plain fade colour
+  } catch {
+    /* storage full or private mode: the next page just starts its own bubbles */
+  }
 }
 
 // ---- reduced motion: a plain fade instead of bubbles

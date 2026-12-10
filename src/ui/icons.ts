@@ -69,6 +69,24 @@ const ICONS: Record<string, [Tone, string]> = {
   rotateCcw: ["slate", `<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 3.5v4.6h4.6"/>`],
   wave: ["slate", `<g transform="rotate(-14 12 13)"><path d="${HAND}" ${T}/></g><path d="M3.2 6.5a5 5 0 0 1 2.5-3.2M20.2 15.5a5 5 0 0 1-1.6 3.4"/>`],
   tank: ["slate", `<path d="${cog(8, 7.2, 9.6)}" ${T}/><circle cx="12" cy="12" r="2.8"/>`],
+  // a fishbowl: rim, round bowl, tinted water under the water line, a fish and two bubbles (the Tanks button)
+  aquarium: ["teal", `<path d="M4.6 10h14.8c.6 1.4.9 2.8.9 4 0 3.5-2.9 6.5-6.3 6.5h-4c-3.4 0-6.3-3-6.3-6.5 0-1.2.3-2.6.9-4z" ${T}/><path d="M4.5 4h15"/><path d="M7 4C5 6.2 3.7 10.4 3.7 14c0 3.5 2.9 6.5 6.3 6.5h4c3.4 0 6.3-3 6.3-6.5 0-3.6-1.3-7.8-3.3-10"/><path d="M4.6 10h14.8"/><path d="M9.6 15.6c.8-1 1.8-1.5 2.9-1.5 1.1 0 2.2.6 3.1 1.5-.9.9-2 1.5-3.1 1.5-1.1 0-2.1-.5-2.9-1.5z"/><path d="M9.6 15.6l-1.5-1.2v2.4z" ${S}/><circle cx="16.6" cy="11.9" r=".8" ${S}/><circle cx="16" cy="13.4" r=".6" ${S}/>`],
+  // two arrows trading places (switch to another tank)
+  swap: ["slate", `<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>`],
+  // a phone buzzing (the Haptics setting)
+  vibrate: ["purple", `<rect x="8" y="5" width="8" height="14" rx="2" ${T}/><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/>`],
+  // an arcade joystick (the fish cam controls setting)
+  joystick: ["blue", `<path d="M21 17a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z" ${T}/><path d="M6 15v-2"/><path d="M12 15V9"/><circle cx="12" cy="6" r="3" ${T}/>`],
+  // a dashed circle trailing a solid one: motion, toned down (the Reduce motion setting)
+  calm: ["teal", `<circle cx="9" cy="12" r="6.5" stroke-dasharray="2.6 2.4"/><circle cx="15" cy="12" r="6.5" ${T}/>`],
+  // two beamed notes (the Music setting)
+  music: ["purple", `<path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><path d="M21 6 9 9.5"/><circle cx="18" cy="16" r="3" ${T}/><circle cx="6" cy="19" r="3" ${T}/>`],
+  // a cloud with arrows going round (Settings → Updates)
+  cloudSync: ["blue", `<path d="M20.996 15.251A4.5 4.5 0 0 0 17.495 8h-1.79a7 7 0 1 0-12.709 5.607"/><path d="m17 18-1.535 1.605a5 5 0 0 1-8-1.5"/><path d="M17 22v-4h-4"/><path d="M7 10v4h4"/><path d="m7 14 1.535-1.605a5 5 0 0 1 8 1.5"/>`],
+  // a database drum (Settings → Backup)
+  database: ["blue", `<ellipse cx="12" cy="5" rx="9" ry="3" ${T}/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>`],
+  // an exclamation mark in a circle (Settings → Start Over)
+  alert: ["red", `<circle cx="12" cy="12" r="10" ${T}/><path d="M12 8v4"/><path d="M12 16h.01"/>`],
   shop: ["amber", `<path d="M6.2 7h14.3l-2.3 8.3H7.8z" ${T}/><path d="M2.5 4h2.6l2.6 11.8h11"/><circle cx="9" cy="19.4" r="1.5" ${S}/><circle cx="17" cy="19.4" r="1.5" ${S}/>`],
   soundOn: ["slate", `${SPEAKER}<path d="M15.2 9.2a4 4 0 0 1 0 5.6M17.8 6.6a7.6 7.6 0 0 1 0 10.8"/>`],
   soundOff: ["slate", `${SPEAKER}<path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/>`],
@@ -109,7 +127,8 @@ const ICONS: Record<string, [Tone, string]> = {
   sick: ["green", `${FACE}<path d="M7.6 10.3h2.8M13.6 10.3h2.8M8 15.6c.7-.8 1.3-.8 2 0s1.3.8 2 0 1.3-.8 2 0 1.3.8 2 0"/>`],
   warning: ["amber", `<path d="M10.3 4.4a2 2 0 0 1 3.4 0l7.6 13.1a2 2 0 0 1-1.7 3H4.4a2 2 0 0 1-1.7-3z" ${T}/><path d="M12 9.3v4.9" stroke-width="2"/><circle cx="12" cy="17" r="1.1" ${S}/>`],
   star: ["amber", `<path d="M12 3l2.7 5.5 6 .9-4.4 4.2 1 6L12 16.8l-5.3 2.8 1-6-4.4-4.2 6-.9z" ${T2}/>`],
-  money: ["green", `<rect x="2.5" y="6.5" width="19" height="11" rx="2.2" ${T}/><circle cx="12" cy="12" r="2.6"/><circle cx="6" cy="12" r=".9" ${S}/><circle cx="18" cy="12" r=".9" ${S}/>`],
+  // a banknote (the allowance pill and money banners)
+  money: ["green", `<rect x="2" y="6" width="20" height="12" rx="2" ${T}/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>`],
   flower: ["pink", `${[0, 1, 2, 3, 4]
     .map((i) => {
       const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
@@ -119,7 +138,7 @@ const ICONS: Record<string, [Tone, string]> = {
 };
 
 export type IconName =
-  | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
+  | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "aquarium" | "swap" | "vibrate" | "joystick" | "calm" | "music" | "cloudSync" | "database" | "alert" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
   | "heart" | "heartBroken" | "sparkle" | "bubbles" | "temp" | "fish" | "boost" | "close" | "check" | "plant"
   | "sprout" | "decor" | "wrench" | "pill" | "flame" | "bulb" | "sun" | "moon" | "clock" | "snowflake" | "swirl" | "pencil" | "info" | "happy"
   | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear" | "rotateCw" | "rotateCcw";

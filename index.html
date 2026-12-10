@@ -12,6 +12,21 @@
     <style>html, body { background: #1d3b42; }</style>
     <link rel="stylesheet" href="./src/styles.css" />
     <script>
+      // Reloaded behind the bubble screen (tank switch / upgrade): show the last frame of bubbles on the very first paint,
+      // until the game's own bubble screen takes over (see bubbleHandoff / bubbleBoot in src/ui/bubbleWipe.ts).
+      (function () {
+        try {
+          var snap = sessionStorage.getItem("splashscreen.wipeSnap");
+          if (!snap) return;
+          var st = document.createElement("style");
+          st.id = "wipeSnap";
+          st.textContent = 'html.resume::after{content:"";position:fixed;inset:0;z-index:59;background:#1a6f88' + (snap !== "color" ? ' url(' + snap + ') 0 0/100% 100% no-repeat' : '') + '}';
+          document.head.appendChild(st);
+          document.documentElement.classList.add("resume");
+        } catch (e) {}
+      })();
+    </script>
+    <script>
       // Startup watchdog: if the game hasn't drawn its first frame after 15 s (or the script throws first), reload once.
       // The flag stops a reload loop: a second failure just stays on the loading screen and logs to the console.
       (function () {
@@ -44,7 +59,7 @@
           <div id="leftCol">
           <div id="money" class="pill" title="Allowance">
             <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="ring-bg" /><circle cx="18" cy="18" r="15" class="ring-fg" id="checkinRing" /></svg>
-            <span class="coin">$</span><b id="moneyVal">0.00</b>
+            <span class="coin" aria-hidden="true"><i data-icon="money"></i></span><b id="moneyVal">0.00</b>
           </div>
             <div id="btnRow">
               <button id="btnPause" class="round" aria-label="Pause" title="Pause"></button>
@@ -53,6 +68,7 @@
           </div>
         </header>
         <div id="clock" class="pill" title="Time of day"><span id="clockIcon"></span><b id="clockText">6:00 AM</b></div>
+        <button id="btnTanks" class="round" aria-label="Tanks" title="Tanks"><i data-icon="aquarium"></i></button>
         <div id="pauseOverlay" class="hidden"><div class="pill">Paused · tap anywhere to resume</div></div>
         <div id="hint" class="hint"></div>
         <div id="feedChooser" class="chooser hidden">
@@ -111,6 +127,11 @@
         <div id="tankTabs"></div>
         <div id="gauges"></div>
         <div class="sheet-body" id="tankBody"></div>
+      </div>
+
+      <div id="tanksPanel" class="sheet hidden">
+        <div class="sheet-head"><h2>Tanks</h2><button class="close" data-close="tanksPanel" data-icon="close"></button></div>
+        <div class="sheet-body" id="tanksBody"></div>
       </div>
 
       <div id="settingsPanel" class="sheet hidden">

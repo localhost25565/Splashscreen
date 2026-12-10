@@ -24,8 +24,13 @@ On iPhone (iOS 18+) each buzz instead clicks a hidden switch-style checkbox, whi
 
 **Loading screen** (`src/ui/bubbleWipe.ts`): a screen of soap bubbles drawn on one canvas. They rise and swell until they fill the
 screen, the scene changes behind them, then they pop one by one to reveal it. It's the first thing you see (`bubbleBoot.ts` is built
-separately and inlined into the page, so it's up before the game has downloaded) and plays again for the Pet Store doors and the
-tank-upgrade restart. With Settings → Reduce motion on it's a plain fade.
+separately and inlined into the page, so it's up before the game has downloaded; on the dev server, which has no inlined
+script, `main.ts` puts it up first thing) and plays again for the Pet Store doors, the tank-upgrade restart and switching
+tanks. **Across a restart it is one loading screen:** before reloading, `bubbleHandoff` stores the bubbles' layout seed
+and a JPEG of the last frame in `sessionStorage`; the new page's head script shows that picture on its very first paint,
+then `bubbleBoot` rebuilds the same bubbles from the seed (their drift and bob run on the wall clock, so they carry on in
+step) and drops the picture. Until the game has drawn its first frame the page background is the loading screen's deep
+teal; the room's brown (`html.booted`) only comes in after. With Settings → Reduce motion on it's a plain fade.
 
 ---
 

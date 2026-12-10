@@ -32,12 +32,14 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | Gear | Air Bubbler | $8 | Big O₂ boost, fish play in its bubbles |
 | | Heater | $10 | Warms water toward your target |
 | | Chiller | $12 | Cools water toward your target |
-| | Tank Light Lv 1 | $9 | LED bar hanging in the air gap under the lid, clear of the water (it shrinks to fit the Small tank). **3 brightness levels** (Low / Medium / High, set in Tank → Equipment): plants make +30% / +50% / +70% O₂, the night tint is softer, and the light shafts and the water's glow get stronger. The glow is a soft wash over the water only, so a brighter light lights the tank without brightening the whole room. **Too much light for your plants lets algae bloom**: the light "wants" about 1.5 / 2.5 / 3.5 plants (Low / Medium / High; duckweed rafts count), and each plant it is short of makes the water get dirty a little faster. A note in Tank → Equipment tells you when it is too bright. Without it the tank has no light at all: no lit lid strip and no light shafts. It also makes **silver dollars and neon tetras shimmer** and brightens **GloFish** (see [Glow and shimmer](pets.md#glow-and-shimmer)) |
+| | Tank Light Lv 1 | $9 | LED bar hanging in the air gap under the lid, clear of the water (it shrinks to fit the Tiny and Small tanks). **3 brightness levels** (Low / Medium / High, set in Tank → Equipment): plants make +30% / +50% / +70% O₂, the night tint is softer, and the light shafts and the water's glow get stronger. The glow is a soft wash over the water only, so a brighter light lights the tank without brightening the whole room. **Too much light for your plants lets algae bloom**: the light "wants" about 1.5 / 2.5 / 3.5 plants (Low / Medium / High; duckweed rafts count), and each plant it is short of makes the water get dirty a little faster. A note in Tank → Equipment tells you when it is too bright. Without it the tank has no light at all: no lit lid strip and no light shafts. It also makes **silver dollars and neon tetras shimmer** and brightens **GloFish** (see [Glow and shimmer](pets.md#glow-and-shimmer)) |
 | | Tank Light Lv 2 | $15 | Adds **RGB**: pick one of 8 preset colours or any colour with the picker. The bar's face, the lid strip, the light shafts and the tank's glow take the colour. **Plants use some colours better than others**: red and blue (and mixes like magenta) boost the plant oxygen up to ×1.2, white is ×1, and green is poor (down to ×0.55), as in real life |
 | | Tank Light Lv 3 | $25 | Adds **Auto day / night**: with it on, the light shines by day and fades out over dusk, then fades back in at dawn, so you never have to switch it. A **Moonlight** option makes it glow a dim blue at night instead of switching off (no oxygen or algae effect) |
 | | Tank Lid | $6 | Starts the game without one. Switch it on/off in Tank → Equipment (see [Tank sizes and the lid](#tank-sizes-and-the-lid)) |
-| | Medium Tank | $15 | Bigger tank: 30 pets, 16 plants and decor, 1× capacity. The game restarts once to set it up |
-| | Large Tank | $35 | Biggest tank: 40 pets, 24 plants and decor, 1.8× capacity. Needs the Medium Tank |
+| | Small Tank | $20 | Grows the Tiny Tank: 12 pets, 10 plants and decor, 0.85× capacity. The game restarts once to set it up |
+| | Medium Tank | $60 | 30 pets, 16 plants and decor, 1× capacity. Needs the Small Tank |
+| | Large Tank | $150 | Biggest tank: 40 pets, 24 plants and decor, 1.8× capacity. Needs the Medium Tank |
+| | Extra Tank (last in Gear) | $10 | A whole new **Tiny** tank with its own pets, gear and look (see [More tanks](#more-tanks)). The same price every time; shows *You have N of 4* |
 | | Auto Feeder Lv 1 | $15 | Sits on the rim (drag it sideways with the Move tool). Drops a pinch from your stock every 1–8 in-game hours (default 4, set in Tank → Equipment) and waits for morning rather than feeding at night. **Pick the food**: flakes or treat pellets |
 | | Auto Feeder Lv 2 | $20 | Adds **portion control**: choose 1–5 pinches per feeding (needs Lv 1) |
 | | Auto Feeder Lv 3 | $30 | Adds a **hunger sensor**: when a fish begs at the top of the tank (see below) it dispenses straight away, day or night, then rests 45 seconds so the food can be eaten. Switch it on or off in Tank → Equipment (needs Lv 2) |
@@ -49,13 +51,46 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Water Conditioner ×3 | $3 | Use in Tank → Water: +20% cleanliness at once and dirt builds up at about a third of the speed for 3 minutes |
 | | Fish Medicine ×2 | $4 | Cures a sick fish |
 
-Gear is one per kind (owned gear shows *Owned* with a tick). Plants and decor can be bought repeatedly until the tank is full.
+Gear is one per kind **in each tank** (owned gear shows *Owned* with a tick); the size upgrades are per tank too. Plants and decor can be bought repeatedly until the tank is full.
+
+### More tanks
+
+You can own up to **four tanks**. Buy them with the **Extra Tank** item in Supplies → Gear ($10 each). Each new tank
+starts **Tiny, empty and with no gear**, and grows with the same size upgrades as any tank. It keeps its own:
+
+- pets (including dead ones and snails waiting on the sideboard), plants and decor
+- gear (filter, heater, light, feeder, lid, …), with their positions and settings, and its own Small / Medium / Large upgrades
+- water (cleanliness, oxygen, temperature, poop, algae, shells, food in the water)
+- background, substrate and frame (looks you have bought can be used in any tank)
+
+Money, food, medicine, conditioner, stats, the Pet Store's stock and the day/night clock are shared by all tanks.
+
+**The Tanks button** under the clock is a round fishbowl icon (no text; its tooltip names the tank you're looking at).
+It opens the **Tanks** panel (a
+bottom drawer on phones, a side sheet on desktop) with a card for every tank: its size, pets and plants & decor against
+the size's limits, and when you last visited it. Press the **switch button** (two arrows) to go to a tank, or the pencil to **rename** any tank
+(up to 16 characters; new tanks are called Tank 2, Tank 3, …). The bubble screen covers the switch, because the scene is
+built for one tank size when the page loads (the same restart as a size upgrade). The bubbles carry straight across
+the restart, so it plays as one loading screen. The button can't be used inside the Pet
+Store or the fish cam.
+
+**Only the tank you're looking at runs.** The others wait on the shelf and count **time away** from when you left them,
+exactly as if the game had been closed (see [Saving and time away](saving.md)): capped at an hour, and no pet dies.
+Pets bought in the Pet Store go into the tank you're looking at, and the parents' check-ins and payouts judge only that
+tank (an empty tank earns no allowance, even if another one is full).
+
+**Moving pets:** in **Tank → Pets**, open a pet's **More** and press **Move tank**, then pick the tank. A tank that is
+full (its size's pet limit) can't be picked. The pet turns up in the middle of the other tank the next time you go there.
 
 ### Tank sizes and the lid
 
-A new game starts with the **Small** tank (12 pets, 10 plants and decor, 0.85× capacity) and **no lid**. Saves from before
-sizes existed keep the original tank, which is now called **Medium**. The sizes are bought in order in Supplies → Gear, as
-one-time upgrades. The tank is built when the page loads, so buying one saves the game and restarts it once. Your pets,
+A new game starts with the **Tiny Tank** (4 pets, 4 plants and decor, 0.7× capacity) and **no lid**. The sizes are
+bought in order in Supplies → Gear, as one-time upgrades for the tank you're looking at: **Small $20 → Medium $60 →
+Large $150**. Upgrading is the game's long-term goal: at roughly $1 a minute of allowance and chores, Small takes about
+20 minutes, Medium about an hour and Large two hours or more. Every piece of gear fits in the Tiny Tank (filter, heater,
+chiller, bubbler, light bar, feeder and lid all scale to it), so nothing is locked by size. Saves from before the Tiny
+Tank keep their Small tank (and own the Small upgrade); saves from before sizes existed keep the original tank, which is
+now called **Medium**. The tank is built when the page loads, so buying one saves the game and restarts it once. Your pets,
 plants and gear stay where they are and the tank grows around them.
 
 - **Looking round the tank (look mode, lid off):** drag the water to swing the camera round to the side or up to the top.

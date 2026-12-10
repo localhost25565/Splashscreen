@@ -1,23 +1,32 @@
 // Tank sizes and the water volume the whole simulation lives in.
 
-export type TankSize = "small" | "medium" | "large";
+export type TankSize = "tiny" | "small" | "medium" | "large";
 
-/** The three tanks. Medium is the original tank, so saves from before sizes existed keep their tank. */
+/**
+ * The four sizes, upgraded in order (Tiny → Small → Medium → Large). New games and every Extra Tank start Tiny.
+ * Medium is the original tank, so saves from before sizes existed keep their tank.
+ */
 export const TANK_SIZES: Record<TankSize, { name: string; w: number; h: number; d: number; maxPets: number; maxItems: number; capacity: number }> = {
+  tiny: { name: "Tiny", w: 4, h: 3.4, d: 2.6, maxPets: 4, maxItems: 4, capacity: 0.7 },
   small: { name: "Small", w: 5.6, h: 4, d: 3.2, maxPets: 12, maxItems: 10, capacity: 0.85 },
   medium: { name: "Medium", w: 8, h: 5, d: 4.2, maxPets: 30, maxItems: 16, capacity: 1 },
   large: { name: "Large", w: 10.4, h: 5.8, d: 4.8, maxPets: 40, maxItems: 24, capacity: 1.8 },
 };
 
-/** Which tank this device's save uses. Read once at load: buying a bigger tank saves and reloads the game. */
+/**
+ * The size of the active tank in this device's save. Read once at load: buying a bigger tank, or switching to
+ * another tank, saves and reloads the game.
+ */
 function savedTankSize(): TankSize {
   try {
     const raw = localStorage.getItem("splashscreen.save.v1") ?? localStorage.getItem("fishtank.save.v1");
-    if (!raw) return "small"; // a brand-new game starts with the small tank
-    const t = JSON.parse(raw)?.tank;
-    return t === "small" || t === "large" ? t : "medium"; // older saves: the original (medium) tank
+    if (!raw) return "tiny"; // a brand-new game starts with the Tiny Tank
+    const s = JSON.parse(raw);
+    // version 2 keeps every tank in a list; version 1 had one tank with its size at the top
+    const t = s?.version === 2 ? s.tanks?.[Math.min(Math.max(0, s.active | 0), (s.tanks?.length ?? 1) - 1)]?.tank : s?.tank;
+    return t === "tiny" || t === "small" || t === "large" ? t : "medium"; // older saves: the original (medium) tank
   } catch {
-    return "small";
+    return "tiny";
   }
 }
 export const TANK_SIZE: TankSize = savedTankSize();

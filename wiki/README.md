@@ -10,7 +10,7 @@ For setup and hosting, see the [README](../README.md).
 | [The tank simulation](tank-simulation.md) | The six gauges, day and night, sickness and medicine, decor collision, duckweed shading |
 | [Pets](pets.md) | Fish species, sizes and needs; [shrimp, snails and crabs](pets.md#shrimp-snails-and-crabs); [everyday behaviour, night rest and duckweed](pets.md#everyday-behaviour-night-rest-and-duckweed); [looks, glow and shimmer](pets.md#looks-glow-and-shimmer) |
 | [Pet Store](pet-store.md) | Shelves, rotation, stock and deliveries |
-| [Supplies](supplies.md) | Plants, decor, gear, food, tank sizes and the lid, backgrounds and substrates |
+| [Supplies](supplies.md) | Plants, decor, gear, food, [more tanks](supplies.md#more-tanks), tank sizes and the lid, backgrounds and substrates |
 | [Saving and time away](saving.md) | What is saved, time-away catch-up |
 | [Graphics, sound, UI and technical notes](graphics-sound-ui.md) | Quality modes, audio, haptics, loading screen, PWA, performance, hosting |
 | [Project layout](code-layout.md) | File-by-file map of the source |

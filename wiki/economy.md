@@ -22,7 +22,7 @@ back more cleanliness when scrubbed.
 
 The check-in score combines cleanliness, oxygen, temperature comfort, fish happiness and hunger. Below roughly 45%
 the parent says the tank "needs some love" and pays nothing. Overcrowding cuts the payout. Only living fish count
-toward the check-in, and an empty tank earns no allowance.
+toward the check-in, and an empty tank earns no allowance. With several tanks, only the tank you're looking at is judged.
 
 Mom or Dad drop by at random times, but only while they're up: **8 AM to 8 PM** on the in-game clock. Each visit
 comes 1 to 3½ in-game hours (30 to 105 seconds) after the last, so about 5 to 6 visits a day, never at night. A
@@ -41,5 +41,6 @@ average of its health, happiness and hunger; a sick fish counts as zero):
 
 ### Game over
 
-If there are **no living pets, no dead ones left in the tank** (you have to say goodbye to them first), and you have
+If there are **no living pets, no dead ones left in the tank** (you have to say goodbye to them first), no living pets
+in any of your other tanks, and you have
 **less money than the cheapest pet** (a $0.80 pond snail), a *Game over* screen appears with a **Start over** button.

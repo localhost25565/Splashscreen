@@ -34,6 +34,14 @@ and the pet store's price tiers.
 **First step:** a spike on guppies, since they're live-bearing and simple. That proves out `sex`, growth and fry
 before bettas are tackled.
 
+### Round fishbowl for the Tiny Tank (planned)
+
+The starter tank is a small rectangular **Tiny Tank** for now. The plan is to make it a real round fishbowl: curved
+glass, a round opening, a circular boundary for swimming and crawling, algae on a curved surface, and new mounting
+spots for the filter, heater, light and feeder (or a bowl-only version of each). The tank code assumes a glass box
+almost everywhere (`TANK.w / d`, the frame, back panel, gravel, collision, item and gear placement), so this is its
+own project.
+
 ### Other ideas
 
 - **Fish that jump out of an open tank** (built once, then removed for now). With the lid off, a stressed or startled fish
