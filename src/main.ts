@@ -1181,7 +1181,6 @@ function toNdc(x: number, y: number) {
 
 // ---- escaped snails (open tank)
 function letEscape(f: Critter) {
-  exitWallpaper(); // the escape mark and the Look tool are needed to put it back
   fish.splice(fish.indexOf(f), 1);
   f.sleeping = false;
   const side = Math.random() < 0.5 ? -1 : 1;
@@ -1603,6 +1602,30 @@ let wallFsPending = false;
 let wallOwnsFs = false;
 let wallHintTimer = 0;
 const wallHint = $("wallHint");
+/** wallpaper mode hides the per-pet escape marks: this one pulses at the top centre while any pet is out of the tank.
+ * Tapping it leaves wallpaper mode in the Look tool, so the pet's own marker can be tapped to put it back. */
+const wallAlert = $("wallAlert");
+let wallAlertShown = false;
+wallAlert.addEventListener("pointerdown", (ev) => {
+  ev.stopPropagation();
+  ev.preventDefault();
+  if (!wallpaper) return;
+  const r = wallAlert.getBoundingClientRect();
+  exitWallpaper(r.left + r.width / 2, r.top + r.height / 2);
+  setTool("look");
+});
+function updateWallAlert() {
+  const show = wallpaper && escaped.length > 0 && !store.isOpen;
+  if (show !== wallAlertShown) {
+    wallAlertShown = show;
+    wallAlert.classList.toggle("hidden", !show);
+    if (show) {
+      sound.notify();
+      haptics.buzz("tap");
+    }
+  }
+  if (show) wallAlert.classList.toggle("urgent", escaped.some((e) => e.left < 45));
+}
 
 type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
 type FsEl = HTMLElement & { webkitRequestFullscreen?: (o?: FullscreenOptions) => void };
@@ -2123,6 +2146,7 @@ function frame(now: number) {
     renderer.render(store.scene, store.camera);
   } else {
     placeEscapeMarks();
+    updateWallAlert();
     screenRipple.render(scene, camera, frameDt);
   }
   if (store.isOpen) for (const e of escaped) e.mark.style.display = "none";

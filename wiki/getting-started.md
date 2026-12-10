@@ -44,7 +44,8 @@ screen to go back to the tool you had before.
 
 - iPhone Safari has no full-screen API for web pages, so there wallpaper mode only hides the HUD. The installed app
   (Add to Home Screen) already runs full screen.
-- A snail or crab climbing out of the tank, or game over, ends wallpaper mode so you can see what happened.
+- If a snail climbs out of the tank, its red **!** marker pulses at the top centre of the screen. Tap it to leave
+  wallpaper mode in the Look tool, then tap the snail's own marker to put it back. Game over ends wallpaper mode.
 - With **Reduce motion** on, the ripple is skipped.
 - The ripple is a post pass (`src/scene/screenRipple.ts`) that only runs for the ~1 s it plays.
 

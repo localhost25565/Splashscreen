@@ -884,6 +884,13 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
    so the tank can sit on screen like a live wallpaper and still be cleaned. */
 html.wallpaper #hud2d > :not(#brush), html.wallpaper #hud2d .escape-mark,
 html.wallpaper #toasts, html.wallpaper #floaters { display: none !important; }
+/* a pet climbed out while in wallpaper mode: the escape marker, pulsing at the top centre */
+#wallAlert {
+  left: 50%; top: calc(14px + var(--safe-t)); margin: 0; transform: translateX(-50%);
+  width: 34px; height: 34px; font-size: 20px; padding: 0; border: none; font-family: inherit;
+  pointer-events: auto; cursor: pointer; z-index: 6;
+}
+#wallAlert.hidden { display: none; }
 #wallHint {
   position: absolute; left: 50%; bottom: calc(28px + var(--safe-b)); transform: translate(-50%, 8px);
   padding: 10px 18px; font-size: 14px; font-weight: 700; white-space: nowrap;
