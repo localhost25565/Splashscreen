@@ -1034,7 +1034,7 @@ export class Panels {
         : `<div><label>${icon("swirl")} No filter</label><small>The water gets dirty fast. Buy a filter in Supplies → Gear.</small></div>`);
       row(`<div><label>${icon("fish")} Population ${info.bioload.toFixed(1)} / ${info.capacity.toFixed(1)}</label><small>More plants & a better filter make room for more pets.</small></div>`);
       const cn = s.conditioner ?? 0;
-      const cr = row(`<div style="flex:1;min-width:0"><label>${icon("bubbles")} Water conditioner: ${cn}</label><small>${(e.conditionerT ?? 0) > 0 ? "Working: dirt builds up slowly" : "+20% clean and slower dirt for 3 minutes"}</small></div><button class="btn"></button>`);
+      const cr = row(`<div style="flex:1;min-width:0"><label>${icon("bubbles")} Water conditioner: ${Math.trunc(Number(cn)) || 0}</label><small>${(e.conditionerT ?? 0) > 0 ? "Working: dirt builds up slowly" : "+20% clean and slower dirt for 3 minutes"}</small></div><button class="btn"></button>`);
       const cb = cr.querySelector("button")!;
       cb.textContent = cn ? "Add" : "Buy";
       cb.addEventListener("click", () => {
@@ -1445,7 +1445,7 @@ export class Panels {
         const b = document.createElement("button");
         b.className = "btn care-btn " + (s.medicine ? "medicine" : "buy-med");
         b.innerHTML = s.medicine
-          ? `${icon("pill")}<span>Give medicine</span><small>${s.medicine} left</small>`
+          ? `${icon("pill")}<span>Give medicine</span><small>${Math.trunc(Number(s.medicine)) || 0} left</small>`
           : `${icon("shop")}<span>Buy medicine</span><small>none left</small>`;
         b.addEventListener("click", () => {
           if (!s.medicine) return this.host.buyMedicine();

@@ -3,7 +3,7 @@
 // The game can have several tanks. In memory, GameState is flat: the active tank's fields (fish, items, gear, env, …)
 // sit beside the player's own (money, food, stats, …), so every system works on "the tank" as before. The other tanks
 // wait in `tanks`. On disk (version 2) the tank fields live only inside `tanks`; writeState packs the active tank in.
-import { FISH_NAMES, SPECIES, type SpeciesId, type TankSize } from "./config";
+import { CATALOG, FISH_NAMES, MAX_TANKS, SPECIES, TANK_SIZES, type SpeciesId, type TankSize } from "./config";
 
 export interface FishSave {
   id: number;
@@ -297,12 +297,144 @@ function fromV1(s: GameState & { look: GameState["look"] }): GameState {
   return { ...s, version: 2, tanks: [tank], active: 0, look: { ...s.look, owned: s.look?.owned ?? [] } };
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Sanitising: a save comes from localStorage or from a backup file the player loaded, which anyone could have edited
+// or handed over. Everything is rebuilt from known keys with the right types and sane ranges before the game sees it,
+// so a wrong type can't crash the game or end up as markup in the UI.
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
+const num = (v: unknown, def: number, min = -1e9, max = 1e9) => (typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def);
+const int = (v: unknown, def: number, min = 0, max = 1e9) => Math.round(num(v, def, min, max));
+const str = (v: unknown, def: string, max = 16) => (typeof v === "string" && v.trim() ? v.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max) : def);
+const nums = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((x): x is number => typeof x === "number" && Number.isFinite(x)).slice(0, max) : undefined);
+const SIZES = Object.keys(TANK_SIZES);
+const ITEM_KINDS = new Set(["plant", "decor"]);
+const GEAR_IDS = new Set(CATALOG.filter((c) => c.kind === "gear" && !c.extraTank).map((c) => c.id));
+const ITEM_IDS = new Set(CATALOG.filter((c) => ITEM_KINDS.has(c.kind)).map((c) => c.id));
+
+function cleanFish(f: unknown): FishSave | null {
+  if (!isObj(f) || typeof f.species !== "string" || !Object.prototype.hasOwnProperty.call(SPECIES, f.species)) return null;
+  const species = f.species as SpeciesId;
+  const out: FishSave = {
+    id: int(f.id, 0),
+    species,
+    variant: str(f.variant, SPECIES[species].variants[0].id, 64),
+    name: str(f.name, "Fishy"),
+    hunger: num(f.hunger, 60, 0, 100),
+    happiness: num(f.happiness, 70, 0, 100),
+    health: num(f.health, 100, 0, 100),
+    x: num(f.x, 0, -50, 50),
+    y: num(f.y, 1, -50, 50),
+    z: num(f.z, 0, -50, 50),
+  };
+  if (typeof f.seed === "number" && Number.isFinite(f.seed)) out.seed = f.seed;
+  if (typeof f.grow === "number" && Number.isFinite(f.grow)) out.grow = num(f.grow, 1, 0.4, 1);
+  if (f.bred === true) out.bred = true;
+  if (f.sick === true) out.sick = true;
+  if (f.dead === true) out.dead = true;
+  return out;
+}
+
+function cleanItem(it: unknown): ItemSave | null {
+  if (!isObj(it) || typeof it.id !== "string" || !ITEM_IDS.has(it.id)) return null;
+  const out: ItemSave = { uid: int(it.uid, 0), id: it.id, x: num(it.x, 0, -50, 50), z: num(it.z, 0, -50, 50), rot: num(it.rot, 0, -100, 100) };
+  if (it.up === true) out.up = true;
+  if (typeof it.size === "number") out.size = num(it.size, 1, 0.2, 1.6);
+  return out;
+}
+
+const list = <T>(v: unknown, f: (x: unknown) => T | null, max: number): T[] => (Array.isArray(v) ? v.slice(0, max).map(f).filter((x): x is T => x !== null) : []);
+
+function cleanEnv(e: unknown): GameState["env"] | undefined {
+  if (!isObj(e)) return undefined;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(e)) {
+    const v = e[k];
+    if (typeof v === "number") {
+      if (Number.isFinite(v)) out[k] = v;
+    } else if (typeof v === "boolean") out[k] = v;
+    else if (k === "feederFood") out[k] = v === "pellet" ? "pellet" : "flake";
+    else if (k === "lightSchedule") out[k] = v === "night" ? "night" : "day";
+    else if (["waste", "wasteK", "algae", "food", "decay"].includes(k)) {
+      const a = nums(v, 2000);
+      if (a) out[k] = a;
+    } else if (k === "shells") {
+      out[k] = list(v, (x) => (isObj(x) && typeof x.s === "string" && Object.prototype.hasOwnProperty.call(SPECIES, x.s) ? { s: x.s as SpeciesId, v: str(x.v, "", 64), x: num(x.x, 0, -50, 50), z: num(x.z, 0, -50, 50), k: num(x.k, 1, 0.1, 5), r: num(x.r, 0, -100, 100) } : null), 100);
+    }
+  }
+  return out as GameState["env"];
+}
+
+function cleanTank(t: unknown, i: number): TankSave | null {
+  if (!isObj(t)) return null;
+  const gearPos: Record<string, { x: number; z: number }> = {};
+  if (isObj(t.gearPos)) for (const k of Object.keys(t.gearPos)) if (GEAR_IDS.has(k) || k === "bubbler" || k === "filter" || k === "heater" || k === "chiller" || k === "feeder") {
+    const g = t.gearPos[k];
+    if (isObj(g)) gearPos[k] = { x: num(g.x, 0, -50, 50), z: num(g.z, 0, -50, 50) };
+  }
+  return {
+    name: str(t.name, `Tank ${i + 1}`),
+    tank: (SIZES.includes(t.tank as string) ? t.tank : "medium") as TankSize,
+    fish: list(t.fish, cleanFish, 100),
+    items: list(t.items, cleanItem, 200),
+    gear: Array.isArray(t.gear) ? [...new Set(t.gear.filter((g): g is string => typeof g === "string" && GEAR_IDS.has(g)))] : [],
+    gearPos,
+    gearV: typeof t.gearV === "number" ? int(t.gearV, 2, 0, 10) : undefined,
+    env: cleanEnv(t.env) as GameState["env"],
+    escaped: Array.isArray(t.escaped) ? cleanEscaped(t.escaped) : undefined,
+    look: { background: str(isObj(t.look) ? t.look.background : "", "classic", 32), substrate: str(isObj(t.look) ? t.look.substrate : "", "sand", 32), frame: isObj(t.look) && t.look.frame === "glass" ? "glass" : isObj(t.look) && t.look.frame === "framed" ? "framed" : undefined },
+    savedAt: num(t.savedAt, Date.now(), 0, Date.now()),
+  };
+}
+
+function cleanEscaped(a: unknown[]): GameState["escaped"] {
+  const out: NonNullable<GameState["escaped"]> = [];
+  for (const e of a.slice(0, 50)) {
+    const f = isObj(e) ? cleanFish(e.s) : null;
+    if (f && isObj(e)) out.push({ s: f, left: num(e.left, 60, 0, 1e5), x: num(e.x, 0, -50, 50), z: num(e.z, 0, -50, 50), face: num(e.face, 0, -100, 100) });
+  }
+  return out;
+}
+
+/** rebuild a parsed save (version 1 or 2) from known keys only. Returns null when it isn't a save at all. */
+export function sanitizeSave(raw: unknown): any | null {
+  if (!isObj(raw) || (raw.version !== 1 && raw.version !== 2)) return null;
+  const out: Record<string, any> = {
+    version: raw.version,
+    active: int(raw.active, 0, 0, MAX_TANKS),
+    cents: int(raw.cents, 500, 0, 1e9),
+    medicine: int(raw.medicine, 1, 0, 9999),
+    nextId: int(raw.nextId, 10, 0, 1e9),
+    time: num(raw.time, 0, 0, 1e10),
+    savedAt: num(raw.savedAt, Date.now(), 0, Date.now()),
+    food: { flake: int(isObj(raw.food) ? raw.food.flake : 25, 25, 0, 9999), pellet: int(isObj(raw.food) ? raw.food.pellet : 3, 3, 0, 9999) },
+    stats: { earned: int(isObj(raw.stats) ? raw.stats.earned : 0, 0), fed: int(isObj(raw.stats) ? raw.stats.fed : 0, 0), scrubbed: int(isObj(raw.stats) ? raw.stats.scrubbed : 0, 0) },
+    look: { background: str(isObj(raw.look) ? raw.look.background : "", "classic", 32), substrate: str(isObj(raw.look) ? raw.look.substrate : "", "sand", 32), frame: isObj(raw.look) && raw.look.frame === "glass" ? "glass" : undefined, owned: isObj(raw.look) && Array.isArray(raw.look.owned) ? raw.look.owned.filter((x): x is string => typeof x === "string" && x.length < 40).slice(0, 200) : [] },
+  };
+  if (raw.conditioner !== undefined) out.conditioner = int(raw.conditioner, 0, 0, 9999);
+  if (raw.paused === true) out.paused = true;
+  for (const k of ["checkinAt", "checkinFrom", "checkinTimer"]) if (typeof raw[k] === "number" && Number.isFinite(raw[k])) out[k] = raw[k];
+  if (Array.isArray(raw.store)) {
+    out.store = list(raw.store, (t) => (isObj(t) && typeof t.species === "string" && Object.prototype.hasOwnProperty.call(SPECIES, t.species) ? { species: t.species as SpeciesId, restockAt: num(t.restockAt, 0, 0, 1e14), fish: list(t.fish, (f) => (isObj(f) ? { variant: str(f.variant, "", 64), seed: num(f.seed, 0) } : null), 50) } : null), 50);
+  }
+  if (raw.version === 2) {
+    if (!Array.isArray(raw.tanks)) return null;
+    out.tanks = raw.tanks.slice(0, MAX_TANKS).map(cleanTank).filter((t: TankSave | null): t is TankSave => t !== null);
+    if (!out.tanks.length) return null;
+  } else {
+    // version 1: one tank, fields flat
+    const t = cleanTank({ ...raw, name: "Tank 1" }, 0);
+    if (!t) return null;
+    Object.assign(out, { fish: t.fish, items: t.items, gear: t.gear, gearPos: t.gearPos, gearV: t.gearV, env: t.env, escaped: t.escaped, tank: raw.tank === undefined ? undefined : t.tank });
+  }
+  return out;
+}
+
 export function loadState(): GameState {
   try {
     const raw = localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
     if (!raw) return defaultState();
-    let s = JSON.parse(raw) as GameState;
-    if (!s || (s.version !== 1 && s.version !== 2)) return defaultState();
+    let s = sanitizeSave(JSON.parse(raw)) as GameState | null;
+    if (!s) return defaultState();
     if (s.version === 1) s = fromV1(s);
     if (!Array.isArray(s.tanks) || !s.tanks.length) return defaultState();
     const d = defaultState();
@@ -357,14 +489,15 @@ export function exportSave(): string {
 
 /** check imported text is a saved game and store it; returns an error message, or null when it worked */
 export function importSave(raw: string): string | null {
-  let s: GameState;
+  let parsed: unknown;
   try {
-    s = JSON.parse(raw.trim());
+    if (raw.length > 5_000_000) return "That file is too big to be saved game data";
+    parsed = JSON.parse(raw.trim());
   } catch {
     return "That file isn't saved game data";
   }
-  const ok = s && typeof s === "object" && ((s.version === 1 && Array.isArray(s.fish)) || (s.version === 2 && Array.isArray(s.tanks) && s.tanks.length > 0));
-  if (!ok) return "That file isn't saved game data";
+  const s = sanitizeSave(parsed);
+  if (!s) return "That file isn't saved game data";
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
