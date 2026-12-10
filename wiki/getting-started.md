@@ -1,0 +1,110 @@
+# Getting started and controls
+
+[← Wiki index](README.md)
+
+## What the game is
+
+A mobile-friendly pet fish care game built with **Bun + Three.js only**. Every visual (fish, plants, rocks,
+castle, bubbles, food, algae, gravel, water, even the app icon) is generated in code from geometry and vertex
+colors. There are **no image or texture files** in the project.
+
+You're a kid looking after a fish tank. Feed your fish, scrub the glass and keep the water healthy. Your parents
+drop by at random times during the day (8 AM to 8 PM in-game) and pay allowance for good care. Spend it at the Pet Store: browse its tanks for new fish, shrimp and snails, or pick up
+plants, decor, tank backgrounds, substrates, gear, food and medicine from Supplies. Neglect has consequences: pets
+get sick, and if it goes on long enough they can die. A new game starts with **one random fish** (a betta, guppy, neon tetra or goldfish; never a
+loach, silver dollar, frog, shrimp or snail) in an empty **Small** tank with **no filter**, **no lid** and $5.00, so every plant, decor piece and bit of gear (the Lv 1 filter included) is something you buy. If your tank is
+empty and you can't afford even the cheapest pet, it's [game over](economy.md#game-over).
+
+## How to play
+
+### 2D front view (default)
+
+Feed, Clean and Move are **toggles**: tap one to switch it on, tap it again (or press `Esc`) to switch it off. With none on, the game is in **look mode** (there is no Look button): tap a fish to swim as it (3D mode), tap a dead fish to say goodbye, tap an uprooted plant to replant it, and drag to look round the tank.
+
+| Tool | Key | What it does |
+| --- | --- | --- |
+| **Feed** | `1` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
+| **Clean** | `2` | Drag to scrub algae off the glass and vacuum poop and empty snail shells off the gravel. |
+| **Move** | `3` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. Tap a plant or decoration to select it: a bar shows its name, with a **Remove** button on the right that takes it out of the tank for good (it asks first, and there is no refund); a tap on the tank turns the selected item a step, as do the `R` key and the mouse wheel. Gear moves too: the **air bubbler** goes anywhere on the gravel (its airline and bubble stream come along), the **heater** and **chiller** slide left/right along the back glass, and the **filter** slides along the back rim (its outflow bubbles follow). The **tank light** hangs under the lid and doesn't move. Gear spots are saved. |
+| **Tank** | `Tab` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature and the heater/chiller/bubbler/light switches). |
+| **Shop** | `S` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
+
+`Esc` closes any open panel.
+
+The top-left shows your allowance, with the **pause** and **gear** (Settings) buttons side by side below it. The
+top-right shows the [in-game clock](tank-simulation.md#day-and-night).
+
+### Pause
+
+The pause button freezes the whole game: fish, hunger, water, food and the check-in timer. The HUD is hidden and a
+dim "Paused" message shows; **tap anywhere** (or press `Esc`) to resume. Panels close when you pause, and the shop,
+3D mode and tank taps are blocked until you resume. Pause is saved: a game closed while paused reopens paused, and the
+time it was closed doesn't count against the tank (no [time-away](saving.md#saving-and-time-away) catch-up). The restart after
+buying a bigger tank is the exception: it always reopens unpaused.
+
+### Settings
+
+The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
+
+- **Music:** on/off switch and a volume slider.
+- **Sound effects:** on/off switch and a volume slider.
+- **Graphics:** **Auto**, **Low** or **High**, applied live (see [Graphics, sound and haptics](graphics-sound-ui.md#graphics-sound-and-haptics)).
+- **Haptics:** on/off switch for a short vibration on feeding, buying and earning. Android browsers vibrate; on iPhone
+  (iOS 18 or later) it's a light system tick instead. On browsers that can do neither the switch is greyed out and says so.
+- **Reduce motion:** on/off switch that cuts the animations: panels and banners appear at once, the floating +$ fades
+  in place instead of rising, and the bubble loading screen becomes a plain fade. Until you touch it, it follows the
+  device's own reduced-motion setting.
+- **Left-handed 3D controls** (touch screens only): moves the fish cam's joystick to the right, and the dash button,
+  close (X) button and pet card to the left.
+- **Updates:** **Check for updates** saves your tank and reloads the game, picking up the newest version if there is one.
+- **Saved data:** **Export** downloads your tank as a `.json` file; **Import** asks you to confirm, then replaces the current tank with a file you pick and reloads. A file that isn't saved-game data is refused with a message.
+- **Start over (reset save):** an in-game confirmation popup, then it wipes the tank and begins a new one with a random starter fish
+  and the beginner kit ($5.00, Small tank). Music, sound, graphics, haptics, motion and layout settings are kept.
+
+Choices are saved on the device (`localStorage`).
+
+### Tank → Pets
+
+At the top, chips show how many pets you have, how many need care, and your medicine. Pets that need you come first
+(sick, then getting better, then hungry or unhappy, then happy ones). Each pet has a card with its picture, name
+(tap it, or the pencil, to rename; up to 16 characters), species, a status badge (**Sick**, **Getting better**,
+**Hungry**, **Unhappy** or **Happy**) and three colour-coded bars with percentages: **Health**, **Fullness** and
+**Happiness** (green, amber below 45%, red below 25%). If something is bothering the pet, an amber line under the
+bars says what (for example "Wants more room: the tank is crowded").
+
+- **Give medicine · N left** (big red button): on a sick, untreated pet when you have medicine.
+- **Buy medicine · none left**: the same spot when you have none; it opens Supplies → Food & Care.
+- **Medicine working**: once treated, a blue bar fills as the pet heals. Keep the water clean meanwhile.
+- **Swim as {name}** (or **Control {name}** for the big shrimp and snails): enter 3D mode as that pet. Baby pets
+  that are too small show "Too tiny to control".
+- **More** (or tap the picture): opens the details: scientific name, the species' traits and what it needs, plus
+  **Rename** and **Give to a friend** (rehome it to free up space; a well-cared-for pet may earn a
+  [thank-you gift](economy.md#rehoming-gifts)). **Less** closes them.
+
+### 3D fish cam
+
+- **Mobile:** left joystick (right, with Settings → Left-handed 3D controls) to swim and turn, drag the screen to look around and tilt (swim forward to rise or dive),
+  the wind button to dash (the ring shows the cooldown), the close (X) button to exit.
+- **Desktop:** `W`/`S` or `↑`/`↓` swim, `A`/`D` or `←`/`→` turn, mouse drag to look and tilt, `Space`/`Shift` dash (holding the key doesn't repeat it),
+  `Esc` exit.
+- **Eating:** the pet you're playing eats any food that touches its mouth or head (a slightly bigger reach than
+  the AI fish get), even when it's nearly full. Food lying on the gravel counts: swim just over it.
+
+**Look and feel.** The 3D HUD fades in while the camera swoops toward the fish (no white boxes popping in). Thin fins fade
+softly when seen edge-on and have soft rims, so they never show as hard slivers. Lighting is soft and even. Looking out of
+the tank shows the living room (sideboard, lamp, rug, sofa, side lamp and a plant; a distant room shell is drawn only
+in 3D view), not a void. The room's hanging ceiling light disappears while the orbiting camera swings right past it, so it never gets sliced by the camera.
+
+**Dashing costs energy.** Each dash uses 6 points of the fish's hunger meter, and a fish below 35 hunger (the
+point where fish start looking for food) is too weak to dash: the dash button greys out and is disabled until you feed
+it. A dash leaves a steady stream of small soap-bubble-shaded bubbles behind the tail.
+
+While you swim as a fish, other fish may get curious and circle yours for a few seconds. Neon tetras scatter if
+you swoop past fast.
+
+### Panels
+
+- **Desktop (mouse, 700px+):** Supplies and Tank open as a side sheet docked to the right edge.
+- **Mobile:** they open as a bottom drawer covering half the screen, so the tank stays in view. Pull the handle or header up
+  for full height, down to shrink it back to half, and down again (or flick down) to dismiss it. Tapping the handle or
+  header toggles half and full.

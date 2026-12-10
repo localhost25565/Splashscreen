@@ -11,7 +11,7 @@ The tank has a day/night cycle (6 minutes each); at night pets rest among the pl
 (snails pull into their shells). You start with one
 random fish (a betta, guppy, neon tetra or goldfish) in an empty tank, with no filter (the Lv 1 filter is your first gear to buy). Lose every fish and can't afford another, and it's game over.
 
-**Everything about the game is in the [wiki](wiki.md)**: how to play, the simulation, species behaviour,
+**Everything about the game is in the [wiki](wiki/README.md)**: how to play, the simulation, species behaviour,
 the shop, the code layout and the roadmap.
 
 ## Quick start
@@ -35,16 +35,16 @@ bun run typecheck    # TypeScript check
 ## Fish
 
 Betta, Fancy Guppy, Neon Tetra, GloFish Tetra (six glow colours), Tiger Barb, Fancy Goldfish, Kuhli Loach, Silver Dollar, African Dwarf Frog and the rare Axolotl, each with its own look, behaviour and needs (see the
-[species table](wiki.md#species-behaviour-and-needs)). The kuhli loach is a shy, eel-like bottom dweller that wants
+[species table](wiki/pets.md#species-behaviour-and-needs)). The kuhli loach is a shy, eel-like bottom dweller that wants
 friends and plants to hide in. Water surface ripples and food (every flake and pellet has its own size and shade) are
 generated in code like everything else.
 
 ## Shrimp & snails
 
 Besides fish, the Pet Store sells freshwater shrimp (Cherry, Amano, Bamboo, Vampire, Ghost) and snails (Nerite,
-Mystery, Ramshorn, Malaysian Trumpet, Assassin, Bladder & Pond). They crawl on the gravel and the glass, clean algae,
-breed (or get hunted by assassin snails), and the big ones (bamboo and vampire shrimp, mystery snail) can be
-controlled in 3D. Full details are in [wiki.md](wiki.md#shrimp--snails).
+Mystery, Ramshorn, Malaysian Trumpet, Assassin, Bladder & Pond), plus the Pom Pom Crab, Panther Crab and Dwarf Crayfish, which hunt now and then. They crawl on the gravel and the glass, clean algae,
+breed (or get hunted by assassin snails), and the big ones (bamboo and vampire shrimp, mystery snail, panther crab) can be
+controlled in 3D. Full details are in [the wiki](wiki/invertebrates.md).
 
 ## Install as an app
 
@@ -82,7 +82,7 @@ src/
   ui/             HUD, panels, SVG icons, 3D controls, thumbnails, loader
 ```
 
-The full file-by-file layout and how to add a species or shop item are in the [wiki](wiki.md#project-layout).
+The full file-by-file layout and how to add a species or shop item are in the [wiki](wiki/code-layout.md).
 
 ## Graphics: Auto / Low / High
 

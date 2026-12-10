@@ -1,0 +1,63 @@
+# Graphics, sound, UI and technical notes
+
+[← Wiki index](README.md)
+
+## Graphics, sound and haptics
+
+**Graphics** (`src/graphics.ts`, Settings → Graphics) is one saved preference with three modes:
+
+- **Auto** (default): phones (coarse pointer) start on Low, everything else on High. If High can't hold about 40 fps even at the
+  lowest resolution for a few seconds, the game switches to Low, remembers it and shows a notice. Picking Auto again resets that.
+- **Low:** soft grounding shadows under pets, a gentle vignette, resolution capped at 1.25×.
+- **High:** adds light shafts from the lid (when the Tank Light is on), drifting motes, a finer second caustic layer on the gravel, rim-lit fish
+  and up to full device resolution (capped at 2×, or 1.75× on touch screens). The fish shimmer and GloFish glow work on both modes ([Glow and shimmer](looks.md#glow-and-shimmer)).
+
+Switching is live (shader uniforms change, no reload). Adaptive resolution runs on either mode: see [Technical notes](#technical-notes).
+
+**Sound** (`src/audio.ts`) is synthesised with Web Audio, with no audio files. A calm generative aquarium music loop plays on its own bus, and
+short effects (click, bubble, plop, pop, scrub, coin, buy, "nope", whoosh, welcome, notify, delivery) on another; the filter and bubbler add a
+quiet ambient loop. Music and effects each have an on/off switch and volume. Browsers only allow audio after a tap, so it wakes on the first
+gesture, and it rebuilds itself if the phone suspends audio (calls, lock screen, other apps).
+
+**Haptics** (`src/haptics.ts`) buzz briefly for taps, coins, purchases and refusals, on browsers that support `navigator.vibrate`.
+On iPhone (iOS 18+) each buzz instead clicks a hidden switch-style checkbox, which gives a single light system tick.
+
+**Loading screen** (`src/ui/bubbleWipe.ts`): a screen of soap bubbles drawn on one canvas. They rise and swell until they fill the
+screen, the scene changes behind them, then they pop one by one to reveal it. It's the first thing you see (`bubbleBoot.ts` is built
+separately and inlined into the page, so it's up before the game has downloaded) and plays again for the Pet Store doors and the
+tank-upgrade restart. With Settings → Reduce motion on it's a plain fade.
+
+---
+
+## Mobile and desktop UI
+
+- Installable as a **PWA**: full screen, works offline after the first visit, home-screen icon (a round glass
+  fish bowl of water, drawn in code by `scripts/icon.ts`).
+  - iPhone / iPad: Safari → Share → Add to Home Screen.
+  - Android (Chrome): ⋮ → Add to Home screen / Install app.
+  - Desktop Chrome / Edge: the install icon in the address bar.
+- Updates install themselves: the service worker is versioned by the build's contents.
+- Double-tap and pinch zoom are disabled so fast taps always go to the game.
+- The joystick and close (X) button are hidden on desktop (keyboard and mouse do the job).
+- Scrollbars are thin and tinted to match the game.
+
+---
+
+## Technical notes
+
+- Resolution is capped by the [graphics mode](#graphics-sound-and-haptics) and MSAA is always on. It steps down 0.25 at a
+  time (never below 1) when frames average slower than 50 fps, steps back up after about 7 s of steady 57+ fps, and stops retrying a level that failed soon after a raise.
+- `InstancedMesh` for bubbles, flakes, pellets, algae and waste. Preallocated typed arrays, swap-remove pools and
+  reused vectors/quaternions/matrices, so the frame loop doesn't allocate.
+- Merged per-model geometries (one fish ≈ 4 small meshes). Plant sway and floor caustics run in shaders via
+  `onBeforeCompile`.
+- Pointer Events with `touch-action: none` for unified touch and mouse input.
+- Fish that are not in view of the store camera are culled. While the store or pause is open the home tank is
+  simulated only about 5 times a second; the shader clock still advances every frame so the plants sway smoothly.
+- Bubbles use a small fresnel shader (clear centre, bright rim, glints) and ease toward a size-based rise speed.
+- Notifications ignore the same message for 3 s, and food drops are debounced, so mashing a button can't spam.
+
+### Hosting (GitHub Pages)
+
+`.github/workflows/deploy.yml` builds with Bun and publishes `dist/` on every push to `main`. One-time setup:
+**Settings → Pages → Build and deployment → Source: GitHub Actions**.
