@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed, TANK_SIZES, MAX_TANKS, extraTankPrice } from "./config";
+import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed, TANK_SIZES, TANK_UPGRADES, MAX_TANKS, extraTankPrice } from "./config";
 import { Critter, createPet, type Pet, type PetWorld } from "./entities/pets";
 import { CameraRig, BOOST } from "./controls/player";
 import { BEAM, castShadows, createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -396,9 +396,6 @@ function addFish(species: SpeciesId, variant: string, seed: number, price: numbe
   save();
   return null;
 }
-
-/** the tank size upgrades in Supplies → Gear, and the size each one grows the tank to */
-const TANK_UPGRADES: Record<string, "small" | "medium" | "large"> = { tankS: "small", tankM: "medium", tankL: "large" };
 
 const panels = new Panels({
   state,

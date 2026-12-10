@@ -13,6 +13,7 @@ import {
   SPECIES,
   TANK,
   TANK_SIZES,
+  TANK_UPGRADES,
   catalogById,
   lookParts,
   petTitle,
@@ -95,6 +96,22 @@ const TABS: [Tab, string, IconName][] = [
 ];
 const SWIPE_HINT_KEY = "splashscreen.swipeHint";
 const SHOP_FOLD_KEY = "splashscreen.shopFolded";
+/**
+ * Gear grouped into upgrade chains by `requires` (Lv 1 → Lv 2 → Lv 3, Small → Medium → Large Tank), in catalog order;
+ * gear outside any chain is a chain of one.
+ */
+function upgradeChains(gear: CatalogItem[]): CatalogItem[][] {
+  const next = new Map<string, CatalogItem>();
+  for (const c of gear) if (c.requires) next.set(c.requires, c);
+  const out: CatalogItem[][] = [];
+  for (const c of gear) {
+    if (c.requires && gear.some((x) => x.id === c.requires)) continue; // a later level: it joins its first level's chain
+    const chain = [c];
+    for (let n = next.get(c.id); n; n = next.get(n.id)) chain.push(n);
+    out.push(chain);
+  }
+  return out;
+}
 function readFolded(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(SHOP_FOLD_KEY) ?? "[]");
@@ -754,16 +771,25 @@ export class Panels {
       items(of(["care"]));
     } else if (this.tab === "gear") {
       // what you can still buy first; what you have already sinks to the bottom
-      const gear = of(["gear"]);
-      const owned = (c: CatalogItem) => (c.extraTank ? s.tanks.length >= MAX_TANKS : !!c.unique && s.gear.includes(c.id));
-      const shop = gear.filter((c) => !owned(c)), have = gear.filter(owned);
+      // levelled gear (Lv 1 → 2 → 3, tank sizes) is one card that turns into the next upgrade as you buy each level
+      const shop: HTMLElement[] = [], have: HTMLElement[] = [];
+      for (const chain of upgradeChains(of(["gear"]))) {
+        if (chain.length > 1) {
+          const got = chain.filter((c) => s.gear.includes(c.id)).length;
+          (got === chain.length ? have : shop).push(this.itemCard(chain[Math.min(got, chain.length - 1)], { chain, got }));
+          continue;
+        }
+        const c = chain[0];
+        const owned = c.extraTank ? s.tanks.length >= MAX_TANKS : !!c.unique && s.gear.includes(c.id);
+        (owned ? have : shop).push(this.itemCard(c));
+      }
       if (shop.length) {
         section("shop", "For sale");
-        items(shop);
+        into.append(...shop);
       }
       if (have.length) {
         section("check", "Already yours");
-        items(have);
+        into.append(...have);
       }
     } else {
       const used = s.items.length;
@@ -793,11 +819,14 @@ export class Panels {
     }
   }
 
-  private itemCard(c: CatalogItem) {
+  /** one shop card; `level` makes it the card of an upgrade chain (`got` = levels already bought, `c` = the next or the top one) */
+  private itemCard(c: CatalogItem, level?: { chain: CatalogItem[]; got: number }) {
     const s = this.host.state;
     let block: string | null = null;
     let ribbon: string | undefined;
-    if (c.extraTank) {
+    if (level) {
+      if (level.got === level.chain.length) block = ribbon = "Owned";
+    } else if (c.extraTank) {
       if (s.tanks.length >= MAX_TANKS) block = ribbon = "Owned";
     } else if (c.unique && s.gear.includes(c.id)) block = ribbon = "Owned";
     else if (c.requires && !s.gear.includes(c.requires)) block = "Needs " + catalogById(c.requires).name;
@@ -809,8 +838,11 @@ export class Panels {
     if (c.kind === "care") have = c.care!.type === "conditioner" ? s.conditioner ?? 0 : s.medicine;
     if (c.extraTank) meta = `${s.tanks.length} of ${MAX_TANKS} tanks`;
     const price = c.extraTank ? extraTankPrice(s.tanks.length) : c.price;
+    // the tank sizes grow the tank you already have, so even the first one is an upgrade
+    const upgrade = !!level && level.got < level.chain.length && (level.got > 0 || level.chain[0].id in TANK_UPGRADES);
     const el = this.card({
-      key: c.id,
+      key: level ? level.chain[0].id : c.id,
+      level: level && { got: level.got, n: level.chain.length, upgrade },
       tone: c.kind,
       img: itemThumb(this.host.renderer, c.id),
       name: c.name,
@@ -830,6 +862,8 @@ export class Panels {
 
   private card(o: {
     key: string;
+    /** an upgrade chain: levels bought of n; `upgrade` = the button upgrades what you have */
+    level?: { got: number; n: number; upgrade: boolean };
     /** tints the picture's backdrop by what kind of thing it is */
     tone: string;
     img: string;
@@ -870,6 +904,22 @@ export class Panels {
       h.textContent = o.have ? `You have ${o.have}` : "None left";
       stage.appendChild(h);
     }
+    if (o.level) {
+      // one pip per level: bought ones filled, the next one ringed
+      const { got, n } = o.level;
+      const lv = document.createElement("div");
+      lv.className = "lv";
+      for (let i = 0; i < n; i++) {
+        const pip = document.createElement("i");
+        if (i < got) pip.className = "on";
+        else if (i === got) pip.className = "next";
+        lv.appendChild(pip);
+      }
+      const t = document.createElement("span");
+      t.textContent = got >= n ? "Max level" : got ? `Lv ${got} → ${got + 1}` : `Lv 1 of ${n}`;
+      lv.appendChild(t);
+      info.insertBefore(lv, info.querySelector("p"));
+    }
     if (o.meta) {
       const m = document.createElement("div");
       m.className = "meta";
@@ -886,8 +936,10 @@ export class Panels {
       b.classList.add("use");
       b.textContent = o.action;
     } else {
-      b.innerHTML = `${icon("shop")}<span></span>`;
-      b.querySelector("span")!.textContent = "$" + fmtMoney(o.price);
+      const up = !!o.level?.upgrade;
+      b.innerHTML = up ? `${icon("up")}<span class="up-word">Upgrade</span><span></span>` : `${icon("shop")}<span></span>`;
+      if (up) b.classList.add("upgrade");
+      b.querySelector("span:last-child")!.textContent = "$" + fmtMoney(o.price);
       if (short) {
         b.disabled = true;
         el.classList.add("short");

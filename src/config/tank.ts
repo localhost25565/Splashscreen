@@ -6,6 +6,8 @@ export type TankSize = "tiny" | "small" | "medium" | "large";
  * The four sizes, upgraded in order (Tiny → Small → Medium → Large). New games and every Extra Tank start Tiny.
  * Medium is the original tank, so saves from before sizes existed keep their tank.
  */
+/** the tank size upgrades in Supplies → Gear, and the size each one grows the tank to */
+export const TANK_UPGRADES: Record<string, TankSize> = { tankS: "small", tankM: "medium", tankL: "large" };
 export const TANK_SIZES: Record<TankSize, { name: string; w: number; h: number; d: number; maxPets: number; maxItems: number; capacity: number }> = {
   tiny: { name: "Tiny", w: 4, h: 3.4, d: 2.6, maxPets: 4, maxItems: 4, capacity: 0.7 },
   small: { name: "Small", w: 5.6, h: 4, d: 3.2, maxPets: 12, maxItems: 10, capacity: 0.85 },

@@ -864,3 +864,14 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .shop-sec.folded .shop-sec-grid { visibility: hidden; transition: visibility 0s 0.3s; }
 .shop-room { margin-bottom: 4px; }
 @media (prefers-reduced-motion: reduce) { .shop-sec-body, .shop-section .chev { transition: none; } }
+
+/* levelled gear: one card per chain, with a pip per level and an Upgrade button once you own a level */
+.shop-card .lv { display: flex; align-items: center; gap: 4px; margin: 3px 0 1px; }
+.shop-card .lv i { width: 9px; height: 9px; border-radius: 50%; background: #dbe6e9; }
+.shop-card .lv i.on { background: var(--good); }
+.shop-card .lv i.next { background: #fff; box-shadow: inset 0 0 0 2px var(--good); }
+.shop-card .lv span { margin-left: 3px; font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.shop-card .buy.upgrade { gap: 5px; }
+.shop-card .buy.upgrade .up-word { font-size: 13px; opacity: 0.9; }
+.shop-card .buy.upgrade .ic { width: 16px; height: 16px; }
+.shop-card.compact .lv { display: none; }

@@ -107,6 +107,7 @@ const ICONS: Record<string, [Tone, string]> = {
   boost: ["blue", `<path d="M3 8.5h9.5a2.6 2.6 0 1 0-2.6-2.6M3 12.5h14.5a2.6 2.6 0 1 1-2.6 2.6M3 16.5h6.5"/>`],
   close: ["slate", `<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" stroke-width="2.4"/>`],
   check: ["green", `<path d="M5 12.5l4.5 4.5L19 7.5" stroke-width="2.4"/>`],
+  up: ["green", `<path d="M12 19.5V5.5M6 11.5l6-6 6 6" stroke-width="2.4"/>`],
   plant: ["green", `<path d="M12 21C10.6 15.4 8 11 3.8 8.2c.3 5.6 3 10.2 8.2 12.8z" ${T}/><path d="M12 21c3.6-1.8 6.6-5.4 7.8-10.6-4.6 1.6-7.2 5.6-7.8 10.6z" ${T}/>
     <path d="M12 21c-1.8-5.2-1.4-11 0-17.6 1.6 6.6 2 12.4 0 17.6z" ${T2}/>`],
   sprout: ["green", `<path d="M12 20.5v-7"/><path d="M12 13.5c-.4-3.2-2.5-5.4-6.4-5.4.1 3.6 2.6 5.5 6.4 5.4z" ${T}/>
@@ -143,7 +144,7 @@ export type IconName =
   | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "aquarium" | "tankStyle" | "swap" | "vibrate" | "joystick" | "calm" | "music" | "cloudSync" | "database" | "alert" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
   | "heart" | "heartBroken" | "sparkle" | "bubbles" | "temp" | "fish" | "boost" | "close" | "check" | "plant"
   | "sprout" | "decor" | "wrench" | "pill" | "flame" | "bulb" | "sun" | "moon" | "clock" | "snowflake" | "swirl" | "pencil" | "info" | "happy"
-  | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear" | "rotateCw" | "rotateCcw";
+  | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear" | "rotateCw" | "rotateCcw" | "up";
 
 /** inline SVG markup for an icon (coloured with its default tone unless the context overrides it) */
 export function icon(name: IconName, cls = "") {

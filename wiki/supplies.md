@@ -18,6 +18,13 @@ and dips the money pill. Food & Care is split into Food and Care; Decor starts w
 slim rows under **Already yours**. Every section heading shows how many items it holds; tap it to fold the section shut
 (the chevron turns sideways) and tap again to open it. Folded sections are remembered on the device.
 
+Gear with levels (Tank Light, Auto Feeder and Filter Lv 1–3, and the Small → Medium → Large tank sizes) is **one card**
+per line, not one per level. It shows the next level you can buy, with a pip per level (bought ones filled, the next
+one ringed) and "Lv 1 of 3" / "Lv 1 → 2". Once you own a level, the button reads **Upgrade** and the card turns into
+the next level as soon as you buy it; with every level bought it moves to **Already yours** ("Max level"). The tank
+sizes say Upgrade from the start, since they grow the tank you already have. The chains come from each item's
+`requires` in the catalog, so a new levelled item gets the same card automatically.
+
 | Tab | Item | Price | Effect |
 | --- | --- | --- | --- |
 | Decor | Ribbon Grass (*Vallisneria spiralis*) | $3 | Tall swaying ribbons, +O₂ |
