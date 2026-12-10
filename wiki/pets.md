@@ -50,6 +50,7 @@ behaves differently when nothing urgent is going on.
 | **Tiger Barb** | Fast, striped shoaler. Unhappy kept in a small group. | A school of 5 or more tiger barbs. A betta in the tank makes it edgy. |
 | **Axolotl** | Rare in the store (about 1 delivery in 4 brings one) and sold on the Amphibians shelf. Slow, gentle, loves cool water. **Only eats treat pellets**: it ignores flakes. Five colours: Wild Type, Leucistic, Golden Albino, Melanoid and Copper (the last three cost extra). | Cool water (14–21 °C, so a chiller helps), treat pellets, some plants. Tiger barbs stress it badly (they nip its gills); a betta stresses it too. |
 | **Silver Dollar** | Peaceful shoaler: swims in a school like the tetras, cruising the middle of the tank. Every 25–50 s it swims to a plant and nibbles it for about 6 seconds (leaf bits drift off, now and then it leaves a little waste, and about 1 bite in 25 chews the plant loose; tap it to replant, like a goldfish dig). | A school of 3 or more silver dollars, and an uncrowded tank. |
+| **Musk Turtle** | Small, bottom-walking turtle (Sternotherus species) that plods along the gravel, rests for long spells and only rarely floats up to rest near the surface. **Land requirement:** it rarely leaves the water. A small haul-out spot or a submerged branch near the surface is recommended for resting and UV exposure, but many individuals go months without fully exiting the water, so the game never makes it leave the tank. Looks: Common Musk (Stinkpot), Razorback (keeled shell), Loggerhead (big head, +$3) and Striped-Neck (+$5). | Plants and cover to hide in; tiger barbs nip at it. |
 | **African Dwarf Frog** | Gentle, fully aquatic frog that kick-glides around the bottom. Nocturnal: it dozes by day (resting on the gravel or floating at the surface) and is busier at night. Every minute or so it swims up to gulp air, and now and then it noses slowly along the gravel sniffing for food. | Plants to rest on, and 2 or more dwarf frogs. |
 | **Kuhli Loach** | Shy, slinky bottom dweller that wriggles along the gravel and between plants. | Plants to hide in, and 2 or more kuhli loaches. |
 | **Fancy Goldfish** | Messy bottom-feeder: pecks the gravel (kicks up sand), leaves extra waste, eats more, and sometimes digs up a plant. | An uncrowded tank, and cool water. |
@@ -64,6 +65,7 @@ Each species has a "needs score" from 0 to 1. Unmet needs reduce happiness by up
 - **Goldfish:** falls as the tank gets crowded past 85% of capacity, and −0.2 if any betta is in the tank.
 - **Silver dollar:** drops to 0.35 if alone, 0.7 with only two, and falls as the tank gets crowded past 85% of capacity.
 - **Kuhli loach:** −0.4 without another kuhli loach, −0.25 with no plants.
+- **Musk turtle:** −0.2 with no plants, −0.3 with a tiger barb.
 - **African dwarf frog:** −0.35 without another dwarf frog, −0.25 with no plants.
 - **GloFish tetra:** drops to 0.3 if alone, 0.65 with only two GloFish, −0.2 if any betta is in the tank, −0.15 if any tiger barb is.
 - **Tiger barb:** drops to 0.35 with fewer than 3 barbs, 0.7 with 3 or 4 (it wants 5 or more), and −0.15 if any betta is in the tank.

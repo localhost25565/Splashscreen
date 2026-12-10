@@ -5,7 +5,7 @@ import { SPECIES, SPECIES_IDS, type SpeciesId, type StoreSection } from "./speci
 export const STORE_SECTIONS: { id: StoreSection; name: string }[] = [
   { id: "fish", name: "Fish" },
   { id: "invertebrates", name: "Invertebrates" },
-  { id: "amphibians", name: "Amphibians" },
+  { id: "amphibians", name: "Amphibians & Reptiles" },
 ];
 
 /** The shelf a species is sold on. */
