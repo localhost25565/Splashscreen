@@ -288,6 +288,7 @@ export class CleaningSystem {
       }
     }
     for (let i = this.waste - 1; i >= 0; i--) {
+      if (!this.wset[i]) continue; // only settled waste can be scrubbed up
       _v.set(this.wx[i], this.wy[i], this.wz[i]).project(camera);
       const sx = (_v.x * 0.5 + 0.5) * w, sy = (-_v.y * 0.5 + 0.5) * h;
       if ((sx - px) ** 2 + (sy - py) ** 2 < r2 * 1.5) {

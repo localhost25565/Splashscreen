@@ -166,7 +166,11 @@ const STARTERS: SpeciesId[] = ["betta", "guppy", "tetra", "goldfish"];
 function starterFish(): FishSave[] {
   const species = STARTERS[Math.floor(Math.random() * STARTERS.length)];
   const n = SPECIES[species].schooling ? 3 : 1;
-  const names = [...FISH_NAMES].sort(() => Math.random() - 0.5);
+  const names = [...FISH_NAMES];
+  for (let i = names.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [names[i], names[j]] = [names[j], names[i]];
+  }
   return Array.from({ length: n }, (_, i) => ({ id: i + 1, species, variant: SPECIES[species].variants[0].id, name: names[i], hunger: 60, happiness: 75, health: 100, x: (i - (n - 1) / 2) * 0.8, y: 3, z: 0 }));
 }
 
@@ -285,7 +289,7 @@ function fromV1(s: GameState & { look: GameState["look"] }): GameState {
     gearV: s.gearV,
     env: s.env,
     escaped: s.escaped,
-    look: { background: s.look?.background, substrate: s.look?.substrate, frame: s.look?.frame },
+    look: { ...defaultState().look, ...(s.look?.background ? { background: s.look.background } : {}), ...(s.look?.substrate ? { substrate: s.look.substrate } : {}), ...(s.look?.frame ? { frame: s.look.frame } : {}) },
     savedAt: s.savedAt,
   };
   return { ...s, version: 2, tanks: [tank], active: 0, look: { ...s.look, owned: s.look?.owned ?? [] } };
@@ -346,7 +350,7 @@ export function clearState() {
 
 /** the saved game as text, for saving to a file */
 export function exportSave(): string {
-  return localStorage.getItem(KEY) ?? JSON.stringify(defaultState());
+  return localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY) ?? JSON.stringify(defaultState());
 }
 
 /** check imported text is a saved game and store it; returns an error message, or null when it worked */
