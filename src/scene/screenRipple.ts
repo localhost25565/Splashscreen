@@ -1,19 +1,20 @@
 // A full-screen ripple, like the wave that rolls across an iPhone on NameDrop: a ring of bent light spreads out from
 // a touch point, with a soft glow on its crest and a hint of colour fringing. Used when wallpaper mode starts or ends.
 //
-// It is a post pass that only runs while a ripple is playing: the scene is drawn into a render target, then a
-// full-screen triangle samples it with the distortion. The rest of the time the game renders straight to the screen
-// as before, so it costs nothing when idle.
+// It is a post pass that only runs while a ripple is playing: the frame is drawn to the screen exactly as usual, its
+// finished pixels are copied into a texture, and a full-screen triangle draws them back with the distortion. Copying
+// the finished frame (rather than drawing the scene into a separate buffer) keeps every colour identical: some of the
+// game's own shaders (glass sheen, particles, water rings) write display colours directly, and would come out brighter
+// through a linear buffer. The rest of the time nothing extra runs.
 import {
   BufferGeometry,
   Float32BufferAttribute,
-  HalfFloatType,
+  FramebufferTexture,
   Mesh,
   OrthographicCamera,
   Scene,
   ShaderMaterial,
   Vector2,
-  WebGLRenderTarget,
   type Camera,
   type WebGLRenderer,
 } from "three";
@@ -58,8 +59,8 @@ void main() {
   float fade = pow(1.0 - uP, 1.4);
   float r1 = e * maxR;
   float r2 = max(0.0, e - 0.16) * maxR;          // a smaller echo following the first ring
-  float w1 = 0.05 + 0.12 * e;
-  float w2 = 0.04 + 0.09 * e;
+  float w1 = 0.035 + 0.06 * e;
+  float w2 = 0.03 + 0.045 * e;
 
   float push = wave(dist, r1, w1) + 0.45 * wave(dist, r2, w2);
   float glow = crest(dist, r1, w1) + 0.35 * crest(dist, r2, w2);
@@ -79,17 +80,17 @@ void main() {
   col.b = texture2D(tScene, uv + ca).b;
 
   // a cool, glassy shine on the crest; brighter going in than coming out
-  float shine = glow * fade * (uDir > 0.0 ? 0.42 : 0.22);
+  float shine = glow * fade * (uDir > 0.0 ? 0.2 : 0.12);
   col += vec3(0.78, 0.92, 1.0) * shine;
   // a faint flash at the touch point as it starts
-  col += vec3(0.85, 0.95, 1.0) * 0.25 * (1.0 - smoothstep(0.0, 0.25, uP)) * (1.0 - smoothstep(0.0, 0.35, dist));
+  col += vec3(0.85, 0.95, 1.0) * 0.14 * (1.0 - smoothstep(0.0, 0.2, uP)) * (1.0 - smoothstep(0.0, 0.25, dist));
 
+  // the copied pixels are already display colours, so they go back out as they are (no colour-space conversion)
   gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
 }`;
 
 export class ScreenRipple {
-  private target: WebGLRenderTarget;
+  private copy: FramebufferTexture;
   private quad: Mesh;
   private quadScene = new Scene();
   private quadCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -98,14 +99,12 @@ export class ScreenRipple {
   private t = -1;
 
   constructor(private renderer: WebGLRenderer) {
-    // HalfFloat keeps the linear-light scene as precise as drawing it straight to the screen; 4x MSAA matches
-    // the renderer's own antialiasing so thin fins stay smooth during the ripple
-    this.target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
+    this.copy = new FramebufferTexture(1, 1);
     this.mat = new ShaderMaterial({
       vertexShader,
       fragmentShader,
       uniforms: {
-        tScene: { value: this.target.texture },
+        tScene: { value: this.copy },
         uCenter: { value: new Vector2(0.5, 0.5) },
         uAspect: { value: 1 },
         uP: { value: 0 },
@@ -150,20 +149,26 @@ export class ScreenRipple {
     this.t += dt;
     const p = Math.min(1, this.t / DURATION);
     this.renderer.getDrawingBufferSize(this.size);
-    if (this.target.width !== this.size.x || this.target.height !== this.size.y) this.target.setSize(this.size.x, this.size.y);
+    if (this.copy.image.width !== this.size.x || this.copy.image.height !== this.size.y) {
+      this.copy.dispose();
+      this.copy = new FramebufferTexture(this.size.x, this.size.y);
+      this.mat.uniforms.tScene.value = this.copy;
+    }
     const u = this.mat.uniforms;
     u.uP.value = p;
     u.uAspect.value = this.size.x / Math.max(1, this.size.y);
 
-    this.renderer.setRenderTarget(this.target);
+    // the normal frame, its pixels copied, then drawn back over it bent by the ripple
     this.renderer.render(scene, camera);
-    this.renderer.setRenderTarget(null);
+    this.renderer.copyFramebufferToTexture(this.copy);
     this.renderer.render(this.quadScene, this.quadCam);
 
     if (p >= 1) {
       this.t = -1;
-      // give the GPU memory back between ripples (it is a full-screen buffer)
-      this.target.setSize(1, 1);
+      // give the GPU memory back between ripples (it is a full-screen copy)
+      this.copy.dispose();
+      this.copy = new FramebufferTexture(1, 1);
+      this.mat.uniforms.tScene.value = this.copy;
     }
   }
 }
