@@ -48,7 +48,7 @@ Always make pets with `createPet(save)`, never `new`: it picks the species' clas
 4. **Behaviour (optional):** if it acts differently from the rest of its kind, a class in
    `src/entities/pets/species/` extending `Fish` (or `Shrimp` / `Snail`), listed in `SPECIES_CLASSES`
    (`entities/pets/index.ts`).
-5. **Docs:** the species tables in [Fish species and needs](pets.md) or [Shrimp, snails and crabs](invertebrates.md), the needs list, and the species list in the root `README.md`.
+5. **Docs:** the species tables in [Pets](pets.md), the needs list, and the species list in the root `README.md`.
 
 Store, saves, counts, prices, titles and info cards all read the registry, so no other lists need editing.
 

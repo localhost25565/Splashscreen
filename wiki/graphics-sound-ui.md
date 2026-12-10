@@ -10,7 +10,7 @@
   lowest resolution for a few seconds, the game switches to Low, remembers it and shows a notice. Picking Auto again resets that.
 - **Low:** soft grounding shadows under pets, a gentle vignette, resolution capped at 1.25×.
 - **High:** adds light shafts from the lid (when the Tank Light is on), drifting motes, a finer second caustic layer on the gravel, rim-lit fish
-  and up to full device resolution (capped at 2×, or 1.75× on touch screens). The fish shimmer and GloFish glow work on both modes ([Glow and shimmer](looks.md#glow-and-shimmer)).
+  and up to full device resolution (capped at 2×, or 1.75× on touch screens). The fish shimmer and GloFish glow work on both modes ([Glow and shimmer](pets.md#glow-and-shimmer)).
 
 Switching is live (shader uniforms change, no reload). Adaptive resolution runs on either mode: see [Technical notes](#technical-notes).
 

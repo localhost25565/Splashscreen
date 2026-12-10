@@ -44,7 +44,7 @@ generated in code like everything else.
 Besides fish, the Pet Store sells freshwater shrimp (Cherry, Amano, Bamboo, Vampire, Ghost) and snails (Nerite,
 Mystery, Ramshorn, Malaysian Trumpet, Assassin, Bladder & Pond), plus the Pom Pom Crab, Panther Crab and Dwarf Crayfish, which hunt now and then. They crawl on the gravel and the glass, clean algae,
 breed (or get hunted by assassin snails), and the big ones (bamboo and vampire shrimp, mystery snail, panther crab) can be
-controlled in 3D. Full details are in [the wiki](wiki/invertebrates.md).
+controlled in 3D. Full details are in [the wiki](wiki/pets.md).
 
 ## Install as an app
 

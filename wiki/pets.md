@@ -1,4 +1,4 @@
-# Fish species and needs
+# Pets: species, behaviour and looks
 
 [← Wiki index](README.md)
 
@@ -31,8 +31,8 @@ barb 0.8, GloFish 0.75, guppy 0.62, dwarf frog 0.63 and neon tetra 0.6 are the s
 crabs and crayfish from 0.2 (pom pom) to 0.42 (panther), and snails from 0.2 (pond) to 0.5 (mystery). Each pet also varies 0.85–1.15× from its seed. The sizes are the `size` values in `SPECIES`.
 
 Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients. Bettas and guppies are the
-exception: every store betta and guppy has its own random look (see [Looks](looks.md)). GloFish glow in the dark, and
-silver dollars and neon tetras shimmer under the Tank Light (see [Glow and shimmer](looks.md#glow-and-shimmer)).
+exception: every store betta and guppy has its own random look (see [Looks](pets.md)). GloFish glow in the dark, and
+silver dollars and neon tetras shimmer under the Tank Light (see [Glow and shimmer](#glow-and-shimmer)).
 
 ---
 
@@ -72,3 +72,173 @@ Each species has a "needs score" from 0 to 1. Unmet needs reduce happiness by up
 
 The score never goes below 0.2. A pet's current complaint shows as the amber line on its card in Tank → Pets, for
 example "Lonely! Neon tetras need a school of 3 or more".
+
+## Shrimp, snails and crabs
+
+#### Shrimp & snails
+
+Shrimp, snails, crabs and crayfish are pets too. They share the fish stats (hunger, happiness, health, sickness) and the Pet Store, but
+crawl on the gravel and the glass instead of swimming. Models are built in code (`src/models/critters/`; `crab.ts` builds the crabs and the crayfish) and their
+behaviour lives in `src/entities/pets/critter.ts` (with `shrimp.ts` and `snail.ts` for what differs; crabs and crayfish use the shrimp class).
+
+| Pet | Scientific name | Price | Likes | Bioload | Looks |
+| --- | --- | --- | --- | --- | --- |
+| Cherry Shrimp | *Neocaridina davidi* | $2.50 (+) | 20–27 °C | 0.25 | Red, Orange Sunkist (+$0.50), Yellow (+$0.50), Blue Dream (+$1.50, rare) |
+| Amano Shrimp | *Caridina multidentata* | $4 | 22–27 °C | 0.4 | Clear, speckled, dashed back stripe |
+| Bamboo Shrimp | *Atyopsis moluccensis* | $11 | 22–27 °C | 0.8 | Big, tan, fan hands. **Controllable** |
+| Vampire Shrimp | *Atya gabonensis* | $14 | 22–27 °C | 0.9 | Big, dark, speckled, fan hands. **Controllable** |
+| Ghost Shrimp | *Palaemonetes paludosus* | $1.50 | 20–28 °C | 0.3 | Glass-clear |
+| Crystal Red Shrimp | *Caridina cantonensis* | $6 | 21–25 °C | 0.3 | Red and white bands. Fussy: its happiness drops when cleanliness is below 75%. Doesn't breed |
+| Nerite Snail | *Neritina spp.* | $3.50 (+) | 21–28 °C | 0.35 | Zebra or Tiger (+$0.50) |
+| Mystery Snail | *Pomacea spp.* | $6 (+) | 20–27 °C | 0.7 | Gold, Ivory, Blue, Purple. Big. **Controllable** |
+| Ramshorn Snail | *Planorbidae* | $1.50 (+) | 20–28 °C | 0.25 | Brown, Red, Pink, Blue |
+| Malaysian Trumpet Snail | *Melanoides tuberculata* | $1 | 20–28 °C | 0.25 | Tall cone shell |
+| Assassin Snail | *Clea helena* | $4.50 | 22–28 °C | 0.3 | Yellow and brown spiral bands |
+| Bladder & Pond Snail | *Physa & Lymnaea spp.* | $0.80 | 18–26 °C | 0.25 | Thin honey shell |
+| Freshwater Pom Pom Crab | *Ptychognathus barbatus* | $7 | 22–28 °C | 0.25 | Fluffy pom-pom claws. Peaceful with fast fish; may grab slow fry or very small shrimp |
+| Panther Crab | *Parathelphusa pantherina* | $14 | 22–28 °C | 0.6 | Big, spotted, semi-aggressive. Eats snails, shrimp and slow or bottom-dwelling fish. **Controllable** |
+| Dwarf Crayfish | *Cambarellus species* | $9 (+) | 18–26 °C | 0.35 | Orange (+$0.50), Brown / Tan, Chocolate (+$0.50), Blue (+$1.50, rare); striped or marbled. May nip slow long-finned fish or baby shrimp. Breeds in a clean tank |
+
+- **Moving about:** they graze the gravel, climb the front and back glass (you see their feet from outside), and
+  shrimp take short swims, or swim up to floating food. New pets plop in from the top and sink to the gravel.
+- **Clean-up crew:** they scrape algae off the glass (cleanliness goes up), eat leftover food on the gravel, and give a
+  little free cleaning by grazing. Grazing also keeps their hunger from running out in a healthy tank.
+- **Population:** they count toward bioload (babies count less), so a crowd of them can still overcrowd the tank.
+- **Breeding:** ramshorn, trumpet and pond snails multiply when the tank is dirty (below 70% clean) or has lots of
+  leftover food; cherry shrimp breed when the tank is clean, warm enough and everyone is happy and fed. Babies start
+  at 40% size and grow up in about 3 minutes. Each species has a cap (8 snails, 10 cherry shrimp) and the tank still
+  has the overall pet limit for its size. A check runs about every 25 seconds.
+- **Assassin snails:** about every 40 seconds an assassin snail may eat a pest snail (ramshorn, trumpet or pond),
+  smallest first, unless it is full. Nerites and mystery snails are safe. The victim's empty shell sinks to the gravel.
+- **Empty shells:** a snail that dies (of neglect, or eaten by an assassin snail) leaves no body. Its empty shell,
+  in the snail's own colours, sinks and lies on the gravel. Each shell dirties the water like two poops until you
+  scrub it up with the Clean tool for $0.20 (and a little cleanliness).
+- **When a shrimp dies** it vanishes in a little puff of bubbles: nothing to remove. But its remains break down
+  unseen: cleanliness drops 6 points at once, and for the next 2 minutes the water dirties as fast as with a
+  floating dead fish, so algae spreads on the glass. Several dead shrimp stack. A dead shrimp in an older save
+  is removed on load.
+- **Crabs and crayfish hunt:** the crabs and the dwarf crayfish are `kind: "shrimp"` pets with a `predator` entry in their data.
+  About every so often (`tryPredation` in `main.ts`) each healthy, grown one that isn't full may go hunting, with its own
+  `chance` per check (pom pom 25%, crayfish 20%, panther 50%). What it may catch depends on the species: the **pom pom crab**
+  takes growing fry and baby or tiny shrimp; the **panther crab** takes snails (leaving their empty shell), any shrimp and slow or
+  bottom-dwelling fish; the **dwarf crayfish** only grabs baby shrimp and *nips* slow long-finned fish (−15 health, −20 happiness, never fatal).
+  A catch fills the hunter's hunger by 30 and shows a toast. Other crabs and crayfish are never prey, and the panther crab is a rare store delivery (70% chance).
+- **Controlling them (3D cam):** only the big ones: bamboo shrimp, vampire shrimp, mystery snail and panther crab. Tapping a tiny pet
+  shows a message instead. Walk with the joystick and turn with the view. Shrimp swim when you push forward while
+  looking up, or boost with a tail flick; snails can't dash (the dash button is hidden). Controlling a pet on the glass drops it to the gravel.
+- **Store:** each has its own tank. They are shown a touch bigger than at home so you can see them.
+
+## Everyday behaviour, night rest and duckweed
+
+#### Everyday behaviours (all species)
+
+- **Curious:** when you swim as a fish, nearby fish may circle yours for 4–9 seconds, then lose interest for a while.
+  Guppies and goldfish are curious more often than bettas.
+- **Nibbling algae:** a fish swims to the glass and eats an algae spot, which cleans the tank a little.
+- **Feeding crowd:** when you drop food, fish within about 6 units may swim over to the spot and hover under it for
+  a few seconds, even when they aren't hungry (guppies and goldfish more often than bettas). Sleeping and sick fish ignore it.
+- **Surface ripples:** food landing, a fish snapping food or gulping air at the top, and bubbles popping all leave
+  ripples on the water surface (`systems/ripples.ts`). Each splash is a soft wave packet drawn in a shader: a bright
+  crest with a faint shadow just inside it, then a few wavelets ringing down behind, spreading fast at first and then
+  slowing as it fades. The ripples ride the same rolling waves as the surface, stop at the glass and bounce back off it
+  as fainter mirrored rings, and show from below too in the fish cam.
+- **Food variety:** every flake and pellet gets its own size and shade (flakes vary more than pellets), picked from its
+  random seed, so a pinch of food never looks like identical copies (`systems/particles.ts`).
+- **Bubbler play:** fish dart around the stream when the air bubbler is running.
+- **Night rest:** between 9 PM and 7 AM on the [in-game clock](tank-simulation.md#day-and-night) pets settle down (the blue tint fades
+  in from 4 PM and is full by 6 PM).
+  - **Fish** swim at a quarter speed to a resting spot and drift around it: among the leaves of the nearest plant;
+    with no plants, low down behind the nearest decor (or beside it, when it's against the back glass); with no
+    plants or decor, just over the gravel near where they are.
+  - **Shrimp and snails** climb down off the glass, stop swimming, and walk at half speed to a quiet spot on the
+    gravel: at the foot of the nearest plant or snug against decor, else a back corner. There they sleep for 8–16
+    seconds at a time, shuffling a little in between. At 7 AM they're up and about again.
+  - **Sleep pose:** once a pet reaches its spot it slowly falls asleep. Fins and tail are held almost still (just a
+    slow breathing ripple), shrimp legs and feelers barely stir, and colours fade to a duller, greyer
+    shade, like real fish at night. **Snails withdraw into their shell:** the foot and head shrink inside, and the
+    shell settles onto the gravel, tipped a little. They come back out when they wake. They wake up quicker than they fall asleep.
+  - **What wakes them:** food (fish below 80% full; shrimp and snails only below 40% at night), low oxygen, being
+    hungry enough to beg, or being chased. Sick pets don't sleep. The pet you're playing is always awake.
+
+#### Duckweed growth
+
+Duckweed is the one plant that grows. Each raft swells from a small patch to full size in about 6 minutes in clean
+water (up to about 2.5× slower in dirty water, and 25% faster under the Tank Light). At full size it **buds** a small
+new raft nearby (up to 6 rafts, and only while there is a free item slot) and shrinks back a little. With no room to
+bud it keeps swelling, up to 1.6× size. Bigger rafts make more oxygen, but when the rafts cover more than about 2
+"rafts' worth" of the surface they smother the water's gas exchange (up to −60% surface oxygen), and a toast tells
+you to skim it. Keep it in check by:
+
+- **Skimming:** with the Clean tool, brush over a raft. Each pass shrinks it, and a raft that gets too small is removed. It pays a little (see [Money](economy.md#money-allowance)) but doesn't add cleanliness.
+- **Fish:** silver dollars (and, less often, goldfish) swim up and nibble it. Each bite shrinks a raft, and one that is
+  eaten up disappears.
+
+Raft sizes are saved with the tank.
+
+#### Uprooted plants
+
+A goldfish digging near a plant can dig it up, and a silver dollar nibbling one can chew it loose. The plant lies on its side and makes no oxygen until you tap it with
+look mode to replant it.
+
+## Looks, glow and shimmer
+
+### Bettas in depth
+
+A betta is described by a tail type, a colour pattern and a colour. Variant ids look like `crowntail-koi` or
+`halfmoon-butterfly-blue`.
+
+- **Tails** (`bettaTails.ts`): Halfmoon (180° spread) · Crowntail (fringed rays) · Plakat (short-finned) ·
+  Veiltail (long and flowing) · Delta (broad fan)
+- **Patterns** (`bettaPatterns.ts`): Solid · Marble (irregular splotches) · Butterfly (contrasting band on the outer
+  fins) · Koi (orange, black and white patches). Patterned fish are never fixed: each fish has its own random seed
+  (saved with it) that decides where Marble and Koi patches fall and where a Butterfly's band starts, how wide it is
+  and how wavy its edge is. Solid fish of one colour look the same.
+- **Solid colours** (15, grouped like real betta lines):
+  - Reds: bright red, wine red, copper
+  - Blues and greens: royal blue, steel blue, turquoise, green (copper and the steel/turquoise/green shades
+    have an iridescent sheen)
+  - Neutrals and lights: black (melano), opaque white, pastel
+  - Warm and rare: mustard, super yellow, orange, purple, lavender
+- **Butterfly:** a body / inner-fin colour plus an outer fin band
+  - Classic bodies: bright red, royal blue, steel blue, black · Fancy: turquoise, orange, purple, pink, and two-tone
+    Mustard Gas (blue body, mustard fins)
+  - Band: white, pale yellow, or clear (truly see-through: per-vertex opacity; only fish with a clear band use a
+    transparent material)
+- **Marble combinations:** blue and white (pale halos around deep blue), red, white and black, black and white
+  (panda), iridescent mix (turquoise with green and copper, metallic sheen)
+
+---
+
+### Guppies in depth
+
+A guppy is described by a tail shape, a colour pattern and a colour. Variant ids look like `lyre-cobra-blue` or
+`delta-solid-red`; an unknown or old id (such as the pre-designer `sunset`) falls back to a Red Delta.
+
+- **Tails** (`guppyTails.ts`): Delta (broad triangle) · Fan (wide fan) · Veil (long and flowing) · Double Sword (two
+  elongated extensions) · Round (circular) · Lyre (two curved extensions)
+- **Patterns** (`guppyPatterns.ts`): Solid · Cobra (reticulated snakeskin chains) · Grass (small fine spots on the tail) ·
+  Mosaic (large irregular patches) · Tuxedo (dark coloration over much of the rear body) · Half-black (dark rear half
+  contrasting with the front). Cobra, Grass and Mosaic are one of a kind: a per-fish seed (saved with the fish) picks the
+  markings. The other patterns look the same for every fish of a colour.
+- **Colours:** red, blue, yellow/gold, green, purple, black, orange and multicoloured (cyan to orange to magenta).
+
+### African dwarf frog looks
+
+Each store frog is an individual: a **body colour** (Olive, Brown, Gray, Light Tan, Olive-Gray, Dark Brown) × a **pattern** (Dark Spotted, Mottled, Light Mottled, Pale Ventral), plus a rare **Albino** (+$3). Colour follows the body region: back (olive / dark brown / gray-brown), tan-brown-gray sides, head, cream / beige / pale-yellow belly, arms and legs, pale tan translucent webbed feet, and dark brown to black spots, with fine pale granules for the bumpy skin. Defined in `DWARF_COLORS` / `DWARF_PATTERNS` (`config/species/fish/dwarfFrog.ts`) and painted in `models/fish/rigs/dwarfFrog.ts`.
+
+### Axolotl looks
+
+Five colours, picked at random when the store restocks: Wild Type, Leucistic, Golden Albino (+$5), Melanoid (+$5) and Copper (+$15). Defined in `AXOLOTL_COLORS` (`config/species/fish/axolotl.ts`) and built as a hand rig in `models/fish/rigs/axolotl.ts`, whose tail, gills and little legs sway with how fast it swims.
+
+### GloFish colours
+
+Six colours (`GLOFISH_COLORS` in `config/species/fish/glofish.ts`): Starfire Red, Cosmic Blue, Electric Green, Sunburst Orange, Galactic Purple and Moonrise Pink. The design (`models/fish/designs/glofish.ts`) paints a saturated body with a light-hot belly and a glowing flank line.
+
+### Glow and shimmer
+
+Two optional effects on a `FishDesign` (`models/fish/kit.ts`), done in the fish fragment shader (`models/fish/swimMaterial.ts`). Both read `fishFx`, a pair of shared uniforms that `main.ts` updates every frame: how brightly the Tank Light shines (0 to 1, after duckweed shade) and the clock.
+
+- **`glow`** (GloFish, 1): the body colour lights itself. A little shows all the time and much more under the Tank Light, with a slow pulse along the body.
+- **`shine`** (silver dollar 1, neon tetra 0.55): drifting, mirror-like glints and brighter edges that sweep along the flank. They show **only under the Tank Light** (no light, no shimmer).
+
+**GloFish glow in the dark.** The night tint is a multiply layer over the whole 3D view, so a fish can't get brighter than it allows from inside the scene. Instead `systems/glowHalos.ts` (`GlowHalos`) puts a soft radial halo of the fish's own colour on each living GloFish, in DOM elements above the tint with `mix-blend-mode: screen` (`.glow-halo` in `styles.css`). Their strength is the night amount times how little the Tank Light is shining, so they fade away when the light comes on (the shader glow takes over) and by day. They are hidden in the Pet Store.

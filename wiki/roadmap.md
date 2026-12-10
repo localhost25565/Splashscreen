@@ -8,7 +8,7 @@ Ideas, in rough order. Nothing here is built yet unless marked.
 
 ### Breeding system (planned, fish only)
 
-Shrimp and snails already breed (see [Shrimp & snails](invertebrates.md#shrimp--snails)). This plan is for fish.
+Shrimp and snails already breed (see [Shrimp & snails](pets.md#shrimp--snails)). This plan is for fish.
 
 The plan builds on pieces that already exist: the chase system, the betta bubble nest, per-fish seeds, species needs
 and the pet store's price tiers.
@@ -42,7 +42,7 @@ before bettas are tackled.
   lost the fish for good. The last fish always landed back in. It only had toasts and effects, no jump animation, so
   bring it back with a proper arc over the rim, and perhaps make the fish land on the sideboard to be tapped back in like
   the escaping snails.
-- **Algae-eater helpers:** built: see [Shrimp & snails](invertebrates.md#shrimp--snails).
+- **Algae-eater helpers:** built: see [Shrimp & snails](pets.md#shrimp--snails).
 - **Goals and achievements:** for example "tank clean for 10 minutes", "5 happy fish", "first baby fish", with
   allowance bonuses or decor as rewards.
 - **Random events:** a power cut makes the heater drop; a fish gets spooked by tapping on the glass.
