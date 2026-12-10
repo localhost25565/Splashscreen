@@ -329,24 +329,31 @@ export class Panels {
       // the tank you're in has its "Here" badge instead
       if (here) card.querySelector(".tc-when")!.remove();
       else card.querySelector(".tc-when")!.textContent = away < 1 ? "Visited just now" : away < 60 ? `Visited ${away} min ago` : `Visited ${Math.floor(away / 60)} h ago`;
-      card.querySelector(".tc-rename")!.addEventListener("click", () =>
+      card.querySelector(".tc-rename")!.addEventListener("click", (e) => {
+        e.stopPropagation();
         confirmPopup("Rename tank", "What should this tank be called?", "Save", (n) => {
           this.host.renameTank(i, n);
           this.renderTanks();
-        }, t.name, false),
-      );
+        }, t.name, false);
+      });
       if (here) {
         const tag = document.createElement("span");
         tag.className = "tc-here";
         tag.innerHTML = iconText("check", "Here");
         card.appendChild(tag);
       } else {
-        const go = document.createElement("button");
-        go.className = "btn primary tc-go";
-        go.innerHTML = icon("swap");
-        go.setAttribute("aria-label", `Go to ${t.name}`);
-        go.addEventListener("click", () => this.host.goToTank(i));
-        card.appendChild(go);
+        // the whole row switches to this tank
+        card.classList.add("go");
+        card.setAttribute("role", "button");
+        card.tabIndex = 0;
+        card.setAttribute("aria-label", `Go to ${t.name}`);
+        card.addEventListener("click", () => this.host.goToTank(i));
+        card.addEventListener("keydown", (e) => {
+          if (e.target === card && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            this.host.goToTank(i);
+          }
+        });
       }
       body.appendChild(card);
     });

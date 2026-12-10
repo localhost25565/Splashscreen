@@ -173,8 +173,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .tank-card .tc-rename { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
 .tank-card .tc-rename .ic, .tank-card .tc-rename svg { width: 16px; height: 16px; }
 .tank-card small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; margin-top: 2px; }
-.tank-card .tc-go { flex: none; width: 48px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 14px; }
-.tank-card .tc-go .ic { width: 22px; height: 22px; color: #fff; }
+.tank-card.go { cursor: pointer; }
+.tank-card.go:active { background: #e6f0f2; }
 .tank-card .tc-here { flex: none; font-size: 12px; font-weight: 800; color: #1f9d63; padding: 0 6px; }
 .tanks-foot { margin: 4px 2px 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
 #clockText { min-width: 7.6ch; } /* fits "12:00 AM": the pill keeps one width all day */
