@@ -1417,6 +1417,7 @@ view.addEventListener("pointerdown", (e) => {
     rescueEscapee(esc);
     return;
   }
+  if (wallpaper) wallActive();
   // wallpaper mode: a sideways swipe along the bottom strip (where the toolbar usually is) goes to the next tank
   if (wallpaper && state.tanks.length > 1 && e.clientY > appSize.h - WALL_SWIPE_ZONE) press.swipe = true;
   if (tool === "clean") {
@@ -1518,6 +1519,7 @@ const endPress = (e: PointerEvent) => {
   clearTimeout(press.timer);
   press.id = -1;
   if (wallpaper) {
+    wallActive(); // (the fish may still be reacting to the touch)
     view.classList.remove("wall-touch");
     if (press.swipe) {
       const dx = e.clientX - press.x, dy = e.clientY - press.y;
@@ -1604,6 +1606,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (wallpaper) {
+    wallActive();
     if (e.code === "Escape") exitWallpaper();
     else if ((e.code === "KeyA" || e.code === "ArrowLeft") && !e.repeat) wallStepTank(-1);
     else if ((e.code === "KeyD" || e.code === "ArrowRight") && !e.repeat) wallStepTank(1);
@@ -1626,6 +1629,30 @@ window.addEventListener("keydown", (e) => {
 // iPhone Safari has no full-screen API for pages, so there it only hides the HUD (the installed app is already full screen).
 const WALL_HOLD_MS = 650;
 const WALL_EXIT_MS = 800;
+// ---- battery saver: in wallpaper mode, while nobody is touching it and the device is running on battery, draw at
+// 30 fps instead of the screen's full rate. Anything you do (a touch, a key, a tank switch, the ripple) brings full
+// speed straight back, for 2.5 s after the last of it, so fish reacting to a glass tap stay smooth. Charging state comes
+// from the Battery Status API (Chrome, Edge, Android); where there's none (Safari, Firefox) it's treated as charging,
+// so nothing is capped.
+const WALL_IDLE_FPS = 30;
+const WALL_ACTIVE_MS = 2500;
+let onBattery = false;
+let wallActiveUntil = 0;
+type BatteryLike = EventTarget & { charging: boolean };
+void (navigator as Navigator & { getBattery?: () => Promise<BatteryLike> }).getBattery?.()
+  .then((b) => {
+    const read = () => (onBattery = !b.charging);
+    read();
+    b.addEventListener("chargingchange", read);
+  })
+  .catch(() => {});
+/** something happened in wallpaper mode: full frame rate for a while */
+function wallActive() {
+  wallActiveUntil = performance.now() + WALL_ACTIVE_MS;
+}
+function wallIdleCapped(now: number) {
+  return wallpaper && onBattery && press.id === -1 && now > wallActiveUntil && !screenRipple.active && !document.hidden;
+}
 /** px from the bottom of the screen where a sideways swipe changes tank (the toolbar's strip) */
 const WALL_SWIPE_ZONE = 140;
 let wallSwitchAt = 0;
@@ -1635,6 +1662,7 @@ function wallStepTank(dir: 1 | -1, x?: number, y?: number) {
   const now = performance.now();
   if (!wallpaper || n < 2 || now - wallSwitchAt < 700) return;
   wallSwitchAt = now;
+  wallActive();
   const i = (state.active + dir + n) % n;
   goToTank(i, "ripple", x === undefined ? { x: dir > 0 ? appSize.w * 0.85 : appSize.w * 0.15, y: appSize.h / 2 } : { x, y: y ?? appSize.h / 2 });
   haptics.buzz("tap");
@@ -2068,6 +2096,7 @@ function updateWater() {
 
 // ------------------------------------------------------------------ resize & adaptive resolution
 function onResize() {
+  pausedDirty = true;
   fitApp();
   stage.resize();
   store.resize();
@@ -2081,6 +2110,7 @@ let prCeil = stage.maxPixelRatio; // highest ratio we are still willing to try
 let frameAcc = 0, frameN = 0, prCooldown = 4, goodWindows = 0, lastRaise = -99, slowWindows = 0;
 // Low / High graphics: each quality has its own resolution ceiling; the adaptive loop works below it
 graphics.onChange(() => {
+  pausedDirty = true;
   pr = prCeil = graphics.maxPixelRatio();
   stage.setPixelRatio(pr);
   prCooldown = 4;
@@ -2130,20 +2160,51 @@ function setTankOffstage(on: boolean) {
   hud.offstage = on;
 }
 
+/** the cheapest pet in the store (prices are fixed), for the game-over check every frame */
+const CHEAPEST_PET = Math.min(...Object.values(SPECIES).map((d) => d.price));
+/** glofish to glow at night: the list and its entries are reused each frame rather than made anew */
+const glowList: { pos: Vector3; radius: number; color: number }[] = [];
+function glowers() {
+  let n = 0;
+  for (const f of fish) {
+    if (f.def.id !== "glofish" || f.dead) continue;
+    const g = (glowList[n] ??= { pos: f.pos, radius: 0, color: 0 });
+    g.pos = f.pos;
+    g.radius = f.model.total * 0.5;
+    g.color = GLOFISH_COLORS.find((c) => c.id === f.variant)?.color ?? 0xff2a3a;
+    n++;
+  }
+  glowList.length = n;
+  return glowList;
+}
+let pausedDirty = true;
+let pausedDrawT = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
+  // wallpaper battery saver: idle on battery, run every other 60 Hz frame (skipped time is added to the next dt)
+  const capped = wallIdleCapped(now);
+  if (capped && now - last < 1000 / WALL_IDLE_FPS - 4) return;
   const rawDt = (now - last) / 1000;
   last = now;
   const frameDt = Math.min(0.05, rawDt);
   let dt = frameDt;
-  if (!document.hidden) adaptResolution(Math.min(rawDt, 0.1));
+  // (not while capped: 30 fps on purpose must not look like a slow device and cost resolution or quality)
+  if (!document.hidden && !capped) adaptResolution(Math.min(rawDt, 0.1));
 
   if (paused) {
     simAcc = 0;
     sound.setAmbience(false, false);
-    renderer.render(scene, camera);
+    // nothing moves while paused, so the frame is only drawn again when something changed (a resize, a graphics
+    // setting), plus every 0.5 s as a safety net, instead of up to 120 times a second
+    pausedDrawT -= frameDt;
+    if (pausedDirty || pausedDrawT <= 0) {
+      pausedDirty = false;
+      pausedDrawT = 0.5;
+      renderer.render(scene, camera);
+    }
     return;
   }
+  pausedDirty = true; // the first paused frame is drawn straight away
   // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
   if (store.isOpen) {
     sound.setAmbience(false, false); // the home tank is off screen
@@ -2211,7 +2272,7 @@ function frame(now: number) {
   const ck = clockInfo(state.time);
   // fluorescent fish glow in the dark: halos above the night tint (the Tank Light, when it shines, already lights them)
   halos.update(
-    fish.filter((f) => f.def.id === "glofish" && !f.dead).map((f) => ({ pos: f.pos, radius: f.model.total * 0.5, color: GLOFISH_COLORS.find((c) => c.id === f.variant)?.color ?? 0xff2a3a })),
+    glowers(),
     camera,
     nightAmount(state.time) * (1 - tankLit),
   );
@@ -2311,8 +2372,7 @@ function frame(now: number) {
   }
 
   // game over: nothing alive, the dead cleared out, and too little money for even the cheapest fish
-  const cheapest = Math.min(...Object.values(SPECIES).map((d) => d.price));
-  if (!fish.length && !corpses.length && !escaped.length && state.cents < cheapest && !otherTanksAlive()) {
+  if (!fish.length && !corpses.length && !escaped.length && state.cents < CHEAPEST_PET && !otherTanksAlive()) {
     exitWallpaper();
     $("gameOver").classList.remove("hidden");
   }
@@ -2330,7 +2390,7 @@ function frame(now: number) {
   if (rig.inPov) refreshBoost();
 
   saveTimer += dt;
-  if (saveTimer > 6) {
+  if (saveTimer > 8) {
     saveTimer = 0;
     save();
   }
@@ -2348,7 +2408,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
-if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, get tool() { return tool; } };
+if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, get tool() { return tool; }, setOnBattery: (v: boolean) => (onBattery = v), get capped() { return wallIdleCapped(performance.now()); } };
 
 requestAnimationFrame((t) => {
   last = t;

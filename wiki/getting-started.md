@@ -48,6 +48,10 @@ screen to go back to the tool you had before.
   screen stays on; the tank's name shows for a moment.
 - **The screen stays awake** while wallpaper mode is on (the Screen Wake Lock API, where the browser has it), and
   sleeps as normal again when you leave.
+- **Battery saver:** when the device is on battery and nobody is touching it, wallpaper mode draws at 30 fps instead
+  of 60. Any touch, key, tank switch or ripple brings back full speed for 2.5 s. Fish move about a pixel per frame,
+  so the difference is hard to see. Plugged in, it always runs at full speed. Only browsers with the Battery Status
+  API (Chrome, Edge, Android) can tell; Safari and Firefox are treated as charging and never capped.
 - **Markers:** with the HUD hidden, anything that needs you pulses as a marker at the top centre, with a chime the first
   time it shows. Tap one to leave wallpaper mode where you can fix it:
   | Marker | Shows when | Tapping it |

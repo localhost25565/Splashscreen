@@ -447,6 +447,8 @@ void main() {
     floorHeight,
     setBackground(id) {
       const t = backgroundTexture(id);
+      // free the old picture's GPU copy (its canvas stays cached, so going back to it just uploads it again)
+      if (backdropMat.map && backdropMat.map !== t) backdropMat.map.dispose();
       backdropMat.map = backdropMat.emissiveMap = t;
       backdropMat.needsUpdate = true;
     },
