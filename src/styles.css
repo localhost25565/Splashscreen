@@ -769,3 +769,98 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 /* no layout jumps: room for the scrollbar is always kept, and More / Less keep one width */
 .sheet-body { scrollbar-gutter: stable both-edges; }
 .pet-actions .more-btn { width: 104px; justify-content: center; }
+
+
+/* =====================================================================
+   v4 shop: Supplies cards in the same style as the Tank and Pets cards,
+   with a tinted picture, tags for stock / owned, and slim owned-gear rows
+   ===================================================================== */
+
+/* the money pill gives a little dip when you spend */
+.small-money.spent { animation: spent 0.4s var(--ease-out); }
+@keyframes spent { 35% { transform: scale(0.92); } }
+
+/* section headings: like the Tank sheet's group titles, with a quiet count */
+.shop-grid { gap: 10px; padding-bottom: 8px; }
+.shop-section { display: flex; align-items: center; gap: 7px; margin: 12px 2px 0; font-size: 12px; letter-spacing: 0.05em; }
+.shop-section .ic { width: 16px; height: 16px; vertical-align: 0; }
+.shop-section small { font-size: 12px; font-weight: 700; letter-spacing: 0; opacity: 0.75; }
+.shop-section:first-child, .shop-room + .shop-section { margin-top: 2px; }
+
+/* Decor: how many plant / decor spots are left in this tank (a Tank-style group card) */
+.shop-room { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; padding: 11px 14px; border-radius: 18px; background: #fff; box-shadow: 0 2px 10px rgba(0, 30, 40, 0.06); font-size: 13px; font-weight: 700; }
+.shop-room > span { display: inline-flex; align-items: center; gap: 7px; }
+.shop-room .ic { width: 18px; height: 18px; vertical-align: 0; }
+.shop-room b { font-size: 13px; color: var(--muted); }
+.shop-room .bar { grid-column: 1 / -1; height: 6px; border-radius: 999px; background: #e6eef0; overflow: hidden; }
+.shop-room .bar i { display: block; height: 100%; border-radius: inherit; background: var(--good); transition: width 0.4s var(--ease-out); }
+.shop-room.full b { color: var(--bad); }
+.shop-room.full .bar i { background: var(--bad); }
+
+/* the card: a white card like the pet cards, picture on top, name + blurb, the green buy button */
+.shop-card { position: relative; padding: 8px; gap: 0; border-radius: 18px; box-shadow: 0 2px 10px rgba(0, 30, 40, 0.08); }
+.shop-card .stage { position: relative; border-radius: 12px; overflow: hidden; }
+.shop-card .thumb { display: block; border-radius: 0; }
+.shop-card.look .thumb { object-fit: cover; }
+.shop-card .info { flex: 1; display: flex; flex-direction: column; gap: 2px; padding: 7px 3px 0; }
+.shop-card h3 { margin: 0; font-size: 15px; line-height: 1.2; }
+.shop-card p { min-height: 0; margin-top: 2px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.shop-card .meta { margin-top: 4px; align-self: flex-start; padding: 3px 8px; border-radius: 999px; background: #c9f0dc; color: #1f8a4f; font-size: 11.5px; font-weight: 800; line-height: 1; }
+.shop-card .need { margin-top: 4px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+
+/* tags on the picture: "Owned" / "In use" top-left, stock count bottom-right (status-pill style) */
+.shop-card .ribbon, .shop-card .have { position: absolute; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; line-height: 1; }
+.shop-card .ribbon { top: 6px; left: 6px; background: #c9f0dc; color: #1f8a4f; }
+.shop-card .ribbon .ic { width: 13px; height: 13px; color: inherit; }
+.shop-card .have { right: 6px; bottom: 6px; background: var(--panel); color: var(--ink); }
+.shop-card .have.none { background: #ffd9de; color: #c22a3a; }
+
+.shop-card .buy { margin-top: 8px; }
+.shop-card .buy .ic { width: 18px; height: 18px; color: #fff; }
+.shop-card .buy:disabled .ic { color: inherit; }
+.shop-card .buy.blocked { font-size: 13.5px; }
+.shop-card .buy.use { background: #e6eef0; color: var(--ink); }
+
+/* a purchase: the card gives a small pop */
+.shop-card.bought { animation: bought 0.45s var(--ease-spring); }
+@keyframes bought { 40% { transform: scale(1.03); } }
+
+/* gear you own: a slim row with a small picture and a check */
+.shop-card.compact { flex-direction: row; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 14px; }
+.shop-card.compact .stage { flex: none; width: 56px; border-radius: 10px; }
+.shop-card.compact .ribbon, .shop-card.compact p, .shop-card.compact .meta, .shop-card.compact .buy { display: none; }
+.shop-card.compact .info { padding: 0; min-width: 0; }
+.shop-card.compact h3 { font-size: 13.5px; }
+.shop-card.compact::after { content: ""; flex: none; width: 22px; height: 22px; margin-left: auto; border-radius: 50%; background: #c9f0dc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f8a4f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E") center / 15px no-repeat; }
+
+@media (max-width: 380px) { .shop-sec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+@media (max-width: 420px) { #shopTabs .tab { gap: 4px; padding-left: 2px; padding-right: 2px; font-size: 12.5px; } #shopTabs .tab .ic { width: 16px; height: 16px; } }
+@media (prefers-reduced-motion: reduce) { .shop-card.bought, .small-money.spent { animation: none; } }
+
+/* money pills in the Pet Store and Supplies: the coin icon and dark number of the HUD money pill */
+.small-money { gap: 6px; padding: 0 14px 0 10px; color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+.small-money i { display: inline-grid; place-items: center; }
+.small-money .ic { width: 18px; height: 18px; color: #2a9d5c; vertical-align: 0; }
+/* Pet Store top-right: money and Supplies as matching pills, as tall as the round close button */
+.store-top .small-money, .store-top .btn { height: 44px; border-radius: 22px; background: var(--panel); box-shadow: 0 4px 14px rgba(0, 20, 30, 0.25); font-size: 15px; }
+.store-top .small-money { padding: 0 16px 0 12px; }
+.store-top .btn { padding: 0 16px 0 13px; font-weight: 800; color: var(--ink); }
+.store-top .btn i { margin-right: 0; }
+.store-top .btn .ic { width: 20px; height: 20px; }
+@media (max-width: 400px) { .store-top .small-money, .store-top .btn { height: 40px; font-size: 14px; } .store-top .small-money { padding: 0 12px 0 9px; } .store-top .btn { padding: 0 12px 0 10px; } }
+
+/* Supplies sections fold: tap a heading to hide its cards (remembered per device) */
+.shop-grid { display: flex; flex-direction: column; gap: 4px; }
+.shop-section { width: 100%; margin: 0; padding: 9px 8px; border-radius: 12px; text-align: left; color: var(--muted); font-family: inherit; text-transform: uppercase; font-weight: 800; transition: background 0.15s; }
+.shop-section:first-child, .shop-room + .shop-sec .shop-section { margin-top: 0; }
+@media (hover: hover) { .shop-section:hover { background: #e6eef0; } }
+.shop-section small { padding: 2px 7px; border-radius: 999px; background: #e6eef0; font-size: 11px; opacity: 1; }
+.shop-section .chev { width: 16px; height: 16px; margin-left: auto; flex: none; transition: transform 0.25s var(--ease-out); }
+.shop-sec.folded .chev { transform: rotate(-90deg); }
+.shop-sec-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.3s var(--ease-out); }
+.shop-sec.folded .shop-sec-body { grid-template-rows: 0fr; }
+/* padding keeps the card shadows from being clipped while the section folds */
+.shop-sec-grid { min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 2px 6px 14px; margin: 0 -6px -8px; }
+.shop-sec.folded .shop-sec-grid { visibility: hidden; transition: visibility 0s 0.3s; }
+.shop-room { margin-bottom: 4px; }
+@media (prefers-reduced-motion: reduce) { .shop-sec-body, .shop-section .chev { transition: none; } }

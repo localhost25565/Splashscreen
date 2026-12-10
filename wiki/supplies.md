@@ -10,6 +10,14 @@ that always fits the screen. Tap a tab, or **swipe the items left or right** to 
 finger and the new page slides in from that side. The first time Supplies opens on a device, the items nudge
 sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on the card.
 
+Each card shows the item on a backdrop tinted by kind (peach food, mint care, green plants, lavender decor, steel
+gear), a "You have N" tag on food and care, an "Owned" / "In use" tag on things you have, and a green price-tag
+button. If you can't afford it, the button greys out and the card says how much more you need. Buying pops the card
+and dips the money pill. Food & Care is split into Food and Care; Decor starts with a "Room in this tank" bar
+(plants + decor used of the tank's limit); Gear lists what's **For sale** first and shrinks gear you already own to
+slim rows under **Already yours**. Every section heading shows how many items it holds; tap it to fold the section shut
+(the chevron turns sideways) and tap again to open it. Folded sections are remembered on the device.
+
 | Tab | Item | Price | Effect |
 | --- | --- | --- | --- |
 | Decor | Ribbon Grass (*Vallisneria spiralis*) | $3 | Tall swaying ribbons, +O₂ |

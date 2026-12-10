@@ -94,6 +94,15 @@ const TABS: [Tab, string, IconName][] = [
   ["gear", "Gear", "wrench"],
 ];
 const SWIPE_HINT_KEY = "splashscreen.swipeHint";
+const SHOP_FOLD_KEY = "splashscreen.shopFolded";
+function readFolded(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHOP_FOLD_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 /** every sheet (drawer on phones, side panel on desktop); only one is open at a time */
 const SHEETS = ["shop", "tankPanel", "settingsPanel", "tanksPanel"] as const;
 // Tank: how the water is doing, the equipment, and your pets
@@ -667,20 +676,53 @@ export class Panels {
   }
 
   // ------------------------------------------------------------ shop
+  /** the card the last purchase came from: it pops once the page is redrawn */
+  private justBought: string | null = null;
+  /** Supplies sections folded shut ("tab:Title"), remembered on this device */
+  private shopFolded = new Set<string>(readFolded());
+
   renderShop() {
     const s = this.host.state;
     this.shopTabs.sync();
     const grid = document.createElement("div");
-    grid.className = "grid";
-    // a full-width heading between the sections of a tab
-    const section = (title: string) => {
-      const h = document.createElement("h4");
+    grid.className = "grid shop-grid";
+    /** where the next cards go: the open section's own grid */
+    let into: HTMLElement = grid;
+    // a section: a heading you can tap to fold it away (remembered per device), over its own grid of cards
+    const section = (ic: IconName, title: string) => {
+      const key = `${this.tab}:${title}`;
+      const sec = document.createElement("section");
+      sec.className = "shop-sec" + (this.shopFolded.has(key) ? " folded" : "");
+      const h = document.createElement("button");
       h.className = "shop-section";
-      h.textContent = title;
-      grid.appendChild(h);
+      h.setAttribute("aria-expanded", String(!this.shopFolded.has(key)));
+      h.innerHTML = `${iconText(ic, title)}<small></small><svg class="chev" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"/></svg>`;
+      const body = document.createElement("div");
+      body.className = "shop-sec-body";
+      const inner = document.createElement("div");
+      inner.className = "shop-sec-grid";
+      body.appendChild(inner);
+      h.addEventListener("click", () => {
+        const fold = !this.shopFolded.has(key);
+        if (fold) this.shopFolded.add(key);
+        else this.shopFolded.delete(key);
+        sec.classList.toggle("folded", fold);
+        h.setAttribute("aria-expanded", String(!fold));
+        try {
+          localStorage.setItem(SHOP_FOLD_KEY, JSON.stringify([...this.shopFolded]));
+        } catch {}
+      });
+      sec.append(h, body);
+      grid.appendChild(sec);
+      into = inner;
     };
-    const items = (kinds: string[]) => {
-      for (const c of CATALOG.filter((x) => kinds.includes(x.kind))) grid.appendChild(this.itemCard(c));
+    /** fill in each section's count once its cards are in */
+    const counts = () => {
+      for (const sec of grid.querySelectorAll(".shop-sec")) sec.querySelector("small")!.textContent = String(sec.querySelector(".shop-sec-grid")!.childElementCount);
+    };
+    const of = (kinds: string[]) => CATALOG.filter((x) => kinds.includes(x.kind));
+    const items = (list: CatalogItem[]) => {
+      for (const c of list) into.appendChild(this.itemCard(c));
     };
     const looks = (bg: boolean) => {
       for (const d of bg ? BACKGROUNDS : SUBSTRATES) {
@@ -689,73 +731,182 @@ export class Panels {
         const inUse = (bg ? s.look.background : s.look.substrate) === d.id;
         const img = bg ? (backgroundTexture(d.id).image as HTMLCanvasElement).toDataURL() : substrateThumb(d as (typeof SUBSTRATES)[number]);
         const kind = bg ? "background" : "substrate";
-        const el = this.card(img, d.name, undefined, d.blurb, owned ? "Owned ✓" : "", d.price, inUse ? "In use ✓" : null, () =>
-          owned ? (this.host.setLook(kind, d.id), null) : this.host.buyLook(kind, d.id),
-        );
-        if (inUse) el.querySelector("button")!.classList.add("owned");
-        else if (owned) el.querySelector("button")!.textContent = "Use";
-        grid.appendChild(el);
+        const el = this.card({
+          key,
+          tone: "look",
+          img,
+          name: d.name,
+          blurb: d.blurb,
+          price: d.price,
+          block: inUse ? "In use" : null,
+          ribbon: inUse ? "In use" : owned ? "Owned" : undefined,
+          action: owned && !inUse ? "Use" : undefined,
+          buy: () => (owned ? (this.host.setLook(kind, d.id), null) : this.host.buyLook(kind, d.id)),
+        });
+        el.classList.add("look");
+        into.appendChild(el);
       }
     };
-    if (this.tab === "food") items(["food", "care"]);
-    else if (this.tab === "gear") items(["gear"]);
-    else {
-      section("Plants");
-      items(["plant"]);
-      section("Decorations");
-      items(["decor"]);
-      section("Backdrops");
+    if (this.tab === "food") {
+      section("feed", "Food");
+      items(of(["food"]));
+      section("pill", "Care");
+      items(of(["care"]));
+    } else if (this.tab === "gear") {
+      // what you can still buy first; what you have already sinks to the bottom
+      const gear = of(["gear"]);
+      const owned = (c: CatalogItem) => (c.extraTank ? s.tanks.length >= MAX_TANKS : !!c.unique && s.gear.includes(c.id));
+      const shop = gear.filter((c) => !owned(c)), have = gear.filter(owned);
+      if (shop.length) {
+        section("shop", "For sale");
+        items(shop);
+      }
+      if (have.length) {
+        section("check", "Already yours");
+        items(have);
+      }
+    } else {
+      const used = s.items.length;
+      const room = document.createElement("div");
+      room.className = "shop-room" + (used >= MAX_ITEMS ? " full" : "");
+      room.innerHTML = `<span>${iconText("aquarium", "Room in this tank")}</span><b></b><div class="bar"><i></i></div>`;
+      room.querySelector("b")!.textContent = `${used} / ${MAX_ITEMS}`;
+      room.querySelector<HTMLElement>(".bar i")!.style.width = `${Math.min(100, (used / MAX_ITEMS) * 100)}%`;
+      grid.appendChild(room);
+      section("plant", "Plants");
+      items(of(["plant"]));
+      section("decor", "Decorations");
+      items(of(["decor"]));
+      section("look", "Backdrops");
       looks(true);
-      section("Substrates");
+      section("sparkle", "Substrates");
       looks(false);
     }
+    counts();
     const body = $("shopGrid");
+    const y = body.scrollTop;
     body.replaceChildren(grid);
+    body.scrollTop = y;
+    if (this.justBought) {
+      grid.querySelector<HTMLElement>(`[data-key="${CSS.escape(this.justBought)}"]`)?.classList.add("bought");
+      this.justBought = null;
+    }
   }
 
   private itemCard(c: CatalogItem) {
     const s = this.host.state;
     let block: string | null = null;
+    let ribbon: string | undefined;
     if (c.extraTank) {
-      if (s.tanks.length >= MAX_TANKS) block = "Owned";
-    } else if (c.unique && s.gear.includes(c.id)) block = "Owned";
+      if (s.tanks.length >= MAX_TANKS) block = ribbon = "Owned";
+    } else if (c.unique && s.gear.includes(c.id)) block = ribbon = "Owned";
     else if (c.requires && !s.gear.includes(c.requires)) block = "Needs " + catalogById(c.requires).name;
     else if ((c.kind === "plant" || c.kind === "decor") && s.items.length >= MAX_ITEMS) block = "No room";
-    let meta = "";
+    let meta: string | undefined;
+    let have: number | undefined;
     if (c.kind === "plant") meta = `+${(c.o2! * 60).toFixed(0)} O₂/min`;
-    if (c.kind === "food") meta = `You have ${c.food!.type === "flake" ? s.food.flake : s.food.pellet}`;
-    if (c.kind === "care") meta = `You have ${c.care!.type === "conditioner" ? s.conditioner ?? 0 : s.medicine}`;
-    if (c.extraTank) meta = `You have ${s.tanks.length} of ${MAX_TANKS}`;
+    if (c.kind === "food") have = c.food!.type === "flake" ? s.food.flake : s.food.pellet;
+    if (c.kind === "care") have = c.care!.type === "conditioner" ? s.conditioner ?? 0 : s.medicine;
+    if (c.extraTank) meta = `${s.tanks.length} of ${MAX_TANKS} tanks`;
     const price = c.extraTank ? extraTankPrice(s.tanks.length) : c.price;
-    return this.card(itemThumb(this.host.renderer, c.id), c.name, c.scientific, c.blurb, meta, price, block, () => this.host.buyItem(c.id));
+    const el = this.card({
+      key: c.id,
+      tone: c.kind,
+      img: itemThumb(this.host.renderer, c.id),
+      name: c.name,
+      scientific: c.scientific,
+      blurb: c.blurb,
+      meta,
+      have,
+      price,
+      block,
+      ribbon,
+      buy: () => this.host.buyItem(c.id),
+    });
+    // gear you already have: a slim row, so what's still for sale stays in view
+    if (ribbon && c.kind === "gear") el.classList.add("compact");
+    return el;
   }
 
-  private card(img: string, name: string, scientific: string | undefined, blurb: string, meta: string, price: number, block: string | null, buy: () => string | null) {
+  private card(o: {
+    key: string;
+    /** tints the picture's backdrop by what kind of thing it is */
+    tone: string;
+    img: string;
+    name: string;
+    scientific?: string;
+    blurb: string;
+    meta?: string;
+    /** how many you already have (food, care) */
+    have?: number;
+    price: number;
+    /** why it can't be bought (the button shows this instead of the price) */
+    block: string | null;
+    /** a corner tag on the picture */
+    ribbon?: string;
+    /** a button label in place of the price (e.g. "Use" for a backdrop you own) */
+    action?: string;
+    buy: () => string | null;
+  }) {
     const el = document.createElement("div");
-    el.className = "card";
-    const afford = this.host.state.cents >= price;
-    el.innerHTML = `<img class="thumb" alt="" src="${img}"><h3></h3><p></p><div class="meta"></div><button class="buy"></button>`;
-    el.querySelector("h3")!.textContent = name;
-    if (scientific) el.querySelector("h3")!.after(sciLabel(scientific));
-    el.querySelector("p")!.textContent = blurb;
-    el.querySelector(".meta")!.textContent = meta;
+    el.className = `card shop-card tone-${o.tone}`;
+    el.dataset.key = o.key;
+    const short = !o.block && !o.action && this.host.state.cents < o.price;
+    el.innerHTML = `<div class="stage"><img class="thumb" alt="" src="${o.img}"></div><div class="info"><h3></h3><p></p></div><button class="buy"></button>`;
+    const stage = el.querySelector(".stage")!, info = el.querySelector(".info")!;
+    el.querySelector("h3")!.textContent = o.name;
+    if (o.scientific) el.querySelector("h3")!.after(sciLabel(o.scientific));
+    el.querySelector("p")!.textContent = o.blurb;
+    if (o.ribbon) {
+      const r = document.createElement("span");
+      r.className = "ribbon";
+      r.innerHTML = iconText("check", o.ribbon);
+      stage.appendChild(r);
+      el.classList.add("owned");
+    }
+    if (o.have !== undefined) {
+      const h = document.createElement("span");
+      h.className = "have" + (o.have ? "" : " none");
+      h.textContent = o.have ? `You have ${o.have}` : "None left";
+      stage.appendChild(h);
+    }
+    if (o.meta) {
+      const m = document.createElement("div");
+      m.className = "meta";
+      m.textContent = o.meta;
+      info.appendChild(m);
+    }
     const b = el.querySelector("button")!;
-    if (block) {
-      b.textContent = block;
+    if (o.block) {
       b.disabled = true;
-      if (block === "Owned") {
-        b.classList.add("owned");
-        b.innerHTML = iconText("check", block);
-      }
+      b.classList.add("blocked");
+      b.textContent = o.block;
+      if (o.ribbon) b.innerHTML = iconText("check", o.block);
+    } else if (o.action) {
+      b.classList.add("use");
+      b.textContent = o.action;
     } else {
-      b.textContent = "$" + fmtMoney(price);
-      b.disabled = !afford;
+      b.innerHTML = `${icon("shop")}<span></span>`;
+      b.querySelector("span")!.textContent = "$" + fmtMoney(o.price);
+      if (short) {
+        b.disabled = true;
+        el.classList.add("short");
+        const need = document.createElement("small");
+        need.className = "need";
+        need.textContent = `Need $${fmtMoney(o.price - this.host.state.cents)} more`;
+        info.appendChild(need);
+      }
     }
     b.addEventListener("click", () => {
-      const err = buy();
+      const err = o.buy();
       if (!err) {
+        this.justBought = o.key;
         this.host.onChange();
         this.renderShop();
+        const pill = $("shopMoney").parentElement!;
+        pill.classList.remove("spent");
+        void pill.offsetWidth;
+        pill.classList.add("spent");
       }
     });
     return el;

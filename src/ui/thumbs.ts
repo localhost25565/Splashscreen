@@ -16,7 +16,7 @@ let ctx: CanvasRenderingContext2D;
 
 function setup() {
   scene = new Scene();
-  scene.background = new Color(0xa8dceb);
+  scene.background = new Color(WATER_BG);
   scene.add(new HemisphereLight(0xffffff, 0x7a9aa8, 2.3));
   const d = new DirectionalLight(0xffffff, 0.9);
   d.position.set(2, 4, 5);
@@ -26,8 +26,13 @@ function setup() {
   ctx = canvas2d.getContext("2d")!;
 }
 
-function snap(renderer: WebGLRenderer, obj: Object3D, side: boolean, scale = 1) {
+/** the backdrop behind each kind of shop item (fish and tanks keep the water blue) */
+const KIND_BG: Partial<Record<string, number>> = { food: 0xffe0bd, care: 0xc8f0de, plant: 0xd3efc0, decor: 0xe0d6f7, gear: 0xd2e1ec };
+const WATER_BG = 0xa8dceb;
+
+function snap(renderer: WebGLRenderer, obj: Object3D, side: boolean, scale = 1, bg = WATER_BG) {
   if (!scene) setup();
+  (scene!.background as Color).setHex(bg);
   W = 160 * scale;
   H = 120 * scale;
   canvas2d.width = W;
@@ -119,7 +124,7 @@ export function itemThumb(renderer: WebGLRenderer, id: string) {
       // the bubbler's air line runs the full tank height, which shrinks the stone to a speck: show a short one
       obj = id === "bubbler" ? new Mesh(bubbler(0.75), decorMat) : meshFor(id);
     }
-    url = snap(renderer, obj, c.kind === "gear");
+    url = snap(renderer, obj, c.kind === "gear", 1, id.startsWith("tank") ? WATER_BG : KIND_BG[c.kind]);
     cache.set(key, url);
   }
   return url;
