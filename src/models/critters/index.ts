@@ -1,6 +1,6 @@
 // Shrimp and snail models: assembled from the parametric builders into a small group of
 // meshes (body + a few animated parts) that share one vertex-colored material.
-import { Box3, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, Vector3 } from "three";
+import { Box3, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, Vector3, Vector4 } from "three";
 import { SPECIES, type SpeciesId } from "../../config";
 import type { FishModel } from "../fish";
 import { buildCrab, buildCrayfish } from "./crab";
@@ -20,6 +20,8 @@ export interface CritterParts {
   withdraw?: [number, number, number];
   /** pivot the legs / head swing around */
   hip: [number, number, number];
+  /** crabs and crayfish: claw shoulder pivot (y, z), how far the claws lift (radians) and how fast */
+  claw?: [number, number, number, number];
 }
 
 interface Cached {
@@ -67,7 +69,7 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
     p.head?.translate(-hip.x, -hip.y, -hip.z);
     c.ready = true;
   }
-  const uJ = { uWalk: { value: Math.random() * 10 }, uMove: { value: 0 }, uSwim: { value: 0 }, uT: { value: Math.random() * 10 } };
+  const uJ = { uWalk: { value: Math.random() * 10 }, uMove: { value: 0 }, uSwim: { value: 0 }, uT: { value: Math.random() * 10 }, uClaw: { value: new Vector4(...(p.claw ?? [0, 0, 0, 0])) } };
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: def.kind === "snail" ? 0.42 : 0.55, metalness: 0 });
   if (p.body.getAttribute("aJ")) jointShader(material, uJ);
   const root = new Group();
@@ -138,11 +140,12 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
  * legs swing from the hip (alternating gait, lifted when stepping forward, never below the ground),
  * swimmerets beat in a wave along the tail, antennae sway from their base, and while swimming the legs tuck back.
  */
-function jointShader(m: MeshStandardMaterial, u: Record<string, { value: number }>) {
+function jointShader(m: MeshStandardMaterial, u: Record<string, { value: number | Vector4 }>) {
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec4 aJ; uniform float uWalk; uniform float uMove; uniform float uSwim; uniform float uT;")
+      .replace("#include <common>", "#include <common>\nattribute vec4 aJ; uniform float uWalk; uniform float uMove; uniform float uSwim; uniform float uT; uniform vec4 uClaw;\n" +
+        "vec3 jRotX(vec3 p, vec2 pv, float a) { float dy = p.y - pv.x, dz = p.z - pv.y; float c = cos(a), s = sin(a); return vec3(p.x, pv.x + dy * c - dz * s, pv.y + dy * s + dz * c); }")
       .replace(
         "#include <beginnormal_vertex>",
         `#include <beginnormal_vertex>
@@ -174,6 +177,18 @@ function jointShader(m: MeshStandardMaterial, u: Record<string, { value: number 
               // only the part below the hip steps; the foot never digs into the ground
               transformed.y += lift * clamp(-dy / 0.14, 0.0, 1.0);
               transformed.y = max(transformed.y, mix(0.004, -10.0, uSwim));
+            }
+          } else if (jk > 3.5) {
+            // 4 = claw arm (lifts and waves from the shoulder), 5 = movable finger (pinches, then rides the arm),
+            // 6 = crayfish tail (lifts and flicks from its base)
+            if (jk > 5.5) {
+              float flick = pow(max(0.0, sin(uT * 0.45 + 1.0)), 10.0) * 0.45 + sin(uT * 1.3) * 0.04;
+              transformed = jRotX(transformed, pv, flick * aJ.z);
+            } else {
+              float side = jk < 4.5 ? aJ.z : sign(transformed.x);
+              if (jk > 4.5) transformed = jRotX(transformed, pv, -pow(max(0.0, sin(uT * 1.1 + aJ.z * 2.0)), 6.0) * 0.5);
+              float wave = 0.5 + 0.5 * sin(uT * uClaw.w + side * 1.9);
+              transformed = jRotX(transformed, uClaw.xy, -wave * wave * uClaw.z);
             }
           } else {
             float a = sin(uT * 1.6) * 0.08 + sin(uT * 4.3) * 0.025;

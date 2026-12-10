@@ -27,8 +27,8 @@ Each fish has **hunger**, **happiness** and **health**.
 
 **Sizes** are sensible rather than true to life (real goldfish and silver dollars would crowd these tanks). The betta
 (`size` 0.9) is the yardstick: axolotl 1.5, goldfish 1.55, silver dollar 1.5 and kuhli loach 1.45 are the long ones; tiger
-barb 0.8, GloFish 0.75, guppy 0.62, dwarf frog 0.63 and neon tetra 0.6 are the small ones. Shrimp run from 0.27 (crystal) to 0.9 (vampire),
-crabs and crayfish from 0.2 (pom pom) to 0.42 (panther), and snails from 0.2 (pond) to 0.5 (mystery). Each pet also varies 0.85–1.15× from its seed. The sizes are the `size` values in `SPECIES`.
+barb 0.8, GloFish 0.75, guppy 0.62, dwarf frog 0.63 and neon tetra 0.6 are the small ones. Shrimp run from 0.27 (crystal) to 0.72 (vampire),
+crabs and crayfish from 0.2 (pom pom) to 0.42 (panther), and snails from 0.2 (pond) to 0.4 (mystery). Each pet also varies 0.85–1.15× from its seed. The sizes are the `size` values in `SPECIES`.
 
 Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients. Bettas and guppies are the
 exception: every store betta and guppy has its own random look (see [Looks](pets.md)). GloFish glow in the dark, and
@@ -81,6 +81,21 @@ Shrimp, snails, crabs and crayfish are pets too. They share the fish stats (hung
 crawl on the gravel and the glass instead of swimming. Models are built in code (`src/models/critters/`; `crab.ts` builds the crabs and the crayfish) and their
 behaviour lives in `src/entities/pets/critter.ts` (with `shrimp.ts` and `snail.ts` for what differs; crabs and crayfish use the shrimp class).
 
+**Models and animation.** Each critter is one merged, vertex-coloured mesh. Moving parts are tagged with a joint kind (`joint()` in
+`models/critters/kit.ts`) and animated in the vertex shader (`jointShader` in `models/critters/index.ts`): 1 walking legs, 2 swimmerets,
+3 feelers, 4 a claw lifting and waving from the shoulder, 5 the movable pincer finger (snaps open now and then, then rides the claw),
+6 the crayfish tail (lifts and flicks from its base). A builder sets the claw pivot, lift and speed with `claw` in its `CritterParts`:
+the pom pom crab waves its pom-poms high and often, the panther crab and the crayfish just shift their claws.
+
+- **Crabs** (`buildCrab`): a wide, flat carapace with a squared front, small teeth on the front corners, a groove on top and a pale rim;
+  eyes in sockets on the front edge; three-segment legs (knee up, out, then the foot down) with dark joint bands, front legs reaching
+  forward and back legs sweeping back. The panther crab is dark brown with small round yellow spots and a slightly bigger right claw;
+  the pom pom crab holds a fluffy pom-pom (a cluster of soft balls) in each claw.
+- **Dwarf crayfish** (`buildCrayfish`): built to read clearly apart from the shrimp: a low, broad carapace with a neck groove, a flat
+  rostrum, a straight flat tail with side plates and a wide fan, big bumpy claws held forward, sturdy legs splayed out to the sides
+  (the front two pairs with tiny pincers) and thick antennae sweeping out to the sides. Striped ones carry two dark stripes down the back.
+- Finger tips, feet, rostrums and shell teeth end in rounded caps (`rod` / `bend` in `crab.ts`) so nothing looks needle-sharp.
+
 | Pet | Scientific name | Price | Likes | Bioload | Looks |
 | --- | --- | --- | --- | --- | --- |
 | Cherry Shrimp | *Neocaridina davidi* | $2.50 (+) | 20–27 °C | 0.25 | Red, Orange Sunkist (+$0.50), Yellow (+$0.50), Blue Dream (+$1.50, rare) |
@@ -95,8 +110,8 @@ behaviour lives in `src/entities/pets/critter.ts` (with `shrimp.ts` and `snail.t
 | Malaysian Trumpet Snail | *Melanoides tuberculata* | $1 | 20–28 °C | 0.25 | Tall cone shell |
 | Assassin Snail | *Clea helena* | $4.50 | 22–28 °C | 0.3 | Yellow and brown spiral bands |
 | Bladder & Pond Snail | *Physa & Lymnaea spp.* | $0.80 | 18–26 °C | 0.25 | Thin honey shell |
-| Freshwater Pom Pom Crab | *Ptychognathus barbatus* | $7 | 22–28 °C | 0.25 | Fluffy pom-pom claws. Peaceful with fast fish; may grab slow fry or very small shrimp |
-| Panther Crab | *Parathelphusa pantherina* | $14 | 22–28 °C | 0.6 | Big, spotted, semi-aggressive. Eats snails, shrimp and slow or bottom-dwelling fish. **Controllable** |
+| Freshwater Pom Pom Crab | *Ptychognathus barbatus* | $7 | 22–28 °C | 0.25 | Fluffy pom-pom claws it waves about. Peaceful with fast fish; may grab slow fry or very small shrimp |
+| Panther Crab | *Parathelphusa pantherina* | $14 | 22–28 °C | 0.6 | Big, dark brown with yellow spots, semi-aggressive. Eats snails, shrimp and slow or bottom-dwelling fish. **Controllable** |
 | Dwarf Crayfish | *Cambarellus species* | $9 (+) | 18–26 °C | 0.35 | Orange (+$0.50), Brown / Tan, Chocolate (+$0.50), Blue (+$1.50, rare); striped or marbled. May nip slow long-finned fish or baby shrimp. Breeds in a clean tank |
 
 - **Moving about:** they graze the gravel, climb the front and back glass (you see their feet from outside), and

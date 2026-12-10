@@ -42,7 +42,7 @@ src/
                          glofish.ts, tigerBarb.ts, fancyGoldfish.ts, kuhliLoach.ts, silverDollar.ts
     rigs/                hand-built models with their own parts and animation: dwarfFrog.ts, axolotl.ts
   models/critters/       shrimp, snail, crab & crayfish models: kit.ts (blobs, limbs, spiral shell loft) · shrimp.ts · snail.ts · crab.ts ·
-                         index.ts (assembly + leg / feeler animation)
+                         index.ts (assembly + leg / feeler / claw / pincer / tail animation)
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts · duckweed.ts (+ kit.ts)
   models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts · treasureChest.ts ·
                          shipwreck.ts · clayPot.ts · sunkenStatue.ts · pirateShip.ts · pineappleHouse.ts (+ kit.ts)
