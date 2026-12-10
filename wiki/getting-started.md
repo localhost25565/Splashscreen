@@ -63,6 +63,12 @@ screen to go back to the tool you had before.
 - iPhone Safari has no full-screen API for web pages, so there wallpaper mode only hides the HUD. The installed app
   (Add to Home Screen) already runs full screen.
 - With **Reduce motion** on, the ripple and the markers' pulse are skipped.
+- **Toasts made while you're away can show when you leave (known behaviour, left as is for now).** The game keeps
+  running, so its usual toasts ("Your fish are getting hungry", "The water is getting dirty", …) are still made; wallpaper
+  mode only hides the box they appear in. A toast lasts 4.2 s and at most 3 show at once, so any made in the last few
+  seconds before you leave pop up as you do. Usually there are none; sometimes one repeats what the marker you tapped
+  already said. The escaped-pet toast is the exception: it isn't made in wallpaper mode, since its marker says it.
+  Options if this changes: clear toasts on leaving, or don't make any while wallpaper mode is on.
 - The ripple is a post pass (`src/scene/screenRipple.ts`) that only runs for the ~1 s it plays.
 
 ### Pause
