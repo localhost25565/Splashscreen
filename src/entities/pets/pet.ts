@@ -87,6 +87,7 @@ export abstract class Pet {
     this.seed = s.seed ?? s.id; // fish saved before seeds existed keep their id-based look
     this.grow = s.grow ?? 1;
     this.bred = !!s.bred;
+    this.sick = !!s.sick && !s.dead;
     this.model = buildFish(s.species, this.variant, this.seed);
     this.pos = this.model.root.position;
     this.pos.set(s.x, s.y, s.z);
@@ -175,6 +176,7 @@ export abstract class Pet {
       hunger: this.hunger,
       happiness: this.happiness,
       health: this.health,
+      sick: this.sick || undefined,
       dead: this.dead || undefined,
       x: +this.pos.x.toFixed(2),
       y: +this.pos.y.toFixed(2),

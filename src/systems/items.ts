@@ -74,9 +74,15 @@ export class ItemSystem {
     this.rebuild();
   }
 
+  /** take a gear mesh out of the scene and free its private grab-box geometry (the model geometry is shared) */
+  private dropGear(m: Mesh) {
+    m.removeFromParent();
+    for (const c of m.children) if ((c as Mesh).material === GRAB_MAT) (c as Mesh).geometry.dispose();
+  }
+
   rebuild() {
     for (const m of this.meshes.values()) m.removeFromParent();
-    for (const m of this.gearMeshes.values()) m.removeFromParent();
+    for (const m of this.gearMeshes.values()) this.dropGear(m);
     this.meshes.clear();
     this.gearMeshes.clear();
     for (const it of this.s.items) this.addMesh(it);
@@ -130,7 +136,7 @@ export class ItemSystem {
   }
 
   rebuildGear() {
-    for (const m of this.gearMeshes.values()) m.removeFromParent();
+    for (const m of this.gearMeshes.values()) this.dropGear(m);
     this.gearMeshes.clear();
     const has = (g: string) => this.s.gear.includes(g);
     const lightId = has("light3") ? "light3" : has("light2") ? "light2" : has("light") ? "light" : null;
