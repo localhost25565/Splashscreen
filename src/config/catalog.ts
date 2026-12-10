@@ -52,6 +52,12 @@ export const LIGHT_COLORS = [0xeaf6ff, 0xfff1c9, 0xff9a62, 0xff5a7a, 0xc07bff, 0
 export const LIGHT_WHITE = 0xeaf6ff;
 /** the dim blue glow of Lv 3's moonlight mode */
 export const LIGHT_MOON = 0x7aa0ff;
+/** moonlight brightness levels: label and how bright it glows next to the full light (Soft = the original glow) */
+export const MOON_LEVELS = [
+  { name: "Faint", power: 0.15 },
+  { name: "Soft", power: 0.3 },
+  { name: "Bright", power: 0.5 },
+] as const;
 
 export const CATALOG: CatalogItem[] = [
   { id: "grass", kind: "plant", name: "Ribbon Grass", scientific: "Vallisneria spiralis", price: 300, blurb: "Tall swaying ribbons. +O₂", o2: 0.16, radius: 0.35, height: 3 },

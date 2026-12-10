@@ -51,15 +51,41 @@ export function swimMaterial(u: FishUniforms, _seeThrough = false, glow = 0, shi
         gl_FragColor.rgb += diffuseColor.rgb * pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0) * uRim * (1.0 - step(0.5, vMem));
         // fluorescent glow: the colour lights itself, a little always and a lot under the Tank Light
         gl_FragColor.rgb += diffuseColor.rgb * uGlowK * (0.3 + 0.9 * uFxLight) * (0.94 + 0.06 * sin(uFxTime * 1.7 + vObj.z * 6.0));
-        // shimmer: flashes sweep along the flank and the edges catch the light
-        {
+        // shimmer (silver dollar, neon tetra), only under the Tank Light:
+        //  - mirror flashes: the flank reflects the overhead light into the eye, so they flare as the body bends and turns
+        //  - soft sweeps ripple along the body, so the flashes drift instead of sitting still (no fixed white spots)
+        //  - scale glitter: single scales twinkle on and off
+        //  - a faint rainbow tint that shifts with the viewing angle, like real guanine scales
+        if (uShineK > 0.0 && uFxLight > 0.001 && vMem < 0.5) {
           vec3 nrm = normalize(normal), vv = normalize(vViewPosition);
-          float edge = pow(1.0 - clamp(abs(dot(nrm, vv)), 0.0, 1.0), 2.0);
-          // two slow, soft sweeps at different angles, so the flashes drift and overlap instead of forming even stripes
+          float ndv = clamp(abs(dot(nrm, vv)), 0.0, 1.0);
+          float edge = pow(1.0 - ndv, 2.5);
+          vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          float tilt = dot(nrm, upV);
+          // mirror flash off the lamp overhead (half-vector highlight): tight, so it reads as a quick glint along the
+          // curve of the body as it bends, not a white patch
+          float nh = max(dot(nrm, normalize(upV + vv)), 0.0);
+          float flash = pow(nh, 40.0) * 0.8;
+          // two slow sweeps at different angles, so the light drifts and overlaps instead of forming even stripes
           float b1 = sin(vObj.z * 14.0 + vObj.y * 7.0 - uFxTime * 1.3) * 0.5 + 0.5;
           float b2 = sin(vObj.z * 9.0 - vObj.y * 11.0 + vObj.x * 20.0 + uFxTime * 0.9 + 2.0) * 0.5 + 0.5;
-          float glint = pow(b1 * b2, 5.0) * 1.6;
-          gl_FragColor.rgb += vec3(0.9, 0.97, 1.0) * (0.5 * edge + glint) * uShineK * (0.65 * uFxLight) * (1.0 - step(0.5, vMem));
+          float sweep = b1 * b2;
+          // scale glitter: a grid of scales, about one in four can catch the light; each twinkles on its own beat,
+          // and the beat shifts with the body's tilt so they sparkle more while the fish is turning
+          vec2 sc = vec2(vObj.z * 46.0, vObj.y * 40.0 + vObj.x * 14.0);
+          vec2 id = floor(sc), f = fract(sc) - 0.5;
+          float rnd = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+          float tw = pow(max(0.0, sin(uFxTime * (1.2 + rnd * 2.6) + rnd * 6.2832 + tilt * 9.0)), 14.0);
+          float spark = tw * smoothstep(0.32, 0.0, length(f)) * step(0.75, rnd) * (0.4 + 0.6 * ndv);
+          // a gentle rainbow tint that moves with the angle and along the body
+          vec3 irid = 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + (1.0 - ndv) * 1.3 + vObj.z * 1.2 + vObj.y * 0.8));
+          vec3 silver = vec3(0.9, 0.97, 1.0);
+          // an even, mirror-bright sheen on the flank facing you
+          float mirror = 0.12 * ndv;
+          float s = 0.3 * edge + mirror + flash * (0.4 + 0.6 * sweep) + spark * 0.9;
+          // light from above: the back and upper flank catch more than the belly
+          float top = 0.55 + 0.45 * smoothstep(-0.6, 0.6, tilt);
+          gl_FragColor.rgb += mix(silver, irid, 0.3 + 0.25 * edge) * s * top * uShineK * 0.65 * uFxLight;
         }`)
       .replace("#include <common>", "#include <common>\nuniform float uRim; uniform float uGlowK; uniform float uShineK; uniform float uFxLight; uniform float uFxTime; varying vec3 vObj;\nvarying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;")
       // per-vertex opacity (clear Butterfly fin edges); only matters when the material is transparent

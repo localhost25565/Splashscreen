@@ -1850,10 +1850,10 @@ function frame(now: number) {
     lastLid = lidOn;
     if (lidOn) rig.orbitReset(); // a view from above the hood would look down through it
   }
-  // moonlight mode (Lv 3): after dark the light glows a dim blue instead of switching off
-  const dayK = env.lightK(state.time), moonK = env.moonK(state.time);
-  const moonMix = moonK * (1 - dayK);
-  lampK += (dayK + moonMix * 0.3 - lampK) * Math.min(1, dt * 3);
+  // moonlight mode (Lv 3): whenever auto mode switches the light off it glows a dim blue instead,
+  // on the same timer, so daylight and moonlight crossfade
+  const dayK = env.lightK(state.time), moonMix = env.moonK(state.time);
+  lampK += (dayK + moonMix * env.moonPower - lampK) * Math.min(1, dt * 3);
   const lampPower = MathUtils.lerp(env.lightPower, 0.35, moonMix);
   const lampColor = lampCol.setHex(env.lightColor).lerp(lampMoon.setHex(LIGHT_MOON), moonMix).getHex();
   // the glow lights the water only (additive, hottest under the bar): strength follows brightness

@@ -106,6 +106,10 @@ export interface GameState {
     lightAuto?: boolean;
     /** Tank Light Lv 3: glow dim blue at night instead of switching off (needs auto mode) */
     lightMoon?: boolean;
+    /** Tank Light Lv 3 auto mode: shine by day (off at night) or by night (off by day) (older saves: day) */
+    lightSchedule?: "day" | "night";
+    /** moonlight brightness 0 Faint · 1 Soft · 2 Bright (older saves: Soft) */
+    lightMoonLevel?: number;
     /** Tank Light Lv 2: where the lamp's vertex sits, -1..1 left/right along the bar and back/front (older saves: centred) */
     lightX?: number;
     lightZ?: number;

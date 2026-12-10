@@ -63,26 +63,6 @@ The gear opens Settings, a side sheet on desktop and a bottom drawer on phones:
 
 Choices are saved on the device (`localStorage`).
 
-### Debug mode (hidden)
-
-**Hold the Settings button for 4 seconds** to turn debug mode on; the button turns red. While it's on, a **single tap**
-still opens Settings and a **double tap** opens the **Debug** panel (single taps wait about 0.3 s for a second tap, only
-in debug mode). Hold 4 s again to turn it off. It lasts across reloads in the same browser tab (`sessionStorage`) and
-ends when the tab closes. The Debug panel has:
-
-- **Money:** +$1 / +$10 / +$100 / +$1000.
-- **Time of day:** jump to morning, noon, dusk, night or dawn, or call the parent check-in now.
-- **Camera:** a noclip fly camera (WASD, Space/E up, Shift/Q down, drag to look, R resets).
-- **Water:** set cleanliness, oxygen or temperature to a preset.
-- **Game speed:** 1×, 2×, 5× or 10× for the whole simulation (not saved).
-- **Pets:** heal everyone, make one sick, starve all, fill all up.
-- **Spawn a pet:** pick any species (grouped by fish, shrimp & crabs, snails) and its look part by part: bettas by tail,
-  pattern, colour and fin band (the colours offered follow the pattern), guppies by tail, pattern and colour, crayfish
-  by colour and pattern, and every other species from its list of looks. A live preview shows the look and its seed;
-  **Random look** and **New seed** reroll them (the seed shapes patterns unique to each fish, like marble, koi or
-  mosaic). Give it a name (random if empty) and spawn ×1, ×3 or ×5: the first comes out exactly as previewed, the rest
-  get their own seeds. Spawning is free and still respects the tank's pet limit.
-
 ### Tank → Pets
 
 At the top, chips show how many pets you have, how many need care, and your medicine. Pets that need you come first

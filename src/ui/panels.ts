@@ -5,6 +5,7 @@ import {
   CATALOG,
   LIGHT_COLORS,
   LIGHT_LEVELS,
+  MOON_LEVELS,
   LIGHT_WHITE,
   MAX_ITEMS,
   MAX_TANKS,
@@ -882,7 +883,6 @@ export class Panels {
       }
       const lightTier = has("light3") ? 3 : has("light2") ? 2 : has("light") ? 1 : 0;
       toggle("bulb", `Tank light${lightTier ? ` Lv ${lightTier}` : ""}`, "Plants make more oxygen; glows at night", e.lightOn, lightTier > 0, (v) => (e.lightOn = v));
-      let moonRow: HTMLElement = document.createElement("div");
       let lightNote: HTMLElement | null = null;
       const refreshLightNote = () => {
         if (!lightNote) return;
@@ -1038,14 +1038,53 @@ export class Panels {
         wIn.addEventListener("change", () => this.host.onChange());
       }
       if (lightTier >= 3) {
-        toggle("clock", "Auto day / night", "Detects day and night: shines by day, switches off at night", !!e.lightAuto, true, (v) => {
+        // Lv 3: auto mode switches the light by day or by night, and moonlight fills the time it's off
+        const autoRows: HTMLElement[] = [], moonRows: HTMLElement[] = [];
+        const sync = () => {
+          const auto = !!e.lightAuto;
+          autoRows.forEach((r) => (r.hidden = !auto));
+          moonRows.forEach((r) => (r.hidden = !auto || !e.lightMoon));
+        };
+        const seg = (ic: IconName, label: string, sub: string, names: readonly string[], cur: number, pick: (i: number) => void) => {
+          const r = row(`<div><label></label><small></small></div><div class="seg" role="radiogroup"></div>`);
+          r.classList.add("stack");
+          r.querySelector("label")!.innerHTML = iconText(ic, label);
+          r.querySelector("small")!.textContent = sub;
+          const box = r.querySelector(".seg")!;
+          box.setAttribute("aria-label", label);
+          names.forEach((n, i) => {
+            const b = document.createElement("button");
+            b.textContent = n;
+            b.setAttribute("role", "radio");
+            b.classList.toggle("on", i === cur);
+            b.setAttribute("aria-checked", String(i === cur));
+            b.addEventListener("click", () => {
+              pick(i);
+              box.querySelectorAll("button").forEach((x, j) => {
+                x.classList.toggle("on", j === i);
+                x.setAttribute("aria-checked", String(j === i));
+              });
+              sync();
+              this.host.onChange();
+            });
+            box.appendChild(b);
+          });
+          return r;
+        };
+        toggle("clock", "Auto day / night", "Turns the light on and off by itself", !!e.lightAuto, true, (v) => {
           e.lightAuto = v;
-          moonRow.hidden = !v;
+          sync();
         });
-        toggle("moon", "Moonlight", "At night the light glows a dim blue instead of switching off", !!e.lightMoon, true, (v) => (e.lightMoon = v));
-        // moonlight only means something in auto mode
-        moonRow = body.lastElementChild as HTMLElement;
-        moonRow.hidden = !e.lightAuto;
+        autoRows.push(seg("sun", "Shine during", "On by day and off at night, or the other way round. It fades over dusk and dawn.",
+          ["Day", "Night"], e.lightSchedule === "night" ? 1 : 0, (i) => (e.lightSchedule = i ? "night" : "day")));
+        toggle("moon", "Moonlight", "While auto mode has the light off, it glows a dim blue instead, fading in as the light fades out", !!e.lightMoon, true, (v) => {
+          e.lightMoon = v;
+          sync();
+        });
+        autoRows.push(body.lastElementChild as HTMLElement);
+        moonRows.push(seg("moon", "Moonlight brightness", "Just for looks: moonlight doesn't feed plants or algae.",
+          MOON_LEVELS.map((m) => m.name), Math.min(2, Math.max(0, e.lightMoonLevel ?? 1)), (i) => (e.lightMoonLevel = i)));
+        sync();
       }
       if (lightTier >= 1) {
         const nr = row(`<small class="light-note"></small>`);

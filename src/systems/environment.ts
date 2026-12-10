@@ -1,5 +1,5 @@
 // Tank water simulation: cleanliness, oxygen, temperature and population pressure.
-import { LIGHT_LEVELS, LIGHT_MOON, LIGHT_WHITE, TANK_SIZES, TANK_SIZE, catalogById } from "../config";
+import { LIGHT_LEVELS, LIGHT_MOON, MOON_LEVELS, LIGHT_WHITE, TANK_SIZES, TANK_SIZE, catalogById } from "../config";
 import { nightAmount } from "./daynight";
 import type { GameState } from "../save";
 
@@ -110,14 +110,28 @@ export class Environment {
   get lightAuto() {
     return this.lightTier >= 3 && !!this.e.lightAuto;
   }
-  /** 0..1: how far the light is shining right now (auto mode fades it out over dusk and back in at dawn) */
+  /** auto mode shines by day (off at night) or by night (off by day) */
+  get lightSchedule(): "day" | "night" {
+    return this.e.lightSchedule === "night" ? "night" : "day";
+  }
+  /** how bright moonlight glows, as a share of the lamp (Faint / Soft / Bright) */
+  get moonPower() {
+    return MOON_LEVELS[Math.min(2, Math.max(0, this.e.lightMoonLevel ?? 1))].power;
+  }
+  /** 0..1: how far auto mode has the light on right now; it fades over dusk and dawn */
+  autoK(t: number) {
+    const n = nightAmount(t);
+    return this.lightSchedule === "night" ? n : 1 - n;
+  }
+  /** 0..1: how far the light is shining right now (auto mode fades it out and back in over dusk and dawn) */
   lightK(t: number) {
     if (!this.lightTier || !this.e.lightOn) return 0;
-    return this.lightAuto ? 1 - nightAmount(t) : 1;
+    return this.lightAuto ? this.autoK(t) : 1;
   }
-  /** moonlight mode: after dark the light glows a dim blue instead of switching off (0..1) */
+  /** moonlight mode: whenever auto mode switches the light off, it glows a dim blue instead (0..1).
+   *  In step with auto mode, so the two crossfade: as one fades out the other fades in. */
   moonK(t: number) {
-    return this.lightAuto && this.e.lightMoon && this.e.lightOn ? nightAmount(t) : 0;
+    return this.lightAuto && this.e.lightMoon && this.e.lightOn ? 1 - this.autoK(t) : 0;
   }
   /** how well plants use the light's colour: they take red and blue and reflect green (plain white = 1) */
   get lightSpectrum() {
