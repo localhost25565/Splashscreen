@@ -23,7 +23,7 @@ import { GlowHalos } from "./systems/glowHalos";
 import { fishFx } from "./models/fish/swimMaterial";
 import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
-import { bubbleBoot, bubbleCover, bubbleHandoff, bubbleOpen, bubbleWipe } from "./ui/bubbleWipe";
+import { bubbleBoot, bubbleOpen, bubbleWipe } from "./ui/bubbleWipe";
 import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
@@ -449,14 +449,14 @@ const panels = new Panels({
     hud.toast(`Bought ${c.name}!`);
     save();
     if (TANK_UPGRADES[id]) {
-      // the tank is built when the page loads, so restart once to set up the new size (everything is already saved).
-      // The loading screen fades in first, and the reloaded page picks it up from the same place.
-      paused = true;
-      upgrading = true; // frozen only while the screen changes: the saved game must not open paused
-      void bubbleCover().then(() => {
-        bubbleHandoff();
-        location.reload();
-      });
+      // the bigger tank is built in place behind the bubbles (as switching tanks does), and you're back at the tank
+      upgrading = true; // nothing else may start while the bubbles cover the screen
+      void bubbleWipe(() => {
+        panels.close();
+        if (store.isOpen) store.closeNow();
+        save(); // the pets as they are now, to come back in the bigger tank
+        rebuildActiveTank();
+      }).finally(() => (upgrading = false));
     }
     return null;
   },
@@ -1904,13 +1904,20 @@ function goToTank(i: number, via: "bubbles" | "ripple" = "bubbles", at?: { x: nu
   void bubbleWipe(() => swapTank(i)).finally(() => (upgrading = false));
 }
 
-/**
- * Make tank i the active one without reloading the page: save the old tank, take its pets, food, waste, algae and
- * shells out of the scene, rebuild the room and tank for the new size, then load the new tank's world like a fresh
- * page load would (time away included).
- */
+/** Make tank i the active one without reloading the page (time away in the new tank is caught up on load). */
 function swapTank(i: number) {
+  save(); // the old tank as it is now (it kept running under the bubbles), before it's packed away
   switchTank(state, i);
+  rebuildActiveTank();
+}
+
+/**
+ * Take the current tank's pets, food, waste, algae and shells out of the scene, rebuild the room and tank for the
+ * active tank's size, and load its world from the save. Used for switching tanks and for upgrading to a bigger one.
+ */
+function rebuildActiveTank() {
+  // (the save must already hold the world to load: save() before any switchTank, since it writes the live pets
+  // into whichever tank is active)
   // ---- clear the old tank
   if (items.dragging) items.endDrag();
   select(null);
@@ -2341,7 +2348,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
-if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, corpses, get tool() { return tool; } };
+if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, get tool() { return tool; } };
 
 requestAnimationFrame((t) => {
   last = t;

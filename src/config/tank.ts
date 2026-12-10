@@ -17,7 +17,7 @@ export const TANK_SIZES: Record<TankSize, { name: string; w: number; h: number; 
 
 /**
  * The size of the active tank in this device's save, read at load. Switching to another tank changes it in place
- * (setTankSize); buying a bigger tank still saves and reloads the game.
+ * (setTankSize), as does upgrading to a bigger one.
  */
 function savedTankSize(): TankSize {
   try {

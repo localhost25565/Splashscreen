@@ -486,7 +486,8 @@ export class PetStore {
     void bubbleWipe(() => this.closeNow()).finally(() => (this.wiping = false));
   }
 
-  private closeNow() {
+  /** leave at once, with no bubbles of its own (when something else is already covering the screen) */
+  closeNow() {
     this.isOpen = false;
     this.select(null);
     this.el.classList.add("hidden");
