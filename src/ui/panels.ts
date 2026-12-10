@@ -1001,10 +1001,10 @@ export class Panels {
       return d;
     };
     /** a titled card that the next rows go into */
-    const group = (ic: IconName, title: string) => {
+    const group = (ic?: IconName, title?: string) => {
       const g = document.createElement("section");
       g.className = "tgroup";
-      g.innerHTML = `<h4>${iconText(ic, title)}</h4>`;
+      if (ic && title) g.innerHTML = `<h4>${iconText(ic, title)}</h4>`;
       body.appendChild(g);
       into = g;
       return g;
@@ -1350,7 +1350,7 @@ export class Panels {
         lightNote = nr.querySelector<HTMLElement>(".light-note")!;
         refreshLightNote();
       }
-      group("tankStyle", "Look");
+      group();
       const fr = row(`<div><label></label><small>Dark trim around the glass, or a clean rimless look.</small></div><div class="seg" role="radiogroup" aria-label="Tank style"></div>`);
       fr.classList.add("stack");
       fr.querySelector("label")!.innerHTML = iconText("tankStyle", "Tank style");
