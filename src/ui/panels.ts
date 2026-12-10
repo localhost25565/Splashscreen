@@ -320,10 +320,11 @@ export class Panels {
       const away = Math.max(0, Math.round((Date.now() - t.savedAt) / 60000));
       const card = document.createElement("div");
       card.className = "tank-card" + (here ? " here" : "");
-      card.innerHTML = `<img alt=""><div class="tc-main"><h3><span></span><button class="tc-rename" aria-label="Rename">${icon("pencil")}</button></h3><small class="tc-size"></small><small class="tc-items"></small><small class="tc-when"></small></div>`;
+      card.innerHTML = `<img alt=""><div class="tc-main"><h3><span></span><button class="tc-rename" aria-label="Rename">${icon("pencil")}</button></h3><small class="tc-size"></small><small class="tc-pets"></small><small class="tc-items"></small><small class="tc-when"></small></div>`;
       card.querySelector("img")!.src = itemThumb(this.host.renderer, thumb[here ? s.tank ?? "tiny" : t.tank]);
       card.querySelector("h3 span")!.textContent = t.name;
-      card.querySelector(".tc-size")!.textContent = `${size.name} · ${pets}/${size.maxPets} pets`;
+      card.querySelector(".tc-size")!.textContent = size.name;
+      card.querySelector(".tc-pets")!.textContent = `${pets}/${size.maxPets} pets`;
       card.querySelector(".tc-items")!.textContent = `${items}/${size.maxItems} plants & decor`;
       // the tank you're in has its "Here" badge instead
       if (here) card.querySelector(".tc-when")!.remove();
