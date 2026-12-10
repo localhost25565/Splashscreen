@@ -70,7 +70,7 @@ src/
   ui/bubbleBoot.ts       inlined boot script that puts the bubble screen up before the game loads
   ui/hud.ts              gauges (shown in the Tank panel), gauge warnings, money, notification banners (tap or flick up to dismiss), floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
-  ui/panels.ts           Supplies, Tank (Pets cards, Water gauges, Equipment), Tanks (every tank: go, rename) + Settings (graphics, sound, updates, start over)
+  ui/panels.ts           Supplies, Tank (Pets cards, Water gauges, Equipment), My Tanks (every tank: go, rename) + Settings (graphics, sound, updates, start over)
                          + the hidden Debug panel (money, time, water, game speed, pet spawner with look pickers)
   ui/swipeTabs.ts        tab row with a sliding highlight + swipe between pages (Supplies, Tank)
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)

@@ -4,6 +4,17 @@ export const FISH_NAMES = [
   "Bubbles", "Noodle", "Pickle", "Ziggy", "Mango", "Pebble", "Sunny", "Waffles", "Biscuit", "Comet",
   "Mochi", "Taco", "Sprinkles", "Captain Fin", "Jellybean", "Doodle", "Splash", "Pip", "Nugget", "Blueberry",
   "Marble", "Gizmo", "Coco", "Turbo", "Peanut", "Squiggle", "Rocket", "Ripple", "Maple", "Zoom",
+  "Wiggles", "Pudding", "Sushi", "Dumpling", "Bean", "Kiwi", "Olive", "Pretzel", "Muffin", "Cupcake",
+  "Gumdrop", "Toffee", "Nacho", "Churro", "Bagel", "Popcorn", "Tofu", "Ramen", "Wasabi", "Pancake",
+  "Cookie", "Jelly", "Truffle", "Butterscotch", "Marshmallow", "Lemon", "Peach", "Plum", "Cherry", "Fig",
+  "Coral", "Reef", "Tide", "Wave", "Drift", "Lagoon", "Puddle", "Droplet", "Misty", "Seashell",
+  "Starfish", "Kelp", "Pearl", "Sandy", "Shimmer", "Glimmer", "Sparkle", "Twinkle", "Glitter", "Gleam",
+  "Flash", "Zippy", "Dash", "Scooter", "Zigzag", "Swoosh", "Flicker", "Bolt", "Jet", "Whirl",
+  "Finn", "Finley", "Gill", "Scales", "Flipper", "Finnegan", "Sir Swims", "Lady Fin", "Admiral", "Skipper",
+  "Bubba", "Blub", "Gulp", "Burble", "Gurgle", "Plop", "Bloop", "Spritz", "Fizz", "Pop",
+  "Luna", "Nova", "Orbit", "Cosmo", "Stardust", "Pixel", "Widget", "Button", "Socks", "Mittens",
+  "Ziggy Jr", "Goldie", "Rusty", "Ginger", "Pepper", "Basil", "Sage", "Clover", "Willow", "Hazel",
+  "Professor", "Duke", "Duchess", "Baron", "Mr Wiggles", "Miss Bubbly", "Captain Pip", "Lil Splash", "Big Tuna", "Tiny Tim",
 ];
 
 /** Real fish eat about once a day, so the game keeps hunger slow: a full pet lasts ~15-20 minutes and one pinch of flakes ~7. */

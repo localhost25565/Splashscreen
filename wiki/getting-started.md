@@ -26,7 +26,7 @@ Feed, Clean and Move are **toggles**: tap one to switch it on, tap it again (or 
 | **Feed** | `1` | Tap the water to drop one pinch of flakes or a treat pellet. **Drag** to sprinkle a trail (one pinch about every 34 px). Every pinch costs food, and what isn't eaten rots into poop, so don't overfeed. Hold on a fish to swim as it. |
 | **Clean** | `2` | Drag to scrub algae off the glass and vacuum poop and empty snail shells off the gravel. |
 | **Move** | `3` | Drag plants and decor left/right. Drag up/down to push them back or bring them forward. Items stop at the glass. Tap a plant or decoration to select it: a bar shows its name, with a **Remove** button on the right that takes it out of the tank for good (it asks first, and there is no refund); a tap on the tank turns the selected item a step, as do the `R` key and the mouse wheel. Gear moves too: the **air bubbler** goes anywhere on the gravel (its airline and bubble stream come along), the **heater** and **chiller** slide left/right along the back glass, and the **filter** slides along the back rim (its outflow bubbles follow). The **tank light** hangs under the lid and doesn't move. Gear spots are saved. |
-| **Tank** | `Tab` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment** (target temperature, the heater/chiller/bubbler/feeder/light switches and settings, and at the bottom the **Tank style**: **Framed** with dark trim, or rimless **Glass** with teal-tinted glass edges). |
+| **Tank** | `Tab` | The Tank panel, in three tabs you tap or swipe between like Supplies: **Pets** (your fish list), **Water** (the six gauges, filter and population) and **Equipment**, in cards: **Heat & air** (target temperature, heater, chiller, bubbler), **Feeding** (the auto feeder and its settings), **Light** (the tank light and its settings) and **Look** (the **Tank style**: **Framed** with dark trim, or rimless **Glass** with teal-tinted glass edges). The feeder's and the light's settings fold away while that switch is off. The header names the tank you're looking at. |
 | **Shop** | `S` | Opens the Pet Store (fish tanks on shelves) with a button to Supplies. |
 
 `Esc` closes any open panel.
@@ -108,3 +108,5 @@ you swoop past fast.
 - **Mobile:** they open as a bottom drawer covering half the screen, so the tank stays in view. Pull the handle or header up
   for full height, down to shrink it back to half, and down again (or flick down) to dismiss it. Tapping the handle or
   header toggles half and full.
+- **One at a time:** opening a panel closes whichever one was open, and tapping the button that opened a panel
+  (Tank, Settings, My Tanks) closes it again.

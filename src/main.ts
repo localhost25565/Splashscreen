@@ -76,6 +76,8 @@ settingsBtn.addEventListener("click", () => {
   if (heldOpen) { heldOpen = false; return; }
   if (store.isOpen || rig.inPov) return;
   sound.unlock();
+  // a second tap on the button closes the sheet it opened
+  if (panels.isShown("settingsPanel")) return panels.close("settingsPanel");
   if (!debugMode) return panels.openSettings();
   if (tapTimer) {
     // second tap in time: the debug panel
@@ -404,7 +406,7 @@ const panels = new Panels({
   buyItem(id: string) {
     const c = catalogById(id);
     if (c.extraTank) {
-      // a whole new tank: added to the list (it's bought in the Pet Store, so the player goes to it from the Tanks button)
+      // a whole new tank: added to the list (it's bought in the Pet Store, so the player goes to it from the My Tanks button)
       const price = extraTankPrice(state.tanks.length);
       if (state.tanks.length >= MAX_TANKS) return sound.nope(), "Owned";
       if (state.cents < price) return sound.nope(), "Not enough";
@@ -413,7 +415,7 @@ const panels = new Panels({
       state.tanks.push(newTank(name));
       sound.buy();
       haptics.buzz("buy");
-      hud.toast(`Bought ${name}! Go to it with the Tanks button under the clock.`, "star");
+      hud.toast(`Bought ${name}! Go to it from My Tanks, the button under the clock.`, "star");
       save();
       renderTankSwitch();
       return null;
@@ -1152,7 +1154,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-food]").forEach((b) =>
   }),
 );
 $("btnShop").addEventListener("click", () => openStore());
-$("btnTank").addEventListener("click", () => panels.openTank());
+$("btnTank").addEventListener("click", () => (panels.isShown("tankPanel") ? panels.close("tankPanel") : panels.openTank()));
 function updateFoodChips() {
   $("flakeCount").textContent = String(state.food.flake);
   $("pelletCount").textContent = String(state.food.pellet);
@@ -1300,7 +1302,7 @@ function dropFood(x: number, y: number, dragging = false) {
   const now = performance.now();
   if (!dragging && now - lastDrop < 130) return; // double-tap / mash guard: don't waste a pinch
   if (state.food[foodType] <= 0) {
-    hud.toast(foodType === "flake" ? "Out of flakes! Buy more in the Shop" : "Out of treats! Buy more in the Shop", "shop");
+    hud.toast(foodType === "flake" ? "Out of flakes! Buy more in Supplies → Food & Care" : "Out of treats! Buy more in Supplies → Food & Care", "shop");
     return;
   }
   ray.setFromCamera(toNdc(x, y), camera);
@@ -1624,17 +1626,17 @@ function goToTank(i: number) {
     location.reload();
   });
 }
-/** the Tanks button under the clock (icon only; its label names the tank you're looking at); it opens the Tanks panel */
+/** the My Tanks button under the clock (icon only; its label names the tank you're looking at); it opens the My Tanks list */
 function renderTankSwitch() {
-  const label = `Tanks: ${state.tanks[state.active].name}`;
-  $("btnTanks").title = label;
+  const label = `My tanks (now: ${state.tanks[state.active].name})`;
   $("btnTanks").setAttribute("aria-label", label);
 }
 $("btnTanks").addEventListener("click", () => {
   if (store.isOpen || rig.inPov || upgrading) return;
   sound.unlock();
   sound.click();
-  panels.openTanks();
+  if (panels.isShown("tanksPanel")) panels.close("tanksPanel");
+  else panels.openTanks();
 });
 renderTankSwitch();
 
@@ -1956,7 +1958,7 @@ function frame(now: number) {
       } else {
         feederCool = 30;
         feederSensorCool = 30;
-        if (!feederWarned) { feederWarned = true; hud.toast(`The auto feeder is out of ${type === "flake" ? "flakes" : "treats"}! Buy more in the Shop`, "shop"); }
+        if (!feederWarned) { feederWarned = true; hud.toast(`The auto feeder is out of ${type === "flake" ? "flakes" : "treats"}! Buy more in Supplies → Food & Care`, "shop"); }
       }
     }
   }

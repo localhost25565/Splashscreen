@@ -93,7 +93,8 @@ export class Hud {
     for (const [key, ic, title, warning] of defs) {
       const el = document.createElement("div");
       el.className = "gauge";
-      el.title = title;
+      el.dataset.label = title; // shown above the bar in the Tank panel (CSS)
+      el.setAttribute("aria-label", title);
       el.innerHTML = `<i>${icon(ic)}</i><div class="bar"><u></u></div><span></span>`;
       g.appendChild(el);
       this.gauges.set(key, { el, bar: el.querySelector("u")!, val: el.querySelector("span")!, last: "", lastLvl: "ok", warning, lastWarn: -1e9 });
@@ -129,7 +130,7 @@ export class Hud {
         this.moneyPill.classList.add("bump");
       }
       this.moneyEl.textContent = fmtMoneyShort(cents);
-      this.moneyPill.title = "Allowance: $" + fmtMoney(cents);
+      this.moneyPill.setAttribute("aria-label", "Allowance: $" + fmtMoney(cents));
       $("shopMoney").textContent = fmtMoney(cents);
       this.lastCents = cents;
     }

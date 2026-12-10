@@ -57,18 +57,18 @@
       <div id="hud2d" class="layer">
         <header id="topbar">
           <div id="leftCol">
-          <div id="money" class="pill" title="Allowance">
+          <div id="money" class="pill" role="img" aria-label="Allowance">
             <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="ring-bg" /><circle cx="18" cy="18" r="15" class="ring-fg" id="checkinRing" /></svg>
             <span class="coin" aria-hidden="true"><i data-icon="money"></i></span><b id="moneyVal">0.00</b>
           </div>
             <div id="btnRow">
-              <button id="btnPause" class="round" aria-label="Pause" title="Pause"></button>
-              <button id="btnSettings" class="round" aria-label="Settings" title="Settings"></button>
+              <button id="btnPause" class="round" aria-label="Pause"></button>
+              <button id="btnSettings" class="round" aria-label="Settings"></button>
             </div>
           </div>
         </header>
-        <div id="clock" class="pill" title="Time of day"><span id="clockIcon"></span><b id="clockText">6:00 AM</b></div>
-        <button id="btnTanks" class="round" aria-label="Tanks" title="Tanks"><i data-icon="aquarium"></i></button>
+        <div id="clock" class="pill" aria-label="Time of day"><span id="clockIcon"></span><b id="clockText">6:00 AM</b></div>
+        <button id="btnTanks" class="round" aria-label="My tanks"><i data-icon="aquarium"></i></button>
         <div id="pauseOverlay" class="hidden"><div class="pill">Paused · tap anywhere to resume</div></div>
         <div id="hint" class="hint"></div>
         <div id="feedChooser" class="chooser hidden">
@@ -76,8 +76,8 @@
           <button data-food="pellet" class="chip"><i data-icon="pellet"></i> Treats <b id="pelletCount">0</b></button>
         </div>
         <div id="rotateBar" class="chooser hidden">
-          <button id="placeItem" class="chip" aria-label="Place" title="Place (deselect)"><i data-icon="check"></i> Place</button>
-          <button id="delItem" class="chip danger" aria-label="Remove" title="Remove"><i data-icon="close"></i> Remove</button>
+          <button id="placeItem" class="chip" aria-label="Place"><i data-icon="check"></i> Place</button>
+          <button id="delItem" class="chip danger" aria-label="Remove"><i data-icon="close"></i> Remove</button>
         </div>
         <nav id="toolbar">
           <button data-tool="feed" class="tool"><i data-icon="feed"></i><span>Feed</span></button>
@@ -123,14 +123,14 @@
 
       <!-- ===== panels ===== -->
       <div id="tankPanel" class="sheet mid hidden">
-        <div class="sheet-head"><h2>Tank</h2><button class="close" data-close="tankPanel" data-icon="close"></button></div>
+        <div class="sheet-head"><h2>Tank <small id="tankName"></small></h2><button class="close" data-close="tankPanel" data-icon="close"></button></div>
         <div id="tankTabs"></div>
         <div id="gauges"></div>
         <div class="sheet-body" id="tankBody"></div>
       </div>
 
       <div id="tanksPanel" class="sheet hidden">
-        <div class="sheet-head"><h2>Tanks</h2><button class="close" data-close="tanksPanel" data-icon="close"></button></div>
+        <div class="sheet-head"><h2>My Tanks</h2><button class="close" data-close="tanksPanel" data-icon="close"></button></div>
         <div class="sheet-body" id="tanksBody"></div>
       </div>
 

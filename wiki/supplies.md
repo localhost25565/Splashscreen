@@ -35,7 +35,7 @@ sideways with a "Swipe to switch tabs" tip. Plants show their scientific name on
 | | Tank Light Lv 1 | $9 | LED bar hanging in the air gap under the lid, clear of the water (it shrinks to fit the Tiny and Small tanks). **3 brightness levels** (Low / Medium / High, set in Tank → Equipment): plants make +30% / +50% / +70% O₂, the night tint is softer, and the light shafts and the water's glow get stronger. The glow is a soft wash over the water only, so a brighter light lights the tank without brightening the whole room. **Too much light for your plants lets algae bloom**: the light "wants" about 1.5 / 2.5 / 3.5 plants (Low / Medium / High; duckweed rafts count), and each plant it is short of makes the water get dirty a little faster. A note in Tank → Equipment tells you when it is too bright. Without it the tank has no light at all: no lit lid strip and no light shafts. It also makes **silver dollars and neon tetras shimmer** and brightens **GloFish** (see [Glow and shimmer](pets.md#glow-and-shimmer)) |
 | | Tank Light Lv 2 | $15 | Adds **RGB**: pick one of 8 preset colours or any colour with the picker. The bar's face, the lid strip, the light shafts and the tank's glow take the colour. **Plants use some colours better than others**: red and blue (and mixes like magenta) boost the plant oxygen up to ×1.2, white is ×1, and green is poor (down to ×0.55), as in real life. Also adds **Position**: drag the dot on a top-down map of the tank (Tank → Equipment) to move where the beam shines from, left/right along the bar and the bar itself back/front; the spotlight, shadows and light shafts follow. And **Beam width**: a slider from a narrow, focused spotlight to a wide cone that also reaches the top corners |
 | | Tank Light Lv 3 | $25 | Adds **Auto day / night**: the light turns itself on and off so you never have to switch it. **Shine during** picks **Day** (on 6 AM to 6 PM, off at night) or **Night** (the other way round); either way it fades over dusk and dawn. A **Moonlight** option makes it glow a dim blue whenever auto mode has it off, fading in exactly as the light fades out; pick its brightness (**Faint**, **Soft** or **Bright**). Moonlight is just for looks (no oxygen or algae effect) |
-| | Tank Lid | $6 | Starts the game without one. Switch it on/off in Tank → Equipment (see [Tank sizes and the lid](#tank-sizes-and-the-lid)) |
+| | Tank Lid | $6 | Starts the game without one. Tap the top of the tank (no tool selected) to put it on or take it off (see [Tank sizes and the lid](#tank-sizes-and-the-lid)) |
 | | Small Tank | $20 | Grows the Tiny Tank: 12 pets, 10 plants and decor, 0.85× capacity. The game restarts once to set it up |
 | | Medium Tank | $60 | 30 pets, 16 plants and decor, 1× capacity. Needs the Small Tank |
 | | Large Tank | $150 | Biggest tank: 40 pets, 24 plants and decor, 1.8× capacity. Needs the Medium Tank |
@@ -65,8 +65,8 @@ starts **Tiny, empty and with no gear**, and grows with the same size upgrades a
 
 Money, food, medicine, conditioner, stats, the Pet Store's stock and the day/night clock are shared by all tanks.
 
-**The Tanks button** under the clock is a round fishbowl icon (no text; its tooltip names the tank you're looking at).
-It opens the **Tanks** panel (a
+**The My Tanks button** under the clock is a round fishbowl icon (no text; its screen-reader label names the tank you're looking at).
+It opens the **My Tanks** list (a
 bottom drawer on phones, a side sheet on desktop) with a card for every tank: its size, pets and plants & decor against
 the size's limits, and when you last visited it. Press the **switch button** (two arrows) to go to a tank, or the pencil to **rename** any tank
 (up to 16 characters; new tanks are called Tank 2, Tank 3, …). The bubble screen covers the switch, because the scene is
@@ -97,8 +97,8 @@ plants and gear stay where they are and the tank grows around them.
   A light drag is a peek and springs back to the front view when you let go. A harder, longer drag stays where you leave
   it (once it's past 60% of the way to the side or top limit); drag back toward the middle to return to the front. There is no separate button. The other tools, and the 3D fish cam, always start from the front.
 - **Zoom:** scroll the mouse wheel (or pinch the trackpad) over the tank, or pinch with two fingers on a phone, to zoom in and out. It works with every tool except Move over an item, where the wheel turns the item (hold Ctrl to zoom there). The fish cam has its own fixed view.
-- **The Tank lid** is a $6 gear item. Once bought, **Tank → Equipment → Tank lid** turns it on and off. With the lid on, the
-  dark hood is on the tank and the view is front-only. With it off (or before you buy it) you can look round the tank.
+- **The Tank lid** is a $6 gear item. Once bought, **tap the top of the tank** (no tool selected) to put it on or take it off. With the lid on, the
+  dark hood is on the tank and you can swing round the sides but not look down through it. With it off (or before you buy it) you get the full top view.
 - **Escaping snails:** with the lid off, nerite and mystery snails (the ones that really climb out of open tanks) may go over
   the top, about 6% per 20 seconds each, or 12% when the water is under 50% clean (babies, sick snails and the one you're
   controlling stay put). The snail turns up on the sideboard beside the tank with a red "!" over it. **Tap it** in look mode

@@ -28,7 +28,7 @@ body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none
 #hud2d, #hud3d { isolation: isolate; }
 .layer > * { pointer-events: auto; }
 .layer.passthrough > * { pointer-events: none; }
-.hidden { display: none !important; }
+.hidden, [hidden] { display: none !important; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 
 .pill {
@@ -160,10 +160,10 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .escape-mark.urgent::after { animation-duration: 0.6s; }
 @keyframes escPulse { from { transform: scale(0.8); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
 #hud2d.paused .escape-mark { display: none !important; }
-/* the Tanks button under the clock (icon only, like Pause and Settings): opens the Tanks panel */
+/* the My Tanks button under the clock (icon only, like Pause and Settings): opens the My Tanks list */
 #btnTanks { position: absolute; right: 10px; top: calc(60px + var(--safe-t)); width: 56px; height: 44px; border-radius: 22px; z-index: 1; pointer-events: auto; box-shadow: 0 4px 14px rgba(0, 20, 30, 0.25); }
 #btnTanks .ic { width: 26px; height: 26px; color: #22b3c4; }
-/* the Tanks panel: one card per tank */
+/* the My Tanks list: one card per tank */
 .tank-card { display: flex; gap: 12px; align-items: center; padding: 10px; margin: 0 0 10px; border-radius: 18px; background: #f3f8f9; }
 .tank-card.here { background: #e3f7ee; box-shadow: 0 0 0 2px #9fe3c3 inset; }
 .tank-card img { width: 72px; height: 72px; flex: none; border-radius: 14px; background: #d5ecf2; }
@@ -437,7 +437,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .close .ic { width: 16px; height: 16px; }
 .btn .ic { width: 18px; height: 18px; }
 .fishrow .btn { flex: none; display: inline-grid; place-items: center; }
-.fishrow .btn[title] { padding: 7px; }
+.fishrow .btn[aria-label] { padding: 7px; }
 .fishrow { gap: 6px; }
 
 .hint .ic { width: 15px; height: 15px; }
@@ -515,7 +515,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 /* tank panel: every gauge says what it is */
 #tankPanel #gauges { gap: 8px; padding: 4px 0 10px; }
 #tankPanel .gauge { flex-wrap: wrap; row-gap: 3px; height: auto; border-radius: 16px; padding: 8px 12px 9px; }
-#tankPanel .gauge::before { content: attr(title); order: -1; flex-basis: 100%; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
+#tankPanel .gauge::before { content: attr(data-label); order: -1; flex-basis: 100%; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
 #tankPanel .gauge .bar { height: 8px; }
 #tankPanel .gauge i { width: 17px; }
 
@@ -701,3 +701,71 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 /* night glow for fluorescent fish: above the night tint, blended on top so it brightens instead of darkening */
 .glow-halo { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; border-radius: 50%; mix-blend-mode: screen; display: none; will-change: transform; }
 #app.in-store .glow-halo { display: none !important; }
+
+/* =====================================================================
+   v3 panels: aligned icons, grouped Tank settings, lighter drawers
+   ===================================================================== */
+
+/* icon + text pairs sit on one centre line instead of riding the text baseline */
+.row label { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.row label > .ic { width: 20px; height: 20px; vertical-align: 0; }
+.tc-here, .swipe-tip, .buy, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn.big { display: flex; }
+.pet-note, .pet-more p.note { display: flex; align-items: flex-start; gap: 6px; line-height: 1.35; }
+.pet-note .ic, .pet-more p.note .ic { margin-top: 0.5px; }
+.pstatus, .pchip { line-height: 1; }
+.ic { vertical-align: -0.22em; }
+
+/* sheet header: title with a quiet subtitle (the Tank sheet names the tank you're looking at) */
+.sheet-head { padding: 12px 16px 8px; min-height: 56px; }
+.sheet-head h2 { display: flex; align-items: baseline; gap: 8px; min-width: 0; line-height: 1.2; }
+.sheet-head h2 small { font-size: 14px; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sheet-head h2 small:empty { display: none; }
+.close { flex: none; display: grid; place-items: center; }
+
+/* sheet tabs: icon beside the label, a slimmer bar */
+.tabs { margin-bottom: 10px; }
+.tab { flex-direction: row; justify-content: center; gap: 6px; padding: 9px 4px; font-size: 13.5px; }
+.tab .ic { width: 19px; height: 19px; }
+@media (max-width: 359px) { .tab { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 12.5px; } }
+
+/* Tank → Water / Equipment: titled cards instead of one long list */
+.tgroup { background: #fff; border-radius: 18px; padding: 4px 14px; margin: 0 0 12px; box-shadow: 0 2px 10px rgba(0, 30, 40, 0.06); }
+.tgroup > h4 { display: flex; align-items: center; gap: 7px; margin: 10px 0 2px; font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.tgroup > h4 .ic { width: 16px; height: 16px; vertical-align: 0; }
+.tgroup .row { padding: 11px 0; }
+.tgroup .row:last-child, .tgroup .tsub:last-child > .row:last-child { border-bottom: 0; }
+.tgroup > .row:has(+ .tsub[hidden]) { border-bottom: 0; }
+.tsub[hidden] { display: none; }
+.tsub { animation: fadeIn 0.25s ease-out; }
+.tgroup .light-note { color: var(--muted); }
+#tankPanel #gauges { padding: 2px 0 12px; }
+
+/* Pets: a slimmer card */
+.petcard { padding: 11px 12px; }
+.pet-main { gap: 11px; }
+.pet-main img { width: 64px; height: 54px; border-radius: 12px; }
+.pet-rename b { font-size: 16px; }
+.pet-id .pstatus { margin-top: 5px; }
+.pet-stats { gap: 4px; margin-top: 9px; }
+.pbar { grid-template-columns: 16px 68px 1fr 36px; }
+.pet-actions { margin-top: 9px; }
+.pet-actions .btn { height: 40px; font-size: 13.5px; }
+.pet-actions .btn.primary .ic { width: 18px; height: 18px; }
+.pet-summary { margin: 0 0 10px; justify-content: center; }
+
+/* My Tanks: tidy cards, one info line that doesn't wrap mid-phrase */
+.tank-card { gap: 12px; padding: 10px 12px 10px 10px; }
+.tank-card img { width: 64px; height: 64px; }
+.tank-card h3 { gap: 2px; line-height: 1.2; }
+.tank-card .tc-rename { width: 30px; height: 30px; margin: -4px 0; }
+.tank-card small { line-height: 1.35; }
+.tank-card .tc-here { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 999px; background: #c9f0dc; }
+.tank-card .tc-here .ic { width: 15px; height: 15px; color: inherit; }
+/* Light card: a compact colour grid and a shorter lamp map */
+.swatches.light-swatches { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.swatches.light-swatches .sw, .swatches.light-swatches .sw-pick { height: 34px; border-radius: 12px; }
+.lamp-pad { max-height: 150px; }
+/* no layout jumps: room for the scrollbar is always kept, and More / Less keep one width */
+.sheet-body { scrollbar-gutter: stable both-edges; }
+.pet-actions .more-btn { width: 104px; justify-content: center; }
