@@ -878,3 +878,16 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .shop-card .buy.upgrade .up-word { font-size: 13px; opacity: 0.9; }
 .shop-card .buy.upgrade .ic { width: 16px; height: 16px; }
 .shop-card.compact .lv { display: none; }
+
+/* ---------- wallpaper mode ----------
+   Hold the tank (Look tool, away from any fish) for a clean, full-screen view. Everything but the scrub brush hides,
+   so the tank can sit on screen like a live wallpaper and still be cleaned. */
+html.wallpaper #hud2d > :not(#brush), html.wallpaper #hud2d .escape-mark,
+html.wallpaper #toasts, html.wallpaper #floaters { display: none !important; }
+#wallHint {
+  position: absolute; left: 50%; bottom: calc(28px + var(--safe-b)); transform: translate(-50%, 8px);
+  padding: 10px 18px; font-size: 14px; font-weight: 700; white-space: nowrap;
+  opacity: 0; pointer-events: none; z-index: 6; transition: opacity 0.45s ease, transform 0.45s ease;
+}
+#wallHint.show { opacity: 1; transform: translate(-50%, 0); }
+html.reduce-motion #wallHint { transition: none; }

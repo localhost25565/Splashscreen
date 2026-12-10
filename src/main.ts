@@ -28,6 +28,8 @@ import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
 import { hydrateIcons, icon, type IconName } from "./ui/icons";
 import { initSound, sound } from "./audio";
+import { ScreenRipple } from "./scene/screenRipple";
+import { prefs } from "./prefs";
 
 // ------------------------------------------------------------------ state & world
 // the bubble screen first, before the tank is built (a no-op in production builds, where the page's inlined boot
@@ -121,6 +123,7 @@ paused = !!state.paused;
 showPause();
 const stage = createStage($("view"));
 const { scene, camera, renderer } = stage;
+const screenRipple = new ScreenRipple(renderer);
 stage.setBackground(state.look.background);
 stage.setSubstrate(state.look.substrate);
 stage.setFrame(state.look.frame ?? "framed");
@@ -1178,6 +1181,7 @@ function toNdc(x: number, y: number) {
 
 // ---- escaped snails (open tank)
 function letEscape(f: Critter) {
+  exitWallpaper(); // the escape mark and the Look tool are needed to put it back
   fish.splice(fish.indexOf(f), 1);
   f.sleeping = false;
   const side = Math.random() < 0.5 ? -1 : 1;
@@ -1407,6 +1411,14 @@ view.addEventListener("pointerdown", (e) => {
   if (tool === "clean") {
     moveBrush(e.clientX, e.clientY);
     scrubAt(e.clientX, e.clientY);
+    // wallpaper mode: scrubbing works as normal, holding still leaves
+    if (wallpaper) {
+      press.timer = setTimeout(() => {
+        if (press.id === -1 || press.moved || pointers.size > 1) return;
+        press.consumed = true;
+        exitWallpaper(press.x, press.y);
+      }, WALL_EXIT_MS);
+    }
   } else if (tool === "move") {
     if (items.beginDrag(toNdc(e.clientX, e.clientY), camera, e.clientY)) {
       press.consumed = true;
@@ -1418,7 +1430,7 @@ view.addEventListener("pointerdown", (e) => {
       }
     }
   } else {
-    // long-press a fish to swim as it
+    // long-press a fish to swim as it; keep holding the tank away from any fish for wallpaper mode
     press.timer = setTimeout(() => {
       if (press.id === -1 || press.moved) return;
       const f = pickFish(press.x, press.y);
@@ -1426,6 +1438,12 @@ view.addEventListener("pointerdown", (e) => {
         press.consumed = true;
         if (f.dead) removeCorpse(f);
         else enterPov(f);
+      } else if (tool === "look" && onTank(press.x, press.y)) {
+        press.timer = setTimeout(() => {
+          if (press.id === -1 || press.moved || pointers.size > 1) return;
+          press.consumed = true;
+          enterWallpaper(press.x, press.y);
+        }, WALL_HOLD_MS - 420);
       }
     }, 420);
   }
@@ -1437,7 +1455,7 @@ view.addEventListener("pointermove", (e) => {
   if (pointers.size >= 2) {
     // pinch: fingers apart zoom in, together zoom out
     const d = pinchGap();
-    if (pinchDist > 8 && d > 8) rig.zoomBy(pinchDist / d);
+    if (pinchDist > 8 && d > 8 && !wallpaper) rig.zoomBy(pinchDist / d); // wallpaper mode stays on the front view
     pinchDist = d;
     return;
   }
@@ -1474,6 +1492,9 @@ view.addEventListener("pointermove", (e) => {
 
 const endPress = (e: PointerEvent) => {
   pointers.delete(e.pointerId);
+  // the finger lifting is the "user gesture" a browser needs before it allows full screen (on touch screens the
+  // hold itself doesn't count), so wallpaper mode asks for it here
+  if (wallFsPending && e.type === "pointerup") requestWallFullscreen();
   pinchDist = 0;
   if (e.pointerId !== press.id) return;
   clearTimeout(press.timer);
@@ -1525,6 +1546,7 @@ view.addEventListener("contextmenu", (e) => e.preventDefault());
 // mouse wheel over an item turns it, one 45° step per notch (trackpad scrolling is accumulated)
 let wheelAcc = 0, wheelTimer = 0 as unknown as ReturnType<typeof setTimeout>;
 view.addEventListener("wheel", (e) => {
+  if (wallpaper) return void e.preventDefault(); // no zooming in wallpaper mode
   if (paused || rig.inPov || panels.isOpen() || items.dragging) return;
   const hit = tool === "move" && !e.ctrlKey ? items.pick(toNdc(e.clientX, e.clientY), camera) : null;
   const target = tool === "move" && !e.ctrlKey ? hit?.it ?? selected : null;
@@ -1552,6 +1574,10 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "Escape") setPaused(false);
     return;
   }
+  if (wallpaper) {
+    if (e.code === "Escape") exitWallpaper();
+    return;
+  }
   if (store.isOpen || noclip.enabled) return; // WASD etc. fly the free camera instead
   if (rig.inPov || (e.target as HTMLElement)?.tagName === "INPUT") return;
   const map: Record<string, Tool> = { Digit1: "feed", Digit2: "clean", Digit3: "move" };
@@ -1561,6 +1587,97 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Tab") { e.preventDefault(); panels.openTank(); }
   if (e.code === "Escape") panels.close();
 });
+
+// ------------------------------------------------------------------ wallpaper mode
+// Hold the tank (Look tool, away from any fish) and the game becomes a live wallpaper: a ripple rolls across the
+// screen, the HUD hides, the camera settles on the front view and the page goes full screen. Orbiting and zooming are
+// off, but the scrub brush still works. Hold the tank again (or press Esc, or leave full screen) to go back.
+// iPhone Safari has no full-screen API for pages, so there it only hides the HUD (the installed app is already full screen).
+const WALL_HOLD_MS = 650;
+const WALL_EXIT_MS = 800;
+let wallpaper = false;
+let wallPrevTool: Tool = "look";
+/** waiting for the finger to lift so full screen can be requested */
+let wallFsPending = false;
+/** full screen was turned on by wallpaper mode, so leaving one leaves the other */
+let wallOwnsFs = false;
+let wallHintTimer = 0;
+const wallHint = $("wallHint");
+
+type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+type FsEl = HTMLElement & { webkitRequestFullscreen?: (o?: FullscreenOptions) => void };
+const fsElement = () => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null;
+
+function onTank(x: number, y: number) {
+  ray.setFromCamera(toNdc(x, y), camera);
+  if (!ray.ray.intersectPlane(glassPlane, _hit)) return false;
+  return Math.abs(_hit.x) <= TANK.w / 2 + 0.2 && _hit.y >= -0.3 && _hit.y <= TANK.h + TANK.head;
+}
+
+function playWallRipple(x: number | undefined, y: number | undefined, entering: boolean) {
+  if (prefs.reducedMotion) return;
+  screenRipple.play(x ?? appSize.w / 2, y ?? appSize.h / 2, appSize.w, appSize.h, entering);
+}
+
+function enterWallpaper(x?: number, y?: number) {
+  if (wallpaper || rig.inPov || paused || store.isOpen || panels.isOpen()) return;
+  wallpaper = true;
+  wallPrevTool = tool;
+  setTool("clean");
+  rig.orbitReset();
+  rig.zoomReset();
+  document.documentElement.classList.add("wallpaper");
+  playWallRipple(x, y, true);
+  sound.whoosh();
+  haptics.buzz("tap");
+  wallFsPending = true;
+  if (x === undefined) requestWallFullscreen(); // from a key press, which already counts as a gesture
+  clearTimeout(wallHintTimer);
+  wallHint.classList.add("show");
+  wallHintTimer = window.setTimeout(() => wallHint.classList.remove("show"), 2600);
+}
+
+function exitWallpaper(x?: number, y?: number) {
+  if (!wallpaper) return;
+  wallpaper = false;
+  wallFsPending = false;
+  clearTimeout(wallHintTimer);
+  wallHint.classList.remove("show");
+  document.documentElement.classList.remove("wallpaper");
+  setTool(wallPrevTool);
+  playWallRipple(x, y, false);
+  sound.whoosh();
+  haptics.buzz("tap");
+  if (wallOwnsFs && fsElement()) {
+    const d = document as FsDoc;
+    try {
+      if (d.exitFullscreen) void d.exitFullscreen().catch(() => {});
+      else d.webkitExitFullscreen?.();
+    } catch { /* already out */ }
+  }
+  wallOwnsFs = false;
+}
+
+function requestWallFullscreen() {
+  wallFsPending = false;
+  if (!wallpaper || fsElement()) return; // already full screen (or the installed app, which has no browser bar)
+  const el = document.documentElement as FsEl;
+  try {
+    if (el.requestFullscreen) void el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+    else el.webkitRequestFullscreen?.();
+  } catch { /* not allowed here: wallpaper mode still hides the HUD */ }
+}
+
+function onFullscreenChange() {
+  if (fsElement()) {
+    if (wallpaper) wallOwnsFs = true;
+  } else if (wallpaper && wallOwnsFs) {
+    wallOwnsFs = false; // the player left full screen (Esc, a swipe, the back button): leave wallpaper mode too
+    exitWallpaper();
+  }
+}
+document.addEventListener("fullscreenchange", onFullscreenChange);
+document.addEventListener("webkitfullscreenchange", onFullscreenChange);
 
 // ------------------------------------------------------------------ POV mode
 function enterPov(f: Pet) {
@@ -1978,6 +2095,7 @@ function frame(now: number) {
   // game over: nothing alive, the dead cleared out, and too little money for even the cheapest fish
   const cheapest = Math.min(...Object.values(SPECIES).map((d) => d.price));
   if (!fish.length && !corpses.length && !escaped.length && state.cents < cheapest && !otherTanksAlive()) {
+    exitWallpaper();
     $("gameOver").classList.remove("hidden");
   }
 
@@ -2005,13 +2123,13 @@ function frame(now: number) {
     renderer.render(store.scene, store.camera);
   } else {
     placeEscapeMarks();
-    renderer.render(scene, camera);
+    screenRipple.render(scene, camera, frameDt);
   }
   if (store.isOpen) for (const e of escaped) e.mark.style.display = "none";
 }
 
 // debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
-if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera };
+if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper };
 
 requestAnimationFrame((t) => {
   last = t;

@@ -29,6 +29,7 @@ bun run typecheck    # TypeScript check
 - With no tool on, tap a fish to swim as it. **Feed** tap or drag over the water · **Clean** drag to scrub ·
   **Move** drag decor and gear · **Tank** your pets (Pets), the water (Water) and the gear (Equipment) · **Shop** the Pet Store (tanks on shelves) and Supplies.
 - Keyboard: `1`–`3` tools (press again to switch off), `S` shop, `Tab` the Tank panel, `Esc` closes panels or resumes a paused game.
+- Wallpaper mode: with the Look tool, hold the tank away from any fish. A ripple rolls across the screen, the HUD hides, the camera locks to the front view and the page goes full screen; you can still scrub. Hold again (or `Esc`) to leave. iPhone Safari can't go full screen, so there it only hides the HUD (the installed app is full screen already).
 - 3D fish cam: joystick on mobile (on the right with the left-handed option), `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit. The HUD fades in during the swoop, thin fins fade softly edge-on, and the open-front tank looks out into a living room.
 - The tank stands on a sideboard in a bright living room, with a lamp, books, a plant and framed prints beside it.
 

@@ -84,6 +84,11 @@ export class CameraRig {
     return stays;
   }
 
+  /** ease back to the fitted zoom */
+  zoomReset() {
+    this.zoomT = 1;
+  }
+
   /** ease back to the front view */
   orbitReset() {
     this.orbitHeld = false;

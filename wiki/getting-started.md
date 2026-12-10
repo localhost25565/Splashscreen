@@ -34,6 +34,20 @@ Feed, Clean and Move are **toggles**: tap one to switch it on, tap it again (or 
 The top-left shows your allowance, with the **pause** and **gear** (Settings) buttons side by side below it. The
 top-right shows the [in-game clock](tank-simulation.md#day-and-night).
 
+### Wallpaper mode
+
+In look mode, **hold the tank** (somewhere with no fish under your finger, about 0.65 s) to turn the game into a live
+wallpaper. A ripple rolls out from your finger, like NameDrop on an iPhone, the HUD, toasts and "+$" pop-ups hide, the
+camera eases back to the front view and the page asks to go full screen when you lift your finger. Orbiting and zooming are
+off, but the scrub brush works: drag to clean as usual. **Hold still for 0.8 s** anywhere, press `Esc` or leave full
+screen to go back to the tool you had before.
+
+- iPhone Safari has no full-screen API for web pages, so there wallpaper mode only hides the HUD. The installed app
+  (Add to Home Screen) already runs full screen.
+- A snail or crab climbing out of the tank, or game over, ends wallpaper mode so you can see what happened.
+- With **Reduce motion** on, the ripple is skipped.
+- The ripple is a post pass (`src/scene/screenRipple.ts`) that only runs for the ~1 s it plays.
+
 ### Pause
 
 The pause button freezes the whole game: fish, hunger, water, food and the check-in timer. The HUD is hidden and a
