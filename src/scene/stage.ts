@@ -1,5 +1,5 @@
 // Renderer, camera, lights, room, tank frame, gravel floor, water surface and fog.
-import { AdditiveBlending, PCFShadowMap, ShaderMaterial, SpotLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
+import { AdditiveBlending, PCFShadowMap, ShaderMaterial, SpotLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat, plantMat } from "./materials";
@@ -17,6 +17,15 @@ const BEAM_AIM = BEAM.target.clone().sub(BEAM.pos);
 /** how far the lamp's vertex may travel (Lv 2 "Position"): along the bar left/right, and the bar itself front/back,
  *  kept clear of the filter and feeder on the back rim and the lid strip at the front */
 export const BEAM_RANGE = { x: Math.min(5.6, TANK.w - 0.6) / 2 - 0.35, zBack: Math.max(0, TANK.d / 2 - 0.85), zFront: Math.max(0, TANK.d / 2 - 0.45) };
+/** put the lamp back over the middle of the (new) tank and work out its range again: after the tank size changes */
+function resetBeam() {
+  BEAM.pos.set(0, TANK.h + 0.6, 0.2);
+  BEAM.target.set(0, 0, -0.4);
+  BEAM_AIM.copy(BEAM.target).sub(BEAM.pos);
+  BEAM_RANGE.x = Math.min(5.6, TANK.w - 0.6) / 2 - 0.35;
+  BEAM_RANGE.zBack = Math.max(0, TANK.d / 2 - 0.85);
+  BEAM_RANGE.zFront = Math.max(0, TANK.d / 2 - 0.45);
+}
 /** the cone's half-angle for a 0..1 Beam width (Lv 2): 0.5 is the original 1.05 rad, 1 floods the top corners too */
 export function beamAngle(width: number) {
   return MathUtils.lerp(0.65, 1.45, MathUtils.clamp(width, 0, 1));
@@ -77,6 +86,9 @@ export interface Stage {
   pendant: Room["pendant"];
   /** opaque side panels of the tank, hidden in POV so the room shows through the glass */
   sidePanels: Object3D[];
+  /** the tank size changed (setTankSize): rebuild the room and tank around it, in place, and refit the camera.
+   *  The look (background, substrate, frame) has to be set again after. */
+  rebuild(): void;
 }
 
 export const WATER_CLEAN = new Color(0x9fd8e8);
@@ -160,86 +172,11 @@ export function createStage(container: HTMLElement): Stage {
   });
   const hemiSky = new Color(0xffffff), hemiGround = new Color(0xa9c9d2);
 
-  // ---- room: wallpaper, window, sideboard the tank stands on, floor (see room.ts) ----
-  const W = TANK.w, H = TANK.h, D = TANK.d;
-  // the frame, glass and lid reach HEAD above the water line: an air gap for the Tank Light, like a real tank
-  const HEAD = TANK.head, T = H + HEAD;
-  const room = createRoom();
-  scene.add(room.group, room.povOnly);
-
-  // ---- tank frame (rounded black-ish trim) ----
-  const trim = 0.14;
-  const frameParts: BufferGeometry[] = [];
-  const col = (hex: number) => (_x: number, _y: number, _z: number, o: Color) => o.setHex(hex);
-  const fc = col(0x23313a);
-  for (const y of [-0.2, T + 0.25]) {
-    for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(W + trim * 2, y < 0 ? 0.4 : 0.2, trim), fc).translate(0, y, z));
-    for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(trim, y < 0 ? 0.4 : 0.2, D + trim * 2), fc).translate(x, y, 0));
-  }
-  for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2])
-    for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(trim, T + 0.5, trim), fc).translate(x, T / 2, z));
-  // lid: a dark hood; its slim front strip only lights up with the Tank Light (gear) on
-  const hood = new Mesh(
-    paint(new BoxGeometry(W + 0.4, 0.5, D + 0.4), (_x, y, _z, o) => o.setHex(0x34454f).offsetHSL(0, 0, y * 0.08)).translate(0, T + 0.6, 0),
-    new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }),
-  );
-  scene.add(hood);
-  const lidStrip = new Mesh(new BoxGeometry(W + 0.2, 0.06, 0.05), new MeshBasicMaterial({ color: 0x2a3840 }));
-  lidStrip.position.set(0, T + 0.4, D / 2 + 0.21);
-  scene.add(lidStrip);
-  // a roomy invisible tap target around the hood (still raycast-able while the lid is hidden)
-  const lidHit = new Mesh(new BoxGeometry(W + 0.8, 1, D + 0.8), new MeshBasicMaterial({ visible: false }));
-  lidHit.position.set(0, T + 0.55, 0);
-  scene.add(lidHit);
-  const frame = new Mesh(merge(frameParts), new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
-  scene.add(frame);
-
-  // ---- glass: back + side panes faintly visible; front kept clear ----
+  // ---- materials kept across tank rebuilds (their state, such as the chosen background, carries over) ----
   const glassMat = new MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.06, depthWrite: false, side: DoubleSide });
-  const back = new Mesh(new PlaneGeometry(W, T + 0.3), glassMat);
-  back.position.set(0, T / 2, -D / 2);
-  scene.add(back);
-  // back panel backdrop (swappable painted background, see look.ts)
-  // lit by the Tank Light like everything else; with the light off its own emissive glow keeps it looking exactly as before
   const backdropTex = backgroundTexture("classic");
   const backdropMat = new MeshStandardMaterial({ map: backdropTex, emissiveMap: backdropTex, emissive: 0xffffff, color: 0x000000, roughness: 1, metalness: 0 });
   const backTint = new Color();
-  const backdropMesh = new Mesh(new PlaneGeometry(W, T + 0.4), backdropMat);
-  backdropMesh.position.set(0, T / 2, -D / 2 - 0.02);
-  scene.add(backdropMesh);
-  // side panes: clear glass like the front, so you see the room through them (shares the glass material, so
-  // they also fog up with a dirty tank)
-  const sideGeo = new PlaneGeometry(D, T + 0.4);
-  const sidePanels: Object3D[] = [];
-  for (const sx of [-1, 1]) {
-    const side = new Mesh(sideGeo, glassMat);
-    side.rotation.y = sx * -Math.PI / 2;
-    side.position.set(sx * (W / 2 + 0.02), T / 2, 0);
-    scene.add(side);
-    sidePanels.push(side);
-  }
-  // rimless (Glass style) edges: with no frame, the panes' polished edges show as thin teal-green lines, the way thick
-  // aquarium glass looks edge-on. The bottom edges, where you look through the base pane's whole width, are deeper.
-  const gyB = -0.375, gyT = T + 0.15, gx = W / 2 + 0.02, gz = D / 2 + 0.03, gt = 0.05;
-  const edgeParts: BufferGeometry[] = [];
-  const pale = col(0xa8eadb), deep = col(0x5cc3aa);
-  for (const x of [-gx, gx]) for (const z of [-gz, gz]) edgeParts.push(paint(new BoxGeometry(gt, gyT - gyB, gt), pale).translate(x, (gyT + gyB) / 2, z));
-  for (const z of [-gz, gz]) {
-    edgeParts.push(paint(new BoxGeometry(W + 0.04 + gt, gt, gt), pale).translate(0, gyT, z));
-    edgeParts.push(paint(new BoxGeometry(W + 0.04 + gt, 0.1, gt), deep).translate(0, gyB + 0.05, z));
-  }
-  for (const x of [-gx, gx]) {
-    edgeParts.push(paint(new BoxGeometry(gt, gt, D + 0.06), pale).translate(x, gyT, 0));
-    edgeParts.push(paint(new BoxGeometry(gt, 0.1, D + 0.06), deep).translate(x, gyB + 0.05, 0));
-  }
-  const glassEdges = new Mesh(merge(edgeParts), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false }));
-  glassEdges.renderOrder = 4;
-  glassEdges.visible = false;
-  scene.add(glassEdges);
-
-  // glass sheen on the front and side panes: instead of painted streaks, a soft reflection that slides as the camera
-  // moves (as a window reflected in real glass does) and grows at glancing angles. It fades out well before every edge
-  // of its pane, so the quad itself never shows. Back-face culled: seen only from outside the tank, not in POV.
   const sheenMat = new ShaderMaterial({
     uniforms: { uCam: { value: new Vector3() }, uSize: { value: new Vector3() } },
     vertexShader: `varying vec2 vUv;
@@ -269,67 +206,7 @@ void main() {
     depthWrite: false,
     fog: false,
   });
-  const _camL = new Vector3();
-  const addSheen = (w: number, x: number, z: number, rotY: number) => {
-    const m = new Mesh(new PlaneGeometry(w, T), sheenMat);
-    m.position.set(x, T / 2, z);
-    m.rotation.y = rotY;
-    m.renderOrder = 5;
-    // each pane sees the camera from its own side: hand the shared material this pane's size and camera before drawing
-    m.onBeforeRender = (_r, _s, cam) => {
-      m.updateMatrixWorld();
-      sheenMat.uniforms.uCam.value.copy(m.worldToLocal(_camL.copy(cam.position)));
-      sheenMat.uniforms.uSize.value.set(w, T, 0);
-      sheenMat.uniformsNeedUpdate = true;
-    };
-    scene.add(m);
-  };
-  addSheen(W, 0, D / 2 + 0.04, 0); // front: clear of the gravel skirt (z-fighting made it flicker)
-  for (const sx of [-1, 1]) addSheen(D, sx * (W / 2 + 0.05), 0, sx * Math.PI / 2);
-
-  // ---- gravel floor (smooth undulating plane with pebble-tinted vertices) ----
-  const fg = new PlaneGeometry(W, D, 80, 40);
-  fg.rotateX(-Math.PI / 2);
-  const fp = fg.getAttribute("position") as BufferAttribute;
-  for (let i = 0; i < fp.count; i++) fp.setY(i, floorHeight(fp.getX(i), fp.getZ(i)));
-  const floor = paint(fg, (_x, _y, _z, o) => o.setHex(0xffffff), true);
-  const floorMesh = new Mesh(floor, floorMat);
-  floorMesh.receiveShadow = true;
-  scene.add(floorMesh);
-  // front skirt so the gravel bed reads as a solid layer through the glass
-  const skirt = paint(new PlaneGeometry(W + 0.04, TANK.sand + 0.25, 80, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
-  // skirt tops follow the gravel surface at the glass, so no gap (or lip) shows beside the bed when the frame is hidden
   const topFlags = new WeakMap<BufferGeometry, Uint8Array>();
-  const SK = TANK.sand + 0.25, SKY = SK / 2 - 0.15; // skirt height and the world y of its centre
-  function shapeTop(g: BufferGeometry, edge: (x: number) => number) {
-    const pos = g.getAttribute("position") as BufferAttribute;
-    const top = new Uint8Array(pos.count);
-    for (let i = 0; i < pos.count; i++) {
-      if (pos.getY(i) > 0.001) {
-        top[i] = 1;
-        pos.setY(i, edge(pos.getX(i)) - SKY);
-      }
-    }
-    topFlags.set(g, top);
-    pos.needsUpdate = true;
-  }
-  shapeTop(skirt, (x) => floorHeight(x, D / 2));
-  const skirtMesh = new Mesh(skirt, decorMat);
-  skirtMesh.position.set(0, (TANK.sand + 0.25) / 2 - 0.15, D / 2 + 0.01);
-  scene.add(skirtMesh);
-  // side skirts too, so the gravel bed is a solid layer when you look in from the side (lid off)
-  // double-sided: seen from inside the tank they would otherwise be culled, leaving a gap beside the gravel when the frame is hidden
-  const sideSkirtMat = decorMat.clone();
-  sideSkirtMat.side = DoubleSide;
-  const sideSkirts = [-1, 1].map((sx) => {
-    const g = paint(new PlaneGeometry(D, TANK.sand + 0.25, 40, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
-    shapeTop(g, (x) => floorHeight(sx * W / 2, sx > 0 ? -x : x));
-    const m = new Mesh(g, sideSkirtMat);
-    m.rotation.y = sx * Math.PI / 2;
-    m.position.set(sx * (W / 2 + 0.01), (TANK.sand + 0.25) / 2 - 0.15, 0);
-    scene.add(m);
-    return g;
-  });
   const _col = new Color();
   function recolor(geo: BufferGeometry, fn: (x: number, y: number, z: number, o: Color) => void) {
     const pos = geo.getAttribute("position") as BufferAttribute;
@@ -342,26 +219,172 @@ void main() {
     col.needsUpdate = true;
   }
 
-  // ---- water surface ----
-  const sg = new PlaneGeometry(W, D, 16, 8);
-  sg.rotateX(-Math.PI / 2);
-  const surface = new Mesh(
-    sg,
-    new MeshStandardMaterial({ color: 0xbfefff, transparent: true, opacity: 0.45, roughness: 0.15, side: DoubleSide, depthWrite: false }),
-  );
-  surface.position.y = H;
-  surface.renderOrder = 2;
-  scene.add(surface);
-  const sPos = sg.getAttribute("position") as BufferAttribute;
-  const sBase = Float32Array.from(sPos.array as Float32Array);
 
-  const murk = new Mesh(
-    new PlaneGeometry(W, H - TANK.sand + 0.1),
-    new MeshBasicMaterial({ color: 0x5f7f2a, transparent: true, opacity: 0, depthWrite: false, fog: false }),
-  );
-  murk.position.set(0, (H + TANK.sand) / 2, D / 2 - 0.03);
-  murk.renderOrder = 6;
-  scene.add(murk);
+  // ---- everything sized to the tank: the room around it and the tank itself. Built into one group so a new tank
+  // size can replace it in place (see rebuild).
+  function buildTank() {
+    const root = new Group();
+    // ---- room: wallpaper, window, sideboard the tank stands on, floor (see room.ts) ----
+    const W = TANK.w, H = TANK.h, D = TANK.d;
+    // the frame, glass and lid reach HEAD above the water line: an air gap for the Tank Light, like a real tank
+    const HEAD = TANK.head, T = H + HEAD;
+    const room = createRoom();
+    root.add(room.group, room.povOnly);
+
+    // ---- tank frame (rounded black-ish trim) ----
+    const trim = 0.14;
+    const frameParts: BufferGeometry[] = [];
+    const col = (hex: number) => (_x: number, _y: number, _z: number, o: Color) => o.setHex(hex);
+    const fc = col(0x23313a);
+    for (const y of [-0.2, T + 0.25]) {
+      for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(W + trim * 2, y < 0 ? 0.4 : 0.2, trim), fc).translate(0, y, z));
+      for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(trim, y < 0 ? 0.4 : 0.2, D + trim * 2), fc).translate(x, y, 0));
+    }
+    for (const x of [-W / 2 - trim / 2, W / 2 + trim / 2])
+      for (const z of [-D / 2 - trim / 2, D / 2 + trim / 2]) frameParts.push(paint(new BoxGeometry(trim, T + 0.5, trim), fc).translate(x, T / 2, z));
+    // lid: a dark hood; its slim front strip only lights up with the Tank Light (gear) on
+    const hood = new Mesh(
+      paint(new BoxGeometry(W + 0.4, 0.5, D + 0.4), (_x, y, _z, o) => o.setHex(0x34454f).offsetHSL(0, 0, y * 0.08)).translate(0, T + 0.6, 0),
+      new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }),
+    );
+    root.add(hood);
+    const lidStrip = new Mesh(new BoxGeometry(W + 0.2, 0.06, 0.05), new MeshBasicMaterial({ color: 0x2a3840 }));
+    lidStrip.position.set(0, T + 0.4, D / 2 + 0.21);
+    root.add(lidStrip);
+    // a roomy invisible tap target around the hood (still raycast-able while the lid is hidden)
+    const lidHit = new Mesh(new BoxGeometry(W + 0.8, 1, D + 0.8), new MeshBasicMaterial({ visible: false }));
+    lidHit.position.set(0, T + 0.55, 0);
+    root.add(lidHit);
+    const frame = new Mesh(merge(frameParts), new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 }));
+    root.add(frame);
+
+    // ---- glass: back + side panes faintly visible; front kept clear ----
+    const back = new Mesh(new PlaneGeometry(W, T + 0.3), glassMat);
+    back.position.set(0, T / 2, -D / 2);
+    root.add(back);
+    // back panel backdrop (swappable painted background, see look.ts)
+    // lit by the Tank Light like everything else; with the light off its own emissive glow keeps it looking exactly as before
+    const backdropMesh = new Mesh(new PlaneGeometry(W, T + 0.4), backdropMat);
+    backdropMesh.position.set(0, T / 2, -D / 2 - 0.02);
+    root.add(backdropMesh);
+    // side panes: clear glass like the front, so you see the room through them (shares the glass material, so
+    // they also fog up with a dirty tank)
+    const sideGeo = new PlaneGeometry(D, T + 0.4);
+    const sidePanels: Object3D[] = [];
+    for (const sx of [-1, 1]) {
+      const side = new Mesh(sideGeo, glassMat);
+      side.rotation.y = sx * -Math.PI / 2;
+      side.position.set(sx * (W / 2 + 0.02), T / 2, 0);
+      root.add(side);
+      sidePanels.push(side);
+    }
+    // rimless (Glass style) edges: with no frame, the panes' polished edges show as thin teal-green lines, the way thick
+    // aquarium glass looks edge-on. The bottom edges, where you look through the base pane's whole width, are deeper.
+    const gyB = -0.375, gyT = T + 0.15, gx = W / 2 + 0.02, gz = D / 2 + 0.03, gt = 0.05;
+    const edgeParts: BufferGeometry[] = [];
+    const pale = col(0xa8eadb), deep = col(0x5cc3aa);
+    for (const x of [-gx, gx]) for (const z of [-gz, gz]) edgeParts.push(paint(new BoxGeometry(gt, gyT - gyB, gt), pale).translate(x, (gyT + gyB) / 2, z));
+    for (const z of [-gz, gz]) {
+      edgeParts.push(paint(new BoxGeometry(W + 0.04 + gt, gt, gt), pale).translate(0, gyT, z));
+      edgeParts.push(paint(new BoxGeometry(W + 0.04 + gt, 0.1, gt), deep).translate(0, gyB + 0.05, z));
+    }
+    for (const x of [-gx, gx]) {
+      edgeParts.push(paint(new BoxGeometry(gt, gt, D + 0.06), pale).translate(x, gyT, 0));
+      edgeParts.push(paint(new BoxGeometry(gt, 0.1, D + 0.06), deep).translate(x, gyB + 0.05, 0));
+    }
+    const glassEdges = new Mesh(merge(edgeParts), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false }));
+    glassEdges.renderOrder = 4;
+    glassEdges.visible = false;
+    root.add(glassEdges);
+
+    // glass sheen on the front and side panes: instead of painted streaks, a soft reflection that slides as the camera
+    // moves (as a window reflected in real glass does) and grows at glancing angles. It fades out well before every edge
+    // of its pane, so the quad itself never shows. Back-face culled: seen only from outside the tank, not in POV.
+    const _camL = new Vector3();
+    const addSheen = (w: number, x: number, z: number, rotY: number) => {
+      const m = new Mesh(new PlaneGeometry(w, T), sheenMat);
+      m.position.set(x, T / 2, z);
+      m.rotation.y = rotY;
+      m.renderOrder = 5;
+      // each pane sees the camera from its own side: hand the shared material this pane's size and camera before drawing
+      m.onBeforeRender = (_r, _s, cam) => {
+        m.updateMatrixWorld();
+        sheenMat.uniforms.uCam.value.copy(m.worldToLocal(_camL.copy(cam.position)));
+        sheenMat.uniforms.uSize.value.set(w, T, 0);
+        sheenMat.uniformsNeedUpdate = true;
+      };
+      root.add(m);
+    };
+    addSheen(W, 0, D / 2 + 0.04, 0); // front: clear of the gravel skirt (z-fighting made it flicker)
+    for (const sx of [-1, 1]) addSheen(D, sx * (W / 2 + 0.05), 0, sx * Math.PI / 2);
+
+    // ---- gravel floor (smooth undulating plane with pebble-tinted vertices) ----
+    const fg = new PlaneGeometry(W, D, 80, 40);
+    fg.rotateX(-Math.PI / 2);
+    const fp = fg.getAttribute("position") as BufferAttribute;
+    for (let i = 0; i < fp.count; i++) fp.setY(i, floorHeight(fp.getX(i), fp.getZ(i)));
+    const floor = paint(fg, (_x, _y, _z, o) => o.setHex(0xffffff), true);
+    const floorMesh = new Mesh(floor, floorMat);
+    floorMesh.receiveShadow = true;
+    root.add(floorMesh);
+    // front skirt so the gravel bed reads as a solid layer through the glass
+    const skirt = paint(new PlaneGeometry(W + 0.04, TANK.sand + 0.25, 80, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
+    // skirt tops follow the gravel surface at the glass, so no gap (or lip) shows beside the bed when the frame is hidden
+    const SK = TANK.sand + 0.25, SKY = SK / 2 - 0.15; // skirt height and the world y of its centre
+    function shapeTop(g: BufferGeometry, edge: (x: number) => number) {
+      const pos = g.getAttribute("position") as BufferAttribute;
+      const top = new Uint8Array(pos.count);
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) > 0.001) {
+          top[i] = 1;
+          pos.setY(i, edge(pos.getX(i)) - SKY);
+        }
+      }
+      topFlags.set(g, top);
+      pos.needsUpdate = true;
+    }
+    shapeTop(skirt, (x) => floorHeight(x, D / 2));
+    const skirtMesh = new Mesh(skirt, decorMat);
+    skirtMesh.position.set(0, (TANK.sand + 0.25) / 2 - 0.15, D / 2 + 0.01);
+    root.add(skirtMesh);
+    // side skirts too, so the gravel bed is a solid layer when you look in from the side (lid off)
+    // double-sided: seen from inside the tank they would otherwise be culled, leaving a gap beside the gravel when the frame is hidden
+    const sideSkirtMat = decorMat.clone();
+    sideSkirtMat.side = DoubleSide;
+    const sideSkirts = [-1, 1].map((sx) => {
+      const g = paint(new PlaneGeometry(D, TANK.sand + 0.25, 40, 2), (_x, _y, _z, o) => o.setHex(0xffffff), true);
+      shapeTop(g, (x) => floorHeight(sx * W / 2, sx > 0 ? -x : x));
+      const m = new Mesh(g, sideSkirtMat);
+      m.rotation.y = sx * Math.PI / 2;
+      m.position.set(sx * (W / 2 + 0.01), (TANK.sand + 0.25) / 2 - 0.15, 0);
+      root.add(m);
+      return g;
+    });
+    // ---- water surface ----
+    const sg = new PlaneGeometry(W, D, 16, 8);
+    sg.rotateX(-Math.PI / 2);
+    const surface = new Mesh(
+      sg,
+      new MeshStandardMaterial({ color: 0xbfefff, transparent: true, opacity: 0.45, roughness: 0.15, side: DoubleSide, depthWrite: false }),
+    );
+    surface.position.y = H;
+    surface.renderOrder = 2;
+    root.add(surface);
+    const sPos = sg.getAttribute("position") as BufferAttribute;
+    const sBase = Float32Array.from(sPos.array as Float32Array);
+
+    const murk = new Mesh(
+      new PlaneGeometry(W, H - TANK.sand + 0.1),
+      new MeshBasicMaterial({ color: 0x5f7f2a, transparent: true, opacity: 0, depthWrite: false, fog: false }),
+    );
+    murk.position.set(0, (H + TANK.sand) / 2, D / 2 - 0.03);
+    murk.renderOrder = 6;
+    root.add(murk);
+
+    return { root, W, T, D, room, hood, lidStrip, lidHit, frame, glassEdges, sidePanels, floor, skirt, sideSkirts, surface, sg, sPos, sBase, murk, sideSkirtMat };
+  }
+  let t = buildTank();
+  scene.add(t.root);
 
   const front = { pos: new Vector3(), target: new Vector3(), fov: 20 };
 
@@ -370,9 +393,9 @@ void main() {
     scene,
     camera,
     fog,
-    surface,
-    lidStrip,
-    lidHit,
+    surface: t.surface,
+    lidStrip: t.lidStrip,
+    lidHit: t.lidHit,
     setLightRig(color, strength) {
       const k = Math.min(1, strength);
       // with the lamp on, the flat ambient steps back and the lamp does the lighting
@@ -409,33 +432,35 @@ void main() {
       } else beam.shadow.autoUpdate = on;
     },
     setLid(on) {
-      hood.visible = on;
-      lidStrip.visible = on;
+      t.hood.visible = on;
+      t.lidStrip.visible = on;
     },
     front,
     maxPixelRatio,
     glassMat,
-    murk,
-    povOnly: [room.povOnly],
-    roomFrontZ: room.frontZ,
-    roomBounds: room.bounds,
-    pendant: room.pendant,
-    sidePanels,
+    murk: t.murk,
+    povOnly: [t.room.povOnly],
+    roomFrontZ: t.room.frontZ,
+    roomBounds: t.room.bounds,
+    pendant: t.room.pendant,
+    sidePanels: t.sidePanels,
     floorHeight,
     setBackground(id) {
       const t = backgroundTexture(id);
+      // free the old picture's GPU copy (its canvas stays cached, so going back to it just uploads it again)
+      if (backdropMat.map && backdropMat.map !== t) backdropMat.map.dispose();
       backdropMat.map = backdropMat.emissiveMap = t;
       backdropMat.needsUpdate = true;
     },
     setFrame(style) {
-      frame.visible = style !== "glass";
-      glassEdges.visible = style === "glass";
+      t.frame.visible = style !== "glass";
+      t.glassEdges.visible = style === "glass";
     },
     setSubstrate(id) {
       const def = substrateById(id);
-      recolor(floor, (x, _y, z, o) => substrateColor(def, x, z, o));
-      recolor(skirt, (x, y, _z, o) => skirtColor(def, x, y > 0, o));
-      for (const g of sideSkirts) recolor(g, (x, y, _z, o) => skirtColor(def, x, y > 0, o));
+      recolor(t.floor, (x, _y, z, o) => substrateColor(def, x, z, o));
+      recolor(t.skirt, (x, y, _z, o) => skirtColor(def, x, y > 0, o));
+      for (const g of t.sideSkirts) recolor(g, (x, y, _z, o) => skirtColor(def, x, y > 0, o));
     },
     setPixelRatio(r) {
       renderer.setPixelRatio(r);
@@ -449,6 +474,7 @@ void main() {
       const aspect = w / h;
       camera.aspect = aspect;
       // Fit the tank (plus a little frame) into view, leaving room for HUD bars.
+      const { W, T, D } = t;
       const fov = front.fov;
       const tan = Math.tan(MathUtils.degToRad(fov / 2));
       const portrait = aspect < 1;
@@ -460,15 +486,47 @@ void main() {
       front.pos.set(0, cy + dist * 0.05, D / 2 + dist);
       camera.updateProjectionMatrix();
     },
-    updateSurface(t) {
+    rebuild() {}, // replaced below, once `stage` exists
+    updateSurface(time) {
+      const { sPos, sBase, sg } = t;
       const arr = sPos.array as Float32Array;
       for (let i = 0; i < sPos.count; i++) {
         const x = sBase[i * 3], z = sBase[i * 3 + 2];
-        arr[i * 3 + 1] = surfaceWave(x, z, t).h;
+        arr[i * 3 + 1] = surfaceWave(x, z, time).h;
       }
       sPos.needsUpdate = true;
       sg.computeVertexNormals();
     },
+  };
+  // materials made fresh by each build (shared ones such as the gravel's are reused, so they're left alone)
+  const keep = new Set<unknown>([glassMat, backdropMat, sheenMat, floorMat, decorMat, plantMat, roomLitMat]);
+  stage.rebuild = () => {
+    const old = t;
+    scene.remove(old.root);
+    old.root.traverse((o) => {
+      const m = o as Mesh;
+      m.geometry?.dispose();
+      const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
+      for (const mat of mats) if (!keep.has(mat)) mat.dispose();
+    });
+    resetBeam();
+    beam.position.copy(BEAM.pos);
+    beam.target.position.copy(BEAM.target);
+    beam.target.updateMatrixWorld();
+    beam.angle = BEAM.angle;
+    beam.shadow.needsUpdate = true;
+    t = buildTank();
+    scene.add(t.root);
+    stage.surface = t.surface;
+    stage.lidStrip = t.lidStrip;
+    stage.lidHit = t.lidHit;
+    stage.murk = t.murk;
+    stage.povOnly = [t.room.povOnly];
+    stage.roomFrontZ = t.room.frontZ;
+    stage.roomBounds = t.room.bounds;
+    stage.pendant = t.room.pendant;
+    stage.sidePanels = t.sidePanels;
+    stage.resize();
   };
   stage.setSubstrate("sand");
   return stage;

@@ -878,3 +878,38 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .shop-card .buy.upgrade .up-word { font-size: 13px; opacity: 0.9; }
 .shop-card .buy.upgrade .ic { width: 16px; height: 16px; }
 .shop-card.compact .lv { display: none; }
+
+/* ---------- wallpaper mode ----------
+   Hold the tank (Look tool, away from any fish) for a clean, full-screen view. Everything but the scrub brush hides,
+   so the tank can sit on screen like a live wallpaper and still be cleaned. */
+html.wallpaper #hud2d > :not(#brush), html.wallpaper #hud2d .escape-mark,
+html.wallpaper #toasts, html.wallpaper #floaters { display: none !important; }
+/* wallpaper alerts: a row of pulsing markers at the top centre (escaped pet, dead or sick pet, hunger, bad water) */
+#wallAlerts {
+  position: absolute; left: 50%; top: calc(14px + var(--safe-t)); transform: translateX(-50%);
+  display: flex; gap: 14px; z-index: 6; pointer-events: none;
+}
+html:not(.wallpaper) #wallAlerts { display: none; }
+.wall-alert {
+  position: relative; width: 36px; height: 36px; border-radius: 50%; border: none; padding: 0;
+  display: grid; place-items: center; background: var(--c); color: #fff; font: 900 20px/1 inherit;
+  box-shadow: 0 3px 10px rgba(0, 20, 30, 0.35); pointer-events: auto; cursor: pointer;
+}
+.wall-alert.hidden { display: none; }
+.wall-alert .ic { width: 22px; height: 22px; color: #fff; }
+.wall-alert::before { content: ""; position: absolute; inset: -10px; border-radius: 50%; } /* a bigger tap target */
+.wall-alert::after {
+  content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--c); opacity: 0.8;
+  animation: escPulse 1.4s ease-out infinite;
+}
+.wall-alert.urgent::after { animation-duration: 0.6s; }
+html.reduce-motion .wall-alert::after { animation: none; }
+/* the scrub ring shows only while a finger (or the mouse button) is down */
+html.wallpaper #view:not(.wall-touch) ~ #hud2d #brush { opacity: 0; }
+#wallHint {
+  position: absolute; left: 50%; bottom: calc(28px + var(--safe-b)); transform: translate(-50%, 8px);
+  padding: 10px 18px; font-size: 14px; font-weight: 700; white-space: nowrap;
+  opacity: 0; pointer-events: none; z-index: 6; transition: opacity 0.45s ease, transform 0.45s ease;
+}
+#wallHint.show { opacity: 1; transform: translate(-50%, 0); }
+html.reduce-motion #wallHint { transition: none; }

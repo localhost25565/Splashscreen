@@ -12,7 +12,9 @@ exported files still import).
 **Several tanks (save version 2).** The save keeps a list of tanks, each with its own pets, items, gear, water, look and
 the time it was last running, plus which one is active. In memory the active tank's fields sit flat beside the player's
 (money, food, stats, …), so the rest of the game works on "the tank" as before; `writeState` packs it back into the
-list, and `switchTank` swaps another one in before the page reloads. A version 1 save (one tank) becomes Tank 1 when it
+list, and `switchTank` swaps another one in. The page doesn't reload: `swapTank` in `main.ts` clears the old tank's
+pets, food, waste, algae and shells, `setTankSize` changes `TANK` in place (code reads it live), `stage.rebuild()` builds
+the room and tank for the new size, and the new tank's world is loaded as a page load would (time away included). A version 1 save (one tank) becomes Tank 1 when it
 loads. See [More tanks](supplies.md#more-tanks).
 Saves from before v2.1, when every tank came with a Lv 1 filter, keep it: it's added to their gear on load.
 

@@ -16,18 +16,21 @@ import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
 import { clearState, defaultState, exportSave, importSave, loadState, newTank, switchTank, writeState, type FishSave, type ItemSave } from "./save";
+import { setTankSize } from "./config";
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
 import { GlowHalos } from "./systems/glowHalos";
 import { fishFx } from "./models/fish/swimMaterial";
 import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
-import { bubbleBoot, bubbleCover, bubbleHandoff, bubbleOpen } from "./ui/bubbleWipe";
+import { bubbleBoot, bubbleOpen, bubbleWipe } from "./ui/bubbleWipe";
 import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
 import { hydrateIcons, icon, type IconName } from "./ui/icons";
 import { initSound, sound } from "./audio";
+import { ScreenRipple } from "./scene/screenRipple";
+import { prefs } from "./prefs";
 
 // ------------------------------------------------------------------ state & world
 // the bubble screen first, before the tank is built (a no-op in production builds, where the page's inlined boot
@@ -121,6 +124,7 @@ paused = !!state.paused;
 showPause();
 const stage = createStage($("view"));
 const { scene, camera, renderer } = stage;
+const screenRipple = new ScreenRipple(renderer);
 stage.setBackground(state.look.background);
 stage.setSubstrate(state.look.substrate);
 stage.setFrame(state.look.frame ?? "framed");
@@ -147,7 +151,13 @@ scene.add(items.group, food.group, bubbles.mesh, ripples.mesh, silt.mesh, cleani
 // the Tank Light gear: a cool downlight that fades in/out, and keeps the night tint off the tank while on
 let lampK = env.lightK(state.time);
 /** the glass box (gravel to rim) as a convex outline on screen, in 0..1 view coordinates; null when the camera is in or right up against it */
-const tankCorners = [-1, 1].flatMap((sx) => [-0.2, TANK.h + TANK.head].flatMap((y) => [-1, 1].map((sz) => new Vector3((sx * TANK.w) / 2, y, (sz * TANK.d) / 2))));
+const tankCorners: Vector3[] = [];
+/** the glass box's corners (again after switching to a tank of another size) */
+function placeTankCorners() {
+  tankCorners.length = 0;
+  for (const sx of [-1, 1]) for (const y of [-0.2, TANK.h + TANK.head]) for (const sz of [-1, 1]) tankCorners.push(new Vector3((sx * TANK.w) / 2, y, (sz * TANK.d) / 2));
+}
+placeTankCorners();
 const _corner = new Vector3();
 function tankOutline(): TankOutline {
   camera.updateMatrixWorld();
@@ -439,14 +449,14 @@ const panels = new Panels({
     hud.toast(`Bought ${c.name}!`);
     save();
     if (TANK_UPGRADES[id]) {
-      // the tank is built when the page loads, so restart once to set up the new size (everything is already saved).
-      // The loading screen fades in first, and the reloaded page picks it up from the same place.
-      paused = true;
-      upgrading = true; // frozen only while the screen changes: the saved game must not open paused
-      void bubbleCover().then(() => {
-        bubbleHandoff();
-        location.reload();
-      });
+      // the bigger tank is built in place behind the bubbles (as switching tanks does), and you're back at the tank
+      upgrading = true; // nothing else may start while the bubbles cover the screen
+      void bubbleWipe(() => {
+        panels.close();
+        if (store.isOpen) store.closeNow();
+        save(); // the pets as they are now, to come back in the bigger tank
+        rebuildActiveTank();
+      }).finally(() => (upgrading = false));
     }
     return null;
   },
@@ -1169,7 +1179,7 @@ const brush = $("brush");
 const BRUSH_R = 42;
 
 let lastStir = 0;
-const press = { rotated: false, id: -1, x: 0, y: 0, t: 0, moved: false, dragAcc: 0, lx: 0, ly: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
+const press = { swipe: false, rotated: false, id: -1, x: 0, y: 0, t: 0, moved: false, dragAcc: 0, lx: 0, ly: 0, timer: 0 as unknown as ReturnType<typeof setTimeout>, consumed: false };
 
 function toNdc(x: number, y: number) {
   ndc.set((x / appSize.w) * 2 - 1, -(y / appSize.h) * 2 + 1);
@@ -1184,8 +1194,11 @@ function letEscape(f: Critter) {
   const x = side * (TANK.w / 2 + 0.9 + Math.random() * 0.7);
   const z = 0.1 + Math.random() * (TANK.d / 2 - 0.3);
   addEscapee(f, x, z, Math.random() * 6.28, 150);
-  hud.toast(`${f.name} the ${f.def.name.toLowerCase()} climbed out of the open tank! Switch to the Look tool and tap ${f.name} to put them back.`, "warning");
-  sound.notify();
+  // in wallpaper mode the pulsing marker at the top centre says it (and plays the sound): no toast to pop up later
+  if (!wallpaper) {
+    hud.toast(`${f.name} the ${f.def.name.toLowerCase()} climbed out of the open tank! Switch to the Look tool and tap ${f.name} to put them back.`, "warning");
+    sound.notify();
+  }
   save();
 }
 
@@ -1396,7 +1409,7 @@ view.addEventListener("pointerdown", (e) => {
   }
   if (press.id !== -1) return;
   view.setPointerCapture(e.pointerId);
-  Object.assign(press, { rotated: false, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false, dragAcc: 0, lx: e.clientX, ly: e.clientY });
+  Object.assign(press, { swipe: false, rotated: false, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, consumed: false, dragAcc: 0, lx: e.clientX, ly: e.clientY });
   // a snail that climbed out of the tank: tap it to put it back (Look tool only)
   const esc = tool === "look" ? pickEscaped(e.clientX, e.clientY) : null;
   if (esc) {
@@ -1404,9 +1417,23 @@ view.addEventListener("pointerdown", (e) => {
     rescueEscapee(esc);
     return;
   }
+  if (wallpaper) wallActive();
+  // wallpaper mode: a sideways swipe along the bottom strip (where the toolbar usually is) goes to the next tank
+  if (wallpaper && state.tanks.length > 1 && e.clientY > appSize.h - WALL_SWIPE_ZONE) press.swipe = true;
   if (tool === "clean") {
-    moveBrush(e.clientX, e.clientY);
-    scrubAt(e.clientX, e.clientY);
+    if (!press.swipe) {
+      moveBrush(e.clientX, e.clientY);
+      scrubAt(e.clientX, e.clientY);
+    }
+    // wallpaper mode: scrubbing works as normal, a tap knocks on the glass, holding still leaves
+    if (wallpaper) {
+      if (!press.swipe) view.classList.add("wall-touch");
+      press.timer = setTimeout(() => {
+        if (press.id === -1 || press.moved || pointers.size > 1) return;
+        press.consumed = true;
+        exitWallpaper(press.x, press.y);
+      }, WALL_EXIT_MS);
+    }
   } else if (tool === "move") {
     if (items.beginDrag(toNdc(e.clientX, e.clientY), camera, e.clientY)) {
       press.consumed = true;
@@ -1418,7 +1445,7 @@ view.addEventListener("pointerdown", (e) => {
       }
     }
   } else {
-    // long-press a fish to swim as it
+    // long-press a fish to swim as it; keep holding the tank away from any fish for wallpaper mode
     press.timer = setTimeout(() => {
       if (press.id === -1 || press.moved) return;
       const f = pickFish(press.x, press.y);
@@ -1426,6 +1453,12 @@ view.addEventListener("pointerdown", (e) => {
         press.consumed = true;
         if (f.dead) removeCorpse(f);
         else enterPov(f);
+      } else if (tool === "look" && onTank(press.x, press.y)) {
+        press.timer = setTimeout(() => {
+          if (press.id === -1 || press.moved || pointers.size > 1) return;
+          press.consumed = true;
+          enterWallpaper(press.x, press.y);
+        }, WALL_HOLD_MS - 420);
       }
     }, 420);
   }
@@ -1437,9 +1470,13 @@ view.addEventListener("pointermove", (e) => {
   if (pointers.size >= 2) {
     // pinch: fingers apart zoom in, together zoom out
     const d = pinchGap();
-    if (pinchDist > 8 && d > 8) rig.zoomBy(pinchDist / d);
+    if (pinchDist > 8 && d > 8 && !wallpaper) rig.zoomBy(pinchDist / d); // wallpaper mode stays on the front view
     pinchDist = d;
     return;
+  }
+  if (e.pointerId === press.id && press.swipe) {
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) press.moved = true;
+    return; // a tank swipe: no scrubbing
   }
   if (tool === "clean") moveBrush(e.clientX, e.clientY);
   if (e.pointerId !== press.id) return;
@@ -1474,10 +1511,25 @@ view.addEventListener("pointermove", (e) => {
 
 const endPress = (e: PointerEvent) => {
   pointers.delete(e.pointerId);
+  // the finger lifting is the "user gesture" a browser needs before it allows full screen (on touch screens the
+  // hold itself doesn't count), so wallpaper mode asks for it here
+  if (wallFsPending && e.type === "pointerup") requestWallFullscreen();
   pinchDist = 0;
   if (e.pointerId !== press.id) return;
   clearTimeout(press.timer);
   press.id = -1;
+  if (wallpaper) {
+    wallActive(); // (the fish may still be reacting to the touch)
+    view.classList.remove("wall-touch");
+    if (press.swipe) {
+      const dx = e.clientX - press.x, dy = e.clientY - press.y;
+      if (e.type === "pointerup" && !press.consumed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) wallStepTank(dx < 0 ? 1 : -1, e.clientX, e.clientY);
+      return;
+    }
+    // a tap (no drag, no hold) knocks on the glass: nearby fish dart off or come to look
+    if (e.type === "pointerup" && !press.moved && !press.consumed && tool === "clean") tapGlass(e.clientX, e.clientY);
+    return;
+  }
   if (tool === "look" && press.moved && !press.consumed && !rig.inPov) rig.orbitRelease(); // a light peek springs back, a hard drag stays
   // Look tool: tap the top of the tank, by the lid, to put the lid on or take it off
   if (tool === "look" && !press.moved && !press.consumed && !rig.inPov && env.has("lid")) {
@@ -1525,6 +1577,7 @@ view.addEventListener("contextmenu", (e) => e.preventDefault());
 // mouse wheel over an item turns it, one 45° step per notch (trackpad scrolling is accumulated)
 let wheelAcc = 0, wheelTimer = 0 as unknown as ReturnType<typeof setTimeout>;
 view.addEventListener("wheel", (e) => {
+  if (wallpaper) return void e.preventDefault(); // no zooming in wallpaper mode
   if (paused || rig.inPov || panels.isOpen() || items.dragging) return;
   const hit = tool === "move" && !e.ctrlKey ? items.pick(toNdc(e.clientX, e.clientY), camera) : null;
   const target = tool === "move" && !e.ctrlKey ? hit?.it ?? selected : null;
@@ -1552,6 +1605,13 @@ window.addEventListener("keydown", (e) => {
     if (e.code === "Escape") setPaused(false);
     return;
   }
+  if (wallpaper) {
+    wallActive();
+    if (e.code === "Escape") exitWallpaper();
+    else if ((e.code === "KeyA" || e.code === "ArrowLeft") && !e.repeat) wallStepTank(-1);
+    else if ((e.code === "KeyD" || e.code === "ArrowRight") && !e.repeat) wallStepTank(1);
+    return;
+  }
   if (store.isOpen || noclip.enabled) return; // WASD etc. fly the free camera instead
   if (rig.inPov || (e.target as HTMLElement)?.tagName === "INPUT") return;
   const map: Record<string, Tool> = { Digit1: "feed", Digit2: "clean", Digit3: "move" };
@@ -1561,6 +1621,243 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Tab") { e.preventDefault(); panels.openTank(); }
   if (e.code === "Escape") panels.close();
 });
+
+// ------------------------------------------------------------------ wallpaper mode
+// Hold the tank (Look tool, away from any fish) and the game becomes a live wallpaper: a ripple rolls across the
+// screen, the HUD hides, the camera settles on the front view and the page goes full screen. Orbiting and zooming are
+// off, but the scrub brush still works. Hold the tank again (or press Esc, or leave full screen) to go back.
+// iPhone Safari has no full-screen API for pages, so there it only hides the HUD (the installed app is already full screen).
+const WALL_HOLD_MS = 650;
+const WALL_EXIT_MS = 800;
+// ---- battery saver: in wallpaper mode, while nobody is touching it, draw at 30 fps instead of the screen's full rate.
+// Fish move about a pixel per frame, so it's hard to see. Anything you do (a touch, a key, a tank switch, the ripple)
+// brings full speed straight back, for 2.5 s after the last of it, so fish reacting to a glass tap stay smooth.
+const WALL_IDLE_FPS = 30;
+const WALL_ACTIVE_MS = 2500;
+let wallActiveUntil = 0;
+/** something happened in wallpaper mode: full frame rate for a while */
+function wallActive() {
+  wallActiveUntil = performance.now() + WALL_ACTIVE_MS;
+}
+function wallIdleCapped(now: number) {
+  return wallpaper && press.id === -1 && now > wallActiveUntil && !screenRipple.active && !document.hidden;
+}
+/** px from the bottom of the screen where a sideways swipe changes tank (the toolbar's strip) */
+const WALL_SWIPE_ZONE = 140;
+let wallSwitchAt = 0;
+/** wallpaper mode: go to the next (1) or previous (-1) tank, wrapping round, with a ripple instead of the bubbles */
+function wallStepTank(dir: 1 | -1, x?: number, y?: number) {
+  const n = state.tanks.length;
+  const now = performance.now();
+  if (!wallpaper || n < 2 || now - wallSwitchAt < 700) return;
+  wallSwitchAt = now;
+  wallActive();
+  const i = (state.active + dir + n) % n;
+  goToTank(i, "ripple", x === undefined ? { x: dir > 0 ? appSize.w * 0.85 : appSize.w * 0.15, y: appSize.h / 2 } : { x, y: y ?? appSize.h / 2 });
+  haptics.buzz("tap");
+  // name the tank for a moment, in the hint pill
+  clearTimeout(wallHintTimer);
+  wallHint.textContent = `${state.tanks[state.active].name} · ${state.active + 1} of ${n}`;
+  wallHint.classList.add("show");
+  wallHintTimer = window.setTimeout(() => wallHint.classList.remove("show"), 1800);
+}
+let wallpaper = false;
+let wallPrevTool: Tool = "look";
+/** waiting for the finger to lift so full screen can be requested */
+let wallFsPending = false;
+/** full screen was turned on by wallpaper mode, so leaving one leaves the other */
+let wallOwnsFs = false;
+let wallHintTimer = 0;
+const wallHint = $("wallHint");
+// ---- wallpaper alerts: the HUD is hidden, so anything that needs the player pulses as a marker at the top centre.
+// Each one appears with a chime and a buzz; tapping it leaves wallpaper mode where the problem can be fixed.
+type WallAlertId = "escape" | "dead" | "sick" | "hungry" | "water";
+interface WallAlertDef { label: string; html: string; color: string; act: () => void }
+const WALL_ALERTS: Record<WallAlertId, WallAlertDef> = {
+  // a snail climbed out: the Look tool shows its own marker, which puts it back
+  escape: { label: "A pet climbed out of the tank", html: "!", color: "#ff5a5f", act: () => setTool("look") },
+  // a pet died: tap it in the Look tool to say goodbye
+  dead: { label: "A pet passed away", html: icon("heartBroken"), color: "#7d8f96", act: () => setTool("look") },
+  // sick: medicine is in Tank → Pets
+  sick: { label: "A pet is sick", html: icon("sick"), color: "#2fc27a", act: () => panels.openTank() },
+  hungry: { label: "Your pets are hungry", html: icon("feed"), color: "#ff8a3d", act: () => setTool("feed") },
+  // dirty, airless or the wrong temperature: the Water gauges are in the Tank panel
+  water: { label: "The water needs attention", html: icon("bubbles"), color: "#3fa9ff", act: () => panels.openTank() },
+};
+const WALL_ORDER: WallAlertId[] = ["escape", "dead", "sick", "hungry", "water"];
+const wallAlerts = $("wallAlerts");
+const wallAlertEls = new Map<WallAlertId, HTMLButtonElement>();
+for (const id of WALL_ORDER) {
+  const d = WALL_ALERTS[id];
+  const b = document.createElement("button");
+  b.className = "wall-alert hidden";
+  b.dataset.alert = id;
+  b.style.setProperty("--c", d.color);
+  b.setAttribute("aria-label", `${d.label}: tap to leave wallpaper mode`);
+  b.innerHTML = d.html;
+  b.addEventListener("pointerdown", (ev) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    if (!wallpaper) return;
+    const r = b.getBoundingClientRect();
+    exitWallpaper(r.left + r.width / 2, r.top + r.height / 2);
+    d.act();
+  });
+  wallAlerts.appendChild(b);
+  wallAlertEls.set(id, b);
+}
+const wallAlertOn = new Set<WallAlertId>();
+let wallAlertTimer = 0;
+/** what needs the player right now (only worked out while in wallpaper mode) */
+function wallAlertState(): Partial<Record<WallAlertId, boolean | "urgent">> {
+  const e = state.env;
+  let worstTemp = 1;
+  for (const f of fish) if (!f.dead) worstTemp = Math.min(worstTemp, env.tempScore(f.def.tempMin, f.def.tempMax));
+  const living = fish.filter((f) => !f.dead);
+  return {
+    escape: escaped.length ? (escaped.some((x) => x.left < 45) ? "urgent" : true) : false,
+    dead: corpses.length > 0,
+    sick: living.some((f) => f.sick) ? (living.some((f) => f.sick && f.health < 15) ? "urgent" : true) : false,
+    // the same line the "getting hungry" toast uses
+    hungry: living.some((f) => f.hunger < 30) ? (living.some((f) => f.hunger < 10) ? "urgent" : true) : false,
+    // the same lines that turn the Water gauges red
+    water: e.cleanliness < 40 || e.oxygen < 30 || worstTemp < 0.6 ? (e.cleanliness < 20 || e.oxygen < 15 ? "urgent" : true) : false,
+  };
+}
+function updateWallAlerts(dt: number) {
+  if (!wallpaper || store.isOpen) {
+    if (wallAlertOn.size) {
+      for (const b of wallAlertEls.values()) b.classList.add("hidden");
+      wallAlertOn.clear();
+    }
+    return;
+  }
+  wallAlertTimer -= dt;
+  if (wallAlertTimer > 0) return;
+  wallAlertTimer = 0.25;
+  const now = wallAlertState();
+  let fresh = false;
+  for (const id of WALL_ORDER) {
+    const v = now[id] ?? false;
+    const b = wallAlertEls.get(id)!;
+    if (v && !wallAlertOn.has(id)) {
+      wallAlertOn.add(id);
+      fresh = true;
+    } else if (!v) wallAlertOn.delete(id);
+    b.classList.toggle("hidden", !v);
+    b.classList.toggle("urgent", v === "urgent");
+  }
+  if (fresh) {
+    sound.notify();
+    haptics.buzz("tap");
+  }
+}
+
+// ---- keep the screen awake while it's a wallpaper (the Screen Wake Lock API; the browser drops the lock whenever the
+// page is hidden, so it's asked for again when the page comes back)
+let wakeLock: WakeLockSentinel | null = null;
+let wakeAsking = false;
+async function holdWake() {
+  if (!wallpaper || wakeLock || wakeAsking || document.hidden || !("wakeLock" in navigator)) return;
+  wakeAsking = true;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    if (!wallpaper) void lock.release().catch(() => {}); // left while the request was in flight
+    else {
+      wakeLock = lock;
+      lock.addEventListener("release", () => { if (wakeLock === lock) wakeLock = null; });
+    }
+  } catch { /* not allowed (low battery, no permission): the screen just sleeps as usual */ }
+  wakeAsking = false;
+}
+function dropWake() {
+  const lock = wakeLock;
+  wakeLock = null;
+  if (lock) void lock.release().catch(() => {});
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) void holdWake();
+});
+
+type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+type FsEl = HTMLElement & { webkitRequestFullscreen?: (o?: FullscreenOptions) => void };
+const fsElement = () => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null;
+
+function onTank(x: number, y: number) {
+  ray.setFromCamera(toNdc(x, y), camera);
+  if (!ray.ray.intersectPlane(glassPlane, _hit)) return false;
+  return Math.abs(_hit.x) <= TANK.w / 2 + 0.2 && _hit.y >= -0.3 && _hit.y <= TANK.h + TANK.head;
+}
+
+function playWallRipple(x: number | undefined, y: number | undefined, entering: boolean) {
+  if (prefs.reducedMotion) return;
+  screenRipple.play(x ?? appSize.w / 2, y ?? appSize.h / 2, appSize.w, appSize.h, entering);
+}
+
+function enterWallpaper(x?: number, y?: number) {
+  if (wallpaper || rig.inPov || paused || store.isOpen || panels.isOpen()) return;
+  wallpaper = true;
+  wallPrevTool = tool;
+  setTool("clean");
+  rig.orbitReset();
+  rig.zoomReset();
+  document.documentElement.classList.add("wallpaper");
+  playWallRipple(x, y, true);
+  sound.whoosh();
+  haptics.buzz("tap");
+  wallFsPending = true;
+  if (x === undefined) requestWallFullscreen(); // from a key press, which already counts as a gesture
+  void holdWake();
+  wallAlertTimer = 0;
+  clearTimeout(wallHintTimer);
+  wallHint.textContent = state.tanks.length > 1 ? "Hold to leave · swipe the bottom or A/D for other tanks" : "Hold the tank to leave wallpaper mode";
+  wallHint.classList.add("show");
+  wallHintTimer = window.setTimeout(() => wallHint.classList.remove("show"), 3200);
+}
+
+function exitWallpaper(x?: number, y?: number) {
+  if (!wallpaper) return;
+  wallpaper = false;
+  wallFsPending = false;
+  dropWake();
+  view.classList.remove("wall-touch");
+  clearTimeout(wallHintTimer);
+  wallHint.classList.remove("show");
+  document.documentElement.classList.remove("wallpaper");
+  setTool(wallPrevTool);
+  playWallRipple(x, y, false);
+  sound.whoosh();
+  haptics.buzz("tap");
+  if (wallOwnsFs && fsElement()) {
+    const d = document as FsDoc;
+    try {
+      if (d.exitFullscreen) void d.exitFullscreen().catch(() => {});
+      else d.webkitExitFullscreen?.();
+    } catch { /* already out */ }
+  }
+  wallOwnsFs = false;
+}
+
+function requestWallFullscreen() {
+  wallFsPending = false;
+  if (!wallpaper || fsElement()) return; // already full screen (or the installed app, which has no browser bar)
+  const el = document.documentElement as FsEl;
+  try {
+    if (el.requestFullscreen) void el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+    else el.webkitRequestFullscreen?.();
+  } catch { /* not allowed here: wallpaper mode still hides the HUD */ }
+}
+
+function onFullscreenChange() {
+  if (fsElement()) {
+    if (wallpaper) wallOwnsFs = true;
+  } else if (wallpaper && wallOwnsFs) {
+    wallOwnsFs = false; // the player left full screen (Esc, a swipe, the back button): leave wallpaper mode too
+    exitWallpaper();
+  }
+}
+document.addEventListener("fullscreenchange", onFullscreenChange);
+document.addEventListener("webkitfullscreenchange", onFullscreenChange);
 
 // ------------------------------------------------------------------ POV mode
 function enterPov(f: Pet) {
@@ -1609,21 +1906,76 @@ function otherTanksAlive() {
   return state.tanks.some((t, i) => i !== state.active && (t.fish.some((f) => !f.dead) || !!t.escaped?.length));
 }
 /** switch to another tank: the scene is built for one tank size when the page loads, so save, swap and reload */
-function goToTank(i: number) {
+function goToTank(i: number, via: "bubbles" | "ripple" = "bubbles", at?: { x: number; y: number }) {
   if (i === state.active || !state.tanks[i] || upgrading || resetting || store.isOpen || rig.inPov) return;
   save();
-  paused = true;
-  upgrading = true;
   panels.close();
   sound.click();
-  void bubbleCover().then(() => {
-    switchTank(state, i);
-    resetting = true; // the pagehide save must not write the old tank over the new one
-    bubbleHandoff(); // the next page carries on with the same bubbles: one loading screen, not two
-    location.reload();
-  });
+  if (via === "ripple") {
+    // wallpaper mode: the ripple rolls over the swap, so the screen never goes blank (and full screen stays on)
+    swapTank(i);
+    playWallRipple(at?.x, at?.y, true);
+    return;
+  }
+  upgrading = true; // nothing else may start while the bubbles cover the screen
+  void bubbleWipe(() => swapTank(i)).finally(() => (upgrading = false));
 }
-/** the My Tanks button under the clock (icon only; its label names the tank you're looking at); it opens the My Tanks list */
+
+/** Make tank i the active one without reloading the page (time away in the new tank is caught up on load). */
+function swapTank(i: number) {
+  save(); // the old tank as it is now (it kept running under the bubbles), before it's packed away
+  switchTank(state, i);
+  rebuildActiveTank();
+}
+
+/**
+ * Take the current tank's pets, food, waste, algae and shells out of the scene, rebuild the room and tank for the
+ * active tank's size, and load its world from the save. Used for switching tanks and for upgrading to a bigger one.
+ */
+function rebuildActiveTank() {
+  // (the save must already hold the world to load: save() before any switchTank, since it writes the live pets
+  // into whichever tank is active)
+  // ---- clear the old tank
+  if (items.dragging) items.endDrag();
+  select(null);
+  for (const f of fish) f.dispose();
+  for (const f of corpses) f.dispose();
+  for (const e of escaped) {
+    e.mark.remove();
+    e.f.dispose();
+  }
+  fish.length = corpses.length = escaped.length = 0;
+  food.clear();
+  bubbles.clear();
+  silt.clear();
+  cleaning.clear();
+  shells.clear();
+  hungerHinted.clear();
+  // ---- the new size: TANK, the stage, effects and everything placed from the glass
+  setTankSize(state.tank ?? "tiny");
+  stage.rebuild();
+  stage.setBackground(state.look.background);
+  stage.setSubstrate(state.look.substrate);
+  stage.setFrame(state.look.frame ?? "framed");
+  ripples.resize();
+  fx.resize();
+  placeTankCorners();
+  glassPlane.constant = -TANK.d / 2;
+  items.rebuild();
+  // ---- the new tank's world, as a page load would build it
+  loadWorld();
+  refreshPlants();
+  updateFoodChips();
+  lampK = env.lightK(state.time);
+  lastLid = env.lidActive();
+  shadeK = 0;
+  rig.orbitReset();
+  rig.zoomReset();
+  onResize();
+  renderTankSwitch();
+  refreshHud();
+  save();
+}/** the My Tanks button under the clock (icon only; its label names the tank you're looking at); it opens the My Tanks list */
 function renderTankSwitch() {
   const label = `My tanks (now: ${state.tanks[state.active].name})`;
   $("btnTanks").setAttribute("aria-label", label);
@@ -1733,6 +2085,7 @@ function updateWater() {
 
 // ------------------------------------------------------------------ resize & adaptive resolution
 function onResize() {
+  pausedDirty = true;
   fitApp();
   stage.resize();
   store.resize();
@@ -1746,6 +2099,7 @@ let prCeil = stage.maxPixelRatio; // highest ratio we are still willing to try
 let frameAcc = 0, frameN = 0, prCooldown = 4, goodWindows = 0, lastRaise = -99, slowWindows = 0;
 // Low / High graphics: each quality has its own resolution ceiling; the adaptive loop works below it
 graphics.onChange(() => {
+  pausedDirty = true;
   pr = prCeil = graphics.maxPixelRatio();
   stage.setPixelRatio(pr);
   prCooldown = 4;
@@ -1795,20 +2149,51 @@ function setTankOffstage(on: boolean) {
   hud.offstage = on;
 }
 
+/** the cheapest pet in the store (prices are fixed), for the game-over check every frame */
+const CHEAPEST_PET = Math.min(...Object.values(SPECIES).map((d) => d.price));
+/** glofish to glow at night: the list and its entries are reused each frame rather than made anew */
+const glowList: { pos: Vector3; radius: number; color: number }[] = [];
+function glowers() {
+  let n = 0;
+  for (const f of fish) {
+    if (f.def.id !== "glofish" || f.dead) continue;
+    const g = (glowList[n] ??= { pos: f.pos, radius: 0, color: 0 });
+    g.pos = f.pos;
+    g.radius = f.model.total * 0.5;
+    g.color = GLOFISH_COLORS.find((c) => c.id === f.variant)?.color ?? 0xff2a3a;
+    n++;
+  }
+  glowList.length = n;
+  return glowList;
+}
+let pausedDirty = true;
+let pausedDrawT = 0;
 function frame(now: number) {
   requestAnimationFrame(frame);
+  // wallpaper battery saver: idle on battery, run every other 60 Hz frame (skipped time is added to the next dt)
+  const capped = wallIdleCapped(now);
+  if (capped && now - last < 1000 / WALL_IDLE_FPS - 4) return;
   const rawDt = (now - last) / 1000;
   last = now;
   const frameDt = Math.min(0.05, rawDt);
   let dt = frameDt;
-  if (!document.hidden) adaptResolution(Math.min(rawDt, 0.1));
+  // (not while capped: 30 fps on purpose must not look like a slow device and cost resolution or quality)
+  if (!document.hidden && !capped) adaptResolution(Math.min(rawDt, 0.1));
 
   if (paused) {
     simAcc = 0;
     sound.setAmbience(false, false);
-    renderer.render(scene, camera);
+    // nothing moves while paused, so the frame is only drawn again when something changed (a resize, a graphics
+    // setting), plus every 0.5 s as a safety net, instead of up to 120 times a second
+    pausedDrawT -= frameDt;
+    if (pausedDirty || pausedDrawT <= 0) {
+      pausedDirty = false;
+      pausedDrawT = 0.5;
+      renderer.render(scene, camera);
+    }
     return;
   }
+  pausedDirty = true; // the first paused frame is drawn straight away
   // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
   if (store.isOpen) {
     sound.setAmbience(false, false); // the home tank is off screen
@@ -1876,7 +2261,7 @@ function frame(now: number) {
   const ck = clockInfo(state.time);
   // fluorescent fish glow in the dark: halos above the night tint (the Tank Light, when it shines, already lights them)
   halos.update(
-    fish.filter((f) => f.def.id === "glofish" && !f.dead).map((f) => ({ pos: f.pos, radius: f.model.total * 0.5, color: GLOFISH_COLORS.find((c) => c.id === f.variant)?.color ?? 0xff2a3a })),
+    glowers(),
     camera,
     nightAmount(state.time) * (1 - tankLit),
   );
@@ -1976,8 +2361,8 @@ function frame(now: number) {
   }
 
   // game over: nothing alive, the dead cleared out, and too little money for even the cheapest fish
-  const cheapest = Math.min(...Object.values(SPECIES).map((d) => d.price));
-  if (!fish.length && !corpses.length && !escaped.length && state.cents < cheapest && !otherTanksAlive()) {
+  if (!fish.length && !corpses.length && !escaped.length && state.cents < CHEAPEST_PET && !otherTanksAlive()) {
+    exitWallpaper();
     $("gameOver").classList.remove("hidden");
   }
 
@@ -1994,7 +2379,7 @@ function frame(now: number) {
   if (rig.inPov) refreshBoost();
 
   saveTimer += dt;
-  if (saveTimer > 6) {
+  if (saveTimer > 8) {
     saveTimer = 0;
     save();
   }
@@ -2005,13 +2390,14 @@ function frame(now: number) {
     renderer.render(store.scene, store.camera);
   } else {
     placeEscapeMarks();
-    renderer.render(scene, camera);
+    updateWallAlerts(frameDt);
+    screenRipple.render(scene, camera, frameDt);
   }
   if (store.isOpen) for (const e of escaped) e.mark.style.display = "none";
 }
 
 // debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
-if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera };
+if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, get tool() { return tool; }, get capped() { return wallIdleCapped(performance.now()); } };
 
 requestAnimationFrame((t) => {
   last = t;

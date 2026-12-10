@@ -463,7 +463,7 @@ export function writeState(s: GameState) {
   }
 }
 
-/** pack the running tank, make tank `i` the active one and save. The page must reload to build the new tank. */
+/** pack the running tank, make tank `i` the active one and save. main.ts's swapTank then rebuilds the scene for it. */
 export function switchTank(s: GameState, i: number) {
   if (i === s.active || !s.tanks[i]) return;
   s.savedAt = Date.now();

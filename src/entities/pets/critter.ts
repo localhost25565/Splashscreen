@@ -16,8 +16,9 @@ type Task = "wander" | "food" | "graze" | "climb" | "descend" | "tuck";
 
 /** feet rest this far off the glass */
 const SKIN = 0.02;
-const FRONT_Z = TANK.d / 2 - SKIN;
-const BACK_Z = -TANK.d / 2 + SKIN;
+// the glass the crawlers climb (read live: the tank size can change without a reload)
+const frontZ = () => TANK.d / 2 - SKIN;
+const backZ = () => -TANK.d / 2 + SKIN;
 const PI = Math.PI;
 
 const _f = new Vector3();
@@ -58,8 +59,8 @@ export abstract class Critter extends Pet {
     // where was it? (saves only keep x / y / z)
     const floor = floorHeight(this.pos.x, this.pos.z);
     if (this.pos.y > floor + 0.45) {
-      if (this.pos.z > FRONT_Z - 0.25) this.mode = "front";
-      else if (this.pos.z < BACK_Z + 0.25) this.mode = "back";
+      if (this.pos.z > frontZ() - 0.25) this.mode = "front";
+      else if (this.pos.z < backZ() + 0.25) this.mode = "back";
       else this.mode = "swim"; // dropped in from the top: plops to the gravel
     }
     if (this.mode === "swim") this.swimLeft = 0;
@@ -138,11 +139,11 @@ export abstract class Critter extends Pet {
         p.y = this.floorAt(w ?? null, p.x, p.z) + 0.01;
         break;
       case "front":
-        p.z = FRONT_Z;
+        p.z = frontZ();
         p.y = MathUtils.clamp(p.y, fl + 0.02, TANK.h - 0.6);
         break;
       case "back":
-        p.z = BACK_Z;
+        p.z = backZ();
         p.y = MathUtils.clamp(p.y, fl + 0.02, TANK.h - 0.6);
         break;
       default:
@@ -249,7 +250,7 @@ export abstract class Critter extends Pet {
 
   private glassGoal(w: PetWorld) {
     const wall: 1 | -1 = this.mode === "front" ? 1 : -1;
-    const z = wall > 0 ? FRONT_Z : BACK_Z;
+    const z = wall > 0 ? frontZ() : backZ();
     if (this.def.crawl!.climb > 0 && w.algaeNear(this.pos, _t, wall)) {
       this.goal.set(_t.x, _t.y, z);
       this.task = "graze";
@@ -375,7 +376,7 @@ export abstract class Critter extends Pet {
     const dist = Math.hypot(dx, dy);
     if (this.task !== "descend" && this.stay <= 0) {
       this.task = "descend";
-      this.goal.set(p.x, 0, front ? FRONT_Z : BACK_Z);
+      this.goal.set(p.x, 0, front ? frontZ() : backZ());
     }
     if (this.task === "descend") {
       this.goal.y = this.floorAt(w, p.x, p.z) + 0.01;

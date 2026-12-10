@@ -51,7 +51,7 @@ sizes say Upgrade from the start, since they grow the tank you already have. The
 | | Tank Light Lv 2 | $15 | Adds **RGB**: pick one of 8 preset colours or any colour with the picker. The bar's face, the lid strip, the light shafts and the tank's glow take the colour. **Plants use some colours better than others**: red and blue (and mixes like magenta) boost the plant oxygen up to ×1.2, white is ×1, and green is poor (down to ×0.55), as in real life. Also adds **Position**: drag the dot on a top-down map of the tank (Tank → Equipment) to move where the beam shines from, left/right along the bar and the bar itself back/front; the spotlight, shadows and light shafts follow. And **Beam width**: a slider from a narrow, focused spotlight to a wide cone that also reaches the top corners |
 | | Tank Light Lv 3 | $25 | Adds **Auto day / night**: the light turns itself on and off so you never have to switch it. **Shine during** picks **Day** (on 6 AM to 6 PM, off at night) or **Night** (the other way round); either way it fades over dusk and dawn. A **Moonlight** option makes it glow a dim blue whenever auto mode has it off, fading in exactly as the light fades out; pick its brightness (**Faint**, **Soft** or **Bright**). Moonlight is just for looks (no oxygen or algae effect) |
 | | Tank Lid | $6 | Starts the game without one. Tap the top of the tank (no tool selected) to put it on or take it off (see [Tank sizes and the lid](#tank-sizes-and-the-lid)) |
-| | Small Tank | $20 | Grows the Tiny Tank: 12 pets, 10 plants and decor, 0.85× capacity. The game restarts once to set it up |
+| | Small Tank | $20 | Grows the Tiny Tank: 12 pets, 10 plants and decor, 0.85× capacity. It grows in place behind the bubbles |
 | | Medium Tank | $60 | 30 pets, 16 plants and decor, 1× capacity. Needs the Small Tank |
 | | Large Tank | $150 | Biggest tank: 40 pets, 24 plants and decor, 1.8× capacity. Needs the Medium Tank |
 | | Extra Tank (last in Gear) | $10 | A whole new **Tiny** tank with its own pets, gear and look (see [More tanks](#more-tanks)). The same price every time; shows *You have N of 4* |
@@ -105,8 +105,9 @@ Large $150**. Upgrading is the game's long-term goal: at roughly $1 a minute of 
 20 minutes, Medium about an hour and Large two hours or more. Every piece of gear fits in the Tiny Tank (filter, heater,
 chiller, bubbler, light bar, feeder and lid all scale to it), so nothing is locked by size. Saves from before the Tiny
 Tank keep their Small tank (and own the Small upgrade); saves from before sizes existed keep the original tank, which is
-now called **Medium**. The tank is built when the page loads, so buying one saves the game and restarts it once. Your pets,
-plants and gear stay where they are and the tank grows around them.
+now called **Medium**. Buying one saves the game and rebuilds the tank at its new size in place, behind the bubbles (no
+restart), then takes you back to it from the Pet Store. Your pets, plants and gear stay where they are and the tank grows
+around them.
 
 - **Looking round the tank (look mode, lid off):** drag the water to swing the camera round to the side or up to the top.
   A light drag is a peek and springs back to the front view when you let go. A harder, longer drag stays where you leave

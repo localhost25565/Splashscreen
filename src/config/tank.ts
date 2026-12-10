@@ -16,8 +16,8 @@ export const TANK_SIZES: Record<TankSize, { name: string; w: number; h: number; 
 };
 
 /**
- * The size of the active tank in this device's save. Read once at load: buying a bigger tank, or switching to
- * another tank, saves and reloads the game.
+ * The size of the active tank in this device's save, read at load. Switching to another tank changes it in place
+ * (setTankSize), as does upgrading to a bigger one.
  */
 function savedTankSize(): TankSize {
   try {
@@ -31,7 +31,7 @@ function savedTankSize(): TankSize {
     return "tiny";
   }
 }
-export const TANK_SIZE: TankSize = savedTankSize();
+export let TANK_SIZE: TankSize = savedTankSize();
 const SIZE = TANK_SIZES[TANK_SIZE];
 
 /** Inner water volume of the tank (world units). Centered on x/z, floor at y = 0. */
@@ -44,5 +44,19 @@ export const TANK = {
   margin: 0.35, // how close fish may get to the glass
 };
 
-export const MAX_FISH = SIZE.maxPets; // all pets: fish, shrimp and snails
-export const MAX_ITEMS = SIZE.maxItems; // plants + decor (gear is separate)
+export let MAX_FISH = SIZE.maxPets; // all pets: fish, shrimp and snails
+export let MAX_ITEMS = SIZE.maxItems; // plants + decor (gear is separate)
+
+/**
+ * Make another size the active tank. TANK is changed in place (code reads it live), and TANK_SIZE, MAX_FISH and
+ * MAX_ITEMS are live bindings. Whatever was built from the old size (the stage, effects, pets) must be rebuilt after.
+ */
+export function setTankSize(size: TankSize) {
+  const s = TANK_SIZES[size] ?? TANK_SIZES.medium;
+  TANK_SIZE = size;
+  TANK.w = s.w;
+  TANK.h = s.h;
+  TANK.d = s.d;
+  MAX_FISH = s.maxPets;
+  MAX_ITEMS = s.maxItems;
+}

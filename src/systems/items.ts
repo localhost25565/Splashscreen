@@ -26,15 +26,21 @@ export function meshFor(id: string) {
 }
 
 export const GEAR_SPOTS: Record<string, Vector3> = {
-  // the filter hooks over the rim (rim top = TANK.h + TANK.head + 0.35) and hangs down into the water
-  filter: new Vector3(TANK.w / 2 - 0.6, TANK.h + TANK.head + 0.2, -TANK.d / 2 + 0.3),
-  heater: new Vector3(-TANK.w / 2 + 0.35, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
-  chiller: new Vector3(-TANK.w / 2 + 0.75, TANK.sand + 0.05, -TANK.d / 2 + 0.3),
-  bubbler: new Vector3(TANK.w / 2 - 1.6, 0, -TANK.d / 2 + 0.55),
-  // hangs in the air gap above the water, clear of the surface and under the lid
-  light: new Vector3(0, TANK.h + 0.66, 0),
-  feeder: new Vector3(-TANK.w / 2 + 1.1, TANK.h + TANK.head + 0.3, -TANK.d / 2 + 0.45), // sits on the rim
+  filter: new Vector3(), heater: new Vector3(), chiller: new Vector3(), bubbler: new Vector3(), light: new Vector3(), feeder: new Vector3(),
 };
+/** where each piece of gear sits by default, from the current tank size (again whenever the gear is rebuilt, as the
+ *  size can change without a reload) */
+function placeGearSpots() {
+  // the filter hooks over the rim (rim top = TANK.h + TANK.head + 0.35) and hangs down into the water
+  GEAR_SPOTS.filter.set(TANK.w / 2 - 0.6, TANK.h + TANK.head + 0.2, -TANK.d / 2 + 0.3);
+  GEAR_SPOTS.heater.set(-TANK.w / 2 + 0.35, TANK.sand + 0.05, -TANK.d / 2 + 0.3);
+  GEAR_SPOTS.chiller.set(-TANK.w / 2 + 0.75, TANK.sand + 0.05, -TANK.d / 2 + 0.3);
+  GEAR_SPOTS.bubbler.set(TANK.w / 2 - 1.6, 0, -TANK.d / 2 + 0.55);
+  // hangs in the air gap above the water, clear of the surface and under the lid
+  GEAR_SPOTS.light.set(0, TANK.h + 0.66, 0);
+  GEAR_SPOTS.feeder.set(-TANK.w / 2 + 1.1, TANK.h + TANK.head + 0.3, -TANK.d / 2 + 0.45); // sits on the rim
+}
+placeGearSpots();
 
 /** gear the Move tool can drag: `free` moves over the gravel, otherwise it slides left/right along the back */
 const MOVABLE_GEAR: Record<string, { free: boolean }> = {
@@ -136,6 +142,7 @@ export class ItemSystem {
   }
 
   rebuildGear() {
+    placeGearSpots();
     for (const m of this.gearMeshes.values()) this.dropGear(m);
     this.gearMeshes.clear();
     const has = (g: string) => this.s.gear.includes(g);
