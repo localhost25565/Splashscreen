@@ -61,6 +61,13 @@ export interface PanelHost {
   setTankHidden(tank: number, hidden: boolean): void;
   /** Settings → Sync now (null when this copy of the game has no online server) */
   sync: null | { run(): Promise<string | null>; last(): number; name(): string | null };
+  /** Settings → Transfer code (null when this copy of the game has no online server) */
+  transfer: null | {
+    /** upload the save; the code to type on the other device, or an error message */
+    make(): Promise<{ code: string; minutes: number } | { error: string }>;
+    /** fetch the save behind a code and load it (the page reloads); null on success, else why not */
+    use(code: string): Promise<string | null>;
+  };
   toast(msg: string): void;
   /** the saved game as text */
   exportSave(): string;
@@ -653,6 +660,8 @@ export class Panels {
     const sr = this.syncRow();
     if (sr) body.appendChild(sr);
     body.appendChild(this.dataRow());
+    const tr = this.transferRow();
+    if (tr) body.appendChild(tr);
     const zone = document.createElement("div");
     zone.className = "danger-zone";
     zone.innerHTML = `<h3></h3><p>Erases all your tanks, fish, decorations, supplies, money and progress, then starts a brand new tank with the beginner kit. This can't be undone, and music, sound and graphics settings are kept.</p><button class="btn danger big"></button>`;
@@ -734,6 +743,47 @@ export class Panels {
         if (err) say(err);
       });
     });
+    return r;
+  }
+
+  /** Settings → Transfer: a short one-time code carries the whole game to another device. */
+  private transferRow() {
+    const t = this.host.transfer;
+    if (!t) return null;
+    const r = document.createElement("div");
+    r.className = "row stack";
+    r.innerHTML = `<div><label></label><small>Move your whole game to another device: make a code here, then type it on the other device. A code works once and runs out after 15 minutes. Entering one replaces the game on that device.</small></div><div class="data-btns"><button class="btn ghost" data-act="make">Make code</button></div><div class="data-btns"><input type="text" maxlength="9" placeholder="ABCD-EFGH" autocapitalize="characters" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:.12em"><button class="btn ghost" data-act="use">Use code</button></div>`;
+    r.querySelector("label")!.innerHTML = iconText("cloudSync", "Transfer code");
+    const make = r.querySelector<HTMLButtonElement>('[data-act="make"]')!;
+    const use = r.querySelector<HTMLButtonElement>('[data-act="use"]')!;
+    const input = r.querySelector<HTMLInputElement>("input")!;
+    make.addEventListener("click", async () => {
+      sound.click();
+      make.disabled = true;
+      make.textContent = "Making…";
+      const res = await t.make();
+      make.disabled = false;
+      make.textContent = "Make code";
+      if (!r.isConnected) return;
+      if ("error" in res) return this.host.toast(res.error);
+      const shown = `${res.code.slice(0, 4)}-${res.code.slice(4)}`;
+      confirmPopup("Your transfer code", `${shown}. Type it on your other device within ${res.minutes} minutes (Settings → Transfer code). It works once.`, "Done", () => {});
+    });
+    const go = () => {
+      const code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (code.length !== 8) return this.host.toast("Codes have 8 letters and numbers");
+      confirmPopup("Use this code?", "This replaces the game on this device with the one the code carries.", "Load it", async () => {
+        use.disabled = true;
+        const err = await t.use(code);
+        use.disabled = false;
+        if (err) this.host.toast(err);
+      });
+    };
+    use.addEventListener("click", () => {
+      sound.click();
+      go();
+    });
+    input.addEventListener("keydown", (e) => e.key === "Enter" && go());
     return r;
   }
 

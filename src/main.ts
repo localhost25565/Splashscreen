@@ -35,7 +35,7 @@ import { initSound, sound } from "./audio";
 import { ScreenRipple } from "./scene/screenRipple";
 import { prefs } from "./prefs";
 import { Multiplayer, type MpHost, type PetRef, type VisitedPlayer } from "./net/multiplayer";
-import { API_BASE } from "./net/api";
+import { API_BASE, ApiError, api } from "./net/api";
 import { PlayersUi } from "./ui/players";
 
 // ------------------------------------------------------------------ state & world
@@ -602,6 +602,32 @@ const panels = new Panels({
   toast: (msg) => hud.toast(msg),
   // (mp is made further down; these only run once the game is going)
   sync: API_BASE ? { run: () => mp.syncNow(), last: () => mp.lastSync, name: () => mp.name } : null,
+  transfer: API_BASE
+    ? {
+        async make() {
+          save();
+          try {
+            const r = await api<{ code: string; minutes: number }>("POST", "/transfer", { body: { data: exportSave() }, timeout: 30_000 });
+            return r;
+          } catch (e) {
+            return { error: e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Couldn't make a code" };
+          }
+        },
+        async use(code) {
+          let data: string;
+          try {
+            data = (await api<{ data: string }>("POST", "/transfer/claim", { body: { code }, timeout: 30_000 })).data;
+          } catch (e) {
+            return e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Couldn't use that code";
+          }
+          const err = importSave(data);
+          if (err) return err;
+          resetting = true; // the pagehide save would otherwise write the old tank back
+          location.reload();
+          return null;
+        },
+      }
+    : null,
   exportSave() {
     save();
     return exportSave();

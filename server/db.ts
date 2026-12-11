@@ -62,6 +62,13 @@ export async function migrate() {
       end if;
     exception when duplicate_object then null; -- another instance starting at the same moment added it
     end $$`;
+  // one-time transfer codes: a saved game parked for a few minutes so another device can pick it up
+  await sql`
+    create table if not exists transfers (
+      code        text primary key,
+      data        text not null,
+      expires_at  timestamptz not null
+    )`;
   await sql`create index if not exists offers_from on offers (from_id) where not from_settled`;
   await sql`create index if not exists offers_to on offers (to_id) where not to_settled`;
 }
@@ -100,3 +107,6 @@ export interface OfferRow {
 
 /** offers older than this that nobody answered expire, and the pet goes back to its owner */
 export const OFFER_DAYS = 7;
+
+/** how long a transfer code stays valid */
+export const TRANSFER_MINUTES = 15;

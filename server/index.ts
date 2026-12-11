@@ -7,7 +7,7 @@
 // The game itself stays local-first: each client keeps its own save and uploads a copy of its tanks every few
 // minutes. Gifts and trades go through the offers table, which both sides poll and settle (see src/net/multiplayer.ts).
 import { createHash, randomBytes } from "node:crypto";
-import { sql, migrate, OFFER_DAYS, type OfferRow, type PlayerRow } from "./db";
+import { sql, migrate, OFFER_DAYS, TRANSFER_MINUTES, type OfferRow, type PlayerRow } from "./db";
 
 const PORT = Number(process.env.PORT ?? 8787);
 /** comma-separated origins allowed to call the API from a browser ("*" = any; the API uses bearer tokens, not cookies) */
@@ -17,6 +17,10 @@ const ORIGINS = (process.env.ALLOWED_ORIGINS ?? "*").split(",").map((s) => s.tri
 const MAX_TANKS_BYTES = 600_000;
 const MAX_TANKS = 10;
 const MAX_PET_BYTES = 4_000;
+/** largest saved game a transfer code can carry */
+const MAX_TRANSFER_CHARS = 1_000_000;
+/** transfer code letters: no 0/O, 1/I/L or other look-alikes */
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 /** the frame's picture: a small WebP or JPEG data URL, as the game makes it (src/ui/photo.ts) */
 const MAX_PHOTO_CHARS = 40_000;
 const PHOTO_URL = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
@@ -167,6 +171,40 @@ const route = (method: string, path: string, h: Handler) => {
 route("GET", "/api/health", async () => {
   await sql`select 1`;
   return { ok: true, time: Date.now() };
+});
+
+/** park a saved game under a short one-time code (valid TRANSFER_MINUTES) so another device can load it */
+route("POST", "/api/transfer", async (req) => {
+  limit(req, "transfer", 10, 3600_000);
+  const b = await body(req, MAX_TRANSFER_CHARS + 1000);
+  const data = b.data;
+  if (typeof data !== "string" || data.length < 2 || data.length > MAX_TRANSFER_CHARS) throw new HttpError(400, "That save is too big to transfer");
+  try {
+    const parsed = JSON.parse(data);
+    if (!isObj(parsed)) throw new Error();
+  } catch {
+    throw new HttpError(400, "That isn't saved game data");
+  }
+  await sql`delete from transfers where expires_at < now()`;
+  for (let tries = 0; tries < 5; tries++) {
+    const bytes = randomBytes(8);
+    let code = "";
+    for (const x of bytes) code += CODE_CHARS[x % CODE_CHARS.length];
+    const r = await sql`insert into transfers (code, data, expires_at) values (${code}, ${data}, now() + ${TRANSFER_MINUTES + " minutes"}::interval) on conflict do nothing returning code`;
+    if (r.length) return { code, minutes: TRANSFER_MINUTES };
+  }
+  throw new HttpError(503, "Try again in a moment");
+});
+
+/** hand over the saved game behind a code, once */
+route("POST", "/api/transfer/claim", async (req) => {
+  limit(req, "claim", 15, 600_000);
+  const raw = (await body(req)).code;
+  const code = typeof raw === "string" ? raw.toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+  if (code.length !== 8) throw new HttpError(400, "Codes have 8 letters and numbers");
+  const [row] = await sql`delete from transfers where code = ${code} returning data, expires_at`;
+  if (!row || new Date(row.expires_at).getTime() < Date.now()) throw new HttpError(404, "That code isn't valid any more");
+  return { data: row.data };
 });
 
 /** pick a name: returns the new player's id and their secret token (kept by the game, sent as a bearer token) */
