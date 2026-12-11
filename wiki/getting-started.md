@@ -34,6 +34,15 @@ Feed, Clean and Move are **toggles**: tap one to switch it on, tap it again (or 
 The top-left shows your allowance, with the **pause** and **gear** (Settings) buttons side by side below it. The
 top-right shows the [in-game clock](tank-simulation.md#day-and-night).
 
+### Your own picture
+
+A black picture frame stands on the sideboard just right of the tank, with a hand-drawn fish in it. In look mode,
+**hold its window** (about half a second) to open **Picture frame**: **Choose a picture** from your device, or **Bring
+back the fish drawing**. You then crop it in the window's tall shape (drag to move it; pinch, scroll or use the slider to zoom, up to 4×) and press **Use picture**. It is shrunk on your device to a
+small WebP (JPEG on Safari): 150 × 250, usually about 5 KB or less. Nothing is uploaded: it lives in your saved game, so it comes along in backups,
+shows beside every tank, and is cleared by Start over. On a narrow phone screen only part of the frame shows; pinch out
+to see all of it.
+
 ### Wallpaper mode
 
 In look mode, **hold the tank** (somewhere with no fish under your finger, about 0.65 s) to turn the game into a live

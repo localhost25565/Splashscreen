@@ -55,6 +55,10 @@ export interface Stage {
   lidStrip: Mesh;
   /** invisible box around the lid: tapping it shows or hides the lid */
   lidHit: Mesh;
+  /** the sideboard picture frame, for holding it */
+  photoHit: Mesh;
+  /** the player's own picture in that frame (undefined = the fish drawing); kept across a rebuild */
+  setPhoto(url: string | undefined): void;
   /** the Tank Light as a real spotlight: it lights (and is blocked by) what is in the tank, so plants, decor and pets catch the beam and throw shadows. (At night the tank is kept out of the night tint while it shines, so it needs no extra push.) */
   setLightRig(color: number, strength: number): void;
   /** move the lamp's vertex (Lv 2 Position, -1..1 each way) and set the cone's width (0..1); the spotlight and the light shafts both follow */
@@ -396,6 +400,11 @@ void main() {
     surface: t.surface,
     lidStrip: t.lidStrip,
     lidHit: t.lidHit,
+    photoHit: t.room.photoHit,
+    setPhoto(url) {
+      photoUrl = url;
+      t.room.setPhoto(url);
+    },
     setLightRig(color, strength) {
       const k = Math.min(1, strength);
       // with the lamp on, the flat ambient steps back and the lamp does the lighting
@@ -498,11 +507,13 @@ void main() {
       sg.computeVertexNormals();
     },
   };
+  let photoUrl: string | undefined;
   // materials made fresh by each build (shared ones such as the gravel's are reused, so they're left alone)
   const keep = new Set<unknown>([glassMat, backdropMat, sheenMat, floorMat, decorMat, plantMat, roomLitMat]);
   stage.rebuild = () => {
     const old = t;
     scene.remove(old.root);
+    old.room.setPhoto(undefined); // frees its texture
     old.root.traverse((o) => {
       const m = o as Mesh;
       m.geometry?.dispose();
@@ -520,6 +531,8 @@ void main() {
     stage.surface = t.surface;
     stage.lidStrip = t.lidStrip;
     stage.lidHit = t.lidHit;
+    stage.photoHit = t.room.photoHit;
+    t.room.setPhoto(photoUrl);
     stage.murk = t.murk;
     stage.povOnly = [t.room.povOnly];
     stage.roomFrontZ = t.room.frontZ;

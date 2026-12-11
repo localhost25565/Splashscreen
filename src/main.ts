@@ -23,6 +23,7 @@ import { GlowHalos } from "./systems/glowHalos";
 import { fishFx } from "./models/fish/swimMaterial";
 import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
+import { cropPopup, isPhoto, loadPhoto, photoPopup } from "./ui/photo";
 import { bubbleBoot, bubbleOpen, bubbleWipe } from "./ui/bubbleWipe";
 import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
@@ -128,6 +129,7 @@ const screenRipple = new ScreenRipple(renderer);
 stage.setBackground(state.look.background);
 stage.setSubstrate(state.look.substrate);
 stage.setFrame(state.look.frame ?? "framed");
+stage.setPhoto(state.photo);
 
 const env = new Environment(state);
 const items = new ItemSystem(state);
@@ -1192,7 +1194,7 @@ function letEscape(f: Critter) {
   fish.splice(fish.indexOf(f), 1);
   f.sleeping = false;
   const side = Math.random() < 0.5 ? -1 : 1;
-  const x = side * (TANK.w / 2 + 0.9 + Math.random() * 0.7);
+  const x = side * (TANK.w / 2 + (side > 0 ? 1.95 : 0.9) + Math.random() * 0.7); // the picture frame stands on the right
   const z = 0.1 + Math.random() * (TANK.d / 2 - 0.3);
   addEscapee(f, x, z, Math.random() * 6.28, 150);
   // in wallpaper mode the pulsing marker at the top centre says it (and plays the sound): no toast to pop up later
@@ -1454,6 +1456,10 @@ view.addEventListener("pointerdown", (e) => {
         press.consumed = true;
         if (f.dead) removeCorpse(f);
         else enterPov(f);
+      } else if (tool === "look" && onPhoto(press.x, press.y)) {
+        press.consumed = true;
+        haptics.buzz("tap");
+        openPhotoPopup();
       } else if (tool === "look" && onTank(press.x, press.y)) {
         press.timer = setTimeout(() => {
           if (press.id === -1 || press.moved || pointers.size > 1) return;
@@ -1783,6 +1789,36 @@ document.addEventListener("visibilitychange", () => {
 type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
 type FsEl = HTMLElement & { webkitRequestFullscreen?: (o?: FullscreenOptions) => void };
 const fsElement = () => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null;
+
+function onPhoto(x: number, y: number) {
+  ray.setFromCamera(toNdc(x, y), camera);
+  return ray.intersectObject(stage.photoHit).length > 0;
+}
+
+/** hold the sideboard frame: put your own picture in it, or bring the fish drawing back */
+function openPhotoPopup() {
+  const set = (url: string | undefined) => {
+    state.photo = url;
+    stage.setPhoto(url);
+    save();
+  };
+  photoPopup(
+    !!state.photo,
+    (file) => {
+      const failed = () => hud.toast("That picture couldn't be used. Try another one.", "warning");
+      loadPhoto(file).then(
+        (img) =>
+          cropPopup(img, (url) => {
+            if (!isPhoto(url)) return failed();
+            set(url);
+            hud.toast("Your picture is in the frame!", "star");
+          }),
+        failed,
+      );
+    },
+    () => set(undefined),
+  );
+}
 
 function onTank(x: number, y: number) {
   ray.setFromCamera(toNdc(x, y), camera);

@@ -3,6 +3,7 @@
 // The game can have several tanks. In memory, GameState is flat: the active tank's fields (fish, items, gear, env, …)
 // sit beside the player's own (money, food, stats, …), so every system works on "the tank" as before. The other tanks
 // wait in `tanks`. On disk (version 2) the tank fields live only inside `tanks`; writeState packs the active tank in.
+import { isPhoto } from "./ui/photo";
 import { CATALOG, FISH_NAMES, MAX_TANKS, SPECIES, TANK_SIZES, normalizeVariant, type SpeciesId, type TankSize } from "./config";
 
 export interface FishSave {
@@ -140,6 +141,8 @@ export interface GameState {
   nextId: number;
   time: number; // play seconds
   savedAt: number; // epoch ms
+  /** the player's own picture in the sideboard frame: a small WebP or JPEG data URL (none = the fish drawing) */
+  photo?: string;
   /** the game was paused when last saved: reopening it stays paused and counts no time away */
   paused?: boolean;
   stats: { earned: number; fed: number; scrubbed: number };
@@ -412,6 +415,7 @@ export function sanitizeSave(raw: unknown): any | null {
   };
   if (raw.conditioner !== undefined) out.conditioner = int(raw.conditioner, 0, 0, 9999);
   if (raw.paused === true) out.paused = true;
+  if (isPhoto(raw.photo)) out.photo = raw.photo;
   for (const k of ["checkinAt", "checkinFrom", "checkinTimer"]) if (typeof raw[k] === "number" && Number.isFinite(raw[k])) out[k] = raw[k];
   if (Array.isArray(raw.store)) {
     out.store = list(raw.store, (t) => (isObj(t) && typeof t.species === "string" && Object.prototype.hasOwnProperty.call(SPECIES, t.species) ? { species: t.species as SpeciesId, restockAt: num(t.restockAt, 0, 0, 1e14), fish: list(t.fish, (f) => (isObj(f) ? { variant: normalizeVariant(t.species as SpeciesId, typeof f.variant === "string" ? f.variant : undefined), seed: num(f.seed, 0) } : null), 50) } : null), 50);

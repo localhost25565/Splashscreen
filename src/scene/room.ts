@@ -2,7 +2,7 @@
 // sideboard the tank stands on (lamp, books, plant and a photo on top), framed prints, a wood floor, a rug, and (for the 3D fish cam) a sofa, side lamp and a
 // distant room shell. All flat vertex-colored geometry built in code, merged into a few meshes.
 import type { MeshBasicMaterialParameters } from "three";
-import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, SphereGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, SphereGeometry, SRGBColorSpace, Texture, TextureLoader, Vector3 } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { decorMat as tankDecorMat } from "./materials";
@@ -18,6 +18,10 @@ export interface Room {
   bounds: { x: number; yMin: number; yMax: number; zMin: number; zMax: number };
   /** the hanging ceiling light (shade + cord), and the point to measure the camera's distance from */
   pendant: { group: Group; center: Vector3 };
+  /** the picture frame's window, for holding it (never drawn) */
+  photoHit: Mesh;
+  /** show the player's own picture (a data URL) in the frame, or the fish drawing again */
+  setPhoto(url: string | undefined): void;
 }
 
 /** the room's own lit material (a copy, so the Tank Light's colour can be cancelled out on the furniture without touching the tank's decor) */
@@ -73,15 +77,52 @@ function fishDoodle(): BufferGeometry[] {
   return out;
 }
 
+/** the photo stand: frame size, how far it leans back, the border round its window and its turn toward the tank */
+const STAND = { W: 1.15, H: 1.77, T: 0.14, LEAN: 0.17, BORDER: 0.13, TURN: -0.32 };
+
+/** the window's picture and hold target, set into the stand the same way its parts are */
+function photoWindow() {
+  const { W, H, T, LEAN, BORDER, TURN } = STAND;
+  const w = W - BORDER * 2 + 0.04, h = H - BORDER * 2 + 0.04;
+  const stand = new Group();
+  stand.rotation.y = TURN;
+  const lean = new Group();
+  lean.position.y = T * Math.sin(LEAN);
+  lean.rotation.x = -LEAN;
+  stand.add(lean);
+  const material = new MeshStandardMaterial({ roughness: 0.8 });
+  material.color = roomLitMat.color; // the Tank Light's colour is cancelled on it like on the rest of the room
+  const picture = new Mesh(new PlaneGeometry(w, h), material);
+  picture.position.set(0, H / 2, -0.043); // just in front of the card with the drawing on it
+  picture.visible = false;
+  const hit = new Mesh(new PlaneGeometry(W, H), new MeshBasicMaterial({ visible: false, side: DoubleSide }));
+  hit.position.set(0, H / 2, 0.01);
+  lean.add(picture, hit);
+  const setPhoto = (url: string | undefined) => {
+    material.map?.dispose();
+    material.map = null;
+    picture.visible = false;
+    material.needsUpdate = true;
+    if (!url) return;
+    const texture: Texture = new TextureLoader().load(url, () => {
+      if (material.map === texture) picture.visible = true; // (a newer picture may have replaced it meanwhile)
+    });
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 4;
+    material.map = texture;
+  };
+  return { stand, hit, setPhoto };
+}
+
 /**
  * A black L-shaped photo stand: a frame with one tall window, leaning back, and a flat foot behind it that curves up into
  * its back.
  * It stands on y = 0, facing +z.
  */
 function photoStand(): BufferGeometry[] {
-  const W = 1.15, H = 1.77, T = 0.14, LEAN = 0.17, FOOT = 0.6, RISE = 0.34;
+  const { W, H, T, LEAN, BORDER } = STAND, FOOT = 0.6, RISE = 0.34;
   const BLACK = 0x1d1d21;
-  const ww = W - 0.26, wh = H - 0.26, wy = 0.13, r = 0.08; // the same border all round
+  const ww = W - BORDER * 2, wh = H - BORDER * 2, wy = BORDER, r = 0.08; // the same border all round
 
   // the frame's face, with a rounded window
   const face = new Shape();
@@ -207,7 +248,12 @@ export function createRoom(): Room {
     decor.push(leaf);
   }
   // photo stand (right, in front of the plant), turned a little toward the tank
-  for (const g of photoStand()) decor.push(g.rotateY(-0.32).translate(5.05 + sh, topY, 0.9));
+  // it stands just off the tank's right side, near enough to see (and hold) on a narrow screen
+  const photoX = TANK.w / 2 + 1.05;
+  for (const g of photoStand()) decor.push(g.rotateY(STAND.TURN).translate(photoX, topY, 0.9));
+  const photo = photoWindow();
+  photo.stand.position.set(photoX, topY, 0.9);
+  group.add(photo.stand);
   group.add(new Mesh(merge(decor), decorMat));
   // ------------------------------------------------------------------ prints on the wall either side of the tank
   const prints: BufferGeometry[] = [];
@@ -423,5 +469,7 @@ export function createRoom(): Room {
   return {
     group, povOnly, frontZ, bounds: { x: sideX, yMin: floorY, yMax: ceilY, zMin: wallZ, zMax: zf },
     pendant: { group: pendant, center: new Vector3(0, ceilY - 2.5, (zf + wallZ) / 2 + 4) },
+    photoHit: photo.hit,
+    setPhoto: photo.setPhoto,
   };
 }
