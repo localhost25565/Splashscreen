@@ -5,6 +5,11 @@ import { TANK } from "../../../config";
 import { Fish } from "../fish";
 
 export class MuskTurtle extends Fish {
+  /** perks up at feeding time (see the rig for how it shows) */
+  protected override get excitement() {
+    return this.begging || this.feeding ? 1 : 0;
+  }
+
   /** seconds left resting (still, legs relaxed) and a rest to start on arrival */
   private restT = 0;
   private restPending = 0;
@@ -35,9 +40,11 @@ export class MuskTurtle extends Fish {
   }
 
   protected override pose(dt: number, sp: number) {
-    this.model.animate?.(dt, this.restT > 0 ? 0 : Math.min(1, sp / 0.5), 0, 0);
+    // off the bottom it paddles instead of walking
+    const swim = MathUtils.smoothstep(this.pos.y - TANK.sand - this.model.down, 0.35, 0.8);
+    this.model.animate?.(dt, this.restT > 0 ? 0 : Math.min(1, sp / 0.5), swim, 0);
     // nose down a touch when walking on the bottom, level at the surface
     const m = this.model;
-    m.body.rotation.x = MathUtils.lerp(m.body.rotation.x, 0.08 * Math.min(1, sp / 0.5), Math.min(1, dt * 3));
+    m.body.rotation.x = MathUtils.lerp(m.body.rotation.x, 0.08 * Math.min(1, sp / 0.5) * (1 - swim) - 0.12 * swim, Math.min(1, dt * 3));
   }
 }

@@ -1,4 +1,4 @@
-// Small helpers for building flat-shaded, vertex-colored low-poly geometry.
+// Small helpers for building vertex-colored low-poly geometry: flat facets by default, smooth on request.
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, MathUtils } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 

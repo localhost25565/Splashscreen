@@ -4,7 +4,7 @@ import { gfxUniforms } from "../graphics";
 
 export const timeUniform = { value: 0 };
 
-/** Flat-shaded vertex-colored material used by rocks, decor, gear. */
+/** Vertex-colored material used by rocks, decor, gear (hard or smooth edges come from each geometry's normals). */
 export const decorMat = new MeshStandardMaterial({ vertexColors: true, flatShading: false, roughness: 0.8 });
 
 /** Plants sway in the vertex shader based on height (attribute-free: uses local y). */

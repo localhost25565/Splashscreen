@@ -769,6 +769,7 @@ function updateFish(dt: number) {
       f.sleeping = false; // the pet you play is wide awake
     } else f.think(world);
     f.updateSleep(dt);
+    f.updateMood(dt);
 
     // eating
     // (the pet you're playing gulps anything that touches its mouth or head, even when nearly full)

@@ -48,6 +48,9 @@ export abstract class Pet {
   protected bank = 0;
   /** smoothed body bend into a turn (shader C-curve) */
   protected bend = 0;
+  /** the head turns first (headBend); the tail follows on a loose spring and swings a little past */
+  private headBend = 0;
+  private bendVel = 0;
   protected beatT = 0;
   protected beatSeed = Math.random();
   /** pending digestion timers (seconds until waste drops) */
@@ -71,6 +74,8 @@ export abstract class Pet {
   sleeping = false;
   /** 0..1 eased sleepiness: drives the sleep pose (still fins, faded colours) */
   sleep = 0;
+  /** 0..1 eased low happiness: drives the washed-out stress colours */
+  stress = 0;
   /** hungry and asking for food at the top front of the tank */
   begging = false;
   private deadQ = new Quaternion();
@@ -297,9 +302,13 @@ export abstract class Pet {
     const turn = sp > 0.05 && dt > 0 ? dyaw / dt : 0;
     this.bank += (MathUtils.clamp(-turn * 0.12, -0.4, 0.4) - this.bank) * Math.min(1, dt * 3);
     // the body curves into the turn (head leads, tail trails), and a hard turn costs a little speed
-    const bendTarget = this.sick ? 0 : MathUtils.clamp(turn * 0.05, -0.16, 0.16);
-    this.bend += (bendTarget - this.bend) * Math.min(1, dt * 6);
+    const bendTarget = this.sick ? 0 : MathUtils.clamp(turn * 0.15, -0.28, 0.28);
+    const step = Math.min(dt, 0.05);
+    this.headBend += (bendTarget - this.headBend) * Math.min(1, step * 9);
+    this.bendVel += ((this.headBend - this.bend) * 55 - this.bendVel * 8) * step;
+    this.bend += this.bendVel * step;
     this.model.uniforms.uBend.value = this.bend;
+    if (this.model.uniforms.uHead) this.model.uniforms.uHead.value = this.headBend;
     if (!this.playerControlled) this.vel.multiplyScalar(1 - Math.min(0.3, Math.abs(turn) * 0.04) * Math.min(1, dt * 5));
 
     // swim animation: one smooth body wave (vertex shader) + fin ripple + pectoral flutter.
@@ -312,7 +321,7 @@ export abstract class Pet {
     const u = this.model.uniforms;
     u.uPhase.value = this.phase;
     // asleep: fins held almost still, just a slow breathing ripple
-    const target = ((0.06 + Math.min(sp, 2.2) * 0.06) * (0.75 + 0.25 * glide) + Math.abs(this.bank) * 0.08) * (1 - 0.8 * sl);
+    const target = ((0.06 + Math.min(sp, 2.2) * 0.06) * (0.75 + 0.25 * glide) + Math.abs(this.bank) * 0.08 + Math.abs(this.bend) * 0.2) * (1 - 0.8 * sl);
     u.uAmp.value += (target * this.finAmp - u.uAmp.value) * Math.min(1, dt * 4);
     u.uPec.value = (1 - Math.min(1, sp * 0.5)) * (1 - 0.75 * sl);
     // sick fish list to one side
@@ -336,6 +345,24 @@ export abstract class Pet {
     p.y = MathUtils.clamp(p.y, Math.min(floor, top), top);
   }
 
+  // ------------------------------------------------------------ mood (shown by the body, no UI)
+  /** 0..1 how worked up it is right now: a flare, a threat display, begging for food */
+  protected get excitement() {
+    return 0;
+  }
+
+  /** ease the mood poses: stress from low happiness, clamped fins when ill, flare when excited */
+  updateMood(dt: number) {
+    if (this.dead) return;
+    const u = this.model.uniforms;
+    const stress = MathUtils.clamp((50 - this.happiness) / 35, 0, 1);
+    this.stress += (stress - this.stress) * Math.min(1, dt * 0.8);
+    const clamp = this.sick ? 1 : this.health < 60 ? 0.5 : this.stress * 0.3;
+    u.uClamp.value += (clamp - u.uClamp.value) * Math.min(1, dt * 1.5);
+    const flare = this.sick ? 0 : this.excitement;
+    u.uFlare.value += (flare - u.uFlare.value) * Math.min(1, dt * 7);
+  }
+
   // ------------------------------------------------------------ health & death
   /** Pass away: stop moving and drift up belly-up. `instant` snaps the pose (used when loading a save). */
   die(instant = false) {
@@ -357,6 +384,14 @@ export abstract class Pet {
     const u = this.model.uniforms;
     u.uAmp.value = 0;
     u.uPec.value = 0;
+    u.uClamp.value = 0;
+    u.uFlare.value = 0;
+    // no half-finished turn or raised gill covers on the way up
+    u.uBend.value = this.bend = this.headBend = this.bendVel = 0;
+    if (u.uHead) u.uHead.value = 0;
+    if (u.uGill) u.uGill.value = 0;
+    this.stress = 0;
+    this.model.material.emissive.setRGB(0, 0, 0);
   }
 
   /** Per-frame update for a dead pet. */
@@ -376,10 +411,13 @@ export abstract class Pet {
     const t = this.sick ? 0.55 : this.health < 60 ? 0.85 : 1;
     // asleep: colours fade to a dull, cool grey, like real fish at night
     const s = this.sleep;
-    this.paleTint.setRGB(t * (1 - 0.42 * s), t * (1 - 0.38 * s), (t + (1 - t) * 0.5) * (1 - 0.24 * s));
+    const k = 1 - 0.35 * this.stress;
+    this.paleTint.setRGB(t * k * (1 - 0.42 * s), t * k * (1 - 0.38 * s), (t + (1 - t) * 0.5) * k * (1 - 0.24 * s));
     this.model.material.color.lerp(this.paleTint, 0.05);
     // ...and a faint grey glow on top washes the colours out (paler, not just darker)
-    this.model.material.emissive.setRGB(0.05 * s, 0.055 * s, 0.065 * s);
+    // the same grey wash, stronger, for a stressed pet
+    const g = this.stress;
+    this.model.material.emissive.setRGB(0.05 * s + 0.09 * g, 0.055 * s + 0.09 * g, 0.065 * s + 0.095 * g);
   }
 
   dispose() {

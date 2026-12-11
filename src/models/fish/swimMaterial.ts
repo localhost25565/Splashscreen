@@ -17,8 +17,15 @@ export interface FishUniforms {
   uEA: { value: number };
   /** wave amplitude multiplier for this species */
   uWave: { value: number };
-  /** body bend into a turn (C-curve; + toward +x), set from the turn rate */
+  /** body bend into a turn (C-curve of head and tail; + toward +x), set from the turn rate */
   uBend: { value: number };
+  /** the head's share of that curve, which leads the tail */
+  uHead?: { value: number };
+  /** mood, 0..1: fins clamped (sick) and fins flared (excited). Rigs and critters read these in their animate() */
+  uClamp: { value: number };
+  uFlare: { value: number };
+  /** 0..1 gill covers erected (bettas have the geometry for it) */
+  uGill?: { value: number };
 }
 
 /** shared by every fish: how brightly the Tank Light shines (0..1) and the clock for shimmer */
@@ -98,8 +105,9 @@ export function swimMaterial(u: FishUniforms, _seeThrough = false, glow = 0, shi
         "#include <common>",
         `#include <common>
         uniform float uPhase; uniform float uAmp; uniform float uPec; uniform float uZ0; uniform float uZ1;
-        uniform float uK; uniform float uEA; uniform float uWave; uniform float uBend;
-        attribute float aPec; attribute float aFin; attribute float aAlpha; attribute float aMem;
+        uniform float uK; uniform float uEA; uniform float uWave; uniform float uBend; uniform float uHead; uniform float uClamp; uniform float uFlare; uniform float uGill;
+        attribute vec3 aGill;
+        attribute float aPec; attribute float aFin; attribute float aAlpha; attribute float aMem; attribute float aFold;
         varying vec3 vObj; varying float vAlpha; varying float vMem; varying vec3 vAxisV; varying vec3 vDirV;
         // travelling body wave: k = wave number along the body, envelope a*s + (1-a)*s^2`,
       )
@@ -107,14 +115,21 @@ export function swimMaterial(u: FishUniforms, _seeThrough = false, glow = 0, shi
         "#include <begin_vertex>",
         `#include <begin_vertex>
         vAlpha = aAlpha; vMem = aMem; vObj = position;
+        // mood: aFold is how far a fin vertex stands above (+) or below (-) the body, so fins fold down or spread
+        transformed.y += aFold * (0.55 * uFlare - 0.7 * uClamp);
+        transformed += aGill * uGill;
+        transformed.x += aPec * sign(position.x) * (0.035 * uFlare - 0.025 * uClamp);
         // body wave: travels from just behind the head to the tail tip, growing as it goes
         float sw = clamp((uZ0 - position.z) / (uZ0 - uZ1), 0.0, 1.0);
         float amp = uAmp * uWave;
         transformed.x += sin(uPhase - sw * uK) * amp * (uEA * sw + (1.0 - uEA) * sw * sw);
         // the head swings gently against the tail (real fish don't keep the nose rigid)
         transformed.x -= sin(uPhase + 0.4) * amp * 0.55 * max(0.0, position.z - uZ0);
-        // turning: the body curves into the turn, head leading and tail trailing
-        transformed.x += uBend * sw * sw;
+        // turning: the whole body curves into a C, head and tail both swinging toward the inside of the turn
+        float bz = (position.z - mix(uZ0, uZ1, 0.25)) / (uZ0 - uZ1);
+        transformed.x += (bz > 0.0 ? uHead : uBend) * 1.9 * bz * bz;
+        // soft fins trail behind while the body is still swinging round
+        transformed.x -= (uHead - uBend) * aFin * aFin * 1.4;
         // fin tissue lags behind the body and ripples like cloth
         float lag = aFin * aFin;
         transformed.x += sin(uPhase - sw * uK - 1.3 - aFin * 2.2) * uAmp * 0.9 * lag;
@@ -138,7 +153,8 @@ export function swimMaterial(u: FishUniforms, _seeThrough = false, glow = 0, shi
           float denv = uEA + 2.0 * (1.0 - uEA) * nw;
           float slope = (cos(uPhase - nw * uK) * -uK * env + sin(uPhase - nw * uK) * denv) * uAmp * uWave / (uZ1 - uZ0);
           slope -= sin(uPhase + 0.4) * uAmp * uWave * 0.55 * step(uZ0, position.z);
-          slope += 2.0 * uBend * nw / (uZ1 - uZ0);
+          float bd = position.z - mix(uZ0, uZ1, 0.25);
+          slope += 3.8 * (bd > 0.0 ? uHead : uBend) * bd / ((uZ0 - uZ1) * (uZ0 - uZ1));
           objectNormal.z -= slope * objectNormal.x;
         }`,
       );

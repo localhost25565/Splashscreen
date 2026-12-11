@@ -45,6 +45,8 @@ export abstract class Critter extends Pet {
   private scan = 0;
   private stuck = 0;
   private moveAmt = 0;
+  /** seconds left alarmed after a tap on the glass nearby */
+  private alarmT = 0;
   private swimAmt = 0;
   private base: { scale: number; length: number; total: number; noseZ: number; radius: number; up: number; down: number };
 
@@ -103,6 +105,14 @@ export abstract class Critter extends Pet {
     m.down = b.down * g;
   }
 
+  protected override get excitement() {
+    return this.alarmT > 0 ? 1 : 0;
+  }
+  /** a tap on the glass close by: crabs raise their claws, snails duck into their shells */
+  override tapGlass(at: Vector3, radius: number) {
+    if (!this.dead && !this.playerControlled && this.pos.distanceTo(at) < radius) this.alarmT = 2.5;
+  }
+
   /** babies grow up in about three minutes; legs and feelers move */
   override tick(dt: number) {
     if (this.grow < 1) {
@@ -115,7 +125,10 @@ export abstract class Critter extends Pet {
     this.swimAmt += ((this.mode === "swim" ? 1 : 0) - this.swimAmt) * Math.min(1, dt * 4);
     // asleep: feelers and legs barely stir
     // snails withdraw into their shell to sleep
-    this.model.animate?.(dt * (1 - 0.75 * this.sleep), this.moveAmt, this.swimAmt, this.withdraws ? this.sleep : 0);
+    // ...and part way when ill or stressed, or for a moment when alarmed
+    this.alarmT = Math.max(0, this.alarmT - dt);
+    const tuck = Math.max(this.sleep, 0.55 * this.model.uniforms.uClamp.value, 0.8 * this.model.uniforms.uFlare.value);
+    this.model.animate?.(dt * (1 - 0.75 * this.sleep), this.moveAmt, this.swimAmt, this.withdraws ? tuck : 0);
   }
 
   override get wallMargin() {

@@ -30,7 +30,8 @@ Each fish has **hunger**, **happiness** and **health**.
 barb 0.8, GloFish 0.75, guppy 0.62, dwarf frog 0.63 and neon tetra 0.6 are the small ones. Shrimp run from 0.27 (crystal) to 0.72 (vampire),
 crabs and crayfish from 0.2 (pom pom) to 0.42 (panther), and snails from 0.2 (pond) to 0.4 (mystery). Each pet also varies 0.85–1.15× from its seed. The sizes are the `size` values in `SPECIES`.
 
-Each species is one fixed, hand-authored low-poly model with smooth shading and soft gradients. Bettas and guppies are the
+Each species is one fixed, hand-authored stylized 3D model: smooth-shaded, with soft vertex-color gradients (see
+[Art style](../README.md#art-style)). Bettas and guppies are the
 exception: every store betta and guppy has its own random look (see [Looks](pets.md)). GloFish glow in the dark, and
 silver dollars and neon tetras shimmer under the Tank Light (see [Glow and shimmer](#glow-and-shimmer)).
 
@@ -54,6 +55,18 @@ behaves differently when nothing urgent is going on.
 | **African Dwarf Frog** | Gentle, fully aquatic frog that kick-glides around the bottom. Nocturnal: it dozes by day (resting on the gravel or floating at the surface) and is busier at night. Every minute or so it swims up to gulp air, and now and then it noses slowly along the gravel sniffing for food. | Plants to rest on, and 2 or more dwarf frogs. |
 | **Kuhli Loach** | Shy, slinky bottom dweller that wriggles along the gravel and between plants. | Plants to hide in, and 2 or more kuhli loaches. |
 | **Fancy Goldfish** | Messy bottom-feeder: pecks the gravel (kicks up sand), leaves extra waste, eats more, and sometimes digs up a plant. | An uncrowded tank, and cool water. |
+
+### Body language
+
+Pets show how they feel without any UI.
+
+| Mood | When | What you see |
+| --- | --- | --- |
+| **Stressed** | Happiness below 50, full at 15 | Colours wash out to grey (every pet), and recover as it cheers up. |
+| **Clamped / withdrawn** | Sick (partly when health is under 60, slightly when very stressed) | Fish fold their fins; the axolotl curls its gills forward; the dwarf frog hunches; the musk turtle draws into its shell; snails pull partly in. |
+| **Excited** | A fight or game of tag; feeding time; a tap on the glass nearby | Bettas flare for about 3 s: face on with gill covers out and the dark beard showing, then side on beating the tail (another betta flares back), then a sprint charge and a bite while the victim darts away. Guppies spread their fins in tag. The musk turtle walks on the bottom and paddles with its webbed feet in open water. The axolotl flicks its gills, the frog's fingers work faster, the turtle stretches its neck, crabs and crayfish raise their claws and snails duck into their shells. |
+
+Shrimp show stress by fading. The kuhli loach has very small fins, so its colour is the main clue.
 
 ### Needs and happiness
 

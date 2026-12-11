@@ -324,6 +324,7 @@ export function buildAxolotl(seed?: number, variant?: string): FishModel {
   // head counter-sways a little; legs paddle while pottering and fold back against the body when swimming fast.
   let t = Math.random() * 10, phase = Math.random() * 6;
   let swim = 0; // eased 0..1 swim amount
+  let flick = 0;
   const wave = (z: number, amp: number) => {
     if (z >= TAIL_Z0) return 0;
     const d = TAIL_Z0 - z, u = d / TAIL_LEN;
@@ -353,9 +354,15 @@ export function buildAxolotl(seed?: number, variant?: string): FishModel {
     tNor.needsUpdate = true;
     body.rotation.y = -Math.sin(phase) * (0.02 + 0.03 * swim); // the head counters the tail a touch
 
+    // mood: stressed or sick, the gills curl forward and barely move; excited, they flick quickly
+    const low = uniforms.uClamp.value, hi = uniforms.uFlare.value;
+    flick += dt * 11 * hi;
+    // the gills have their own material: keep their health and stress tint in step with the skin
+    gillMat.color.copy(mat.color);
+    gillMat.emissive.copy(mat.emissive);
     for (const { sw, s, k } of gills) {
-      sw.rotation.x = Math.sin(t * 2.4 + k * 0.9 + (s > 0 ? 0 : 1.7)) * (0.1 + 0.05 * swim);
-      sw.rotation.y = Math.sin(t * 1.9 + k * 1.3 + s) * 0.08;
+      sw.rotation.x = Math.sin(t * 2.4 + k * 0.9 + (s > 0 ? 0 : 1.7)) * (0.1 + 0.05 * swim) * (1 - 0.7 * low) + Math.sin(flick + k) * 0.22 * hi;
+      sw.rotation.y = Math.sin(t * 1.9 + k * 1.3 + s) * 0.08 - s * 0.7 * low;
     }
     for (const { g, s, hind } of legs) {
       const paddle = Math.sin(t * (2.2 + sp * 2) + (hind ? Math.PI : 0) + (s > 0 ? 0 : Math.PI * 0.5)) * 0.35 * (1 - swim);
@@ -367,7 +374,7 @@ export function buildAxolotl(seed?: number, variant?: string): FishModel {
   const sc = def.size * BASE_FISH_SCALE * sizeFromSeed(seed ?? 0);
   root.scale.setScalar(sc);
   const u = (v = 0) => ({ value: v });
-  const uniforms: FishUniforms = { uPhase: u(), uAmp: u(), uPec: u(), uZ0: u(), uZ1: u(), uK: u(), uEA: u(), uWave: u(), uBend: u() };
+  const uniforms: FishUniforms = { uPhase: u(), uAmp: u(), uPec: u(), uZ0: u(), uZ1: u(), uK: u(), uEA: u(), uWave: u(), uBend: u(), uClamp: u(), uFlare: u() };
   animate(0, 0);
   return {
     root,

@@ -2,6 +2,11 @@
 
 [← Wiki index](README.md)
 
+## Adding or reshaping a pet
+
+Follow the [pet model guide](../CLAUDE.md#pet-model-guide) (photos first, no floating parts or sharp joints, how pets
+move and show mood) and the [art style](../README.md#art-style).
+
 ## Project layout
 
 ```

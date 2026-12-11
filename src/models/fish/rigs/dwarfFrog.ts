@@ -7,7 +7,7 @@
 // kick-and-glide cycle (see `animate`), so it moves like a frog and not like a fish.
 import { BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D } from "three";
 import { BASE_FISH_SCALE, SPECIES, sizeFromSeed } from "../../../config";
-import { blob, hash3, limb, type V3 } from "../../critters/kit";
+import { blob, hash3, limb, tube, type V3 } from "../../critters/kit";
 import { Color } from "three";
 import { paint } from "../../geo";
 import type { FishModel } from "..";
@@ -98,6 +98,16 @@ function fold(p: number) {
   return 1; // coiled, ready to kick
 }
 
+/**
+ * One length of a limb with rounded ends. Neighbouring lengths share the same radius where they meet, so a bent knee
+ * or elbow stays one smooth shape. `root` is the colour at the `a` end, to melt it into the body.
+ */
+function capsule(a: V3, b: V3, r0: number, r1: number, color: number, root = color) {
+  const [side, cap] = tube([a, b], r0, r1, (_x, y, _z, o) => o.setHex(root).lerp(tmpColor.setHex(color), sm(y, -0.5, 0.2)), 8);
+  cap.dispose();
+  return [side, blob(a, [r0, r0, r0], root, [0, 0, 0], [8, 6]), blob(b, [r1, r1, r1], color, [0, 0, 0], [8, 6])];
+}
+
 export function buildDwarfFrog(seed?: number, variant?: string): FishModel {
   const sd = (seed ?? 0) % 997;
   const { pal, belly, pattern } = paletteFor(variant, sd);
@@ -162,14 +172,15 @@ export function buildDwarfFrog(seed?: number, variant?: string): FishModel {
     hip.position.set(s * 0.115, -0.025, -0.2);
     const knee = new Group();
     knee.position.set(0, 0, -0.17);
-    mesh([blob([0, 0, -0.085], [0.052, 0.05, 0.12], pal.limb, [0, 0, 0], [9, 7])], mat, hip);
+    // thigh: swells from the hip, then narrows to exactly the width of the knee
+    mesh([...capsule([0, 0, 0.005], [0, 0, -0.07], 0.043, 0.046, pal.limb, pal.side), ...capsule([0, 0, -0.07], [0, 0, -0.17], 0.046, 0.029, pal.limb)], mat, hip);
     hip.add(knee);
-    mesh([limb([0, 0, 0], [0, -0.01, -0.17], 0.03, 0.02, pal.limb, 6), blob([0, 0, 0], [0.03, 0.03, 0.03], pal.limb)], mat, knee);
+    mesh(capsule([0, 0, 0], [0, -0.01, -0.17], 0.029, 0.018, pal.limb), mat, knee);
     // long webbed foot on its own ankle pivot, so it can flap: a flat paddle with toe ribs
     const ankle = new Group();
     ankle.position.set(0, -0.01, -0.17);
     knee.add(ankle);
-    const foot: BufferGeometry[] = [blob([0, -0.002, -0.11], [0.075, 0.009, 0.1], pal.foot, [0, 0, 0], [10, 5])];
+    const foot: BufferGeometry[] = [...capsule([0, 0, 0], [0, -0.002, -0.05], 0.018, 0.012, pal.limb), blob([0, -0.002, -0.11], [0.075, 0.009, 0.1], pal.foot, [0, 0, 0], [10, 5])];
     for (let k = -2; k <= 2; k++) foot.push(limb([0, 0, 0], [k * 0.034, -0.002, -0.2], 0.01, 0.006, pal.rib, 4));
     mesh(foot, mat, ankle);
     body.add(hip);
@@ -178,15 +189,15 @@ export function buildDwarfFrog(seed?: number, variant?: string): FishModel {
     // ---- front arms: slim upper arm + forearm (elbow), with four long fingers that feel for food
     const sh = new Group();
     sh.position.set(s * 0.1, -0.045, 0.2);
-    mesh([limb([0, 0, 0], [s * 0.012, -0.01, 0.05], 0.026, 0.021, pal.limb, 5)], mat, sh);
+    mesh(capsule([-s * 0.012, 0.006, -0.01], [s * 0.012, -0.01, 0.05], 0.03, 0.021, pal.limb, pal.side), mat, sh);
     const elbow = new Group();
     elbow.position.set(s * 0.012, -0.01, 0.05);
     sh.add(elbow);
-    mesh([limb([0, 0, 0], [s * 0.02, -0.006, 0.05], 0.021, 0.017, pal.limb, 5), blob([0, 0, 0], [0.022, 0.022, 0.022], pal.limb)], mat, elbow);
+    mesh(capsule([0, 0, 0], [s * 0.02, -0.006, 0.05], 0.021, 0.015, pal.limb), mat, elbow);
     const hand = new Group();
     hand.position.set(s * 0.02, -0.006, 0.05);
     elbow.add(hand);
-    const fingers: BufferGeometry[] = [blob([0, 0, 0.012], [0.026, 0.012, 0.022], pal.foot, [0, 0, 0], [7, 5])];
+    const fingers: BufferGeometry[] = [...capsule([0, 0, 0], [0, 0, 0.014], 0.015, 0.012, pal.foot, pal.limb), blob([0, 0, 0.012], [0.026, 0.012, 0.022], pal.foot, [0, 0, 0], [7, 5])];
     for (let k = -1.5; k <= 1.5; k++) fingers.push(limb([k * 0.01, 0, 0.02], [k * 0.026, -0.004, 0.085], 0.007, 0.004, pal.foot, 4));
     mesh(fingers, mat, hand);
     body.add(sh);
@@ -195,10 +206,14 @@ export function buildDwarfFrog(seed?: number, variant?: string): FishModel {
 
   // ---- animation. `move` carries the kick cycle (0..1; negative = resting), see entities/pets/species/dwarfFrog.ts
   let t = Math.random() * 10;
+  let wiggle = 0;
   const animate = (dt: number, move: number) => {
     t += dt;
     const resting = move < 0;
-    const f = fold(move);
+    // mood: stressed or sick, it hunches with its legs and arms drawn in; excited, its fingers work fast
+    const low = uniforms.uClamp.value, hi = uniforms.uFlare.value;
+    wiggle += dt * (6 + 9 * hi);
+    const f = MathUtils.lerp(fold(move), 0.85, low);
     const kicking = !resting && move < 0.16;
     for (const { hip, knee, ankle, s } of legs) {
       // folded: thigh swings forward and out, shin tucks back along it; extended: both trail behind
@@ -215,17 +230,17 @@ export function buildDwarfFrog(seed?: number, variant?: string): FishModel {
       // kick: arms swept back along the sides; otherwise held out front, paddling and the fingers feeling about
       const back = kicking ? 1 : !resting && move < 0.3 ? 1 - sm(move, 0.16, 0.3) : 0;
       const paddle = Math.sin(t * (resting ? 2.4 : 3.4) + s * 1.6);
-      sh.rotation.y = s * (0.3 - back * 1.2 + paddle * 0.28);
+      sh.rotation.y = s * (0.3 - back * 1.2 + paddle * 0.28 * (1 - low) - low * 0.55);
       sh.rotation.x = 0.1 + paddle * 0.22 + back * 0.3;
       elbow.rotation.y = s * (0.25 + back * 0.9 - paddle * 0.3);
-      hand.rotation.x = 0.35 + Math.sin(t * 6 + s) * 0.3; // fingers wiggle
+      hand.rotation.x = 0.35 + Math.sin(wiggle + s) * (0.3 + 0.2 * hi); // fingers wiggle
     }
   };
 
   const s = def.size * BASE_FISH_SCALE * sizeFromSeed(seed ?? 0);
   root.scale.setScalar(s);
   const u = (v = 0) => ({ value: v });
-  const uniforms: FishUniforms = { uPhase: u(), uAmp: u(), uPec: u(), uZ0: u(), uZ1: u(), uK: u(), uEA: u(), uWave: u(), uBend: u() };
+  const uniforms: FishUniforms = { uPhase: u(), uAmp: u(), uPec: u(), uZ0: u(), uZ1: u(), uK: u(), uEA: u(), uWave: u(), uBend: u(), uClamp: u(), uFlare: u() };
   animate(0, -1);
   return {
     root,

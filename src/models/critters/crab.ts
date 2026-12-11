@@ -138,6 +138,8 @@ export function buildCrab(species: string): CritterParts {
     // palm points forward and a little inward
     const palm: V3 = [s * (0.28 * W - 0.02 * C), cy + 0.01, 0.64 + 0.06 * C];
     arm.push(blob(palm, [0.07 * C, 0.085 * C, 0.12 * C], clawPaint, [0, s * -0.3, 0], [14, 10]));
+    // the heel of the hand, widening from the wrist into the palm so the two never come apart
+    arm.push(limb(wrist, palm, 0.046 * C, 0.062 * C, clawPaint, 9));
     const base: V3 = [palm[0] - s * 0.035 * C, palm[1], palm[2] + 0.1 * C];
     if (L.pom) {
       // a fluffy pom-pom held over the fingers: a cluster of soft little balls

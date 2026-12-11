@@ -2,7 +2,7 @@
 //   designs/  one FishDesign per species (betta, guppy, neonTetra, glofish, tigerBarb, fancyGoldfish, kuhliLoach, silverDollar)
 //   rigs/     hand-built models with their own animation (dwarfFrog, axolotl)
 // This file turns a FishDesign into one merged, swimming mesh.
-import { Box3, BufferAttribute, BufferGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, TorusGeometry } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, TorusGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BASE_FISH_SCALE, SPECIES, normalizeVariant, sizeFromSeed, type SpeciesId } from "../../config";
 import { paint } from "../geo";
@@ -77,6 +77,55 @@ interface Built {
 }
 const geoCache = new Map<string, Built>();
 
+/**
+ * A betta's flare: the gill covers swing out and the dark membrane under them (the "beard") drops below the chin.
+ * Folded, every vertex sits on one point inside the head; aGill carries each one out to its flared place.
+ */
+function gillCovers(d: FishDesign): BufferGeometry[] {
+  const p = d.profile;
+  const half = p.len / 2;
+  const at = (t: number) => ({
+    z: -half + t * p.len,
+    h: sample(p.h, p.t, t),
+    w: sample(p.w, p.t, t),
+    y: p.y ? sample(p.y, p.t, t) : 0,
+  });
+  const edge = new Color();
+  const base = new Color();
+  d.bodyColor({ t: 0.75, vy: 0, x: 0, y: 0, z: at(0.75).z }, base);
+  edge.copy(base).lerp(new Color(0x14040a), 0.75);
+  base.lerp(edge, 0.25);
+  return [1, -1].map((side) => {
+    const hinge = at(0.8);
+    const anchor = [side * hinge.w * 0.3, hinge.y - hinge.h * 0.2, hinge.z];
+    // [t along the body, sideways in body half-widths, height in body half-heights]
+    const rim = [[0.8, 1.0, 0.55], [0.73, 1.9, 0.2], [0.72, 2.2, -0.6], [0.76, 1.8, -1.5], [0.84, 0.6, -1.7], [0.9, 0.15, -0.9]].map(([t, x, y]) => {
+      const s = at(t);
+      return [side * s.w * x, s.y + s.h * y, s.z];
+    });
+    const root = [side * hinge.w * 0.9, hinge.y, hinge.z + 0.01];
+    const pos: number[] = [], off: number[] = [], col: number[] = [];
+    const push = (v: number[], c: Color) => {
+      pos.push(anchor[0], anchor[1], anchor[2]);
+      off.push(v[0] - anchor[0], v[1] - anchor[1], v[2] - anchor[2]);
+      col.push(c.r, c.g, c.b);
+    };
+    // both windings, so it shows from either side
+    for (let i = 0; i < rim.length - 1; i++) {
+      push(root, base); push(rim[i], edge); push(rim[i + 1], edge);
+      push(root, base); push(rim[i + 1], edge); push(rim[i], edge);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new Float32BufferAttribute(col, 3));
+    g.setAttribute("aGill", new Float32BufferAttribute(off, 3));
+    const nrm = new Float32Array(pos.length);
+    for (let i = 0; i < nrm.length; i += 3) { nrm[i] = side * 0.5; nrm[i + 1] = 0.7; nrm[i + 2] = 0.5; }
+    g.setAttribute("normal", new BufferAttribute(nrm, 3));
+    return g;
+  });
+}
+
 /** Build (once, cached) the merged geometry for a species design. */
 function buildGeometry(d: FishDesign): Built {
   const key = d.key ?? d.id;
@@ -149,9 +198,11 @@ function buildGeometry(d: FishDesign): Built {
     pecParts.push(g);
   }
 
+  if (d.id === "betta") parts.push(...gillCovers(d));
+
   // everything except pectorals gets aPec = 0, then merge into one geometry
   for (const g of parts) {
-    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && k !== "aAlpha" && k !== "aMem") g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && k !== "aAlpha" && k !== "aMem" && k !== "aGill") g.deleteAttribute(k);
     g.setAttribute("aPec", new BufferAttribute(new Float32Array(g.getAttribute("position").count), 1));
   }
   for (const g of [...parts, ...pecParts]) {
@@ -161,11 +212,18 @@ function buildGeometry(d: FishDesign): Built {
   for (const g of [...parts, ...pecParts]) {
     if (!g.getAttribute("aAlpha")) g.setAttribute("aAlpha", new BufferAttribute(new Float32Array(g.getAttribute("position").count).fill(1), 1));
   }
+  // aGill: offset of the erected gill covers (zero everywhere else)
+  for (const g of [...parts, ...pecParts]) {
+    if (!g.getAttribute("aGill")) g.setAttribute("aGill", new BufferAttribute(new Float32Array(g.getAttribute("position").count * 3), 3));
+  }
   // aFin: how far a vertex sticks out past the body outline (0 on the body → 1 at long fin tips).
   // The shader lets fin tissue trail and ripple behind the body for a soft, flowing look.
   for (const g of [...parts, ...pecParts]) {
     const pos = g.getAttribute("position");
     const fa = new Float32Array(pos.count);
+    // aFold: the same overhang above / below the body only, signed, so the shader can clamp or flare the fins
+    const fold = new Float32Array(pos.count);
+    const mem = g.getAttribute("aMem");
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       const t = MathUtils.clamp((z + half) / p.len, 0, 1);
@@ -173,8 +231,10 @@ function buildGeometry(d: FishDesign): Built {
       const dx = Math.max(0, Math.abs(x) - sample(p.w, p.t, t));
       const dz = Math.max(0, -half - z);
       fa[i] = MathUtils.clamp(Math.hypot(dx, dy, dz) / (p.len * 0.55), 0, 1);
+      if (mem.getX(i) > 0.5) fold[i] = Math.sign(y - yAt(t)) * dy;
     }
     g.setAttribute("aFin", new BufferAttribute(fa, 1));
+    g.setAttribute("aFold", new BufferAttribute(fold, 1));
   }
   const geo = mergeGeometries([...parts, ...pecParts], false)!;
   // center the model on its full length (nose → tail fin tip) so it turns around its middle
@@ -218,6 +278,10 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
     uEA: { value: d.wave?.front ?? 0.2 },
     uWave: { value: d.wave?.amp ?? 1 },
     uBend: { value: 0 },
+    uHead: { value: 0 },
+    uClamp: { value: 0 },
+    uFlare: { value: 0 },
+    uGill: { value: 0 },
   };
   const material = swimMaterial(uniforms, b.seeThrough, d.glow ?? 0, d.shine ?? 0);
   b.refs++;

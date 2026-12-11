@@ -6,6 +6,11 @@ import { Fish } from "../fish";
 import type { PetWorld } from "../world";
 
 export class DwarfFrog extends Fish {
+  /** perks up at feeding time (see the rig for how it shows) */
+  protected override get excitement() {
+    return this.begging || this.feeding ? 1 : 0;
+  }
+
   /** seconds left resting on the bottom or floating at the surface (still, legs relaxed) */
   private restT = 0;
   /** a rest to start once it reaches its spot */

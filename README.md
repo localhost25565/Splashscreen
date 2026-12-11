@@ -14,6 +14,13 @@ random fish (a betta, guppy, neon tetra or goldfish) in an empty tank, with no f
 **Everything about the game is in the [wiki](wiki/README.md)**: how to play, the simulation, species behaviour,
 the shop, the code layout and the roadmap.
 
+## Art style
+
+**Stylized 3D with vertex colors**, modelled in code with Three.js (procedural modelling). Pets are **smooth-shaded**:
+soft rounded bodies, spline-curved fins and gradients painted onto the vertices. Decor and gear mix hard-edged low-poly
+facets with smooth rounded parts. So when looking for references, try "stylized smooth-shaded fish" or "vertex color
+stylized aquarium" rather than plain "low poly", which mostly means the faceted, cut-gem look.
+
 ## Quick start
 
 ```bash

@@ -1,7 +1,7 @@
 // Building blocks for the shrimp and snail models: colored blobs, limbs and spiral shells.
 // Everything is vertex-colored and merged into a few meshes (no textures).
 //   +Z = forward, +Y = up, +X = the animal's right. The origin sits on the ground, mid-length.
-import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Euler, Float32BufferAttribute, MathUtils, Matrix4, Quaternion, SphereGeometry, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, Euler, Float32BufferAttribute, MathUtils, Matrix4, Quaternion, SphereGeometry, TubeGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 export type V3 = [number, number, number];
@@ -15,6 +15,10 @@ const _e = new Euler();
 const _s = new Vector3();
 const _p = new Vector3();
 const _up = new Vector3(0, 1, 0);
+
+// Builders ask for a rough shape (`seg`); these round it off so no pet shows flat facets or a cut-gem outline.
+const ROUND = 1.8;
+const around = (n: number, min: number) => Math.max(min, Math.round(n * ROUND));
 
 export function lerpColor(a: number, b: number, t: number, out: Color) {
   return out.setHex(a).lerp(_c.setHex(b), MathUtils.clamp(t, 0, 1));
@@ -38,7 +42,7 @@ function colorize(g: BufferGeometry, unit: ArrayLike<number>, paint: Paint) {
 
 /** An ellipsoid at `c` with radii `r`, rotated by `rot` (radians, XYZ). */
 export function blob(c: V3, r: V3, paint: Paint, rot: V3 = [0, 0, 0], seg: [number, number] = [10, 7]) {
-  const g = new SphereGeometry(1, seg[0], seg[1]);
+  const g = new SphereGeometry(1, around(seg[0], 12), around(seg[1], 9));
   const unit = Float32Array.from(g.getAttribute("position").array);
   _q.setFromEuler(_e.set(rot[0], rot[1], rot[2]));
   g.applyMatrix4(_m.compose(_p.set(c[0], c[1], c[2]), _q, _s.set(r[0], r[1], r[2])));
@@ -47,7 +51,7 @@ export function blob(c: V3, r: V3, paint: Paint, rot: V3 = [0, 0, 0], seg: [numb
 
 /** A tapering tube from `a` (radius r0) to `b` (radius r1). */
 export function limb(a: V3, b: V3, r0: number, r1: number, paint: Paint, seg = 5) {
-  const g = new CylinderGeometry(r1, r0, 1, seg, 1);
+  const g = new CylinderGeometry(r1, r0, 1, around(seg, 9), 1);
   const unit = Float32Array.from(g.getAttribute("position").array);
   const dir = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const len = Math.max(1e-5, dir.length());
@@ -56,14 +60,32 @@ export function limb(a: V3, b: V3, r0: number, r1: number, paint: Paint, seg = 5
   return colorize(g, unit, paint);
 }
 
-/** A bendy tube through several points (r0 → r1 along the way). */
+/**
+ * One soft, tapering tube curving through several points (r0 → r1), with a rounded tip: no joints or kinks, for
+ * feelers, antennae and the siphon.
+ */
 export function tube(pts: V3[], r0: number, r1: number, paint: Paint, seg = 5) {
-  const out: BufferGeometry[] = [];
-  for (let i = 0; i < pts.length - 1; i++) {
-    const t0 = i / (pts.length - 1), t1 = (i + 1) / (pts.length - 1);
-    out.push(limb(pts[i], pts[i + 1], MathUtils.lerp(r0, r1, t0), MathUtils.lerp(r0, r1, t1), paint, seg));
+  const curve = new CatmullRomCurve3(pts.map((p) => new Vector3(...p)));
+  const rings = (pts.length - 1) * 8;
+  const radial = around(seg, 9);
+  const g = new TubeGeometry(curve, rings, 1, radial, false);
+  const pos = g.getAttribute("position") as BufferAttribute;
+  const unit = new Float32Array(pos.count * 3);
+  const centre = new Vector3();
+  // the tube comes with radius 1: pull every ring in to its tapered size
+  for (let i = 0; i <= rings; i++) {
+    curve.getPointAt(i / rings, centre);
+    const r = MathUtils.lerp(r0, r1, i / rings);
+    for (let j = 0; j <= radial; j++) {
+      const v = i * (radial + 1) + j;
+      _p.fromBufferAttribute(pos, v).sub(centre);
+      unit.set([_p.x, i / rings - 0.5, _p.z], v * 3);
+      _p.multiplyScalar(r).add(centre);
+      pos.setXYZ(v, _p.x, _p.y, _p.z);
+    }
   }
-  return out;
+  const tip = pts[pts.length - 1];
+  return [colorize(g, unit, paint), blob(tip, [r1, r1, r1], paint, [0, 0, 0], [7, 5])];
 }
 
 /**
@@ -142,8 +164,8 @@ export interface ShellSpec {
  * `place` maps (u, v, w) into the animal's frame (a Matrix4 that must not mirror).
  */
 export function spiralShell(s: ShellSpec, place: Matrix4) {
-  const steps = Math.max(8, Math.round(s.turns * (s.steps ?? 14)));
-  const radial = s.radial ?? 9;
+  const steps = Math.max(8, Math.round(s.turns * (s.steps ?? 14) * ROUND));
+  const radial = around(s.radial ?? 9, 16);
   const dir = s.dir ?? 1;
   const phase = s.phase ?? 0;
   const ln = Math.log(s.shrink);

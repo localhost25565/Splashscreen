@@ -75,6 +75,7 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
   const root = new Group();
   const body = new Group();
   root.add(body);
+  const uniforms = { uPhase: { value: 0 }, uAmp: { value: 0 }, uPec: { value: 0 }, uZ0: { value: 0 }, uZ1: { value: 0 }, uK: { value: 3.6 }, uEA: { value: 0.2 }, uWave: { value: 1 }, uBend: { value: 0 }, uClamp: { value: 0 }, uFlare: { value: 0 } };
   const mesh = (g: BufferGeometry, parent: Object3D, at?: Vector3 | [number, number, number]) => {
     const m = new Mesh(g, material);
     m.frustumCulled = false;
@@ -105,6 +106,8 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
       shell.rotation.z = 0.22 * k;
     }
     walk += dt * (3 + move * 9);
+    // crabs and crayfish raise their claws higher when alarmed
+    if (p.claw) uJ.uClaw.value.z = p.claw[2] + 0.6 * uniforms.uFlare.value;
     // shrimp limbs are animated on the GPU (see jointShader)
     uJ.uT.value = t;
     uJ.uWalk.value = walk;
@@ -124,7 +127,7 @@ export function buildCritter(species: SpeciesId, variant?: string): FishModel {
     root,
     body,
     material,
-    uniforms: { uPhase: { value: 0 }, uAmp: { value: 0 }, uPec: { value: 0 }, uZ0: { value: 0 }, uZ1: { value: 0 }, uK: { value: 3.6 }, uEA: { value: 0.2 }, uWave: { value: 1 }, uBend: { value: 0 } },
+    uniforms,
     length: (nb.max.z - nb.min.z) * s,
     total: (bb.max.z - bb.min.z) * s,
     noseZ: nb.max.z * s,

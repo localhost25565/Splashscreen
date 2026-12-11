@@ -73,14 +73,15 @@ export function buildSnail(species: SpeciesId, variant: string): CritterParts {
   for (const s of [1, -1] as const) {
     const base: V3 = [s * fw * 0.4, 0.2, hz + 0.02];
     const tip: V3 = [s * (fw * 0.4 + 0.07), 0.2 + 0.1 * sp.tent, hz + 0.1 + 0.06 * sp.tent];
-    head.push(limb(base, tip, 0.024, 0.014, look.head, 5));
+    const bend: V3 = [(base[0] + tip[0]) / 2 + s * 0.012, (base[1] + tip[1]) / 2 + 0.018, (base[2] + tip[2]) / 2 - 0.012];
+    head.push(...tube([base, bend, tip], 0.026, 0.012, look.head, 5));
     // eyes: dots on the tips, or little bumps lower down
     const ep: V3 = sp.eyeTip ? tip : [s * (fw * 0.4 + 0.045), 0.16, hz + 0.1];
     head.push(blob(ep, [0.026, 0.026, 0.026], look.eye, [0, 0, 0], [7, 5]));
     if (sp.feelers) {
       head.push(...tube([[s * 0.05, 0.1, hz + 0.18], [s * 0.1, 0.07, hz + 0.34], [s * 0.18, 0.05, hz + 0.52], [s * 0.3, 0.04, hz + 0.62]], 0.02, 0.006, look.foot, 5));
     } else {
-      head.push(limb([s * 0.05, 0.09, hz + 0.2], [s * 0.1, 0.07, hz + 0.3], 0.018, 0.008, look.foot, 4));
+      head.push(...tube([[s * 0.05, 0.09, hz + 0.2], [s * 0.1, 0.07, hz + 0.3]], 0.018, 0.008, look.foot, 4));
     }
   }
   if (sp.siphon) {

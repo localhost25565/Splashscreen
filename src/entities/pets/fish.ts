@@ -38,6 +38,13 @@ export class Fish extends Pet {
   private chaseT = 0;
   protected chaseCool = 4 + Math.random() * 10;
   private chaseHostile = false;
+  private chaseBit = false;
+  /** seconds left bolting from an attack, and an all-out swimming speed for this frame (0 = normal) */
+  private boltT = 0;
+  private boltSpeed = 0;
+  protected rush = 0;
+  /** heading for food this frame */
+  protected feeding = false;
   /** plant nibbling (see nibbleRoutine) */
   protected nibT = 0;
   protected nibCool = 8 + Math.random() * 14;
@@ -109,6 +116,9 @@ export class Fish extends Pet {
     let speed = d.speed * this.computeVigor(w.temp, w.oxygen);
     let urgency = 1;
     this.begging = false;
+    this.feeding = false;
+    this.rush = 0;
+    this.boltT -= dt;
 
     if (this.hunger < 80 && w.nearestFood(this.pos, _tmp, d.diet)) {
       this.target.copy(_tmp);
@@ -116,6 +126,7 @@ export class Fish extends Pet {
       this.target.y = Math.max(this.target.y, w.floorAt(_tmp.x, _tmp.z) + this.model.down * 0.85 + 0.22);
       speed *= 1.5;
       urgency = 2.2;
+      this.feeding = true;
     } else if (w.oxygen < 30) {
       // gasp near the surface
       if (this.wanderTimer <= 0 || this.target.y < TANK.h - 0.7) {
@@ -136,10 +147,15 @@ export class Fish extends Pet {
     }
 
     speed *= this.stroke(dt);
+    // an attack or an escape is a sprint: top speed all the way, no easing in on arrival
+    if (this.rush) {
+      speed = this.rush * this.vigor;
+      urgency = 3;
+    }
     // seek
     _desired.subVectors(this.target, this.pos);
     const dist = _desired.length();
-    if (dist > 0.0001) _desired.multiplyScalar(Math.min(speed, dist * 1.2 + 0.1) / dist);
+    if (dist > 0.0001) _desired.multiplyScalar(Math.min(speed, dist * (this.rush ? 8 : 1.2) + 0.1) / dist);
     // walls & floor & obstacles
     this.avoid(w, _desired, speed);
     if (d.schooling && urgency === 1 && this.fleeT <= 0 && !this.sick && this.nibT <= 0) this.flock(w, _desired, speed);
@@ -163,6 +179,21 @@ export class Fish extends Pet {
     // 0. frightened: bolt away from whatever scared us
     if (this.fleeT > 0) {
       this.fleeT -= dt;
+      if (this.boltT > 0) {
+        // dart across the tank: a far corner away from the attacker, then another
+        if (this.wanderTimer <= 0 || this.pos.distanceToSquared(this.target) < 0.5) {
+          let best = -1;
+          for (let i = 0; i < 6; i++) {
+            this.pickWander();
+            const far = this.target.distanceToSquared(this.fleeFrom);
+            if (far > best) { best = far; _c1.copy(this.target); }
+          }
+          this.target.copy(_c1);
+          this.wanderTimer = 0.9;
+        }
+        this.rush = this.boltSpeed;
+        return;
+      }
       _tmp.subVectors(this.pos, this.fleeFrom);
       _tmp.y *= 0.4;
       const l = _tmp.length() || 1;
@@ -325,6 +356,19 @@ export class Fish extends Pet {
     this.interrupt();
   }
 
+  /** fins spread while chasing: fully in a fight, partly in a game of tag */
+  protected override get excitement() {
+    return this.chaseT > 0 ? (this.chaseHostile ? 1 : 0.7) : 0;
+  }
+
+  /** chased: sprint away for `secs` */
+  bolt(from: Vector3, secs: number, speed = 2.7) {
+    this.scare(from, secs);
+    this.boltT = secs;
+    this.boltSpeed = speed;
+    this.wanderTimer = 0;
+  }
+
   // ------------------------------------------------------------ helpers for species
   /** nearest living pet of a species */
   protected nearestOther(w: PetWorld, species: SpeciesId, maxD: number): Pet | null {
@@ -352,8 +396,11 @@ export class Fish extends Pet {
   protected startChase(t: Pet, hostile: boolean) {
     this.chaseTarget = t;
     this.chaseHostile = hostile;
+    this.chaseBit = false;
     this.chaseT = 3 + Math.random() * 2.5;
     this.chaseCool = 14 + Math.random() * 12;
+    // the other one makes a run for it (a little slower in a game of tag)
+    if (t instanceof Fish) t.bolt(this.pos, this.chaseT, hostile ? 2.7 : 2);
   }
 
   /** An ongoing chase (hostile bettas, playful guppies). True while it is chasing. */
@@ -366,16 +413,18 @@ export class Fish extends Pet {
     }
     this.chaseT -= dt;
     this.target.copy(t.pos);
-    this.paceMul = this.chaseHostile ? 1.9 : 1.6;
-    if (this.chaseHostile && this.pos.distanceTo(t.pos) < this.radius + t.radius * 0.5 + 0.3) {
-      // flare! the victim bolts, and any schooling fish nearby scatter too
-      t.scare(this.pos, 2.5);
-      // ...and a nip: fin damage and stress, like a real betta
+    this.paceMul = 1.6;
+    this.rush = this.chaseHostile ? 3.2 : 2.4;
+    if (this.chaseHostile && !this.chaseBit && this.pos.distanceTo(t.pos) < this.radius + t.radius * 0.5 + 0.3) {
+      // the bite: the victim bolts, and any schooling fish nearby scatter too
+      if (t instanceof Fish) t.bolt(this.pos, 1.8);
+      // ...fin damage and stress, like a real betta (once per chase; it keeps after them a moment)
       t.health = Math.max(0, t.health - 7);
       t.happiness = Math.max(0, t.happiness - 12);
       for (const o of w.fish) if (o !== this && o !== t && o.def.schooling && o.pos.distanceToSquared(t.pos) < 1.8 * 1.8) o.scare(this.pos, 1.6);
       w.puff(this.pos.x, this.pos.y, this.pos.z);
-      this.chaseT = 0;
+      this.chaseBit = true;
+      this.chaseT = Math.min(this.chaseT, 1.4);
     }
     return true;
   }
