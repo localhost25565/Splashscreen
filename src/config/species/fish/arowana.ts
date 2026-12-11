@@ -11,7 +11,7 @@ export const arowana: SpeciesDef = {
   facts: ["Upturned mouth for snatching things at the surface", "Two barbels on the chin feel for prey", "Big, mirror-like scales"],
   speed: 1.2,
   turn: 2.2,
-  size: 2.9,
+  size: 3.3,
   bioload: 2.4,
   hungerRate: 0.4,
   tempMin: 24,

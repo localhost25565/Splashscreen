@@ -40,8 +40,8 @@ function plain(g: BufferGeometry) {
 const PROFILE = {
   len: 1,
   t: [0, 0.1, 0.3, 0.55, 0.8, 0.93, 1],
-  h: [0.03, 0.055, 0.075, 0.085, 0.08, 0.062, 0.034],
-  w: [0.013, 0.024, 0.038, 0.046, 0.044, 0.034, 0.014],
+  h: [0.036, 0.068, 0.095, 0.108, 0.1, 0.075, 0.04],
+  w: [0.016, 0.03, 0.048, 0.058, 0.054, 0.04, 0.016],
   // the belly sags a little and the head tips up, so the mouth faces the surface
   y: [0, -0.002, -0.006, -0.008, 0, 0.012, NOSE_UP],
 };
@@ -57,7 +57,7 @@ export function arowanaDesign(variant?: string): FishDesign {
     profile: PROFILE,
     bodyRes: [110, 20],
     eye: { r: 0.026, ring: 0xd9b45a },
-    pectoral: { scale: 1.0, c0: CLEAR0, c1: CLEAR1 },
+    pectoral: { scale: 1.3, c0: CLEAR0, c1: CLEAR1 },
     // a stiff body: only the rear bends, the long anal fin does the rest of the work
     wave: { k: 2.6, front: 0.1, amp: 0.55, start: 0.5 },
 
