@@ -58,30 +58,8 @@ export class CleaningSystem {
   private spawnCooldown = 0;
 
   constructor() {
-    // Unlit, so a flat colour would read as a sticker next to the lit room and the murk films over it. The patch is shaded
-    // in its shader instead: thicker and deeper toward the middle, a mottled surface, a darker rim where it thins to a soft
-    // edge, and a wet glint on its upper left.
-    const mat = new MeshBasicMaterial({ transparent: true, opacity: 0.86, depthWrite: false, side: DoubleSide });
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = "varying vec2 vAUv;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvAUv = uv;");
-      sh.fragmentShader = "varying vec2 vAUv;\n" + sh.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-{
-  vec2 q = (vAUv - 0.5) * 2.0;
-  float r = length(q);
-  float seed = dot(diffuseColor.rgb, vec3(37.0, 11.0, 23.0));
-  float n = sin(q.x * 9.0 + seed) * sin(q.y * 8.0 - seed * 1.7) * 0.5 + 0.5;
-  float n2 = sin(q.x * 21.0 - seed * 2.3 + q.y * 5.0) * sin(q.y * 19.0 + seed) * 0.5 + 0.5;
-  float core = 1.0 - smoothstep(0.0, 0.95, r);
-  float rim = smoothstep(0.55, 0.92, r) * (1.0 - smoothstep(0.92, 1.0, r));
-  diffuseColor.rgb *= 0.62 + 0.5 * core + 0.22 * (n - 0.5) + 0.14 * (n2 - 0.5) - 0.2 * rim;
-  diffuseColor.rgb += smoothstep(0.5, 0.1, length(q - vec2(-0.3, 0.32))) * 0.13;
-  diffuseColor.a *= (0.78 + 0.22 * core) * smoothstep(1.0, 0.8, r);
-}`,
-      );
-    };
-    mat.customProgramCacheKey = () => "algae-patch";
+    // Unlit, so its depth is painted on the patch itself (SHARED.algae: a darker blob, a lighter one on top and a glint)
+    const mat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, side: DoubleSide });
     this.algaeMesh = new InstancedMesh(SHARED.algae, mat, this.maxAlgae);
     this.algaeMesh.count = 0;
     this.algaeMesh.frustumCulled = false;
