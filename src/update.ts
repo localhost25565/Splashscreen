@@ -1,11 +1,16 @@
 // Seamless updates. A new build installs in the background (scripts/build.ts: its service worker waits instead of
 // taking over). It is only switched on at a moment nobody is playing, then the page reloads onto it:
 //  - at start-up, still behind the loading bubbles: the player just sees the usual boot;
+//  - while the game is paused or the pet store is open (nothing is being played);
 //  - when the tab or app goes to the background: the game is saved, and the new version is there on return.
 // A game being played is never reloaded under the player's hands.
 import { bubbleHandoff } from "./ui/bubbleWipe";
 
 const CHECK_EVERY = 30 * 60 * 1000; // ask the server for a new build every 30 minutes while the game is open
+
+let applyNow = () => {};
+/** switch to a downloaded build now, if there is one (a no-op otherwise): call it at a quiet moment, such as a pause or the store opening */
+export const applyUpdate = () => applyNow();
 
 export function initUpdates(save: () => void) {
   if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator && isSecureContext) void run(save);
@@ -27,6 +32,7 @@ async function run(save: () => void) {
       reg.waiting.postMessage("activate");
     }
   };
+  applyNow = apply;
   // the new worker took over: reload onto it (progress is saved first, and the next page shows its own boot bubbles)
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!hadController || !applying) return;

@@ -31,7 +31,7 @@ src/
     economy.ts           payouts, hunger pace, pet names
   graphics.ts            Auto / Low / High quality switch and adaptive resolution
   haptics.ts             vibration feedback on supported phones (a system tick on iPhone)
-  update.ts              seamless updates: registers the service worker; a new build waits, then switches on at start-up or when the app is backgrounded (saves first), never mid-play
+  update.ts              seamless updates: registers the service worker; a new build waits, then switches on at start-up or when the app is backgrounded (saves first), never mid-play (also while paused or shopping)
   prefs.ts               comfort settings: reduce motion and the left-handed 3D layout
   styles.css             HUD and panel styles
   save.ts                localStorage state: save version 2 keeps a list of tanks (TankSave); the active one is unpacked flat into GameState

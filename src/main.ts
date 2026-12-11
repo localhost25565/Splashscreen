@@ -25,7 +25,7 @@ import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
 import { cropPopup, isPhoto, loadPhoto, photoPopup } from "./ui/photo";
 import { bubbleBoot, bubbleOpen, bubbleWipe } from "./ui/bubbleWipe";
-import { initUpdates } from "./update";
+import { applyUpdate, initUpdates } from "./update";
 import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
@@ -2044,7 +2044,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) save();
 });
 window.addEventListener("pagehide", save);
-initUpdates(save); // new builds switch on at start-up or when the app is backgrounded, never mid-play
+initUpdates(save); // new builds switch on at start-up or when the app is backgrounded, never mid-play (also while paused or shopping)
 
 // ------------------------------------------------------------------ HUD refresh
 let hudTimer = 0;
@@ -2247,6 +2247,7 @@ function frame(now: number) {
   if (!document.hidden && !capped) adaptResolution(Math.min(rawDt, 0.1));
 
   if (paused) {
+    applyUpdate(); // nobody is playing: a downloaded new version can switch on now
     simAcc = 0;
     sound.setAmbience(false, false);
     // nothing moves while paused, so the frame is only drawn again when something changed (a resize, a graphics
@@ -2262,6 +2263,7 @@ function frame(now: number) {
   pausedDirty = true; // the first paused frame is drawn straight away
   // while the store is open the home tank is off screen: simulate it at ~5 Hz (one heavy tick would otherwise hitch every few frames on 120/144 Hz screens), only animate/draw the store
   if (store.isOpen) {
+    applyUpdate(); // shopping, not playing: a downloaded new version can switch on now
     sound.setAmbience(false, false); // the home tank is off screen
     if (!storeWasOpen) {
       hud.clearFloaters(); // a "+$" from just before going in shouldn't float over the store
