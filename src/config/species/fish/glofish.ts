@@ -21,7 +21,7 @@ export const glofish: SpeciesDef = {
   blurb: "A glowing tetra in a bright neon colour. Loves to school!",
   speed: 1.15,
   turn: 3.6,
-  size: 0.75,
+  size: 1.14,
   bioload: 0.5,
   hungerRate: 0.3,
   tempMin: 21,

@@ -11,7 +11,7 @@ export const kuhli: SpeciesDef = {
   blurb: "Shy striped eel-like bottom dweller. Likes friends.",
   speed: 0.75,
   turn: 3,
-  size: 1.45,
+  size: 1.53,
   bioload: 0.5,
   hungerRate: 0.3,
   tempMin: 24,

@@ -11,7 +11,7 @@ export const barb: SpeciesDef = {
   blurb: "Bold black stripes on gold. Zippy, and a bit of a fin nipper.",
   speed: 1.5,
   turn: 3.6,
-  size: 0.8,
+  size: 1.14,
   bioload: 0.6,
   hungerRate: 0.33,
   tempMin: 22,

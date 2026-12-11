@@ -45,8 +45,8 @@ const RULES: MixRule[] = [
   { by: ["axolotl"], hits: (d) => (smallShrimp(d) ? 0.15 : 0), note: () => "Nervous: an axolotl eats small shrimp" },
   { by: ["musk"], hits: (d) => (smallShrimp(d) ? 0.15 : d.kind === "snail" && d.size <= 0.35 ? 0.1 : 0), note: (d) => (d.kind === "snail" ? "Nervous: the musk turtle eats small snails" : "Nervous: the musk turtle eats small shrimp") },
   // big mouths in the open water: angelfish snap up tiny fish, and an arowana takes anything small enough
-  { by: ["angel"], hits: (d) => (isFish(d) && d.size <= 0.65 ? 0.25 : smallShrimp(d) ? 0.1 : 0), note: (d) => (d.kind === "shrimp" ? "Nervous: an angelfish may snap up small shrimp" : "Nervous: an angelfish eats tiny fish") },
-  { by: ["arowana"], hits: (d) => (isFish(d) && d.id !== "arowana" && d.size <= 1.0 ? 0.35 : smallShrimp(d) ? 0.15 : 0), note: (d) => (d.kind === "shrimp" ? "Nervous: an arowana snaps at shrimp that swim up" : "Stressed: an arowana hunts small fish") },
+  { by: ["angel"], hits: (d) => (isFish(d) && d.size <= 0.95 && d.id !== "betta" ? 0.25 : smallShrimp(d) ? 0.1 : 0), note: (d) => (d.kind === "shrimp" ? "Nervous: an angelfish may snap up small shrimp" : "Nervous: an angelfish eats tiny fish") },
+  { by: ["arowana"], hits: (d) => (isFish(d) && d.id !== "arowana" && d.size <= 1.2 ? 0.35 : smallShrimp(d) ? 0.15 : 0), note: (d) => (d.kind === "shrimp" ? "Nervous: an arowana snaps at shrimp that swim up" : "Stressed: an arowana hunts small fish") },
   // crabs and crayfish
   {
     by: ["panther"],

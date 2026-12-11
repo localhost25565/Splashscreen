@@ -107,7 +107,7 @@ export const guppy: SpeciesDef = {
   blurb: "Tiny & zippy with a big painted tail.",
   speed: 1.05,
   turn: 3.2,
-  size: 0.62,
+  size: 0.75,
   bioload: 0.6,
   hungerRate: 0.33,
   tempMin: 22,

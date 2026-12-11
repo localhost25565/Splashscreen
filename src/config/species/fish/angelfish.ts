@@ -11,7 +11,7 @@ export const angel: SpeciesDef = {
   facts: ["Tall, kite-shaped body with long trailing fins", "Likes tall plants to glide between", "Small fish can end up as snacks"],
   speed: 0.7,
   turn: 2.2,
-  size: 1.65,
+  size: 1.76,
   bioload: 1.3,
   hungerRate: 0.3,
   tempMin: 24,

@@ -11,7 +11,7 @@ export const tetra: SpeciesDef = {
   blurb: "Glowing stripe. Loves to school with friends!",
   speed: 1.2,
   turn: 3.8,
-  size: 0.6,
+  size: 0.76,
   bioload: 0.4,
   hungerRate: 0.3,
   tempMin: 21,

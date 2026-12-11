@@ -12,7 +12,7 @@ export const muskTurtle: SpeciesDef = {
   blurb: "A small, bottom-walking turtle that almost never leaves the water. Give it a Basking Platform to haul out on.",
   speed: 0.4,
   turn: 2.2,
-  size: 1.0,
+  size: 1.3,
   bioload: 1.1,
   hungerRate: 0.18,
   tempMin: 20,
