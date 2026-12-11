@@ -14,6 +14,7 @@ import { guppy, guppyDesign } from "./designs/guppy";
 import { silverDollar } from "./designs/silverDollar";
 import { buildDwarfFrog } from "./rigs/dwarfFrog";
 import { buildAxolotl } from "./rigs/axolotl";
+import { buildMuskTurtle } from "./rigs/muskTurtle";
 import { kuhliLoach } from "./designs/kuhliLoach";
 import { neonTetra } from "./designs/neonTetra";
 import { tigerBarb } from "./designs/tigerBarb";
@@ -37,6 +38,7 @@ export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
 const CUSTOM_MODELS: Partial<Record<SpeciesId, (seed?: number, variant?: string) => FishModel>> = {
   dwarf: buildDwarfFrog,
   axolotl: buildAxolotl,
+  musk: buildMuskTurtle,
 };
 
 export interface FishModel {

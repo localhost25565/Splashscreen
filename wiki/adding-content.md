@@ -18,7 +18,8 @@ Pet                     stats, saving, model, swimming physics, death        (en
 │   ├─ SilverDollar     nibbles plants, startles
 │   ├─ Goldfish         pecks the gravel, eats duckweed
 │   ├─ DwarfFrog        kick-and-glide, nocturnal, sniffs the gravel, gulps air
-│   └─ Axolotl          tail, gills and legs sway with its swimming
+│   ├─ Axolotl          tail, gills and legs sway with its swimming
+│   └─ MuskTurtle       bottom plodder, long rests, rare surface rest
 │   (Kuhli Loach and Tiger Barb use plain Fish)
 └─ Critter              crawling on gravel and glass, hop-swims
     ├─ Shrimp           kind "shrimp": dissolves when it dies (crabs and crayfish too)

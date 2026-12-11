@@ -19,6 +19,7 @@ import { goldfish } from "./fish/goldfish";
 import { kuhli } from "./fish/kuhli";
 import { dwarf } from "./fish/dwarfFrog";
 import { silver } from "./fish/silverDollar";
+import { muskTurtle } from "./fish/muskTurtle";
 import { cherry } from "./shrimp/cherry";
 import { amano } from "./shrimp/amano";
 import { bamboo } from "./shrimp/bamboo";
@@ -37,7 +38,7 @@ import { pond } from "./snails/pond";
 
 /** Every species, in store / menu order. */
 export const SPECIES: Record<SpeciesId, SpeciesDef> = {
-  betta, guppy, tetra, glofish, barb, goldfish, kuhli, dwarf, axolotl, silver,
+  betta, guppy, tetra, glofish, barb, goldfish, kuhli, dwarf, axolotl, musk: muskTurtle, silver,
   // freshwater shrimp
   cherry, amano, bamboo, vampire, ghost, crystal,
   // snails
