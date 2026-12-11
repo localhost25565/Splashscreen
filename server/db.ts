@@ -30,7 +30,7 @@ export async function migrate() {
       id            uuid primary key,
       from_id       uuid not null references players(id) on delete cascade,
       to_id         uuid not null references players(id) on delete cascade,
-      kind          text not null check (kind in ('gift', 'trade')),
+      kind          text not null,
       pet           jsonb not null,
       want_id       int,
       want_preview  jsonb,
@@ -50,6 +50,10 @@ export async function migrate() {
       primary key (player_id, friend_id)
     )`;
   await sql`create index if not exists friends_friend on friends (friend_id)`;
+  // sales came later: a price on the offer, and "sale" as a kind (older databases had a gift/trade-only check)
+  await sql`alter table offers add column if not exists price int`;
+  await sql`alter table offers drop constraint if exists offers_kind_check`;
+  await sql`alter table offers add constraint offers_kind_check check (kind in ('gift', 'trade', 'sale'))`;
   await sql`create index if not exists offers_from on offers (from_id) where not from_settled`;
   await sql`create index if not exists offers_to on offers (to_id) where not to_settled`;
 }
@@ -70,8 +74,10 @@ export interface OfferRow {
   to_id: string;
   from_name: string;
   to_name: string;
-  kind: "gift" | "trade";
+  kind: "gift" | "trade" | "sale";
   pet: Record<string, unknown>;
+  /** a sale's price in cents (the buyer's game pays it, the seller's game is paid) */
+  price: number | null;
   want_id: number | null;
   want_preview: Record<string, unknown> | null;
   want_pet: Record<string, unknown> | null;

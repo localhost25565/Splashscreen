@@ -5,7 +5,7 @@ import { SPECIES, TANK_SIZES, type SpeciesId } from "../config";
 import type { FishSave, TankSave } from "../save";
 import { ApiError } from "../net/api";
 import { nameProblem, petLabel, type Multiplayer, type Offer, type PetRef, type PlayerInfo, type VisitedPlayer } from "../net/multiplayer";
-import { $ } from "./hud";
+import { $, fmtMoney } from "./hud";
 import { icon, iconText, type IconName } from "./icons";
 import { fishThumb, itemThumb } from "./thumbs";
 import type { Panels } from "./panels";
@@ -288,7 +288,7 @@ export class PlayersUi {
       page.appendChild(el("h3", "mp-h", "Waiting for an answer"));
       for (const o of outgoing) page.appendChild(this.offerCard(o));
     }
-    if (!incoming.length && !outgoing.length) page.appendChild(el("p", "mp-note", "No offers right now. Visit a friend's tank to give them a pet or offer a trade."));
+    if (!incoming.length && !outgoing.length) page.appendChild(el("p", "mp-note", "No offers right now. Open a friend to give, sell or trade them a pet."));
   }
 
   /** one player: their initial, name, tanks and pets, and whether they're online (tap to see their tanks) */
@@ -374,18 +374,26 @@ export class PlayersUi {
     if (o.kind === "trade" && o.want) {
       pics.insertAdjacentHTML("beforeend", icon("swap"));
       pics.appendChild(this.petImg(o.want));
+    } else if (o.kind === "sale") {
+      pics.insertAdjacentHTML("beforeend", icon("swap"));
+      pics.appendChild(el("span", "mp-price", "$" + fmtMoney(o.price ?? 0)));
     } else pics.insertAdjacentHTML("beforeend", icon("gift"));
     card.appendChild(pics);
     const pet = `${o.pet.name} the ${petLabel(o.pet)}`;
     const want = o.want ? `${o.want.name} the ${petLabel(o.want)}` : "";
+    const price = "$" + fmtMoney(o.price ?? 0);
     const text =
       o.mine === "to"
         ? o.kind === "gift"
           ? `${o.from.name} wants to give you ${pet}.`
-          : `${o.from.name} offers ${pet} for your ${want}.`
+          : o.kind === "sale"
+            ? `${o.from.name} wants to sell you ${pet} for ${price}.`
+            : `${o.from.name} offers ${pet} for your ${want}.`
         : o.kind === "gift"
           ? `${pet} is waiting for ${o.to.name} to say yes.`
-          : `Your ${pet} for ${o.to.name}'s ${want}: waiting for an answer.`;
+          : o.kind === "sale"
+            ? `${pet} is for sale to ${o.to.name} for ${price}: waiting for an answer.`
+            : `Your ${pet} for ${o.to.name}'s ${want}: waiting for an answer.`;
     card.appendChild(el("p", "", text));
     const actions = el("div", "mp-offer-actions");
     const btn = (label: string, ic: IconName, cls: string, run: () => Promise<string | null>) => {
@@ -405,7 +413,8 @@ export class PlayersUi {
     };
     if (o.mine === "to") {
       btn("No thanks", "close", "ghost", () => this.mp.decline(o));
-      btn(o.kind === "gift" ? "Accept" : "Trade", o.kind === "gift" ? "gift" : "swap", "primary", () => this.mp.accept(o));
+      if (o.kind === "sale") btn(`Buy ${price}`, "money", "primary", () => this.mp.accept(o));
+      else btn(o.kind === "gift" ? "Accept" : "Trade", o.kind === "gift" ? "gift" : "swap", "primary", () => this.mp.accept(o));
     } else btn("Take back", "rotateCcw", "ghost", () => this.mp.cancel(o));
     card.appendChild(actions);
     return card;
@@ -432,10 +441,7 @@ export class PlayersUi {
     }
     p.tanks.forEach((t, i) => body.appendChild(this.tankCard(p, t, i)));
     if (this.mp.profile) {
-      const g = el("button", "btn big mp-gift");
-      g.innerHTML = iconText("gift", `Give ${p.name} one of your pets`);
-      g.addEventListener("click", () => this.gift(p));
-      body.appendChild(g);
+      body.appendChild(this.sendButtons(p));
     }
     this.friendButton(body, p);
   }
@@ -485,11 +491,8 @@ export class PlayersUi {
     const t = v.player.tanks[v.tank];
     const pets = t.fish.filter((f) => !f.dead);
     if (this.mp.profile) {
-      const g = el("button", "btn big mp-gift");
-      g.innerHTML = iconText("gift", `Give ${v.player.name} one of your pets`);
-      g.addEventListener("click", () => this.gift(v.player));
-      body.appendChild(g);
-    } else body.appendChild(el("p", "mp-note", "Pick a player name (Players button) to send gifts and trades."));
+      body.appendChild(this.sendButtons(v.player));
+    } else body.appendChild(el("p", "mp-note", "Pick a player name (Friends button) to send gifts, sales and trades."));
     if (!pets.length) return void body.appendChild(el("p", "mp-note", "No pets in this tank."));
     body.appendChild(el("p", "mp-note", `Like one of ${v.player.name}'s pets? Offer one of yours for it.`));
     for (const f of pets) {
@@ -509,7 +512,45 @@ export class PlayersUi {
     }
   }
 
-  // ---- gifts and trades -----------------------------------------------------------------------------------------
+  /** Give and Sell, side by side */
+  private sendButtons(to: VisitedPlayer) {
+    const row = el("div", "mp-send");
+    const g = el("button", "btn big mp-gift");
+    g.innerHTML = iconText("gift", "Give a pet");
+    g.addEventListener("click", () => this.gift(to));
+    const s = el("button", "btn big mp-sell");
+    s.innerHTML = iconText("money", "Sell a pet");
+    s.addEventListener("click", () => this.sell(to));
+    row.append(g, s);
+    return row;
+  }
+
+  // ---- gifts, sales and trades -----------------------------------------------------------------------------------
+  private sell(to: VisitedPlayer) {
+    sound.click();
+    this.pickMyPet(`Sell ${to.name} a pet`, `Which pet do you want to sell to ${to.name}?`, (mine) => {
+      const suggest = known(mine.species) ? SPECIES[mine.species].price : 100;
+      popup({
+        title: `Sell ${mine.name}?`,
+        text: `Set a price for ${mine.name} the ${petLabel(mine)} (the store price is $${fmtMoney(suggest)}). If ${to.name} buys, you get the money; until then ${mine.name} waits at the pet post office (you can take the offer back).`,
+        ok: "Offer to sell",
+        input: fmtMoney(suggest),
+        inputMode: "decimal",
+        onOk: async (v) => {
+          const n = Number(v.replace(/[$,\s]/g, ""));
+          if (!Number.isFinite(n) || n <= 0) return "Type a price, like 4.50";
+          const cents = Math.round(n * 100);
+          if (cents < 1 || cents > 999_999) return "Prices go from $0.01 to $9,999.99";
+          const err = await this.mp.send(to, mine, undefined, cents);
+          if (err) return err;
+          this.host.toast(`${mine.name} is offered to ${to.name} for $${fmtMoney(cents)}`, "money");
+          this.render();
+          return null;
+        },
+      });
+    });
+  }
+
   private gift(to: VisitedPlayer) {
     sound.click();
     this.pickMyPet(`Give ${to.name} a pet`, `Who should go and live with ${to.name}?`, (mine) => {
@@ -616,14 +657,17 @@ export class PlayersUi {
  * A small in-game popup whose OK runs an async action: the buttons wait while it runs, and an error message it
  * returns is shown in the popup instead of closing it. With `input`, a text field (max 16 characters) is shown.
  */
-function popup(o: { title: string; text: string; ok: string; cancel?: string; input?: string; onOk: (value: string) => Promise<string | null>; onCancel?: () => void }) {
+function popup(o: { title: string; text: string; ok: string; cancel?: string; input?: string; inputMode?: string; onOk: (value: string) => Promise<string | null>; onCancel?: () => void }) {
   const wrap = el("div");
   wrap.id = "confirmPopup";
   wrap.innerHTML = `<div class="pill"><h2></h2><p></p>${o.input !== undefined ? '<input type="text" maxlength="16" autocomplete="off" spellcheck="false" autocapitalize="words">' : ""}<p class="mp-err" hidden></p><div class="actions"><button class="btn"></button><button class="btn primary"></button></div></div>`;
   wrap.querySelector("h2")!.textContent = o.title;
   wrap.querySelector("p")!.textContent = o.text;
   const field = wrap.querySelector<HTMLInputElement>("input");
-  if (field) field.value = o.input!;
+  if (field) {
+    field.value = o.input!;
+    if (o.inputMode) field.inputMode = o.inputMode;
+  }
   const errEl = wrap.querySelector<HTMLElement>(".mp-err")!;
   const [cancel, ok] = wrap.querySelectorAll<HTMLButtonElement>(".actions button");
   cancel.textContent = o.cancel ?? "Cancel";
@@ -650,6 +694,7 @@ function popup(o: { title: string; text: string; ok: string; cancel?: string; in
     field?.focus();
   };
   cancel.addEventListener("click", dismiss);
+  field?.addEventListener("input", () => (errEl.hidden = true)); // the last error was about the old text
   wrap.addEventListener("click", (e) => e.target === wrap && dismiss());
   ok.addEventListener("click", () => void accept());
   field?.addEventListener("keydown", (e) => {

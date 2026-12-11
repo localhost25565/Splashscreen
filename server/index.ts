@@ -19,6 +19,8 @@ const MAX_TANKS = 10;
 const MAX_PET_BYTES = 4_000;
 /** open (unanswered) offers one player may have out at once */
 const MAX_OPEN_OFFERS = 10;
+/** highest price a pet can be sold for, in cents ($9,999.99) */
+const MAX_PRICE = 999_999;
 /** most friends one player can have */
 const MAX_FRIENDS = 200;
 /** a player counts as online when the game checked in this recently */
@@ -127,6 +129,7 @@ function offerOut(o: OfferRow, me: string) {
     wantId: o.want_id,
     want: o.want_preview,
     wantPet: o.want_pet,
+    price: o.price,
     settled: mine === "from" ? o.from_settled : o.to_settled,
     createdAt: o.created_at,
     decidedAt: o.decided_at,
@@ -249,10 +252,13 @@ route("DELETE", "/api/friends/:id", async (req, { id }) => {
   return { ok: true };
 });
 
-/** one player's tanks, to visit */
+/** one player's tanks, to visit: only for their friends, and for players they added (to see who added you) */
 route("GET", "/api/players/:id", async (req, { id }) => {
   limit(req, "visit", 60, 60_000);
+  const me = await auth(req);
   if (!UUID.test(id)) throw new HttpError(404, "No such player");
+  const [link] = await sql`select 1 from friends where (player_id = ${me.id} and friend_id = ${id}) or (player_id = ${id} and friend_id = ${me.id}) limit 1`;
+  if (!link) throw new HttpError(404, "Add them as a friend to see their tanks");
   const [p]: PlayerRow[] = await sql`select id, name, tanks, tank_count, pet_count, updated_at, last_seen from players where id = ${id}`;
   if (!p) throw new HttpError(404, "No such player");
   return { id: p.id, name: p.name, tanks: p.tanks, lastSeen: p.last_seen, updatedAt: p.updated_at, online: Date.now() - new Date(p.last_seen).getTime() < ONLINE_MS };
@@ -274,14 +280,20 @@ route("GET", "/api/offers", async (req) => {
   return { offers: rows.map((o) => offerOut(o, me.id)), addedYou: n };
 });
 
-/** send a gift, or propose a trade for one of their pets. The id is made by the game so a retry can't send twice. */
+/** send a gift, offer a pet for sale, or propose a trade for one of their pets (only to players on your friends list).
+ *  The id is made by the game so a retry can't send twice. */
 route("POST", "/api/offers", async (req) => {
   limit(req, "offer", 20, 60_000);
   const me = await auth(req);
   const b = await body(req);
   const id = offerId(typeof b.id === "string" ? b.id : undefined);
-  const kind = b.kind === "trade" ? "trade" : b.kind === "gift" ? "gift" : null;
+  const kind = b.kind === "trade" || b.kind === "gift" || b.kind === "sale" ? (b.kind as "trade" | "gift" | "sale") : null;
   if (!kind) throw new HttpError(400, "Bad offer");
+  let price: number | null = null;
+  if (kind === "sale") {
+    if (!Number.isInteger(b.price) || b.price < 1 || b.price > MAX_PRICE) throw new HttpError(400, "Prices go from $0.01 to $9,999.99");
+    price = b.price;
+  }
   if (typeof b.to !== "string" || !UUID.test(b.to)) throw new HttpError(404, "No such player");
   if (b.to.toLowerCase() === me.id) throw new HttpError(400, "That's you!");
   const pet = cleanPet(b.pet);
@@ -294,6 +306,8 @@ route("POST", "/api/offers", async (req) => {
   }
   const [to]: PlayerRow[] = await sql`select id, tanks from players where id = ${b.to}`;
   if (!to) throw new HttpError(404, "No such player");
+  const [friend] = await sql`select 1 from friends where player_id = ${me.id} and friend_id = ${to.id}`;
+  if (!friend) throw new HttpError(403, "Add them as a friend first");
   let wantId: number | null = null, want: Record<string, unknown> | null = null;
   if (kind === "trade") {
     if (!Number.isInteger(b.wantId)) throw new HttpError(400, "Pick a pet to trade for");
@@ -306,12 +320,12 @@ route("POST", "/api/offers", async (req) => {
   if (n >= MAX_OPEN_OFFERS) throw new HttpError(429, `You already have ${MAX_OPEN_OFFERS} offers waiting for an answer`);
   const [dup] = await sql`select 1 from offers where from_id = ${me.id} and status = 'pending' and (pet->>'id')::int = ${pet.id as number}`;
   if (dup) throw new HttpError(409, "That pet is already on its way to someone");
-  await sql`insert into offers (id, from_id, to_id, kind, pet, want_id, want_preview)
-            values (${id}, ${me.id}, ${to.id}, ${kind}, ${JSON.stringify(pet)}::text::jsonb, ${wantId}, ${want ? JSON.stringify(want) : null}::text::jsonb)`;
+  await sql`insert into offers (id, from_id, to_id, kind, pet, want_id, want_preview, price)
+            values (${id}, ${me.id}, ${to.id}, ${kind}, ${JSON.stringify(pet)}::text::jsonb, ${wantId}, ${want ? JSON.stringify(want) : null}::text::jsonb, ${price})`;
   return { offer: offerOut(await loadOffer(id, me.id), me.id) };
 });
 
-/** the recipient says yes. For a trade the game sends the pet it gives in return. */
+/** the recipient says yes. For a trade the game sends the pet it gives in return; for a sale it pays (in its own save). */
 route("POST", "/api/offers/:id/accept", async (req, params) => {
   const me = await auth(req);
   const id = offerId(params.id);

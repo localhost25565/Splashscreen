@@ -2172,6 +2172,13 @@ const mpHost: MpHost = {
     return g.tanks[i].name;
   },
   hasRoom: () => own().tanks.some((_, i) => ownRoom(i)),
+  money: () => own().cents,
+  pay(cents) {
+    const g = own();
+    g.cents = Math.max(0, g.cents + cents);
+    if (cents > 0) g.stats.earned += cents;
+    if (!visit) refreshHud();
+  },
   done: () => (own().mpDone ??= []),
   outbox: () => (own().mpOut ??= []),
   save: () => save(),

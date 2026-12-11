@@ -989,7 +989,11 @@ html.reduce-motion #wallHint { transition: none; }
 .mp-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .mp-strip img { width: 40px; height: 30px; border-radius: 8px; background: #d5ecf2; }
 .tank-card .mp-visit { color: #1a8fb0; display: inline-flex; align-items: center; gap: 4px; }
-.mp-gift { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 12px; background: #ffe3ee; color: #c2255c; }
+.mp-send { display: flex; gap: 8px; margin: 4px 0 12px; }
+.mp-send .btn { flex: 1; min-width: 0; padding-left: 8px; padding-right: 8px; }
+.mp-gift, .mp-sell { display: flex; align-items: center; justify-content: center; gap: 8px; background: #ffe3ee; color: #c2255c; }
+.mp-sell { background: #dff6e8; color: #1c8a52; }
+.mp-price { display: grid; place-items: center; min-width: 88px; height: 66px; padding: 0 8px; box-sizing: border-box; border-radius: 12px; background: #dff6e8; color: #1c8a52; font-weight: 900; font-size: 18px; font-variant-numeric: tabular-nums; }
 .mp-pet { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 16px; background: #f3f8f9; margin: 0 0 8px; }
 .mp-pet img, .mp-choice img { flex: none; width: 72px; height: 54px; border-radius: 12px; background: #d5ecf2; }
 .mp-pet-main { flex: 1; min-width: 0; text-align: left; }

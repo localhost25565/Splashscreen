@@ -2,18 +2,23 @@
 //
 // The game stays local-first: the save in localStorage is the truth for your own pets. The server only keeps
 //  - a snapshot of your tanks, uploaded every few minutes (others can look at it, never change it), and
-//  - offers: a gift (your pet → them) or a trade (your pet ↔ one of theirs), which both games poll every minute.
+//  - offers: a gift (your pet → them), a sale (your pet → them, their money → you) or a trade (your pet ↔ one of
+//    theirs), which both games poll every minute. Money stays in each save: the buyer's game pays, the seller's is paid.
 //
 // Moving pets is done in steps that each game applies to its own save exactly once, keyed by offer id and stored in
 // the save (`GameState.mpDone`), so a step the server reports again (a lost reply, a reload) is never applied twice:
 //   sent:<id>  sender: the offered pet leaves your tank (it waits on the server)
-//   done:<id>  sender, once answered: a trade's pet arrives, or a declined / withdrawn / expired gift comes back
-//   got:<id>   recipient, once accepted: the pet arrives (and for a trade, the pet they asked for leaves)
+//   done:<id>  sender, once answered: a trade's pet or a sale's money arrives, or a declined / withdrawn / expired
+//              offer's pet comes back
+//   got:<id>   recipient, once accepted: the pet arrives (for a trade, the pet they asked for leaves; for a sale,
+//              the price is paid)
 // After applying a step the game "settles" the offer so the server stops reporting it.
 import { api, ApiError, API_BASE } from "./api";
 import { cleanFish, visitTank, type FishSave, type TankSave } from "../save";
 import { petTitle, SPECIES, type SpeciesId } from "../config";
 import type { IconName } from "../ui/icons";
+
+const money = (cents: number) => (cents / 100).toFixed(2);
 
 const PROFILE_KEY = "splashscreen.player";
 /** how often the game checks for offers (also the "online" heartbeat) */
@@ -55,7 +60,7 @@ export interface VisitedPlayer {
 export type OfferStatus = "pending" | "accepted" | "declined" | "cancelled" | "expired";
 export interface Offer {
   id: string;
-  kind: "gift" | "trade";
+  kind: "gift" | "trade" | "sale";
   status: OfferStatus;
   /** which side of it you are on */
   mine: "from" | "to";
@@ -65,6 +70,8 @@ export interface Offer {
   wantId: number | null;
   want: PetRef | null;
   wantPet: unknown;
+  /** a sale's price in cents */
+  price: number | null;
   createdAt: string;
 }
 
@@ -82,6 +89,10 @@ export interface MpHost {
   givePet(p: FishSave): string;
   /** one of your tanks has room for another pet */
   hasRoom(): boolean;
+  /** your money, in cents */
+  money(): number;
+  /** add (or, negative, take away) money: a sale's price */
+  pay(cents: number): void;
   /** the save's list of applied steps (mutable) */
   done(): string[];
   /** the save's copies of your pets waiting at the post office (mutable) */
@@ -363,7 +374,9 @@ export class Multiplayer {
 
   /** one player's tanks, cleaned like a save */
   async player(id: string): Promise<VisitedPlayer> {
-    const r = await this.call(() => api<{ id: string; name: string; tanks: unknown; online: boolean; lastSeen: string }>("GET", "/players/" + encodeURIComponent(id), { timeout: 60_000 }));
+    if (!this.profile) throw new ApiError(401, "Pick a player name first");
+    const token = this.profile.token;
+    const r = await this.call(() => api<{ id: string; name: string; tanks: unknown; online: boolean; lastSeen: string }>("GET", "/players/" + encodeURIComponent(id), { token, timeout: 60_000 }));
     const tanks = (Array.isArray(r.tanks) ? r.tanks : []).map((t, i) => visitTank(t, i)).filter((t): t is TankSave => !!t);
     return { id: r.id, name: r.name, tanks, online: r.online, lastSeen: r.lastSeen };
   }
@@ -428,12 +441,16 @@ export class Multiplayer {
         if (o.status === "pending") continue;
         if (!this.has("done:" + o.id)) {
           const back = o.status === "accepted" ? (o.kind === "trade" ? cleanFish(o.wantPet) : null) : cleanFish(o.pet);
+          const price = o.kind === "sale" ? Math.max(0, Math.round(o.price ?? 0)) : 0;
           if (o.status !== "accepted" || o.kind === "trade") {
             if (!back) continue; // a pet this version of the game doesn't know yet: leave it on the server
             back.dead = false;
           }
           const where = back ? this.host.givePet(back) : "";
-          if (o.status === "accepted") {
+          if (o.status === "accepted" && o.kind === "sale") {
+            this.host.pay(price);
+            this.host.toast(`${o.to.name} bought ${o.pet.name} the ${petLabel(o.pet)}: you earned $${money(price)}!`, "money");
+          } else if (o.status === "accepted") {
             this.host.toast(
               o.kind === "trade" ? `${o.to.name} took your trade! ${back!.name} the ${petLabel(back!)} moved into ${where}.` : `${o.to.name} welcomed ${o.pet.name} into their tank. What a kind gift!`,
               o.kind === "trade" ? "swap" : "gift",
@@ -455,8 +472,13 @@ export class Multiplayer {
           if (!p) continue;
           p.dead = false;
           if (o.kind === "trade" && o.want && o.wantId !== null) this.host.takePet({ ...o.want, id: o.wantId });
+          const price = o.kind === "sale" ? Math.max(0, Math.round(o.price ?? 0)) : 0;
+          if (price) this.host.pay(-price);
           const where = this.host.givePet(p);
-          this.host.toast(`${p.name} the ${petLabel(p)} from ${o.from.name} moved into ${where}!`, o.kind === "trade" ? "swap" : "gift");
+          this.host.toast(
+            price ? `You bought ${p.name} the ${petLabel(p)} from ${o.from.name} for $${money(price)}. ${p.name} moved into ${where}!` : `${p.name} the ${petLabel(p)} from ${o.from.name} moved into ${where}!`,
+            o.kind === "trade" ? "swap" : o.kind === "sale" ? "money" : "gift",
+          );
           this.mark("got:" + o.id);
           changed = true;
         }
@@ -480,13 +502,15 @@ export class Multiplayer {
     else this.offers.unshift(o);
   }
 
-  /** send one of your pets to a player, or offer it for one of theirs (`want`). Returns an error message, or null. */
-  async send(to: { id: string; name: string }, mine: PetRef, want?: PetRef): Promise<string | null> {
+  /** send one of your pets to a player, offer it for one of theirs (`want`), or sell it to them (`price`, in cents).
+   *  Returns an error message, or null. */
+  async send(to: { id: string; name: string }, mine: PetRef, want?: PetRef, price?: number): Promise<string | null> {
     if (!this.profile) return "Pick a player name first";
     const pet = this.host.findPet(mine);
     if (!pet) return `${mine.name} isn't in your tanks any more`;
+    const kind = want ? "trade" : price ? "sale" : "gift";
     try {
-      const r = await api<{ offer: Offer }>("POST", "/offers", { body: { id: uuid(), to: to.id, kind: want ? "trade" : "gift", pet, wantId: want?.id }, token: this.profile.token });
+      const r = await api<{ offer: Offer }>("POST", "/offers", { body: { id: uuid(), to: to.id, kind, pet, wantId: want?.id, price: kind === "sale" ? price : undefined }, token: this.profile.token });
       this.replace(r.offer);
       await this.applyAll(); // the pet leaves your tank now
       this.onChange();
@@ -504,6 +528,7 @@ export class Multiplayer {
       pet = o.want && o.wantId !== null ? this.host.findPet({ ...o.want, id: o.wantId }) : null;
       if (!pet) return `${o.want?.name ?? "That pet"} isn't in your tanks any more, so this trade can't happen. Decline it instead.`;
     } else if (!this.host.hasRoom()) return "All your tanks are full. Make some room first.";
+    if (o.kind === "sale" && this.host.money() < (o.price ?? 0)) return `You need $${money(o.price ?? 0)} to buy ${o.pet.name}. You have $${money(this.host.money())}.`;
     try {
       const r = await api<{ offer: Offer }>("POST", `/offers/${o.id}/accept`, { body: pet ? { pet } : {}, token: this.profile.token });
       this.replace(r.offer);
