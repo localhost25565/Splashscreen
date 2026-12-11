@@ -85,12 +85,11 @@ The server is API only (the game itself stays on Netlify) and is plain Bun with 
 it has no npm packages and its Docker image holds just `server/`.
 
 1. Push the repository to GitHub, then in Render: **New → Blueprint**, pick the repository. `render.yaml` creates
-   the web service `splashscreen-server` (Docker, from `Dockerfile`) and the Postgres database `splashscreen-db`, and
+   the web service `splashscreen` (Docker, from `Dockerfile`) and the Postgres database `splashscreen-db`, and
    wires `DATABASE_URL`. The tables are created on the first start. Check it:
-   `https://splashscreen-server.onrender.com/api/health` answers `{"ok":true,…}`.
-2. Netlify needs nothing: `netlify.toml` sets `MP_SERVER_URL` = `https://splashscreen-server.onrender.com`, and the
-   build bakes that address into the game. If Render gives the service another address (a name already in use
-   gets a suffix), change it there and redeploy. Without `MP_SERVER_URL` the game plays offline only: no name prompt
+   `https://splashscreen-5tu0.onrender.com/api/health` answers `{"ok":true,…}`.
+2. Netlify needs nothing: `netlify.toml` sets `MP_SERVER_URL` = `https://splashscreen-5tu0.onrender.com`, and the
+   build bakes that address into the game. If the server ever moves to another address, change it there and redeploy. Without `MP_SERVER_URL` the game plays offline only: no name prompt
    and no Players button.
 3. Optionally set `ALLOWED_ORIGINS` on the Render service to your Netlify address (e.g. `https://your-site.netlify.app`;
    comma-separated for several) instead of `*`, so only your game's pages can call the API from a browser.
