@@ -11,7 +11,7 @@ export const silver: SpeciesDef = {
   blurb: "Tall, shiny and round. Schools in a flashing shoal.",
   speed: 1.0,
   turn: 3,
-  size: 1.61,
+  size: 1.35,
   bioload: 1.2,
   hungerRate: 0.35,
   tempMin: 22,

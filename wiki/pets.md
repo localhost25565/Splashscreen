@@ -30,9 +30,8 @@ Each fish has **hunger**, **happiness** and **health**.
 
 **Sizes** are sensible rather than true to life (real goldfish and silver dollars would crowd these tanks), but they are
 calibrated together: a pet's on-screen length follows its real adult length on a compressed curve (gentler below the betta so the
-small fish stay small, stronger above it so the big ones fit a tank), anchored on the betta (`size` 0.9, about 6.5 cm). From the
-top: arowana 3.3 (the biggest pet, about twice a goldfish's length), axolotl 1.95, angelfish 1.76 (no longer than a goldfish, but its
-fins make it the tallest), silver dollar 1.61, goldfish 1.53, kuhli loach 1.53, musk turtle 1.3, tiger barb and GloFish 1.14, betta 0.9,
+small fish stay small, stronger above it so the big ones fit a tank), anchored on the betta (`size` 0.9, about 6.5 cm). From the top: arowana 3.3 (the biggest pet, about 2.4× a goldfish's length), axolotl 1.6, angelfish 1.4 (no longer than a goldfish, but its
+fins make it the tallest), kuhli loach 1.53, silver dollar 1.35, musk turtle 1.3, goldfish 1.25, tiger barb and GloFish 1.14, betta 0.9,
 dwarf frog 0.9, neon tetra 0.76 and guppy 0.75. (Sizes are per-model scale, so a fish with a long tail, like the goldfish or guppy, looks bigger than its number.) Shrimp run from 0.27 (crystal) to 0.72 (vampire),
 crabs and crayfish from 0.2 (pom pom) to 0.42 (panther), and snails from 0.2 (pond) to 0.4 (mystery). Each pet also varies 0.85–1.15× from its seed. The sizes are the `size` values in `SPECIES`.
 

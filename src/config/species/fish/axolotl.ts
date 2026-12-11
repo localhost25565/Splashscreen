@@ -19,7 +19,7 @@ export const axolotl: SpeciesDef = {
   blurb: "A smiling walking fish with feathery gills. Rare in the store, loves cool water, and only eats treats.",
   speed: 0.45,
   turn: 2,
-  size: 1.95,
+  size: 1.6,
   bioload: 1.4,
   hungerRate: 0.2,
   tempMin: 14,

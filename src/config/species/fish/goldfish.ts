@@ -11,7 +11,7 @@ export const goldfish: SpeciesDef = {
   blurb: "Round & wobbly. Prefers cooler water and eats a lot.",
   speed: 0.5,
   turn: 1.4,
-  size: 1.53,
+  size: 1.25,
   bioload: 2,
   hungerRate: 0.4,
   tempMin: 18,
