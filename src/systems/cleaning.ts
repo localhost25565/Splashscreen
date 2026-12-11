@@ -58,8 +58,8 @@ export class CleaningSystem {
   private spawnCooldown = 0;
 
   constructor() {
-    // Unlit, so its depth is painted on the patch itself (SHARED.algae: a darker blob, a lighter one on top and a glint)
-    const mat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, side: DoubleSide });
+    // Unlit, so its depth is painted on the patch itself (SHARED.algae: a thin, grainy film that fades out at its edge)
+    const mat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, depthWrite: false, side: DoubleSide });
     this.algaeMesh = new InstancedMesh(SHARED.algae, mat, this.maxAlgae);
     this.algaeMesh.count = 0;
     this.algaeMesh.frustumCulled = false;
