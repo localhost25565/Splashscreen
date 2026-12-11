@@ -316,7 +316,7 @@ function editor(w: number, h: number): BufferGeometry[] {
 /**
  * A writing desk: a light wood top on a dark leg panel and a three-drawer pedestal (right). On it, an open laptop in
  * the middle with the keyboard and the mouse on its pad in one row in front, one monitor on the left angled toward the
- * chair, and a mug.
+ * chair, and a phone.
  */
 export function desk(): Part[] {
   const L = 14.8, Dp = 6.7, H = 7.5, TOP = 0xf2c37a, BODY = 0x6c2f2b, DRAWER = 0xf2bf5e;
@@ -367,15 +367,19 @@ export function desk(): Part[] {
   xf(lap, lapAt);
   xf(lidGlow, lapAt);
 
-  // a mug
-  const mug = [
-    paint(new CylinderGeometry(0.36, 0.33, 0.85, 16), (_x, y, _z, o) => o.setHex(0x4fa3b5).offsetHSL(0, 0, y * 0.05), true).translate(5.6, y0 + 0.43, -1.6),
-    paint(new CircleGeometry(0.31, 14).rotateX(-Math.PI / 2), col(0x5a3520)).translate(5.6, y0 + 0.76, -1.6),
-    paint(new TorusGeometry(0.2, 0.055, 6, 10, Math.PI).rotateZ(-Math.PI / 2), col(0x4fa3b5), true).translate(5.96, y0 + 0.45, -1.6),
+  // a phone lying face up: a slim rounded slab with a dark glass face, a lighter lock-screen strip and a small camera bump at its far corner
+  const px = 5.6, pz = -1.5, pa = -0.35;
+  const phone: BufferGeometry[] = [
+    rbox(0.62, 0.07, 1.28, 0.1, 0xcfd3d8, 0, 0.035, 0, 2, "y"),
+    rbox(0.56, 0.02, 1.2, 0.08, 0x0c0d10, 0, 0.075, 0, 2, "y"),
+    box(0.36, 0.01, 0.1, 0x5d6b82, 0, 0.09, -0.3),
+    box(0.2, 0.01, 0.2, 0x3d5a80, 0, 0.09, 0.05),
+    paint(new CylinderGeometry(0.035, 0.035, 0.02, 10), col(0x1b1d22), true).translate(0, 0.085, -0.56),
   ];
+  xf(phone, place(px, y0, pz, pa));
   // the screens' light on the desk top round them
   const pool = [lightPool(10, 6.2, -1.2, -0.8).translate(-1.2, y0 + 0.02, 0.3)];
-  return [{ lit: body }, { lit: mon, glow: monGlow }, { lit: [...keys, ...mug] }, { lit: lap, glow: lidGlow, pool }];
+  return [{ lit: body }, { lit: mon, glow: monGlow }, { lit: [...keys, ...phone] }, { lit: lap, glow: lidGlow, pool }];
 }
 
 // ------------------------------------------------------------------ office chair
@@ -545,8 +549,8 @@ export function windowSet(u0: number, u1: number, v0: number, v1: number, cream:
   // the opening's reveal (the wall's depth) and the frame inside it
   // (their faces start just behind the wall's surface: level with it, they flickered against the wall round the opening)
   const depth = 1.0, rz = -0.03 - depth / 2;
-  lit.push(box(w + 0.4, 0.2, depth, cream, cu, v1 + 0.1, rz), box(0.2, h, depth, cream, u0 - 0.1, cv, rz), box(0.2, h, depth, cream, u1 + 0.1, cv, rz));
-  lit.push(box(w + 0.4, 0.2, depth, cream, cu, v0 - 0.1, rz));
+  lit.push(box(w + 0.4, 0.2, depth, WHITE, cu, v1 + 0.1, rz), box(0.2, h, depth, WHITE, u0 - 0.1, cv, rz), box(0.2, h, depth, WHITE, u1 + 0.1, cv, rz));
+  lit.push(box(w + 0.4, 0.2, depth, WHITE, cu, v0 - 0.1, rz));
   const fz = -0.55, ft = 0.55;
   lit.push(rbox(w, ft, 0.6, 0.08, WHITE, cu, v1 - ft / 2, fz), rbox(w, ft, 0.6, 0.08, WHITE, cu, v0 + ft / 2, fz));
   lit.push(rbox(ft, h, 0.6, 0.08, WHITE, u0 + ft / 2, cv, fz), rbox(ft, h, 0.6, 0.08, WHITE, u1 - ft / 2, cv, fz));
@@ -558,8 +562,8 @@ export function windowSet(u0: number, u1: number, v0: number, v1: number, cream:
     lit.push(rbox(st, sh, 0.45, 0.07, WHITE, su - sw / 2 + st / 2, cv, fz + 0.2), rbox(st, sh, 0.45, 0.07, WHITE, su + sw / 2 - st / 2, cv, fz + 0.2));
     glass.push(paint(new PlaneGeometry(sw - st * 2, sh - st * 2), col(0xffffff)).translate(su, cv, fz + 0.15));
   }
-  // the handle on the right sash, and the dark sill
-  lit.push(rbox(0.22, 0.5, 0.16, 0.06, 0x3a3f47, cu + 0.32, cv, fz + 0.5), rbox(0.16, 1.1, 0.12, 0.05, 0x3a3f47, cu + 0.32, cv - 0.55, fz + 0.62));
+  // a silver handle on each sash, beside the meeting rails, and the dark sill
+  for (const s of [-1, 1]) lit.push(rbox(0.22, 0.5, 0.16, 0.06, 0xc4c9cf, cu + s * 0.32, cv, fz + 0.5), rbox(0.16, 1.1, 0.12, 0.05, 0xc4c9cf, cu + s * 0.32, cv - 0.55, fz + 0.62));
   lit.push(rbox(w + 1.6, 0.32, 0.9, 0.08, 0x4a5563, cu, v0 - 0.12, 0.12)); // shallow: the tank stands just in front of it
 
   // (the view outside, which follows the time of day, is built by the room: see room.ts)

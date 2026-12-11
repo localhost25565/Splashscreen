@@ -327,17 +327,21 @@ export function createRoom(): Room {
   group.add(photo.stand);
   group.add(new Mesh(merge(decor), decorMat));
 
-  // a print over the bed's headboard (east wall)
+  // a round wall clock over the bed's headboard (east wall): white face, cream rim, hour ticks and two hands
   const bedU = 234 / CM, pv = 14.3;
-  const prints: BufferGeometry[] = [box(4.6, 3.3, 0.12, CREAM, bedU, pv, 0.1)];
-  prints.push(paint(new PlaneGeometry(4.2, 2.9, 1, 4).translate(bedU, pv, 0.17), (_x, y, _z, o) => o.setHex(0x5fb4c9).offsetHSL(0, 0, (y - pv) * 0.03)));
-  const fish = (cu: number, cv: number, s: number, hex: number) => {
-    prints.push(paint(new CircleGeometry(0.5 * s, 20).scale(1.35, 0.85, 1).translate(cu, cv, 0.18), col(hex)));
-    prints.push(paint(new CircleGeometry(0.4 * s, 3).rotateZ(Math.PI).translate(cu - 0.8 * s, cv, 0.18), col(hex)));
-    prints.push(paint(new CircleGeometry(0.07 * s, 10).translate(cu + 0.38 * s, cv + 0.1 * s, 0.19), col(0x16303a)));
-  };
-  fish(bedU + 0.6, pv + 0.5, 1.0, 0xf2793a);
-  fish(bedU - 0.9, pv - 0.6, 0.6, 0xf6c34a);
+  const prints: BufferGeometry[] = [
+    paint(new CylinderGeometry(1.75, 1.75, 0.2, 40).rotateX(Math.PI / 2).translate(bedU, pv, 0.1), col(CREAM), true),
+    paint(new CircleGeometry(1.52, 40).translate(bedU, pv, 0.205), col(0xf7f8f6)),
+  ];
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6, big = i % 3 === 0, r = big ? 1.2 : 1.28;
+    prints.push(paint(new PlaneGeometry(big ? 0.1 : 0.06, big ? 0.3 : 0.18).rotateZ(-a).translate(bedU + Math.sin(a) * r, pv + Math.cos(a) * r, 0.21), col(0x2b2f36)));
+  }
+  const hand = (len: number, wid: number, ang: number, hex: number, z: number) =>
+    prints.push(paint(new PlaneGeometry(wid, len).translate(0, len / 2 - 0.1, 0).rotateZ(-ang).translate(bedU, pv, z), col(hex)));
+  hand(0.85, 0.12, 0.35 * Math.PI, 0x2b2f36, 0.215); // the hour hand (a little past 10)
+  hand(1.25, 0.08, 0.34 * Math.PI * 1.0 + 0.9, 0x2b2f36, 0.22); // the minute hand
+  prints.push(paint(new CircleGeometry(0.1, 12).translate(bedU, pv, 0.225), col(0xd8714a)));
   for (const g of prints) g.applyMatrix4(WALLS.east.m);
   group.add(new Mesh(merge(prints), decorMat));
 
