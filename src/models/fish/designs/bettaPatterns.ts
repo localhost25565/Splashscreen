@@ -42,7 +42,6 @@ export function patch(x: number, y: number, z: number, freq: number, seed: numbe
 }
 export const ss = MathUtils.smoothstep;
 const tmp = new Color();
-const tmp2 = new Color();
 
 /** fin-ray stripes: 0..1, fading in away from the root */
 export const rays = (u: number, ang: number) => (0.5 + 0.5 * Math.cos(ang * 26)) * ss(u, 0.08, 0.45);

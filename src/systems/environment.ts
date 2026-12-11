@@ -1,5 +1,5 @@
 // Tank water simulation: cleanliness, oxygen, temperature and population pressure.
-import { LIGHT_LEVELS, LIGHT_MOON, MOON_LEVELS, LIGHT_WHITE, TANK_SIZES, TANK_SIZE, catalogById } from "../config";
+import { LIGHT_LEVELS, MOON_LEVELS, LIGHT_WHITE, TANK_SIZES, TANK_SIZE, catalogById } from "../config";
 import { nightAmount } from "./daynight";
 import type { GameState } from "../save";
 

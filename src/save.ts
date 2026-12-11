@@ -24,6 +24,8 @@ export interface FishSave {
   sick?: boolean;
   /** passed away from neglect; stays floating until the player removes it */
   dead?: boolean;
+  /** seconds spent at zero health so far: the countdown to dying carries on after a reload or tank switch */
+  critical?: number;
   x: number;
   y: number;
   z: number;
@@ -336,6 +338,7 @@ function cleanFish(f: unknown): FishSave | null {
   if (f.bred === true) out.bred = true;
   if (f.sick === true) out.sick = true;
   if (f.dead === true) out.dead = true;
+  if (typeof f.critical === "number" && f.critical > 0 && out.health <= 0) out.critical = num(f.critical, 0, 0, 240);
   return out;
 }
 

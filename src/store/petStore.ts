@@ -222,6 +222,13 @@ function shelfTag(name: string) {
 }
 
 /** free a store tank's (or tag's) own geometry, materials and textures; the shared plant / rock materials are kept */
+function span(className: string, text: string) {
+  const s = document.createElement("span");
+  s.className = className;
+  s.textContent = text;
+  return s;
+}
+
 function disposeTank(o: Object3D) {
   o.traverse((x) => {
     const m = x as Mesh;
@@ -835,7 +842,12 @@ export class PetStore {
     const tank = this.tanks[this.index];
     // which shelf you're on, and what to do here
     const shelf = tank ? this.shelves[this.slots[tank.species]?.row ?? 0]?.name ?? "" : "";
-    $("storeHint").textContent = this.zoomTarget === 1 ? "Tap a tank to zoom in" : `${shelf} · swipe to browse the shelves`;
+    const storeHint = $("storeHint");
+    if (this.zoomTarget === 1) storeHint.textContent = "Tap a tank to zoom in";
+    else {
+      // shelf name, then the hint: side by side, or on two lines on a narrow phone (where "the shelves" is dropped)
+      storeHint.replaceChildren(span("hint-shelf", shelf), span("hint-swipe", "swipe to browse"), span("hint-more", " the shelves"));
+    }
     const saved = s.store?.find((t) => t.species === tank?.species);
     if (!tank || !saved) return;
     const sp = SPECIES[tank.species];

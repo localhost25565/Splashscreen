@@ -51,7 +51,6 @@ export class Wipe {
   private dpr = 1;
   private bubbles: Bubble[] = [];
   private raf = 0;
-  private t0 = 0;
   private phase: "cover" | "hold" | "reveal" = "cover";
   private phaseAt = 0;
   private coverEnd = 0;
@@ -117,7 +116,7 @@ export class Wipe {
   }
 
   private begin() {
-    this.t0 = this.phaseAt = performance.now();
+    this.phaseAt = performance.now();
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.frame);
   }

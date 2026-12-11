@@ -1,6 +1,6 @@
 // Extra tank looks, all procedural: grounding shadows under pets (Low + High),
 // and on High: slow light shafts from the lid and drifting motes of floating particles.
-import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedMesh, MathUtils, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, SRGBColorSpace, Scene, ShaderMaterial, Vector3 } from "three";
+import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Points, PointsMaterial, Quaternion, SRGBColorSpace, Scene, ShaderMaterial, Vector3 } from "three";
 import { TANK } from "../config";
 import { BEAM, floorHeight } from "./stage";
 import type { Pet } from "../entities/pets";
@@ -80,7 +80,6 @@ export interface FxMood {
 
 export class TankFx {
   private shadows: InstancedMesh;
-  private tint = new Color();
   private beamMat!: ShaderMaterial;
   private beamMesh!: Mesh;
   private shown = true;

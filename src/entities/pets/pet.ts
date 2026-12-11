@@ -93,6 +93,7 @@ export abstract class Pet {
     this.grow = s.grow ?? 1;
     this.bred = !!s.bred;
     this.sick = !!s.sick && !s.dead;
+    this.critical = s.health <= 0 && !s.dead ? Math.max(0, s.critical ?? 0) : 0;
     this.model = buildFish(s.species, this.variant, this.seed);
     this.pos = this.model.root.position;
     this.pos.set(s.x, s.y, s.z);
@@ -183,6 +184,7 @@ export abstract class Pet {
       health: this.health,
       sick: this.sick || undefined,
       dead: this.dead || undefined,
+      ...(this.critical > 0 && !this.dead ? { critical: +this.critical.toFixed(1) } : {}),
       x: +this.pos.x.toFixed(2),
       y: +this.pos.y.toFixed(2),
       z: +this.pos.z.toFixed(2),
