@@ -12,6 +12,7 @@ const _s = new Vector3();
 const _p = new Vector3();
 const _v = new Vector3();
 const _c = new Color();
+const _c2 = new Color();
 const _r = new Quaternion();
 const _z = new Vector3(0, 0, 1);
 
@@ -269,7 +270,10 @@ export class CleaningSystem {
       _s.set(k * this.aa[i], k / this.aa[i], 1);
       _p.set(this.ax[i], this.ay[i], this.az[i]);
       this.algaeMesh.setMatrixAt(i, _m.compose(_p, _q.copy(WALL_Q[this.aw[i]]).multiply(_r.setFromAxisAngle(_z, this.ar[i])), _s));
-      this.algaeMesh.setColorAt(i, _c.setHex((this.at[i] ? DIATOM_COLORS : ALGAE_COLORS)[(i * 7 + this.aw[i]) % ALGAE_COLORS.length]));
+      // real films are rarely pure: a green patch has some brown in it and the other way round (a fixed mix per spot)
+      const ci = (i * 7 + this.aw[i]) % ALGAE_COLORS.length, mix = ((i * 37 + this.aw[i] * 11) % 10) / 10 * 0.45;
+      _c.setHex((this.at[i] ? DIATOM_COLORS : ALGAE_COLORS)[ci]).lerp(_c2.setHex((this.at[i] ? ALGAE_COLORS : DIATOM_COLORS)[ci]), mix);
+      this.algaeMesh.setColorAt(i, _c);
     }
     this.algaeMesh.count = this.algae;
     this.algaeMesh.instanceMatrix.needsUpdate = true;

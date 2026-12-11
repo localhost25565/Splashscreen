@@ -3,7 +3,7 @@ import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3
 import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed, TANK_SIZES, tankAtLeast, TANK_UPGRADES, MAX_TANKS, extraTankPrice } from "./config";
 import { Critter, createPet, type Pet, type PetWorld } from "./entities/pets";
 import { CameraRig, BOOST } from "./controls/player";
-import { BEAM, castShadows, createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
+import { BEAM, castShadows, createStage, floorHeight, MURK_BROWN, MURK_GREEN, WATER_BROWN, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
 import { timeUniform, causticStrength } from "./scene/materials";
 import { FoodSystem, BubbleSystem, SiltSystem } from "./systems/particles";
 import { RippleSystem } from "./systems/ripples";
@@ -2105,11 +2105,17 @@ function refreshBoost() {
 
 // ------------------------------------------------------------------ water look
 const _water = new Color();
+const _dirtyWater = new Color();
 const _roomTint = new Color();
+/** how brown the murk is (0 green, 1 brown), drifting toward what is fouling the tank: overfeeding browns it, too much light greens it */
+let murkBrown = 0.5;
 function updateWater() {
   const e = state.env;
   const dirt = Math.pow(1 - e.cleanliness / 100, 1.3);
-  _water.copy(WATER_CLEAN).lerp(WATER_DIRTY, dirt);
+  murkBrown += (brownShare() - murkBrown) * Math.min(1, world.dt * 0.05);
+  _dirtyWater.copy(WATER_DIRTY).lerp(WATER_BROWN, murkBrown);
+  _water.copy(WATER_CLEAN).lerp(_dirtyWater, dirt);
+  stage.murk.material.color.copy(MURK_GREEN).lerp(MURK_BROWN, murkBrown);
   stage.fog.color.copy(_water);
   const b = rig.blend;
   const frontDist = Math.max(stage.front.pos.z - TANK.d / 2, camera.position.distanceTo(stage.front.target) - TANK.d / 2); // zooming out moves the camera back: the fog must start behind the tank

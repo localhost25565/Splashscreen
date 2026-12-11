@@ -16,7 +16,8 @@ are getting hungry. Time to feed them!"), at most once every 90 seconds per gaug
   plants or turn the light down), grows anywhere on the glass, and fish, snails and shrimp all graze it. **Brown
   diatoms** come from overfeeding (food rotting on the gravel): a dusty tan film low on the glass that spreads fast, and
   only snails and shrimp eat it, so feed less and clean up leftovers. Which kind a new spot is depends on which
-  problem is bigger.
+  problem is bigger. Each spot carries a little of the other colour, and the murky water and the film over the glass drift
+  toward tea-brown when overfeeding is the bigger problem and toward green when too much light is.
 - **Oxygen** is used by fish (more when hot or crowded). It returns from surface exchange (better with a stronger
   filter), live plants (×1.3 / ×1.5 / ×1.7 with the Tank Light on at Low / Medium / High) and the air bubbler. When oxygen is low, fish gasp at the surface and move sluggishly.
 - **Temperature** drifts with the room's day cycle. The heater and chiller pull it toward your target. Cold makes

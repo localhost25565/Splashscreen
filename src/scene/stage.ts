@@ -109,6 +109,10 @@ export interface Stage {
 
 export const WATER_CLEAN = new Color(0x9fd8e8);
 export const WATER_DIRTY = new Color(0x6f8a3a);
+/** the murky water when it is the overfed, brown kind (tea-brown) rather than the over-lit, green kind */
+export const WATER_BROWN = new Color(0x8a7447);
+/** the algae film's colour on the glass at its greenest and its brownest */
+export const MURK_GREEN = new Color(0x5f7f2a), MURK_BROWN = new Color(0x7a6030);
 
 /** Height of the rippling water surface at (x, z) and the slope of its wave (floating plants ride on this). */
 export function surfaceWave(x: number, z: number, t: number): { h: number; dx: number; dz: number } {
