@@ -15,7 +15,7 @@ import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, type TankOutline, clo
 import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
-import { clearState, defaultState, exportSave, importSave, loadState, newTank, switchTank, writeState, type FishSave, type ItemSave } from "./save";
+import { clearState, defaultState, exportSave, importSave, loadState, newTank, skipPausedTime, switchTank, writeState, type FishSave, type ItemSave } from "./save";
 import { setTankSize } from "./config";
 import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
 import { PetStore } from "./store/petStore";
@@ -112,7 +112,14 @@ showPause();
 function setPaused(p: boolean) {
   if (p === paused) return;
   paused = p;
-  if (p) panels.close();
+  if (p) {
+    panels.close();
+    state.pausedAt = Date.now();
+  } else {
+    // pausing freezes every tank, not only the one on screen: the shelf tanks skip the paused time as well
+    skipPausedTime(state, Date.now() - (state.pausedAt ?? Date.now()));
+    delete state.pausedAt;
+  }
   showPause();
   sound.click();
   save();

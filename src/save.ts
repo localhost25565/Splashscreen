@@ -145,6 +145,8 @@ export interface GameState {
   photo?: string;
   /** the game was paused when last saved: reopening it stays paused and counts no time away */
   paused?: boolean;
+  /** epoch ms when the current pause began: on resume, the tanks on the shelf skip that long too */
+  pausedAt?: number;
   stats: { earned: number; fed: number; scrubbed: number };
   /** pet store tanks (generated on first visit) */
   store?: StoreTankSave[];
@@ -415,6 +417,7 @@ export function sanitizeSave(raw: unknown): any | null {
   };
   if (raw.conditioner !== undefined) out.conditioner = int(raw.conditioner, 0, 0, 9999);
   if (raw.paused === true) out.paused = true;
+  if (out.paused && typeof raw.pausedAt === "number") out.pausedAt = num(raw.pausedAt, Date.now(), 0, Date.now());
   if (isPhoto(raw.photo)) out.photo = raw.photo;
   for (const k of ["checkinAt", "checkinFrom", "checkinTimer"]) if (typeof raw[k] === "number" && Number.isFinite(raw[k])) out[k] = raw[k];
   if (Array.isArray(raw.store)) {
@@ -445,11 +448,10 @@ export function loadState(): GameState {
     const dt = d.tanks[0];
     for (const t of s.tanks) fixTank(t, dt);
     s.active = Math.min(Math.max(0, s.active | 0), s.tanks.length - 1);
-    // a game saved while paused counts no time away, for the tanks waiting on the shelf too
-    if (s.paused && s.savedAt) {
-      const gap = Math.max(0, Date.now() - s.savedAt);
-      s.tanks.forEach((t, i) => i !== s.active && (t.savedAt += gap));
-    }
+    // a game saved while paused stays paused; the tanks on the shelf skip the paused time when it resumes
+    // (saves from before pausedAt counted the pause from the last save)
+    if (s.paused) s.pausedAt = s.pausedAt ?? s.savedAt;
+    else delete s.pausedAt;
     const out: GameState = { ...d, ...s, food: { ...d.food, ...s.food }, stats: { ...d.stats, ...s.stats }, look: { ...d.look, owned: [...new Set([...d.look.owned, ...(s.look?.owned ?? [])])] } };
     unpackTank(out, out.active);
     return out;
@@ -465,6 +467,12 @@ export function writeState(s: GameState) {
   } catch {
     /* storage full / private mode: ignore */
   }
+}
+
+/** The game resumed after a pause of `ms`: the tanks on the shelf skip it too, so it isn't counted as time away when
+ *  you next switch to them (the running tank simply stood still). */
+export function skipPausedTime(s: GameState, ms: number) {
+  if (ms > 0) s.tanks.forEach((t, i) => i !== s.active && (t.savedAt += ms));
 }
 
 /** pack the running tank, make tank `i` the active one and save. main.ts's swapTank then rebuilds the scene for it. */

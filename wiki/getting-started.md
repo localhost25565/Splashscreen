@@ -87,7 +87,8 @@ screen to go back to the tool you had before.
 The pause button freezes the whole game: fish, hunger, water, food and the check-in timer. The HUD is hidden and a
 dim "Paused" message shows; **tap anywhere** (or press `Esc`) to resume. Panels close when you pause, and the shop,
 3D mode and tank taps are blocked until you resume. Pause is saved: a game closed while paused reopens paused, and the
-time it was closed doesn't count against the tank (no [time-away](saving.md#saving-and-time-away) catch-up).
+time it was closed doesn't count against the tank (no [time-away](saving.md#saving-and-time-away) catch-up). The
+pause covers every tank: your other tanks don't count paused time as time away either.
 
 ### Settings
 
