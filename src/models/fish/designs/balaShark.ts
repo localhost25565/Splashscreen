@@ -60,26 +60,25 @@ export const balaShark: FishDesign = {
   },
 
   fins({ top, bot, z, tz, tail, DX }) {
-    // tail: deeply forked, each lobe ending in a blunt, rounded tip
     const tailFin = tail(
-      [[0.05, tz - 0.01], [0.1, -0.52], [0.2, -0.68], [0.25, -0.77], [0.25, -0.83], [0.2, -0.84], [0.14, -0.76], [0.07, -0.64], [0.0, -0.6], [-0.07, -0.64], [-0.14, -0.76], [-0.2, -0.84], [-0.25, -0.83], [-0.25, -0.77], [-0.2, -0.68], [-0.1, -0.52], [-0.05, tz - 0.01]],
+      [[0.05, tz - 0.01], [0.1, -0.52], [0.22, -0.7], [0.27, -0.8], [0.17, -0.67], [0.0, -0.58], [-0.17, -0.67], [-0.27, -0.8], [-0.22, -0.7], [-0.1, -0.52], [-0.05, tz - 0.01]],
       YEL, BLACK, edged(0.3),
     );
-    // dorsal: tall, with a soft rounded tip swept a little back
+    // dorsal: tall and pointed, swept a little back, yellow at the base and black at the tip
     const dr: P2 = [top(0.56) - 0.04, z(0.56)];
     const dorsal = place(
-      fin(dr, [[top(0.66) - 0.01, z(0.66)], [top(0.61) + 0.14, z(0.57)], [top(0.54) + 0.25, z(0.5)], [top(0.47) + 0.26, z(0.44)], [top(0.42) + 0.17, z(0.4)], [top(0.4) + 0.04, z(0.38)], [top(0.4) - 0.01, z(0.4)]], YEL, BLACK, 28, 0.85, edged(0.5)),
+      fin(dr, [[top(0.66) - 0.01, z(0.66)], [top(0.6) + 0.18, z(0.56)], [top(0.5) + 0.3, z(0.46)], [top(0.42) + 0.12, z(0.38)], [top(0.4) - 0.01, z(0.4)]], YEL, BLACK, 24, 0.85, edged(0.5)),
       dr,
       DX,
     );
     const ar: P2 = [bot(0.34) + 0.03, z(0.34)];
     const anal = place(
-      fin(ar, [[bot(0.44) + 0.01, z(0.44)], [bot(0.39) - 0.1, z(0.37)], [bot(0.31) - 0.15, z(0.29)], [bot(0.25) - 0.1, z(0.23)], [bot(0.22) + 0.01, z(0.23)]], YEL, BLACK, 24, 0.85, edged(0.5)),
+      fin(ar, [[bot(0.44) + 0.01, z(0.44)], [bot(0.38) - 0.13, z(0.36)], [bot(0.26) - 0.14, z(0.24)], [bot(0.22) + 0.01, z(0.24)]], YEL, BLACK, 20, 0.85, edged(0.5)),
       ar,
       -DX,
     );
     const vr: P2 = [bot(0.58) + 0.03, z(0.58)];
-    const ventral = place(fin(vr, [[bot(0.62) + 0.01, z(0.62)], [bot(0.58) - 0.07, z(0.55)], [bot(0.53) - 0.1, z(0.5)], [bot(0.5) - 0.06, z(0.47)], [bot(0.5) + 0.01, z(0.5)]], YEL, BLACK, 16, 0.85, edged(0.5)), vr, 0.03);
+    const ventral = place(fin(vr, [[bot(0.62) + 0.01, z(0.62)], [bot(0.58) - 0.09, z(0.54)], [bot(0.52) - 0.1, z(0.47)], [bot(0.5) + 0.01, z(0.51)]], YEL, BLACK, 14, 0.85, edged(0.5)), vr, 0.03);
     return [tailFin, dorsal, anal, ventral];
   },
 };

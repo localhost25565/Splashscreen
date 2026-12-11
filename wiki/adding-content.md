@@ -20,7 +20,7 @@ Pet                     stats, saving, model, swimming physics, death        (en
 │   ├─ DwarfFrog        kick-and-glide, nocturnal, sniffs the gravel, gulps air
 │   ├─ Axolotl          tail, gills and legs sway with its swimming
 │   └─ MuskTurtle       bottom plodder, long rests, rare surface rest
-│   (Kuhli Loach, Tiger Barb, Bala Shark, Angelfish, Arowana and Red Piranha use plain Fish)
+│   (Kuhli Loach, Tiger Barb, Bala Shark, Angelfish, Arowana, Red Piranha and Flowerhorn use plain Fish)
 └─ Critter              crawling on gravel and glass, hop-swims
     ├─ Shrimp           kind "shrimp": dissolves when it dies (crabs and crayfish too)
     └─ Snail            kind "snail": leaves a shell, no dash, withdraws to sleep

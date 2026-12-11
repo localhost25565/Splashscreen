@@ -22,7 +22,7 @@ src/
     tank.ts              tank sizes and the water volume (the active tank's size; setTankSize changes it in place)
     species/             types.ts (SpeciesDef, LookCodec, HabitatContext) · index.ts (the SPECIES registry + look helpers, incl. lookParts / withLookPart for the debug spawner) · util.ts
       fish/              betta.ts (+ betta designer tables) · guppy.ts (+ guppy designer tables) · tetra.ts · glofish.ts (+ six glow colours) ·
-                         tigerBarb.ts · goldfish.ts · kuhli.ts · silverDollar.ts · balaShark.ts · angelfish.ts · arowana.ts · piranha.ts · axolotl.ts (+ colours) · dwarfFrog.ts (+ colour × pattern looks) · muskTurtle.ts
+                         tigerBarb.ts · goldfish.ts · kuhli.ts · silverDollar.ts · balaShark.ts · angelfish.ts · arowana.ts · piranha.ts · flowerhorn.ts · axolotl.ts (+ colours) · dwarfFrog.ts (+ colour × pattern looks) · muskTurtle.ts
       shrimp/            cherry · amano · bamboo · vampire · ghost · crystal
       snails/            nerite · mystery · ramshorn · trumpet · assassin · pond
       crabs/             pompom · panther · crayfish (kind "shrimp", with `predator` data)
@@ -54,7 +54,7 @@ src/
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           index.ts (assembly, registries) · kit.ts (incl. the `glow` / `shine` design options) · swimMaterial.ts (fish shader: swim wave, rim light, glow, shimmer; `fishFx`)
     designs/             one FishDesign per species: betta.ts (+ bettaTails.ts, bettaPatterns.ts), guppy.ts (+ guppyTails.ts, guppyPatterns.ts), neonTetra.ts,
-                         glofish.ts, tigerBarb.ts, fancyGoldfish.ts, kuhliLoach.ts, silverDollar.ts, balaShark.ts, angelfish.ts, arowana.ts, piranha.ts
+                         glofish.ts, tigerBarb.ts, fancyGoldfish.ts, kuhliLoach.ts, silverDollar.ts, balaShark.ts, angelfish.ts, arowana.ts, piranha.ts, flowerhorn.ts
     rigs/                hand-built models with their own parts and animation: dwarfFrog.ts, axolotl.ts, muskTurtle.ts
   models/critters/       shrimp, snail, crab & crayfish models: kit.ts (blobs, limbs, spiral shell loft) · shrimp.ts · snail.ts · crab.ts ·
                          index.ts (assembly + leg / feeler / claw / pincer / tail animation)

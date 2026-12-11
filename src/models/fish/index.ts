@@ -16,6 +16,7 @@ import { angelDesign } from "./designs/angelfish";
 import { arowanaDesign } from "./designs/arowana";
 import { piranha } from "./designs/piranha";
 import { balaShark } from "./designs/balaShark";
+import { flowerhornDesign } from "./designs/flowerhorn";
 import { buildDwarfFrog } from "./rigs/dwarfFrog";
 import { buildAxolotl } from "./rigs/axolotl";
 import { buildMuskTurtle } from "./rigs/muskTurtle";
@@ -262,6 +263,7 @@ export function designFor(species: SpeciesId, variant?: string, seed?: number): 
   if (species === "betta") return bettaDesign(variant, seed);
   if (species === "guppy") return guppyDesign(variant, seed);
   if (species === "glofish") return glofishDesign(variant);
+  if (species === "flowerhorn") return flowerhornDesign(variant);
   if (species === "angel") return angelDesign(variant);
   if (species === "arowana") return arowanaDesign(variant);
   return FISH_DESIGNS[species]!;

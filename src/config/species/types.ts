@@ -2,7 +2,7 @@
 // Behaviour that needs code (swim AI, crawling) lives in src/entities/pets; the 3D look in src/models.
 
 export type SpeciesId =
-  | "betta" | "guppy" | "tetra" | "glofish" | "barb" | "goldfish" | "kuhli" | "silver" | "dwarf" | "axolotl" | "musk" | "angel" | "arowana" | "piranha" | "bala"
+  | "betta" | "guppy" | "tetra" | "glofish" | "barb" | "goldfish" | "kuhli" | "silver" | "dwarf" | "axolotl" | "musk" | "angel" | "arowana" | "piranha" | "bala" | "flowerhorn"
   | "cherry" | "amano" | "bamboo" | "vampire" | "ghost" | "crystal"
   | "pompom" | "panther" | "crayfish"
   | "nerite" | "mystery" | "ramshorn" | "mts" | "assassin" | "pond";

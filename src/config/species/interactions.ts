@@ -49,6 +49,12 @@ const RULES: MixRule[] = [
   { by: ["arowana"], hits: (d) => (isFish(d) && d.id !== "arowana" && d.size <= 1.2 ? 0.35 : smallShrimp(d) ? 0.15 : 0), note: (d) => (d.kind === "shrimp" ? "Nervous: an arowana snaps at shrimp that swim up" : "Stressed: an arowana hunts small fish") },
   // bala sharks are peaceful, but tiny fish fit in their mouths
   { by: ["bala"], hits: (d) => (isFish(d) && d.size <= 0.8 && d.id !== "bala" ? 0.15 : 0), note: () => "Nervous: bala sharks may eat tiny fish" },
+  // flowerhorns: territorial bullies; they chase anything that shares the tank
+  {
+    by: ["flowerhorn"],
+    hits: (d) => (d.id === "flowerhorn" || d.id === "arowana" || d.id === "piranha" ? 0 : isFish(d) ? (slowFish(d) || LONG_FINNED.has(d.id) ? 0.35 : 0.25) : 0.1),
+    note: (d) => (isFish(d) ? "Stressed: a flowerhorn bullies it" : "Nervous: a flowerhorn snaps at it"),
+  },
   // red piranhas: a hungry pack goes after anything it can catch; small, slow and long-finned fish suffer most
   {
     by: ["piranha"],

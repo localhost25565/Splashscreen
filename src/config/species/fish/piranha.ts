@@ -21,7 +21,7 @@ export const piranha: SpeciesDef = {
   schooling: true,
   nips: { rate: 0.1, dmg: 4, mood: 10 },
   finBeat: 5,
-  rare: 0.45,
+  rare: 0.35,
   section: "rare",
   lore: "A sleek, strong-jawed shoaler that cruises the middle of the tank in a pack, snapping at anything small or slow. Alone it turns shy and jumpy.",
   needs: "A school of 4 or more piranhas, warm water (24–28 °C) and plenty of room. Keep it away from small, slow or long-finned tank mates.",

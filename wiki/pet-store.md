@@ -6,7 +6,7 @@
 
 The Shop button opens the Pet Store: real tanks standing on wooden shelves, one tank per species, one shelf per section:
 **Fish** on top, **Invertebrates** (shrimp and snails) in the middle and **Rare & Unique** (the freshwater angelfish, the
-arowana, the red piranha, the African dwarf frog, the axolotl and the musk turtle) at the bottom. A tag on the shelf edge under each tank names the pet in it, and the header shows which shelf you're on. A species' shelf comes
+arowana, the red piranha, the flowerhorn, the African dwarf frog, the axolotl and the musk turtle) at the bottom. A tag on the shelf edge under each tank names the pet in it, and the header shows which shelf you're on. A species' shelf comes
 from `section` in its data file (default: fish for fish, invertebrates for shrimp, snails and crabs; `STORE_SECTIONS` in
 `config/store.ts` lists the shelves). It is open 8 AM to 8 PM in-game; when it is closed the Shop button shows a message instead.
 
