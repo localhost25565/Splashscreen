@@ -169,7 +169,7 @@ export function bed(): Part[] {
   const mW = BW - 1.0, mL = BL - 1.6, mz = 0.45, yT = 4.6; // mattress, its top at yT
   frame.push(rbox(mW, 2.1, mL, 0.5, 0xeef1f5, 0, yT - 1.05, mz, 1, "yX")); // (mostly under the duvet: one bevel step is plenty)
 
-  // pillows: puffy in the middle, thin at the edges; the left one leans on the headboard, the right one pushed aside
+  // pillows: puffy in the middle, thin at the edges; propped against the headboard
   const pillow = (w: number, h: number, d: number) => {
     const g = new SphereGeometry(1, 16, 10);
     const p = g.getAttribute("position") as BufferAttribute;
@@ -182,9 +182,10 @@ export function bed(): Part[] {
     return paint(g, (_x, y, _z, o) => o.setHex(0xf6f7f9).offsetHSL(0, 0, y * 0.03 - 0.02), true);
   };
   const soft: BufferGeometry[] = [];
-  // side by side against the headboard, lying on the mattress and leaning back a touch
-  soft.push(pillow(4.6, 1.4, 2.7).applyMatrix4(place(-2.85, yT + 0.6, -hz + 2.35, 0.05, -0.18)));
-  soft.push(pillow(4.6, 1.4, 2.7).applyMatrix4(place(2.85, yT + 0.6, -hz + 2.35, -0.06, -0.18)));
+  // propped up against the headboard, side by side, as slept on: the left one slumped lower and turned a little, the right
+  // one standing straighter, the two overlapping at the middle (each leans back from the mattress, its top on the headboard)
+  soft.push(pillow(4.8, 1.5, 3.4).applyMatrix4(place(-2.55, yT + 1.55, -hz + 2.4, 0.2, -0.7)));
+  soft.push(pillow(4.8, 1.5, 3.4).applyMatrix4(place(2.4, yT + 1.75, -hz + 1.95, -0.08, -1.05)));
 
   // the duvet: one sheet draped over the mattress, its hem hanging over the open side and the foot (on the wall side it
   // stops just past the rounded edge: nobody sees down there)
