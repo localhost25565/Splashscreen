@@ -258,6 +258,72 @@ class AudioEngine {
     s.stop(t + dur + 0.05);
   }
 
+  /**
+   * A bubble: a sine that chirps upward the way a rising bubble rings (the bigger, the lower), with a faint octave above it
+   * for the glassy part and a quick soft attack so it never clicks.
+   */
+  private bloop(freq: number, delay: number, vol: number, dur = 0.09) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay;
+    for (const [mul, v] of [[1, 1], [2, 0.22]] as const) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(freq * mul, t);
+      o.frequency.exponentialRampToValueAtTime(freq * mul * 2.3, t + dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol * v, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.6);
+      o.connect(g).connect(this.sfxBus);
+      o.start(t);
+      o.stop(t + dur * 1.6 + 0.05);
+    }
+  }
+
+  /** a ring spreading over water: a soft tone that wobbles in pitch and loudness as it fades, like a ripple's slow beat */
+  private ring(freq: number, delay: number, vol: number, dur = 1.1) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(freq * 1.06, t);
+    o.frequency.exponentialRampToValueAtTime(freq, t + dur * 0.5);
+    const lfo = ctx.createOscillator(), lfoG = ctx.createGain(), wob = ctx.createGain();
+    lfo.frequency.value = 6.5;
+    lfoG.gain.value = 0.45; // the loudness wobbles by this much around its middle
+    wob.gain.value = 0.55;
+    lfo.connect(lfoG).connect(wob.gain);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(wob).connect(g).connect(this.sfxBus);
+    o.start(t);
+    lfo.start(t);
+    o.stop(t + dur + 0.05);
+    lfo.stop(t + dur + 0.05);
+  }
+
+  /** water moving: noise through a low-pass whose cutoff sweeps (up = filling and splashing, down = draining), fading out */
+  private wash(dur: number, from: number, to: number, vol: number, delay = 0) {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime + delay;
+    const s = ctx.createBufferSource();
+    s.buffer = this.noise;
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.Q.value = 2.5;
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(to, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + dur * 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(this.sfxBus);
+    s.start(t);
+    s.stop(t + dur + 0.05);
+  }
+
   // ------------------------------------------------------------ ambience (a low hum from the filter, a soft burble from the bubbler)
   private amb: { filter: GainNode; bubbler: GainNode; lfo: GainNode } | null = null;
   private ambOn = { filter: false, bubbler: false };
@@ -366,22 +432,30 @@ class AudioEngine {
     this.hiss(0.5, 700, 0.3);
     this.tone(200, 0.4, { vol: 0.12, slideTo: 500 });
   }
-  /** wallpaper mode begins: a swell of water rises with the ripple, then a soft chord blooms and a few bubbles drift up */
+  /**
+   * wallpaper mode begins: a soft plunge and a swell of water, ripple rings spreading out, then a run of bubbles rising in
+   * pitch (a pentatonic climb, so the burble is musical) and two bright bubbles at the top
+   */
   wallEnter() {
     if (!this.ok("wall", 600)) return;
-    this.hiss(0.9, 300, 0.3, 0, 2400); // water rising
-    this.tone(150, 0.9, { vol: 0.2, slideTo: 300 });
-    [392, 587, 784, 988].forEach((f, i) => this.tone(f, 1.3 - i * 0.1, { type: "sine", vol: 0.17, delay: 0.38 + i * 0.09 })); // G major bloom
-    this.tone(1568, 0.7, { type: "triangle", vol: 0.06, delay: 0.75 });
-    for (let i = 0; i < 3; i++) this.tone(700 + Math.random() * 400, 0.1, { vol: 0.1, slideTo: 1500, delay: 0.6 + i * 0.13 + Math.random() * 0.05 });
+    this.wash(0.85, 400, 3800, 0.3); // the water swelling and splashing
+    this.tone(120, 0.5, { vol: 0.24, slideTo: 62 }); // the soft thump of it
+    [330, 440, 587].forEach((f, i) => this.ring(f, 0.1 + i * 0.16, 0.12, 1.2)); // rings spreading
+    const climb = [523, 587, 659, 784, 880, 1047, 1175, 1319]; // C major pentatonic, going up
+    climb.forEach((f, i) => this.bloop(f * (0.97 + Math.random() * 0.06), 0.28 + i * 0.075 + Math.random() * 0.025, 0.1 + i * 0.008, 0.07 + Math.random() * 0.03));
+    this.bloop(1568, 0.95, 0.12, 0.1);
+    this.bloop(2093, 1.05, 0.09, 0.08);
   }
-  /** wallpaper mode ends: the water draws back down, a chime steps down and settles, and a single bubble pops */
+  /** wallpaper mode ends: bubbles step back down, the water drains with a glug and rings settle with one last big bubble */
   wallExit() {
     if (!this.ok("wall", 600)) return;
-    this.hiss(0.7, 2200, 0.24, 0, 260); // water draining away
-    this.tone(320, 0.6, { vol: 0.18, slideTo: 140 });
-    [988, 784, 587].forEach((f, i) => this.tone(f, 0.55 + i * 0.12, { type: "sine", vol: 0.16, delay: i * 0.1 }));
-    this.tone(1175, 0.06, { vol: 0.12, slideTo: 1800, delay: 0.5 });
+    const down = [1319, 1047, 880, 784, 659, 523];
+    down.forEach((f, i) => this.bloop(f * (0.97 + Math.random() * 0.06), i * 0.07 + Math.random() * 0.02, 0.1, 0.07 + Math.random() * 0.03));
+    this.wash(0.7, 3200, 280, 0.26, 0.2); // draining away
+    this.tone(260, 0.35, { vol: 0.14, slideTo: 110, delay: 0.25 }); // the glug
+    this.ring(392, 0.35, 0.1, 1.1);
+    this.ring(262, 0.5, 0.1, 1.2);
+    this.bloop(330, 0.62, 0.17, 0.13); // one last big, low bubble
   }
   /** a new fish comes home */
   welcome() {
