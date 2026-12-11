@@ -1,20 +1,17 @@
 // Splashscreen multiplayer server: player names, tank snapshots, and pet gifts / trades between players.
-// Runs on Bun with Postgres (DATABASE_URL). If ./dist exists (bun run build), it serves the game too, so one Render
-// web service can host both.
+// API only (the game itself is hosted elsewhere, e.g. Netlify, and calls it across origins). Runs on Bun with
+// Postgres (DATABASE_URL).
 //
 //   DATABASE_URL=postgres://… bun server/index.ts
 //
 // The game itself stays local-first: each client keeps its own save and uploads a copy of its tanks every few
 // minutes. Gifts and trades go through the offers table, which both sides poll and settle (see src/net/multiplayer.ts).
-import { resolve, sep } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { sql, migrate, OFFER_DAYS, type OfferRow, type PlayerRow } from "./db";
 
 const PORT = Number(process.env.PORT ?? 8787);
 /** comma-separated origins allowed to call the API from a browser ("*" = any; the API uses bearer tokens, not cookies) */
 const ORIGINS = (process.env.ALLOWED_ORIGINS ?? "*").split(",").map((s) => s.trim()).filter(Boolean);
-const DIST = resolve(import.meta.dir, "../dist");
-const HAS_DIST = await Bun.file(resolve(DIST, "index.html")).exists();
 
 /** largest tank upload accepted (all of a player's tanks together) */
 const MAX_TANKS_BYTES = 600_000;
@@ -332,19 +329,6 @@ route("POST", "/api/offers/:id/settle", async (req, params) => {
 // server
 await migrate();
 
-async function serveStatic(path: string): Promise<Response> {
-  if (path.endsWith("/")) path += "index.html";
-  const full = resolve(DIST, "." + path);
-  if (full.startsWith(DIST + sep)) {
-    const file = Bun.file(full);
-    if (await file.exists()) {
-      const headers: Record<string, string> = path === "/sw.js" ? { "Cache-Control": "no-cache" } : {};
-      return new Response(file, { headers });
-    }
-  }
-  return new Response(Bun.file(resolve(DIST, "index.html")));
-}
-
 const server = Bun.serve({
   port: PORT,
   async fetch(req) {
@@ -355,7 +339,7 @@ const server = Bun.serve({
     } catch {
       return new Response("Bad request", { status: 400 });
     }
-    if (!path.startsWith("/api/")) return HAS_DIST ? serveStatic(path) : new Response("Splashscreen server", { status: 200 });
+    if (!path.startsWith("/api/")) return new Response("Splashscreen multiplayer server", { status: path === "/" ? 200 : 404 });
     const head = cors(req);
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: head });
     for (const [method, re, h] of routes) {
@@ -373,4 +357,4 @@ const server = Bun.serve({
     return Response.json({ error: "Not found" }, { status: 404, headers: head });
   },
 });
-console.log(`Splashscreen server → http://localhost:${server.port}${HAS_DIST ? " (serving ./dist too)" : ""}`);
+console.log(`Splashscreen server → http://localhost:${server.port}`);

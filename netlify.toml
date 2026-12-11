@@ -1,4 +1,6 @@
 # Netlify: builds with Bun and serves ./dist (the same output GitHub Pages uses).
+# Multiplayer: set MP_SERVER_URL (the Render server, e.g. https://splashscreen.onrender.com) under
+# Site configuration → Environment variables; without it the build plays offline only.
 [build]
   command = "npm install -g bun && bun install --frozen-lockfile && bun run build"
   publish = "dist"

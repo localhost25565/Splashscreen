@@ -1,4 +1,4 @@
-# Render Blueprint: the multiplayer server (which also hosts the game) and its Postgres database.
+# Render Blueprint: the multiplayer server (API only; the game is on Netlify) and its Postgres database.
 # Render dashboard → New → Blueprint → pick this repository. See wiki/multiplayer.md.
 services:
   - type: web
@@ -12,7 +12,8 @@ services:
         fromDatabase:
           name: splashscreen-db
           property: connectionString
-      # browsers on these origins may call the API ("*" = any; e.g. https://you.github.io for a GitHub Pages copy)
+      # browsers on these origins may call the API, comma-separated: your Netlify site, e.g.
+      # https://your-site.netlify.app ("*" = any site; the API uses bearer tokens, not cookies)
       - key: ALLOWED_ORIGINS
         value: "*"
 

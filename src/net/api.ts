@@ -2,9 +2,8 @@
 //
 // Where the server is:
 //  1. `?server=https://…` on the game's URL (remembered on this device; `?server=` alone forgets it), for testing,
-//  2. else the MP_SERVER_URL given to the production build (scripts/build.ts),
-//  3. else the page's own origin (the server can host the game itself).
-// If none of them answers, multiplayer simply stays hidden and the game plays offline as before.
+//  2. else the MP_SERVER_URL given to the production build (scripts/build.ts; set it in Netlify's build settings).
+// With neither, or when the server doesn't answer, multiplayer stays hidden and the game plays offline as before.
 
 declare const __MP_SERVER__: string | undefined;
 const SERVER_KEY = "splashscreen.server";
@@ -22,7 +21,7 @@ function resolveBase(): string {
     /* private mode */
   }
   if (typeof __MP_SERVER__ === "string" && __MP_SERVER__) return __MP_SERVER__.replace(/\/+$/, "");
-  return "";
+  return ""; // no server configured: multiplayer is off
 }
 export const API_BASE = resolveBase();
 
@@ -34,6 +33,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(method: "GET" | "POST" | "PUT", path: string, opts: { body?: unknown; token?: string; timeout?: number } = {}): Promise<T> {
+  if (!API_BASE) throw new ApiError(0, "No multiplayer server set up");
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), opts.timeout ?? 15_000);
   let res: Response;

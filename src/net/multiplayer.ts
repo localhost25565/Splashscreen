@@ -10,7 +10,7 @@
 //   done:<id>  sender, once answered: a trade's pet arrives, or a declined / withdrawn / expired gift comes back
 //   got:<id>   recipient, once accepted: the pet arrives (and for a trade, the pet they asked for leaves)
 // After applying a step the game "settles" the offer so the server stops reporting it.
-import { api, ApiError } from "./api";
+import { api, ApiError, API_BASE } from "./api";
 import { cleanFish, visitTank, type FishSave, type TankSave } from "../save";
 import { petTitle, SPECIES, type SpeciesId } from "../config";
 import type { IconName } from "../ui/icons";
@@ -159,7 +159,7 @@ export class Multiplayer {
 
   /** the name prompt should show at start: no name yet, and the player hasn't put it off */
   get needsName() {
-    return !this.profile && !this.pendingName && !this.skipped;
+    return !!API_BASE && !this.profile && !this.pendingName && !this.skipped; // (no server set up: no multiplayer)
   }
   get name() {
     return this.profile?.name ?? this.pendingName ?? null;

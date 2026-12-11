@@ -76,8 +76,8 @@ Desktop Chrome / Edge: the install icon in the address bar.
 `.github/workflows/deploy.yml` builds with Bun and publishes `dist/` to GitHub Pages on every push to `main`.
 One-time setup: **Settings → Pages → Source: GitHub Actions**.
 `netlify.toml` is there to host the same build on Netlify.
-The multiplayer server deploys to Render as a Blueprint (`render.yaml`: a Docker web service that also serves the game,
-plus a Postgres database). Point the GitHub Pages build at it with the repository variable `MP_SERVER_URL`.
+The multiplayer server (API only) deploys to Render as a Blueprint (`render.yaml`: a Docker web service plus a Postgres
+database). Point the Netlify build at it with the environment variable `MP_SERVER_URL` (see [wiki](wiki/multiplayer.md#hosting-the-server-on-render)).
 
 ## Project layout
 

@@ -12,9 +12,9 @@ move and show mood) and the [art style](../README.md#art-style).
 ```
 index.html               app shell + HUD markup
 server.ts                static server for ./dist (bun run preview)
-server/                  multiplayer server (bun run server): index.ts (API routes, auth, rate limits; serves ./dist too) ·
+server/                  multiplayer server (bun run server): index.ts (API routes, auth, rate limits, CORS) ·
                          db.ts (Postgres tables: players with their tank copies, offers). See multiplayer.md
-Dockerfile, render.yaml  the multiplayer server with the built game, as a Render Blueprint (web service + Postgres)
+Dockerfile, render.yaml  the multiplayer server (API only) as a Render Blueprint (web service + Postgres)
 netlify.toml             Netlify build and cache settings
 scripts/build.ts         production build + PWA manifest, icons and service worker
 scripts/icon.ts          procedural app icon → PNG
@@ -39,7 +39,7 @@ src/
   update.ts              seamless updates: registers the service worker; a new build waits, then switches on at start-up or when the app is backgrounded (saves first), never mid-play (also while paused or shopping)
   prefs.ts               comfort settings: reduce motion and the left-handed 3D layout
   styles.css             HUD and panel styles
-  net/api.ts             multiplayer server calls (where the server is: ?server=, MP_SERVER_URL at build time, or the page's origin)
+  net/api.ts             multiplayer server calls (where the server is: ?server=, or MP_SERVER_URL at build time; neither = offline only)
   net/multiplayer.ts     player name, check-ins, tank uploads, gifts and trades applied once each (mpDone / mpOut in the save)
   save.ts                localStorage state: save version 2 keeps a list of tanks (TankSave); the active one is unpacked flat into GameState
   scene/stage.ts         renderer, camera fit, soft lights, the Tank Light spotlight (BEAM, movable from Lv 2), tank frame or rimless

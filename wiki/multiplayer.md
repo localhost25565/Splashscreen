@@ -81,18 +81,20 @@ All JSON. Calls marked 🔑 need `Authorization: Bearer <token>`.
 
 ## Hosting the server on Render
 
-The server is plain Bun with Bun's built-in Postgres client (no npm packages). If `dist/` exists it serves the game
-too, so one Render web service hosts both.
+The server is API only (the game itself stays on Netlify) and is plain Bun with Bun's built-in Postgres client, so
+it has no npm packages and its Docker image holds just `server/`.
 
 1. Push the repository to GitHub, then in Render: **New → Blueprint**, pick the repository. `render.yaml` creates
    the web service `splashscreen` (Docker, from `Dockerfile`) and the Postgres database `splashscreen-db`, and
-   wires `DATABASE_URL`. The tables are created on the first start.
-2. Open `https://<your service>.onrender.com`: that copy of the game already uses the server.
-3. For the GitHub Pages copy: in the GitHub repository, **Settings → Secrets and variables → Actions → Variables**,
-   add `MP_SERVER_URL` = `https://<your service>.onrender.com`; the next deploy points the game there. For Netlify,
-   set the same environment variable in the site's build settings.
-4. Optionally set `ALLOWED_ORIGINS` on the Render service to your game's origins (comma-separated, e.g.
-   `https://you.github.io`) instead of `*`.
+   wires `DATABASE_URL`. The tables are created on the first start. Check it: `https://<your service>.onrender.com/api/health`
+   answers `{"ok":true,…}`.
+2. In Netlify: **Site configuration → Environment variables**, add `MP_SERVER_URL` = `https://<your service>.onrender.com`
+   (no trailing path), then redeploy. The build bakes the address into the game. Without it the game plays offline
+   only: no name prompt and no Players button.
+3. Optionally set `ALLOWED_ORIGINS` on the Render service to your Netlify address (e.g. `https://your-site.netlify.app`;
+   comma-separated for several) instead of `*`, so only your game's pages can call the API from a browser.
+
+The GitHub Pages workflow reads the same `MP_SERVER_URL` as a repository variable, if you deploy there too.
 
 Render's free plan puts the service to sleep after 15 minutes without visitors; the first call then takes up to a
 minute while it wakes, and the game waits for it. Free Render Postgres databases expire after a while (see Render's
@@ -105,7 +107,6 @@ them home a couple of minutes later.
 ```bash
 # a Postgres database, e.g. with Docker:
 docker run -d --name splash-db -e POSTGRES_PASSWORD=splash -p 5432:5432 postgres:16
-bun run build                                   # optional: the server then hosts the game too
 DATABASE_URL=postgres://postgres:splash@localhost:5432/postgres bun run server   # → http://localhost:8787
 ```
 

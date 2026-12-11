@@ -10,8 +10,8 @@ const THEME = "#1d3b42";
 await rm(OUT, { recursive: true, force: true });
 // Dev-only code (window.__game) is compiled out unless this is a test build: SPLASH_DEV=1 bun run build
 const dev = process.env.SPLASH_DEV === "1";
-// Multiplayer server for builds hosted elsewhere (GitHub Pages, Netlify): MP_SERVER_URL=https://….onrender.com bun run build.
-// Left empty, the game looks for the server on its own origin (when the server hosts the game, see server/index.ts).
+// Multiplayer server (server/, on Render): MP_SERVER_URL=https://….onrender.com bun run build. Netlify: set it under
+// Site configuration → Environment variables. Left empty, the build plays offline only (no Players button).
 const mpServer = (process.env.MP_SERVER_URL ?? "").trim();
 if (mpServer && !/^https?:\/\/[^\s"'<>]+$/.test(mpServer)) throw new Error(`MP_SERVER_URL isn't a URL: ${mpServer}`);
 const result = await Bun.build({
@@ -114,7 +114,6 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
-  if (new URL(req.url).pathname.includes("/api/")) return; // the multiplayer server (when it hosts the game): always live
   if (req.mode === "navigate") {
     // page: try the network first so updates arrive, fall back to the cached copy offline
     e.respondWith(
