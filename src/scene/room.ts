@@ -387,9 +387,10 @@ export function createRoom(): Room {
   addProp(at(px(410), floorY, pz(78)).multiply(rotY(Math.PI / 2 - 0.3)), chair());
   // 6: the bookshelf, back to the west wall, and 5: the wardrobe flush in the corner by the door
   addProp(at(wX + WALL_GAP + 4.2 / 2, floorY, pz(57)).multiply(rotY(Math.PI / 2)), shelf());
-  // as deep as the shelf, running from the corner along the wall until just short of it (the shelf's top board ends at
-  // plan Y 62 and the wardrobe's top overhangs its body by 0.15)
-  const closetW = southZ - WALL_GAP - (pz(62) + 0.1 + 0.15 + 0.35);
+  // as deep as the shelf, running from the corner along the wall until just short of it. The shelf is centred at plan Y 57
+  // and 10 wide (its top board 10.2), so it ends 5.1 world units past that; the wardrobe's top overhangs its body by 0.15
+  const shelfEnd = pz(57) + 5.1;
+  const closetW = southZ - WALL_GAP - (shelfEnd + 0.15 + 0.35);
   addProp(at(wX + WALL_GAP + 4.2 / 2, floorY, southZ - WALL_GAP - closetW / 2).multiply(rotY(Math.PI / 2)), closet(closetW, 4.2));
 
   // ------------------------------------------------------------------ ceiling light (3D views only)
