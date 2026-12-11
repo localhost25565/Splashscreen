@@ -41,6 +41,7 @@ sizes say Upgrade from the start, since they grow the tank you already have. The
 | | Shipwreck | $12 | A sunken ship with a ragged sail |
 | | Clay Pot | $4 | A cozy hideout on its side. It is hollow: small pets swim in through the mouth, and rest inside at night |
 | | Sunken Statue | $9 | An ancient stone head, mossy at the base |
+| | Basking Platform | $7 | A stepped stone ramp up to a flat, sun-warmed slab, with a little moss at the foot. The ramp steps can be climbed by snails and shrimp |
 | | Pirate Ship | $15 | Chibi toy-style pirate ship: sheep-head figurehead with spiral horns, a pale-green sail with a skull and crossbones, striped back sail, crow's nests, anchor |
 | | Pineapple House | $11 | A quilted pineapple hut: leafy crown, arched doorway and porthole windows with navy studded frames, a blue pipe. It is hollow: small pets swim in through the doorway, and rest inside at night |
 | | Black Seiryu Stone | $6 | A craggy cluster of charcoal stones with thin white calcite veins |

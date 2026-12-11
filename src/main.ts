@@ -293,7 +293,7 @@ function loadWorld() {
   }
   // saved algae comes back exactly as it was; syncAlgae only tops up what the water has grown while away
   cleaning.load(state.env.algae ?? []);
-  cleaning.syncAlgae(state.env.cleanliness, brownShare());
+  cleaning.syncAlgae(state.env.cleanliness, brownShare(env.plantO2(state.items).count)); // plantStats isn't set up yet while the world loads
 }
 
 /** SHRIMP_DECAY: seconds a dead shrimp keeps fouling the water; SHRIMP_HIT: the cleanliness lost at once */
@@ -638,8 +638,8 @@ function openStore() {
 
 // ------------------------------------------------------------------ simulation helpers
 /** Share of new algae that is brown diatoms: overfeeding (food rotting on the gravel) pushes it up, too much light for the plants pushes green up */
-function brownShare() {
-  const green = 0.25 + env.lightExcess(state.time, plantStats.count) * 0.9;
+function brownShare(plants = plantStats.count) {
+  const green = 0.25 + env.lightExcess(state.time, plants) * 0.9;
   const brown = 0.25 + food.settledCount() * 0.35;
   return brown / (green + brown);
 }
