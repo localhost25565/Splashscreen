@@ -1,5 +1,5 @@
 // Musk turtle (Sternotherus), built from how the real animal looks:
-//  · a small, high-domed, oval shell (the razorback's is keeled, with a ridge down the middle)
+//  · a small, high-domed, oval shell 
 //  · a pointed head with a beaky snout, small eyes and two pale stripes on each side of the face
 //  · a long-ish neck and sturdy legs with webbed, clawed feet: it walks the bottom more than it swims
 //  · a short, stubby tail and a small, narrow, pale plastron (belly shell)
@@ -21,27 +21,21 @@ interface Look {
   belly: number;
   /** the pale stripes on the face and neck */
   stripe: number;
-  keel: boolean;
   /** head size multiplier */
   head: number;
   /** shell blotches 0..1 */
   blotch: number;
-  /** pale neck stripes, bolder */
-  neckStripes: boolean;
 }
 
 const LOOKS: Record<string, Look> = {
-  common: { shell: 0x5a5236, mark: 0x2c2a1a, skin: 0x6e6a58, belly: 0xd8c690, stripe: 0xe8e2c8, keel: false, head: 1, blotch: 0.5, neckStripes: false },
-  razorback: { shell: 0x6a5a3a, mark: 0x35301e, skin: 0x77705a, belly: 0xe0cf9a, stripe: 0xe6dfc0, keel: true, head: 1, blotch: 0.35, neckStripes: false },
-  loggerhead: { shell: 0x4a4a38, mark: 0x1e1e16, skin: 0x5a5a4a, belly: 0xc9b98a, stripe: 0xd8d2b6, keel: true, head: 1.3, blotch: 0.8, neckStripes: false },
-  striped: { shell: 0x5c5438, mark: 0x2a2818, skin: 0x625e4c, belly: 0xd8c690, stripe: 0xf4efd2, keel: false, head: 1.05, blotch: 0.4, neckStripes: true },
+  common: { shell: 0x5a5236, mark: 0x2c2a1a, skin: 0x6e6a58, belly: 0xd8c690, stripe: 0xe8e2c8, head: 1, blotch: 0.5 },
 };
 
 const SHELL_LEN = 0.6;
 
-export function buildMuskTurtle(seed?: number, variant?: string): FishModel {
+export function buildMuskTurtle(seed?: number): FishModel {
   const sd = (seed ?? 0) % 997;
-  const look = LOOKS[variant ?? ""] ?? LOOKS.common;
+  const look = LOOKS.common;
   const def = SPECIES.musk;
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0 });
   const root = new Group();
@@ -63,14 +57,6 @@ export function buildMuskTurtle(seed?: number, variant?: string): FishModel {
   }, [0, 0, 0], [18, 12]);
   const plastron = blob([0, 0.012, 0], [0.12, 0.022, 0.2], look.belly, [0, 0, 0], [12, 6]);
   const parts: BufferGeometry[] = [shell, plastron];
-  if (look.keel) {
-    // razorback: a ridge down the middle of the shell
-    for (let i = 0; i < 7; i++) {
-      const z = -0.2 + i * 0.065;
-      const top = 0.085 + 0.13 * Math.sqrt(Math.max(0, 1 - ((z + 0.01) / 0.3) ** 2));
-      parts.push(blob([0, top - 0.006, z], [0.02, 0.026, 0.05], look.mark, [0, 0, 0], [6, 5]));
-    }
-  }
   put(parts, body);
 
   // ---- head and neck on one pivot, so it can sway and poke out
@@ -89,10 +75,6 @@ export function buildMuskTurtle(seed?: number, variant?: string): FishModel {
     // two pale stripes down each side of the face: one above the eye, one below it
     face.push(limb([s * 0.041 * hs, 0.03 * hs, 0.17], [s * 0.046 * hs, 0.026 * hs, 0.09], 0.005, 0.008, look.stripe, 4));
     face.push(limb([s * 0.03, -0.012, 0.18], [s * 0.042 * hs, -0.006, 0.09], 0.004, 0.007, look.stripe, 4));
-    if (look.neckStripes) {
-      face.push(limb([s * 0.038 * hs, 0.02 * hs, 0.09], [s * 0.036, 0.008, 0.01], 0.006, 0.008, look.stripe, 4));
-      face.push(limb([s * 0.032, -0.008, 0.09], [s * 0.033, -0.01, 0.01], 0.005, 0.007, look.stripe, 4));
-    }
     // chin barbels
     face.push(limb([s * 0.012, -0.022, 0.17], [s * 0.014, -0.036, 0.168], 0.004, 0.003, look.stripe, 3));
   }

@@ -152,4 +152,3 @@ export { DWARF_COLORS, DWARF_PATTERNS } from "./fish/dwarfFrog";
 export { GLOFISH_COLORS } from "./fish/glofish";
 export { CRAYFISH_COLORS, CRAYFISH_PATTERNS } from "./crabs/crayfish";
 export { AXOLOTL_COLORS } from "./fish/axolotl";
-export { MUSK_LOOKS } from "./fish/muskTurtle";
