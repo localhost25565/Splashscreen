@@ -1,4 +1,4 @@
-// Freshwater shrimp: Cherry, Amano, Bamboo, Vampire, Ghost and Crystal Red.
+// Freshwater shrimp: Cherry, Amano, Bamboo, Vampire, Ghost and Crystal (red or black).
 // One parametric builder: a carapace, a curled six-segment abdomen with a tail fan, walking legs,
 // swimmerets, eye stalks and long antennae. Big filter feeders (bamboo, vampire) get fan hands.
 // Body length is 1 (rostrum → tail fan); the species' `size` scales it to the tank.
@@ -30,7 +30,7 @@ interface ShrimpLook {
   glass?: boolean;
   /** tail fan edge color */
   edge: number;
-  /** alternating bands of this color around the body (crystal red) */
+  /** alternating bands of this color around the body (crystal red and black) */
   bands?: number;
 }
 
@@ -43,13 +43,15 @@ const LOOKS: Record<string, ShrimpLook> = {
   bamboo: { body: 0xa8825a, top: 0x7a5a3a, belly: 0xc8a880, leg: 0xb08c64, eye: 0x1a1a1a, th: 1.15, ant: 0.85, stripe: 0xe8d8b8, fan: 0xc8a070, edge: 0xc8a070 },
   vampire: { body: 0x4e5348, top: 0x363a34, belly: 0x707566, leg: 0x5a5f52, eye: 0x1a1a1a, th: 1.2, ant: 0.8, speck: 0x9cc4c8, fan: 0x6a7060, edge: 0x6a7060 },
   crystal: { body: 0xf4f1ea, top: 0xe2ddd2, belly: 0xfffaf0, leg: 0xe9e4da, eye: 0x1a1214, th: 1, ant: 1, edge: 0xf8f4ec, bands: 0xd0221c },
+  crystalBlack: { body: 0xf2f0ec, top: 0xdedad2, belly: 0xfbf8f2, leg: 0x6a686a, eye: 0x101014, th: 1, ant: 1, edge: 0xf4f2ee, bands: 0x15151a },
   ghost: { body: 0xe4ece8, top: 0xd0dcd8, belly: 0xf2f6f2, leg: 0xe0e8e4, eye: 0x202020, th: 0.9, ant: 1.1, glass: true, edge: 0xeef4f0 },
 };
 
 const _col = new Color();
 
 export function buildShrimp(species: SpeciesId, variant: string): CritterParts {
-  const L = LOOKS[species === "cherry" ? variant : species] ?? LOOKS.red;
+  const key = species === "cherry" ? variant : species === "crystal" && variant === "black" ? "crystalBlack" : species;
+  const L = LOOKS[key] ?? LOOKS.red;
   const th = L.th;
 
   /** shading shared by body parts: dark back → pale belly, plus the species' marks */

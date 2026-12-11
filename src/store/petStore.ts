@@ -1,5 +1,5 @@
 // The pet store: real fish tanks on wooden shelves, browsed like in a shop. One shelf per section:
-// fish on top, invertebrates (shrimp & snails) in the middle, amphibians at the bottom. A shelf holds at most 8 tanks,
+// fish on top, invertebrates (shrimp & snails) in the middle, rare and unique pets at the bottom. A shelf holds at most 8 tanks,
 // shuffled every rotation; a section with more species shows them in turns (see shelfLineup in stock.ts).
 // Swipe (or use the arrow keys) to move between tanks and shelves, tap a fish to look closer,
 // then Buy it or go Back. Stock is limited, random, and sometimes sold out (see stock.ts).

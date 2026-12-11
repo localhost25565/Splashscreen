@@ -2,7 +2,7 @@
 // Behaviour that needs code (swim AI, crawling) lives in src/entities/pets; the 3D look in src/models.
 
 export type SpeciesId =
-  | "betta" | "guppy" | "tetra" | "glofish" | "barb" | "goldfish" | "kuhli" | "silver" | "dwarf" | "axolotl" | "musk"
+  | "betta" | "guppy" | "tetra" | "glofish" | "barb" | "goldfish" | "kuhli" | "silver" | "dwarf" | "axolotl" | "musk" | "angel" | "arowana"
   | "cherry" | "amano" | "bamboo" | "vampire" | "ghost" | "crystal"
   | "pompom" | "panther" | "crayfish"
   | "nerite" | "mystery" | "ramshorn" | "mts" | "assassin" | "pond";
@@ -10,8 +10,8 @@ export type SpeciesId =
 /** fish swim; shrimp and snails crawl on the gravel and the glass (shrimp also hop-swim) */
 export type PetKind = "fish" | "shrimp" | "snail";
 
-/** Which shelf of the pet store it is sold on (one row per section). */
-export type StoreSection = "fish" | "invertebrates" | "amphibians";
+/** Which shelf of the pet store it is sold on (one row per section): the third shelf is for unique and rare pets. */
+export type StoreSection = "fish" | "invertebrates" | "rare";
 
 /** One look a species comes in. Shape & colors live in src/models. */
 export interface Variant {

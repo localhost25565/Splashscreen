@@ -42,7 +42,7 @@ export const dwarf: SpeciesDef = {
   needs: "Plants to rest on, and 2 or more dwarf frogs for company.",
   variants: DWARF_VARIANTS,
   stock: [2, 4],
-  section: "amphibians",
+  section: "rare",
   habitat({ count, plants }) {
     let need = 1, note: string | null = null;
     if (count.dwarf < 2) { need -= 0.35; note = "Lonely: wants other dwarf frogs"; }

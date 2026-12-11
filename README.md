@@ -43,14 +43,14 @@ bun run typecheck    # TypeScript check
 
 ## Fish
 
-Betta, Fancy Guppy, Neon Tetra, GloFish Tetra (six glow colours), Tiger Barb, Fancy Goldfish, Kuhli Loach, Silver Dollar, African Dwarf Frog, the Musk Turtle (a bottom-walker that rarely leaves the water) and the rare Axolotl, each with its own look, behaviour and needs (see the
+Betta, Fancy Guppy, Neon Tetra, GloFish Tetra (six glow colours), Tiger Barb, Fancy Goldfish, Kuhli Loach, Silver Dollar, African Dwarf Frog, the Musk Turtle (a bottom-walker that rarely leaves the water) and the rare Axolotl, Freshwater Angelfish and Silver Arowana (the last three sit on the store's Rare & Unique shelf), each with its own look, behaviour and needs (see the
 [species table](wiki/pets.md#species-behaviour-and-needs)). The kuhli loach is a shy, eel-like bottom dweller that wants
 friends and plants to hide in. Water surface ripples and food (every flake and pellet has its own size and shade) are
 generated in code like everything else.
 
 ## Shrimp & snails
 
-Besides fish, the Pet Store sells freshwater shrimp (Cherry, Amano, Bamboo, Vampire, Ghost, Crystal Red) and snails (Nerite,
+Besides fish, the Pet Store sells freshwater shrimp (Cherry, Amano, Bamboo, Vampire, Ghost, Crystal in red or black) and snails (Nerite,
 Mystery, Ramshorn, Malaysian Trumpet, Assassin, Bladder & Pond), plus the Pom Pom Crab, Panther Crab and Dwarf Crayfish, which hunt now and then. They crawl on the gravel and the glass, clean algae,
 breed (or get hunted by assassin snails), and the big ones (bamboo and vampire shrimp, mystery snail, panther crab) can be
 controlled in 3D. Full details are in [the wiki](wiki/pets.md).

@@ -25,6 +25,8 @@ Each fish has **hunger**, **happiness** and **health**.
 | Silver Dollar | *Metynnis argenteus* | $9 | 22–28 °C | 1.2 |
 | African Dwarf Frog | *Hymenochirus boettgeri* | $8 | 22–28 °C | 0.4 |
 | Musk Turtle | *Sternotherus species* | $18 | 20–28 °C | 1.1 |
+| Freshwater Angelfish | *Pterophyllum scalare* | $18 | 24–29 °C | 1.3 |
+| Silver Arowana | *Osteoglossum bicirrhosum* | $35 | 24–30 °C | 2.4 |
 
 **Sizes** are sensible rather than true to life (real goldfish and silver dollars would crowd these tanks). The betta
 (`size` 0.9) is the yardstick: axolotl 1.5, goldfish 1.55, silver dollar 1.5 and kuhli loach 1.45 are the long ones; the musk turtle is 1.0; tiger
@@ -50,8 +52,10 @@ behaves differently when nothing urgent is going on.
 | **Neon Tetra** | Swims in a tight school: matches headings, stays together, keeps a little space. Scatters when a betta flares nearby or a fast fish swoops past. | A school of 3 or more tetras. |
 | **GloFish Tetra** | Schools like the neon tetra and is startled the same way. Comes in six colours: Starfire Red, Cosmic Blue, Electric Green, Sunburst Orange, Galactic Purple and Moonrise Pink; any mix schools together. | A school of 3 or more GloFish. Tiger barbs and bettas make it nervous. |
 | **Tiger Barb** | Fast, striped shoaler. Unhappy kept in a small group. | A school of 5 or more tiger barbs. A betta in the tank makes it edgy. |
-| **Axolotl** | Rare in the store (about 1 delivery in 4 brings one) and sold on the Amphibians shelf. Slow, gentle, loves cool water. **Only eats treat pellets**: it ignores flakes. Five colours: Wild Type, Leucistic, Golden Albino, Melanoid and Copper (the last three cost extra). | Cool water (14–21 °C, so a chiller helps), treat pellets, some plants. Tiger barbs stress it badly (they nip its gills); a betta stresses it too. |
+| **Axolotl** | Rare in the store (about 1 delivery in 4 brings one) and sold on the Rare & Unique shelf. Slow, gentle, loves cool water. **Only eats treat pellets**: it ignores flakes. Five colours: Wild Type, Leucistic, Golden Albino, Melanoid and Copper (the last three cost extra). | Cool water (14–21 °C, so a chiller helps), treat pellets, some plants. Tiger barbs stress it badly (they nip its gills); a betta stresses it too. |
 | **Silver Dollar** | Peaceful shoaler: swims in a school like the tetras, cruising the middle of the tank. Every 25–50 s it swims to a plant and nibbles it for about 6 seconds (leaf bits drift off, now and then it leaves a little waste, and about 1 bite in 25 chews the plant loose; tap it to replant, like a goldfish dig). | A school of 3 or more silver dollars, and an uncrowded tank. |
+| **Freshwater Angelfish** | Rare in the store (about 1 delivery in 2 brings one), sold on the Rare & Unique shelf. A tall, kite-shaped silver cichlid with black bars and long trailing fins. It glides slowly through the middle of the tank, never darting. | Warm water (24–29 °C), at least 2 plants to glide between and an uncrowded tank. Tiny fish (size 0.65 or less) and small shrimp make poor tank mates: it stresses them. |
+| **Silver Arowana** | Rare in the store (about 3 deliveries in 10), sold on the Rare & Unique shelf. A long silver surface cruiser with big scales, an upturned mouth and two chin barbels. It patrols the top of the tank. | Plenty of room: it is unhappy once the tank passes 70% full. Fish up to a goldfish in size and small shrimp are stressed by it. |
 | **Musk Turtle** | Small, bottom-walking turtle (Sternotherus species) that plods along the gravel, rests for long spells and only rarely floats up to rest near the surface. **Land requirement:** it rarely leaves the water. A small haul-out spot or a submerged branch near the surface is recommended for resting and UV exposure, but many individuals go months without fully exiting the water, so the game never makes it leave the tank. **Basking Platform:** with one in the tank, the turtle often (about 4 in 10 wanders) swims to the foot of the ramp, walks up it and rests on the deck for 25 to 60 seconds, mostly out of the water. | Plants and cover to hide in; tiger barbs nip at it. |
 | **African Dwarf Frog** | Gentle, fully aquatic frog that kick-glides around the bottom. Nocturnal: it dozes by day (resting on the gravel or floating at the surface) and is busier at night. Every minute or so it swims up to gulp air, and now and then it noses slowly along the gravel sniffing for food. | Plants to rest on, and 2 or more dwarf frogs. |
 | **Kuhli Loach** | Shy, slinky bottom dweller that wriggles along the gravel and between plants. | Plants to hide in, and 2 or more kuhli loaches. |
@@ -84,7 +88,9 @@ Each species has a "needs score" from 0 to 1. Unmet needs reduce happiness by up
 - **GloFish tetra:** drops to 0.3 if alone, 0.65 with only two GloFish, −0.2 if any betta is in the tank, −0.15 if any tiger barb is.
 - **Tiger barb:** drops to 0.35 with fewer than 3 barbs, 0.7 with 3 or 4 (it wants 5 or more), and −0.15 if any betta is in the tank.
 - **Axolotl:** −0.4 if any tiger barb is in the tank, −0.2 for a betta, −0.15 with no plants.
-- **Crystal red shrimp:** falls as cleanliness drops below 75% (up to −0.6).
+- **Freshwater angelfish:** −0.35 with fewer than 2 plants, and falls as the tank gets crowded past 80% of capacity.
+- **Silver arowana:** falls as the tank gets crowded past 70% of capacity.
+- **Crystal shrimp (red or black):** falls as cleanliness drops below 75% (up to −0.6).
 
 The score never goes below 0.2. A pet's current complaint shows as the amber line on its card in Tank → Pets, for
 example "Lonely! Neon tetras need a school of 3 or more".
@@ -119,7 +125,7 @@ the pom pom crab waves its pom-poms high and often, the panther crab and the cra
 | Bamboo Shrimp | *Atyopsis moluccensis* | $11 | 22–27 °C | 0.8 | Big, tan, fan hands. **Controllable** |
 | Vampire Shrimp | *Atya gabonensis* | $14 | 22–27 °C | 0.9 | Big, dark, speckled, fan hands. **Controllable** |
 | Ghost Shrimp | *Palaemonetes paludosus* | $1.50 | 20–28 °C | 0.3 | Glass-clear |
-| Crystal Red Shrimp | *Caridina cantonensis* | $6 | 21–25 °C | 0.3 | Red and white bands. Fussy: its happiness drops when cleanliness is below 75%. Doesn't breed |
+| Crystal Shrimp | *Caridina cantonensis* | $6 (+) | 21–25 °C | 0.3 | Crystal Red (red and white bands) or the rarer Crystal Black (+$2, black and white bands). Fussy: its happiness drops when cleanliness is below 75%. Doesn't breed |
 | Nerite Snail | *Neritina spp.* | $3.50 (+) | 21–28 °C | 0.35 | Zebra or Tiger (+$0.50) |
 | Mystery Snail | *Pomacea spp.* | $6 (+) | 20–27 °C | 0.7 | Gold, Ivory, Blue, Purple. Big. **Controllable** |
 | Ramshorn Snail | *Planorbidae* | $1.50 (+) | 20–28 °C | 0.25 | Brown, Red, Pink, Blue |

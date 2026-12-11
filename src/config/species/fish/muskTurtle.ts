@@ -24,7 +24,7 @@ export const muskTurtle: SpeciesDef = {
   needs: "Mostly water (no small shrimp, snails or fry as tank mates: it eats them), with a small haul-out spot or branch near the surface (optional), plants to hide in, and no nippy tank mates.",
   variants: [{ id: "common", name: "Common" }],
   stock: [1, 2],
-  section: "amphibians",
+  section: "rare",
   rare: 0.4,
   messy: 1.5,
   habitat({ plants }) {
