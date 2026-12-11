@@ -1,11 +1,12 @@
 // Musk turtle: a bottom-walker that rarely leaves the water. It plods along the gravel, rests for long spells,
-// and now and then floats up to rest near the surface (a stand-in for a haul-out branch). It never comes out.
+// and now and then floats up to rest near the surface. With a Basking Platform it walks up its ramp and rests on the deck, half out of the water.
 import { MathUtils, Vector3 } from "three";
 import { TANK } from "../../../config";
 import { Fish } from "../fish";
 import type { PetWorld } from "../world";
 
 const _spot = new Vector3();
+const _path: Vector3[] = [];
 
 export class MuskTurtle extends Fish {
   /** perks up at feeding time (see the rig for how it shows) */
@@ -18,8 +19,9 @@ export class MuskTurtle extends Fish {
   private restPending = 0;
   /** hauled out on a basking platform: the shell sits on the slab, legs splayed and still */
   private basking = false;
-  /** 1 rising clear of everything, 2 gliding over the slab, 3 settling onto it, 4 resting there */
+  /** 0 not basking, 1 on its way up, 4 resting on the slab; bStep is the stair it is heading for */
   private bPhase = 0;
+  private bStep = 0;
   private w: PetWorld | null = null;
 
   protected override get finAmp() {
@@ -32,30 +34,26 @@ export class MuskTurtle extends Fish {
     super.think(w);
   }
 
-  /** Haul out onto the basking platform: straight up (clear of the stones), across above the slab, then down onto it. */
+  /** Haul out onto the basking platform: swim to the foot of the ramp, walk up it and settle on the deck. */
   private hauloutStep(w: PetWorld) {
-    if (this.playerControlled || this.dead || !w.baskingSpot(this.pos, _spot)) { this.endBask(); return; }
-    const rest = _spot.y + this.model.down; // body height with the shell on the slab
-    const clear = rest + 0.7;
+    if (this.playerControlled || this.dead || !w.baskingSpot(this.pos, _spot, _path)) { this.endBask(); return; }
+    const last = _path.length; // the slab's middle comes after the stairs
+    const goal = this.bStep >= last ? _spot : _path[this.bStep];
+    const y = goal.y + this.model.down;
     this.wanderTimer = 90; // don't wander off mid-haul-out
-    if (this.bPhase === 1) {
-      this.target.set(this.pos.x, clear, this.pos.z);
-      if (this.pos.y > clear - 0.2) this.bPhase = 2;
-    } else if (this.bPhase === 2) {
-      this.target.set(_spot.x, clear, _spot.z);
-      if (Math.hypot(this.pos.x - _spot.x, this.pos.z - _spot.z) < 0.3) this.bPhase = 3;
-    } else if (this.bPhase === 3) {
-      this.target.set(_spot.x, rest, _spot.z);
-      if (this.pos.y < rest + 0.08) { this.bPhase = 4; this.restT = this.restPending; this.restPending = 0; }
-    } else {
-      this.target.set(_spot.x, rest, _spot.z); // hold the spot while resting
-      this.pos.y += (rest - this.pos.y) * Math.min(1, w.dt * 4);
+    this.target.set(goal.x, y, goal.z);
+    if (this.bStep >= last) {
+      if (this.bPhase < 4 && Math.hypot(this.pos.x - goal.x, this.pos.z - goal.z) < 0.15) { this.bPhase = 4; this.restT = this.restPending; this.restPending = 0; }
+      if (this.bPhase === 4) this.pos.y += (y - this.pos.y) * Math.min(1, w.dt * 4); // settle onto the slab
+    } else if (Math.hypot(this.pos.x - goal.x, this.pos.z - goal.z) < 0.18 && Math.abs(this.pos.y - y) < 0.25) {
+      this.bStep++;
     }
   }
 
   private endBask() {
     this.basking = false;
     this.bPhase = 0;
+    this.bStep = 0;
     this.restT = 0;
     this.restPending = 0;
     this.wanderTimer = 0;
@@ -71,9 +69,10 @@ export class MuskTurtle extends Fish {
     this.bPhase = 0;
     const r = Math.random();
     // with a basking platform in the tank it is the favourite resting place: haul out and stay a good while
-    if (r < 0.4 && this.w && this.w.baskingSpot(this.pos, _spot)) {
+    if (r < 0.4 && this.w && this.w.baskingSpot(this.pos, _spot, _path)) {
       this.basking = true;
       this.bPhase = 1;
+      this.bStep = 0;
       this.restPending = MathUtils.randFloat(25, 60); // the rest starts once it is up on the slab
       this.wanderTimer = 90;
     } else if (r < 0.45) { this.target.y = floor; this.restPending = MathUtils.randFloat(8, 24); this.wanderTimer = 40; }
@@ -94,7 +93,7 @@ export class MuskTurtle extends Fish {
 
   protected override pose(dt: number, sp: number) {
     // off the bottom it paddles instead of walking
-    const swim = this.basking && this.restT > 0 ? 0 : MathUtils.smoothstep(this.pos.y - TANK.sand - this.model.down, 0.35, 0.8);
+    const swim = this.basking && (this.restT > 0 || this.bStep >= 1) ? 0 : MathUtils.smoothstep(this.pos.y - TANK.sand - this.model.down, 0.35, 0.8);
     this.model.animate?.(dt, this.restT > 0 ? 0 : Math.min(1, sp / 0.5), swim, 0);
     // nose down a touch when walking on the bottom, level at the surface
     const m = this.model;

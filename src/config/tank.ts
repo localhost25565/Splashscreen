@@ -32,6 +32,9 @@ function savedTankSize(): TankSize {
   }
 }
 export let TANK_SIZE: TankSize = savedTankSize();
+/** the active tank is `min` or bigger (Tiny < Small < Medium < Large) */
+export const tankAtLeast = (min: TankSize) => ORDER.indexOf(TANK_SIZE) >= ORDER.indexOf(min);
+const ORDER: TankSize[] = ["tiny", "small", "medium", "large"];
 const SIZE = TANK_SIZES[TANK_SIZE];
 
 /** Inner water volume of the tank (world units). Centered on x/z, floor at y = 0. */

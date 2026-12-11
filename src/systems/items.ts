@@ -2,6 +2,7 @@
 import { Box3, BoxGeometry, BufferGeometry, Camera, Color, Group, MathUtils, Mesh, MeshBasicMaterial, Plane, Quaternion, Raycaster, Vector2, Vector3 } from "three";
 import { catalogById, TANK } from "../config";
 import { decorGeometry, gearGeometry, plantGeometry } from "../models/items";
+import { baskingLayout } from "../models/decor/baskingPlatform";
 import type { Obstacle } from "../entities/pets";
 import { decorMat, plantMat } from "../scene/materials";
 import { castShadows, floorHeight, surfaceWave } from "../scene/stage";
@@ -9,12 +10,13 @@ import type { GameState, ItemSave } from "../save";
 
 const geoCache = new Map<string, BufferGeometry>();
 function geometryFor(id: string) {
-  let g = geoCache.get(id);
+  const key = id === "basking" ? `${id}@${TANK.h}:${TANK.w}` : id; // the platform's height follows the tank
+  let g = geoCache.get(key);
   if (!g) {
     const c = catalogById(id);
     g = c.kind === "plant" ? plantGeometry(id) : c.kind === "decor" ? decorGeometry(id) : gearGeometry(id);
     g.computeBoundingSphere();
-    geoCache.set(id, g);
+    geoCache.set(key, g);
   }
   return g;
 }
@@ -69,8 +71,8 @@ const _up = new Vector3(0, 1, 0);
 const _n = new Vector3();
 const _tilt = new Quaternion();
 
-/** height of the Basking Platform's slab top above the gravel (see models/decor/baskingPlatform.ts) */
-const BASKING_TOP = 1.72;
+/** where the Basking Platform hangs: on the back glass */
+const GLASS_Z = () => -TANK.d / 2 + 0.06;
 
 export class ItemSystem {
   readonly group = new Group();
@@ -101,17 +103,19 @@ export class ItemSystem {
 
   /** where an item's mesh origin sits: on the gravel, or at the water line for floating plants */
   private baseY(it: ItemSave) {
-    if (catalogById(it.id).floating) return TANK.h;
+    if (catalogById(it.id).floating || it.id === "basking") return TANK.h;
     return floorHeight(it.x, it.z) - 0.05 + (it.up ? 0.22 : 0);
   }
 
   private addMesh(it: ItemSave) {
+    if (it.id === "basking") { it.rot = 0; it.z = GLASS_Z(); } // hangs on the back glass, facing out
     const m = meshFor(it.id);
     m.position.set(it.x, this.baseY(it), it.z);
     m.rotation.order = "YXZ";
     m.rotation.y = it.rot;
     m.userData.uid = it.uid;
-    m.userData.floating = !!catalogById(it.id).floating;
+    m.userData.floating = !!catalogById(it.id).floating || it.id === "basking"; // both ride at the water line
+    m.userData.glass = it.id === "basking"; // hangs on the back glass: it only slides sideways
     this.poseUproot(it, m);
     this.applySize(it, m);
     castShadows(m);
@@ -203,7 +207,7 @@ export class ItemSystem {
     this.surface.length = 0;
     for (const it of this.s.items) {
       const c = catalogById(it.id);
-      const parts = c.parts ?? (c.kind === "decor" ? [{ x: 0, z: 0, r: c.radius ?? 0.4, h: c.height ?? 1 }] : []); // fish swim through grass & ferns
+      const parts = it.id === "basking" ? [] : c.parts ?? (c.kind === "decor" ? [{ x: 0, z: 0, r: c.radius ?? 0.4, h: c.height ?? 1 }] : []); // fish swim through grass & ferns
       if (!parts.length || (it.up && c.kind === "plant")) continue;
       const cs = Math.cos(it.rot), sn = Math.sin(it.rot);
       const base = floorHeight(it.x, it.z) - 0.05;
@@ -258,8 +262,11 @@ export class ItemSystem {
     return true;
   }
 
-  /** Top of the nearest Basking Platform's slab (a turtle hauls out there); writes it to `out`. */
-  baskingSpot(p: Vector3, out: Vector3): boolean {
+  /**
+   * The nearest Basking Platform: writes the middle of its deck to `out` and, if asked, the way up for a walker
+   * (world positions: the foot of the ramp underwater, points up the ramp, then the deck's edge).
+   */
+  baskingSpot(p: Vector3, out: Vector3, path?: Vector3[]): boolean {
     let best: ItemSave | null = null, bd = 1e9;
     for (const it of this.s.items) {
       if (it.id !== "basking") continue;
@@ -267,9 +274,16 @@ export class ItemSystem {
       if (d2 < bd) { bd = d2; best = it; }
     }
     if (!best) return false;
-    const cs = Math.cos(best.rot), sn = Math.sin(best.rot);
-    const lx = 0.3; // the slab's centre in the model's own coordinates
-    out.set(best.x + lx * cs, floorHeight(best.x, best.z) - 0.05 + BASKING_TOP, best.z - lx * sn);
+    const L = baskingLayout();
+    const at = (v: Vector3, lx: number, y: number, lz = L.deckD / 2) => v.set(best!.x + lx, TANK.h + y, best!.z + lz);
+    at(out, L.deckW / 2, L.deckTop);
+    if (path) {
+      const pts: [number, number][] = [[L.footX, L.footY]];
+      for (let k = 1; k <= 3; k++) pts.push([-L.rampRun * (1 - k / 4), L.deckTop - L.rampDrop * (1 - k / 4)]); // up the ramp
+      pts.push([0.3, L.deckTop]);
+      pts.forEach(([lx, y], i) => at((path[i] ??= new Vector3()), lx, y));
+      path.length = pts.length;
+    }
     return true;
   }
 
@@ -425,6 +439,7 @@ export class ItemSystem {
     const c = catalogById(id);
     const spot = this.freeSpot(c.radius ?? 0.4);
     const it: ItemSave = { uid: this.s.nextId++, id, x: +spot.x.toFixed(2), z: +spot.z.toFixed(2), rot: +(Math.random() * 6.28).toFixed(2) };
+    if (id === "basking") { it.rot = 0; it.z = GLASS_Z(); }
     this.s.items.push(it);
     this.addMesh(it);
     this.refreshObstacles();
@@ -505,6 +520,7 @@ export class ItemSystem {
       d.mesh.position.x = d.it.x;
       return;
     }
+    if (d.mesh.userData.glass) { d.mesh.position.x = d.it.x; return; } // the platform is stuck to the back glass: it only slides sideways
     // dragging up pushes the item toward the back, down brings it forward
     d.it.z = MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 - e.z0 + pad, TANK.d / 2 - e.z1 - pad);
     if (d.gear) d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.04, d.it.z); // the bubbler stone
@@ -523,7 +539,7 @@ export class ItemSystem {
   /** Turn a placed item by whole 45° steps (+1 = clockwise seen from above), snapping to the 8 compass directions. */
   rotate(it: ItemSave, steps: number) {
     const m = this.meshes.get(it.uid);
-    if (!m) return;
+    if (!m || it.id === "basking") return; // it can't turn: it hangs on the glass
     const n = ((Math.round(it.rot / ROT_STEP) - steps) % ROT_STEPS + ROT_STEPS) % ROT_STEPS;
     it.rot = +(n * ROT_STEP).toFixed(4);
     m.rotation.y = it.rot;

@@ -8,6 +8,7 @@ import {
   MOON_LEVELS,
   LIGHT_WHITE,
   MAX_ITEMS,
+  tankAtLeast,
   MAX_TANKS,
   extraTankPrice,
   SPECIES,
@@ -838,6 +839,7 @@ export class Panels {
       if (s.tanks.length >= MAX_TANKS) block = ribbon = "Owned";
     } else if (c.unique && s.gear.includes(c.id)) block = ribbon = "Owned";
     else if (c.requires && !s.gear.includes(c.requires)) block = "Needs " + catalogById(c.requires).name;
+    else if (c.minTank && !tankAtLeast(c.minTank)) block = `Needs a ${TANK_SIZES[c.minTank].name} Tank`;
     else if ((c.kind === "plant" || c.kind === "decor") && s.items.length >= MAX_ITEMS) block = "No room";
     let meta: string | undefined;
     let have: number | undefined;

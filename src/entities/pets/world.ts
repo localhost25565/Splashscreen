@@ -74,8 +74,8 @@ export interface PetWorld {
   bubblerSpot(out: Vector3): boolean;
   /** nearest plant to rest in */
   nearestPlant(p: Vector3, out: Vector3): boolean;
-  /** top of the nearest basking platform's slab (a turtle rests there), or false when there is none */
-  baskingSpot(p: Vector3, out: Vector3): boolean;
+  /** top of the nearest basking platform's slab (a turtle rests there) and, with `path`, the stairs up to it, or false when there is none */
+  baskingSpot(p: Vector3, out: Vector3, path?: Vector3[]): boolean;
   /** nearest floating plant: writes a spot just under it */
   nearestFloater(p: Vector3, out: Vector3): boolean;
   /** every pet in the tank (for flocking, chasing, territory) */

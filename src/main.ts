@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed, TANK_SIZES, TANK_UPGRADES, MAX_TANKS, extraTankPrice } from "./config";
+import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed, TANK_SIZES, tankAtLeast, TANK_UPGRADES, MAX_TANKS, extraTankPrice } from "./config";
 import { Critter, createPet, type Pet, type PetWorld } from "./entities/pets";
 import { CameraRig, BOOST } from "./controls/player";
 import { BEAM, castShadows, createStage, floorHeight, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -429,6 +429,7 @@ const panels = new Panels({
       renderTankSwitch();
       return null;
     }
+    if (c.minTank && !tankAtLeast(c.minTank)) return sound.nope(), `Needs a ${TANK_SIZES[c.minTank].name} Tank`;
     if (state.cents < c.price) return sound.nope(), "Not enough";
     state.cents -= c.price;
     if (c.kind === "food") {
@@ -700,7 +701,7 @@ const world: PetWorld = {
     return true;
   },
   nearestPlant: (p, out) => items.nearestPlant(p, out),
-  baskingSpot: (p, out) => items.baskingSpot(p, out),
+  baskingSpot: (p, out, path) => items.baskingSpot(p, out, path),
   nearestFloater: (p, out) => items.nearestFloater(p, out),
   fish,
   puff(x, y, z) {
