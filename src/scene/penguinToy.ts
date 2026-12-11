@@ -60,9 +60,9 @@ export function penguinToy(): BufferGeometry[] {
     out.push(s);
   };
   for (const sx of [-1, 1]) {
-    ball(sx * 0.55, 2.33, 0.125, 0.145, 0.07, 0x0d0d11, 0.0); // glossy black eyes
-    ball(sx * 0.55 - 0.04, 2.39, 0.042, 0.05, 0.035, 0xffffff, 0.04); // their sparkle
-    ball(sx * 0.55 + 0.045, 2.28, 0.02, 0.024, 0.025, 0xffffff, 0.05);
+    ball(sx * 0.55, 2.33, 0.125, 0.145, 0.045, 0x0d0d11, -0.005); // glossy black eyes
+    ball(sx * 0.55 - 0.04, 2.39, 0.042, 0.05, 0.03, 0xffffff, 0.03); // their sparkle
+    ball(sx * 0.55 + 0.045, 2.28, 0.02, 0.024, 0.02, 0xffffff, 0.035);
   }
   return out;
 }
