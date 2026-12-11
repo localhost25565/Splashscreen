@@ -6,6 +6,7 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, MathUtils, Matrix4, PlaneGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { paint, type ColorFn } from "../models/geo";
+import { penguinToy } from "./penguinToy";
 
 /** a piece's geometry: `lit` is shaded by the room's lights, `glow` is unlit (screens, the view out of the window) */
 export interface Part {
@@ -153,50 +154,6 @@ export function pottedPlant(x: number, y: number, z: number, s: number, leaves =
   return out;
 }
 
-// ------------------------------------------------------------------ penguin plush
-
-/**
- * A cute, soft medium (about 30 cm) penguin plush, sitting on y = 0 and facing +z: chubby and pillowy (a huge round head on a
- * squashed body), charcoal and cream, with big glossy eyes, rosy cheeks, a tiny orange beak, a few tufts on its head, stubby
- * arms, round feet stuck out in front and a little cross stitched on its tummy. Every part is a soft ellipsoid shaded
- * from a lighter top to a deeper underside, and they all overlap, so nothing floats and nothing is hard-edged.
- */
-export function penguin(): BufferGeometry[] {
-  const CHAR = 0x3a3e4b, CREAM = 0xfbf7ef, ORANGE = 0xf7a93a;
-  const blob = (c: V3, r: V3, hex: number, rot: V3 = [0, 0, 0], soft = 0.16) =>
-    paint(new SphereGeometry(1, 28, 20).scale(...r).rotateX(rot[0]).rotateZ(rot[2]).translate(...c), (_x, py, _z, o) => o.setHex(hex).offsetHSL(0, 0, (py - c[1]) / (r[1] * 2 + 1e-3) * soft), true);
-  const body: BufferGeometry[] = [
-    blob([0, 0.95, -0.05], [1.22, 1.05, 1.06], CHAR), // squashed, plump body
-    blob([0, 0.88, 0.62], [0.86, 0.86, 0.55], CREAM, [0, 0, 0], 0.12), // round cream tummy
-    blob([-1.3, 1.05, 0.18], [0.3, 0.58, 0.4], CHAR, [0, 0, 0.45]), // stubby arms
-    blob([1.3, 1.05, 0.18], [0.3, 0.58, 0.4], CHAR, [0, 0, -0.45]),
-    blob([-0.58, 0.15, 1.15], [0.47, 0.17, 0.62], ORANGE, [-0.12, 0, 0], 0.1), // round feet stuck out in front
-    blob([0.58, 0.15, 1.15], [0.47, 0.17, 0.62], ORANGE, [-0.12, 0, 0], 0.1),
-  ];
-  for (const sx of [-1, 1]) for (const t of [-1, 0, 1]) body.push(blob([sx * 0.58 + t * 0.24, 0.17, 1.72 - Math.abs(t) * 0.05], [0.13, 0.1, 0.16], ORANGE, [0, 0, 0], 0.1)); // toe bumps
-  // the little cross stitched on the tummy
-  for (const a of [Math.PI / 4, -Math.PI / 4]) body.push(paint(new BoxGeometry(0.3, 0.05, 0.04).rotateZ(a).translate(0, 0.78, 1.15), col(0x7a5546)));
-  // the head, tilted a touch to one side like a plush leaning its head
-  const head: BufferGeometry[] = [
-    blob([0, 2.32, 0], [1.44, 1.2, 1.24], CHAR), // huge round head
-    blob([0, 2.12, 0.7], [1.12, 0.9, 0.66], CREAM, [0, 0, 0], 0.12), // cream face
-    blob([-0.57, 2.3, 1.2], [0.15, 0.19, 0.08], 0x15161b, [0, 0, 0], 0.05), // big glossy eyes
-    blob([0.57, 2.3, 1.2], [0.15, 0.19, 0.08], 0x15161b, [0, 0, 0], 0.05),
-    blob([-0.52, 2.39, 1.26], [0.055, 0.065, 0.03], 0xffffff, [0, 0, 0], 0),
-    blob([0.62, 2.39, 1.26], [0.055, 0.065, 0.03], 0xffffff, [0, 0, 0], 0),
-    blob([-0.5, 2.2, 1.27], [0.025, 0.03, 0.02], 0xffffff, [0, 0, 0], 0),
-    blob([0.64, 2.2, 1.27], [0.025, 0.03, 0.02], 0xffffff, [0, 0, 0], 0),
-    blob([-0.8, 1.98, 1.08], [0.21, 0.13, 0.05], 0xf5a3a9, [0, 0, 0], 0.05), // rosy cheeks
-    blob([0.8, 1.98, 1.08], [0.21, 0.13, 0.05], 0xf5a3a9, [0, 0, 0], 0.05),
-    blob([0, 2.02, 1.32], [0.26, 0.14, 0.18], ORANGE, [0, 0, 0], 0.1), // tiny beak
-    blob([0, 3.45, 0.12], [0.13, 0.22, 0.11], CHAR, [0, 0, 0], 0.1), // a few soft tufts on top
-    blob([-0.24, 3.38, 0.06], [0.12, 0.2, 0.1], CHAR, [0, 0, 0.45], 0.1),
-    blob([0.24, 3.38, 0.06], [0.12, 0.2, 0.1], CHAR, [0, 0, -0.45], 0.1),
-  ];
-  const tilt = new Matrix4().makeTranslation(0, 1.75, 0).multiply(new Matrix4().makeRotationZ(0.07)).multiply(new Matrix4().makeTranslation(0, -1.75, 0));
-  return [...body, ...xf(head, tilt)];
-}
-
 // ------------------------------------------------------------------ bed
 
 /**
@@ -235,7 +192,7 @@ export function bed(): Part[] {
     return pillow(4.8, 1.5, d).applyMatrix4(place(x, yT + (d / 2) * Math.sin(tilt) - 0.02, headFace + (d / 2) * Math.cos(tilt) + 0.12, yaw, tilt));
   };
   soft.push(lean(-2.55, 0.7, 0.2), lean(2.4, 1.05, -0.08));
-  soft.push(...penguin().map((g) => g.applyMatrix4(place(4.6, yT + 0.5, 6.9, -Math.PI / 2, -0.04)))); // at the foot, back to the wall (+x side), looking out into the room
+  soft.push(...penguinToy().map((g) => g.applyMatrix4(place(4.6, yT + 0.4, 6.9, -Math.PI / 2, 0)))); // at the foot, back to the wall (+x side), looking out into the room
 
   // the duvet: one sheet draped over the mattress, its hem hanging over the open side and the foot (on the wall side it
   // stops just past the rounded edge: nobody sees down there)
