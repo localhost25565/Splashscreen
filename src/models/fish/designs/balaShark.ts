@@ -6,11 +6,13 @@ import type { FinShade } from "../kit";
 import { fin, place, tmpColor } from "../kit";
 
 const sm = MathUtils.smoothstep;
-const SILVER = 0xd2d9db;
-const BACK = 0x8d9a8c;
-const BELLY = 0xf6f8f6;
-const YEL = 0xe6dc9a;
-const BLACK = 0x15171a;
+const SILVER = 0xc9cfcc;
+const BRONZE = 0xb89a66;
+const BACK = 0x5f5d44;
+const BELLY = 0xf0f2ee;
+/** fins: smoky grey-brown, going to black at the edge */
+const YEL = 0x8f8272;
+const BLACK = 0x14161a;
 
 /** yellow at the base, a bold black edge from `from` of the way out */
 const edged = (from: number): FinShade => {
@@ -28,28 +30,39 @@ export const balaShark: FishDesign = {
   profile: {
     len: 1,
     t: [0, 0.1, 0.3, 0.55, 0.8, 0.93, 1],
-    h: [0.04, 0.075, 0.12, 0.142, 0.125, 0.09, 0.035],
-    w: [0.016, 0.03, 0.046, 0.054, 0.049, 0.036, 0.015],
+    h: [0.045, 0.088, 0.155, 0.178, 0.148, 0.088, 0.03],
+    w: [0.018, 0.032, 0.05, 0.058, 0.052, 0.038, 0.016],
   },
-  bodyRes: [48, 18],
-  eye: { r: 0.05, ring: 0xd8d2b0 },
+  bodyRes: [100, 24],
+  eye: { r: 0.046, ring: 0xc89a40 },
   pectoral: { scale: 0.85, c0: YEL, c1: BLACK },
   wave: { k: 3.4, front: 0.2, amp: 0.8 },
 
   bodyColor({ t, vy }, o) {
     o.setHex(SILVER);
-    // bright mirror flank, olive-grey back, white belly
-    o.lerp(tmpColor.setHex(0xffffff), sm(1 - Math.abs(vy + 0.05), 0.3, 0.95) * 0.55);
-    o.lerp(tmpColor.setHex(BACK), sm(vy, 0.35, 0.95) * 0.85);
-    o.lerp(tmpColor.setHex(BELLY), sm(-vy, 0.3, 0.9) * 0.9);
-    // a faint warm tint on the snout
-    o.lerp(tmpColor.setHex(0xb8b49a), sm(t, 0.93, 1) * 0.3);
+    o.lerp(tmpColor.setHex(0xffffff), sm(1 - Math.abs(vy + 0.1), 0.3, 0.95) * 0.35);
+    // olive-brown back, bronze over the upper flank, white belly
+    o.lerp(tmpColor.setHex(BRONZE), sm(vy, -0.3, 0.5) * 0.7);
+    o.lerp(tmpColor.setHex(BACK), sm(vy, 0.45, 0.95) * 0.9);
+    o.lerp(tmpColor.setHex(BELLY), sm(-vy, 0.25, 0.85) * 0.9);
+    // big scales in staggered rows, each with a darker rim (kept soft so it never aliases)
+    const rows = 9;
+    const row = (vy * 0.5 + 0.5) * rows;
+    const r = Math.floor(row);
+    const u = t * 30 + (r % 2) * 0.5;
+    const cx = 0.5 - 0.5 * Math.cos((u - Math.floor(u)) * Math.PI * 2);
+    const cy = 0.5 - 0.5 * Math.cos((row - r) * Math.PI * 2);
+    const rim = 1 - Math.min(cx, cy) ** 0.5;
+    const scales = sm(t, 0.04, 0.2) * (1 - sm(t, 0.84, 0.92));
+    o.lerp(tmpColor.setHex(0x6b5f45), rim * scales * 0.5 * (0.4 + 0.6 * sm(vy, -0.6, 0.5)));
+    // a warm golden snout and cheek
+    o.lerp(tmpColor.setHex(0xb89a62), sm(t, 0.86, 0.97) * sm(vy, -0.5, 0.5) * 0.35);
   },
 
   fins({ top, bot, z, tz, tail, DX }) {
     const tailFin = tail(
       [[0.05, tz - 0.01], [0.1, -0.52], [0.22, -0.7], [0.27, -0.8], [0.17, -0.67], [0.0, -0.58], [-0.17, -0.67], [-0.27, -0.8], [-0.22, -0.7], [-0.1, -0.52], [-0.05, tz - 0.01]],
-      YEL, BLACK, edged(0.4),
+      YEL, BLACK, edged(0.3),
     );
     // dorsal: tall and pointed, swept a little back, yellow at the base and black at the tip
     const dr: P2 = [top(0.56) - 0.04, z(0.56)];
