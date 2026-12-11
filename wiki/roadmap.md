@@ -50,22 +50,13 @@ own project.
   lost the fish for good. The last fish always landed back in. It only had toasts and effects, no jump animation, so
   bring it back with a proper arc over the rim, and perhaps make the fish land on the sideboard to be tapped back in like
   the escaping snails.
-- **Algae-eater helpers:** built: see [Shrimp & snails](pets.md#shrimp--snails).
 - **Goals and achievements:** for example "tank clean for 10 minutes", "5 happy fish", "first baby fish", with
   allowance bonuses or decor as rewards.
 - **Random events:** a power cut makes the heater drop; a fish gets spooked by tapping on the glass.
-- **More decor, plants, backgrounds and substrates** (the first batch of each is built).
 - **Screenshot mode:** a clean, UI-free camera with a photo button.
 - **A fish journal:** each fish gets stats, a birthday and a favourite food, plus a memorial list for fish that have died.
 - **A first-time tutorial,** since death makes the game less forgiving.
 - **Mixed-tank rules:** more interactions between species (for example, which fish bully which).
-- **Improve the stage and room:**
-  - **Windows follow day and night.** The room windows (far wall and both side walls) are fixed daytime pictures, so at night
-    they only get the blue tint. Crossfade them to a night sky (stars and a moon) using the same night value as the tint,
-    darken the hills and trees, swap the sun for a moon, and warm the sky at dusk and dawn.
-  - **Lamps glow more at night:** brighten the sideboard lamp's halo and the shell lamps after dark.
-  - **Side panels follow the background:** the tank's side panes are clear glass now, so only the back panel shows the chosen background.
-  - **Empty wall above the tank on phones:** add a shelf, clock or similar there (the window was removed from that wall).
 - **Supplies on the store shelves:** show Supplies as another shelf on the Pet Store wall, below the tank shelves,
   instead of a separate Supplies button. Cheapest version: keep the 2D shop grid and make the shelf a tappable sign or
   crate that opens it. Full version: 3D jars, medicine, plants and gear on the shelf with stock cards. That takes

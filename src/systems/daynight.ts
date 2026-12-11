@@ -64,9 +64,14 @@ export function isShopOpen(time: number): boolean {
   return h >= SHOP_OPEN_HOUR && h < SHOP_CLOSE_HOUR;
 }
 
-/** multiply by white = unchanged; by a deep blue = night */
-const tintColor = (n: number) =>
-  `rgb(${Math.round(255 - n * (255 - 34))},${Math.round(255 - n * (255 - 48))},${Math.round(255 - n * (255 - 104))})`;
+/** how much of the night's darkness is left in the room while its ceiling lamp is on (the evening, until 11 PM) */
+export const LAMP_DIM = 0.68;
+
+/** multiply by white = unchanged; by a deep blue = night (`warm` 0..1 turns it toward a lamp-lit amber instead) */
+const tintColor = (n: number, warm = 0) => {
+  const r = 34 + (128 - 34) * warm, g = 48 + (96 - 48) * warm, b = 104 + (66 - 104) * warm;
+  return `rgb(${Math.round(255 - n * (255 - r))},${Math.round(255 - n * (255 - g))},${Math.round(255 - n * (255 - b))})`;
+};
 
 /** Where the tank sits on screen, for the night tint: a convex outline in 0..1 view coordinates,
  *  or null when the camera is inside the tank (it fills the view). */
@@ -91,11 +96,13 @@ export class NightTint {
   }
 
   /** returns "dusk" / "dawn" the moment the night crosses halfway, else null.
-   *  `dim` (0..1) scales how dark the room gets; `lit` (0..1) is how much the Tank Light holds the night off the tank. */
-  update(time: number, dim = 1, lit = 0, outline: TankOutline = null): "dusk" | "dawn" | null {
+   *  `dim` (0..1) scales how dark the room gets; `lit` (0..1) is how much the Tank Light holds the night off the tank;
+   *  `warm` (0..1) is how much the room's own lamp turns its darkness amber. */
+  update(time: number, dim = 1, lit = 0, outline: TankOutline = null, warm = 0): "dusk" | "dawn" | null {
     const raw = nightAmount(time);
-    const roomCol = tintColor(raw * dim);
-    const tankCol = tintColor(raw * (1 - lit));
+    const roomCol = tintColor(raw * dim, warm);
+    // the room's lamp lights the tank too, where the Tank Light isn't already holding the night off it
+    const tankCol = tintColor(raw * (1 - lit) * (1 - (1 - LAMP_DIM) * warm), warm);
     const split = raw > 0.002 && roomCol !== tankCol;
     let clip = "";
     if (split) {

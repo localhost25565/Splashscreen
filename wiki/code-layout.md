@@ -36,9 +36,14 @@ src/
   save.ts                localStorage state: save version 2 keeps a list of tanks (TankSave); the active one is unpacked flat into GameState
   scene/stage.ts         renderer, camera fit, soft lights, the Tank Light spotlight (BEAM, movable from Lv 2), tank frame or rimless
                          glass edges, glass sheen, lid, back panel, gravel, water surface, fog
-  scene/room.ts          living room: striped wallpaper, mint wainscot, wood floor, rug, a wide drawer-and-door
-                         sideboard the tank stands on (lamp, books, plant and photo on top, spaced out to suit wider tanks), framed prints, plus
-                         (3D view) a sofa, side lamp, plant and a distant room shell
+  scene/room.ts          the bedroom, laid out from the owner's floor plan, widened to 5 × 3 m (1 unit = 10 cm): ivory white walls,
+                         light oak floor, a 2.5 m ceiling, the drawer-and-door stand the tank sits on under the window
+                         (photo stand and plant, sized to the tank) with a trash can beside it, a print over the bed, the flush round
+                         ceiling light, the cutaway that hides furniture standing between the camera and the tank, and
+                         setTime: the sky, sun, moon and clouds outside the window and the lamp and screens (off 11 PM to
+                         6:30 AM) following the clock, their light faked with soft additive pools
+  scene/furniture.ts     the bedroom's furniture: messy bed, desk with monitor, keyboard, mouse and laptop, office chair,
+                         bookshelf, wardrobe, closed door and casement window
   scene/look.ts          tank backgrounds and substrate colours (the Backdrops and Substrates sections of the shop's Decor tab)
   scene/fx.ts            light shafts (tinted by the Tank Light's colour), motes and other High-quality effects
   scene/materials.ts     shared materials, plant sway + caustic shader patches
@@ -68,6 +73,7 @@ src/
   controls/noclip.ts     debug free-fly camera, switched on from the hidden Debug panel
   systems/environment.ts water simulation
   systems/daynight.ts    6-minute day / 6-minute night cycle, night tint, in-game clock, parents' visit schedule
+                         (the night tint turns lamp-warm and lighter while the room's ceiling light is on)
   systems/particles.ts   food + bubble instanced pools (food is saved)
   systems/cleaning.ts    algae + waste, scrubbing, nibbling
   systems/glowHalos.ts   night glow for GloFish: screen-blended halos above the night tint

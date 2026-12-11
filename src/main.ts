@@ -11,7 +11,7 @@ import { CleaningSystem } from "./systems/cleaning";
 import { ShellSystem } from "./systems/shells";
 import { Environment, matShade } from "./systems/environment";
 import { ItemSystem } from "./systems/items";
-import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, type TankOutline, clockInfo, isRestTime, isShopOpen, nextCheckinTime, nightAmount } from "./systems/daynight";
+import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, type TankOutline, clockInfo, gameHour, isRestTime, LAMP_DIM, isShopOpen, nextCheckinTime, nightAmount } from "./systems/daynight";
 import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
@@ -185,6 +185,9 @@ function tankOutline(): TankOutline {
   return [...half(pts), ...half([...pts].reverse())];
 }
 let shadeK = 0; // how much the duckweed mat shades the tank right now
+/** the room's ceiling lamp and screens, 0 off .. 1 on (on 6:30 AM to 11 PM in-game; -1 until the first frame sets it) */
+let roomLights = -1;
+const roomLightsOn = (hour: number) => hour >= 6.5 && hour < 23;
 const LID_ON = new Color(0xfff0c0);
 const lampCol = new Color();
 const lampMoon = new Color();
@@ -2100,6 +2103,7 @@ function refreshBoost() {
 
 // ------------------------------------------------------------------ water look
 const _water = new Color();
+const _roomTint = new Color();
 function updateWater() {
   const e = state.env;
   const dirt = Math.pow(1 - e.cleanliness / 100, 1.3);
@@ -2111,10 +2115,21 @@ function updateWater() {
   const nearP = 0.3, farP = MathUtils.lerp(26, 5, dirt);
   stage.fog.near = MathUtils.lerp(nearF, nearP, b);
   stage.fog.far = MathUtils.lerp(farF, farP, b);
+  // the room stays out of the water fog: from inside the tank it is seen through the water and glass as one even
+  // tint, a little dimmer and bluer (murkier the dirtier the water)
+  _roomTint.setRGB(1, 1, 1).lerp(_water, b * (0.3 + 0.45 * dirt)).multiplyScalar(1 - b * (0.2 + 0.25 * dirt));
+  stage.setRoomTint(_roomTint);
   causticStrength.value = 0.2 * (1 - dirt * 0.8);
-  stage.murk.material.opacity = dirt * 0.45 * (1 - b);
-  stage.murk.visible = b < 0.98 && dirt > 0.02;
+  // the camera in the water (the fish's view, once the swoop has passed through the front glass): from there the
+  // glass is hazed from inside; from anywhere outside, by the algae films and the side panes' water sheets
+  const cp = camera.position;
+  const inWater = !noclip.enabled && Math.abs(cp.x) < TANK.w / 2 && Math.abs(cp.z) < TANK.d / 2 && cp.y > 0 && cp.y < TANK.h;
+  stage.haze.visible = inWater;
+  stage.hazeMin.value = 0.03 + dirt * 0.5;
+  stage.murk.material.opacity = dirt * 0.45;
+  stage.murk.visible = !inWater && dirt > 0.02;
   stage.glassMat.opacity = 0.06 + dirt * 0.12;
+  stage.sideWaterMat.opacity = 0.5 + dirt * 0.35;
   renderer.setClearColor(b > 0.5 ? _water : 0x1d3b42);
   const inPov = b > 0.02;
   // the 3D room only shows once the camera is inside it: on a portrait phone the 2D camera starts beyond its far
@@ -2122,10 +2137,13 @@ function updateWater() {
   const inRoom = camera.position.z < stage.roomFrontZ - 0.3;
   // noclip flies outside the tank too: show the whole room, and see through the tank's side panels
   for (const o of stage.povOnly) o.visible = ((inPov || rig.orbited) && inRoom) || noclip.enabled;
-  // the camera's near plane would slice the ceiling light in half as the orbit swings past it: hide it up close
-  // (and while just orbiting the tank from outside it is only ever a yellow blob in the way: it belongs to the fish's-eye view)
-  stage.pendant.group.visible = (inPov || noclip.enabled) && camera.position.distanceTo(stage.pendant.center) > 7;
-  for (const o of stage.sidePanels) o.visible = !inPov && !noclip.enabled;
+  // the ceiling, though, is needed while the camera flies in from out there: without it the view looks past the tops
+  // of the walls into empty space
+  for (const o of stage.overhead) o.visible = inPov || rig.orbited || noclip.enabled;
+  // furniture between the camera and the tank steps out of the way (the desk chair in the front view, the bed or
+  // wardrobe as the view swings round)
+  stage.roomCutaway(camera.position, noclip.enabled);
+  for (const o of stage.sidePanels) o.visible = !inWater && !noclip.enabled;
   if (noclip.enabled) renderer.setClearColor(0xf3dcab);
 }
 
@@ -2300,10 +2318,17 @@ function frame(now: number) {
   LID_ON.setHex(lampColor === LIGHT_WHITE ? 0xfff0c0 : lampColor);
   (stage.lidStrip.material as MeshBasicMaterial).color.setHex(0x2a3840).lerp(LID_ON, lampK);
   items.setLightGlow(lampColor, lampK, lampShown);
-  const nightDim = 1 - Math.min(0.38, lampK * 0.38 * lampPower); // keep the room dark at night: only the water glows
+  // the room's own lamp and screens follow the clock (off 11 PM to 6:30 AM), switching over quickly
+  const hour = gameHour(state.time), lightsTo = roomLightsOn(hour) ? 1 : 0;
+  roomLights = roomLights < 0 ? lightsTo : roomLights + (lightsTo - roomLights) * Math.min(1, dt * 5);
+  stage.setRoomTime(hour, nightAmount(state.time), roomLights, state.time);
+  // keep the room dark at night (only the water glows), but while its lamp is on in the evening it is half as dark and lamp-warm
+  // (the Tank Light alone keeps a little of the room in view; the lamp lights it properly)
+  const tankDim = 1 - Math.min(0.2, lampK * 0.2 * lampPower);
+  const nightDim = MathUtils.lerp(tankDim, LAMP_DIM, roomLights);
   // a tank light is steady: while it shines, the tank keeps its daytime look and only the room goes dark
   const tankLit = Math.min(1, lampK);
-  const dn = nightTint.update(state.time, nightDim, tankLit, tankLit > 0.004 ? tankOutline() : null);
+  const dn = nightTint.update(state.time, nightDim, tankLit, tankLit > 0.004 ? tankOutline() : null, roomLights);
   const ck = clockInfo(state.time);
   // fluorescent fish glow in the dark: halos above the night tint (the Tank Light, when it shines, already lights them)
   halos.update(

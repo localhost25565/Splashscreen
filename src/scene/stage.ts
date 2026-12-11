@@ -1,10 +1,10 @@
 // Renderer, camera, lights, room, tank frame, gravel floor, water surface and fog.
-import { AdditiveBlending, PCFShadowMap, ShaderMaterial, SpotLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
+import { AdditiveBlending, BackSide, PCFShadowMap, ShaderMaterial, SpotLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat, plantMat } from "./materials";
 import { backgroundTexture, skirtColor, substrateById, substrateColor } from "./look";
-import { createRoom, roomLitMat, type Room } from "./room";
+import { createRoom, roomLitMat, roomTint, type Room } from "./room";
 import { graphics } from "../graphics";
 
 /** let a pet or an item throw and catch real shadows from the Tank Light (High graphics) */
@@ -61,6 +61,10 @@ export interface Stage {
   setPhoto(url: string | undefined): void;
   /** the Tank Light as a real spotlight: it lights (and is blocked by) what is in the tank, so plants, decor and pets catch the beam and throw shadows. (At night the tank is kept out of the night tint while it shines, so it needs no extra push.) */
   setLightRig(color: number, strength: number): void;
+  /** the even tint over the whole room (white in the 2D views; water-tinted and dimmer from inside the tank) */
+  setRoomTint(c: Color): void;
+  /** the room follows the clock: the view out of the window, and its lamp and screens (see Room.setTime) */
+  setRoomTime(hour: number, night: number, lights: number, time: number): void;
   /** move the lamp's vertex (Lv 2 Position, -1..1 each way) and set the cone's width (0..1); the spotlight and the light shafts both follow */
   setBeamSpot(sx: number, sz: number, width: number): void;
   /** real shadows from the Tank Light, only while it shines (Low graphics: a smaller map, refreshed less often) */
@@ -75,19 +79,27 @@ export interface Stage {
   updateSurface(t: number): void;
   floorHeight(x: number, z: number): number;
   glassMat: MeshBasicMaterial;
+  /** the water colour seen through a side pane (its colour is the fog's: set its opacity for how murky the water is) */
+  sideWaterMat: MeshBasicMaterial;
   setBackground(id: string): void;
   setSubstrate(id: string): void;
   /** framed (dark trim) or glass (rimless) tank */
   setFrame(style: "framed" | "glass"): void;
   /** green murk overlay just inside the front glass (2D view only) */
   murk: Mesh<PlaneGeometry, MeshBasicMaterial>;
+  /** the water between a camera inside the tank and the glass: hazes the room seen out through it (show it only then) */
+  haze: Mesh;
+  /** the haze's least strength (0..1) however near the glass: set it from how dirty the water is */
+  hazeMin: { value: number };
   /** things that should only exist while the fish POV camera is (blending) active */
   povOnly: Object3D[];
+  /** the room's ceiling and light: shown in the 3D views (fish's eye, swung round), from inside or outside the room */
+  overhead: Object3D[];
   /** z of the 3D room's far wall (the phone's 2D camera sits beyond it, outside the room) */
   roomFrontZ: number;
-  roomBounds: { x: number; yMin: number; yMax: number; zMin: number; zMax: number };
-  /** the room's hanging ceiling light, hidden while the camera is right next to it */
-  pendant: Room["pendant"];
+  roomBounds: Room["bounds"];
+  /** hide the furniture standing between the camera and the tank (free flight: only a piece the camera is inside) */
+  roomCutaway(cam: Vector3, freeFly: boolean): void;
   /** opaque side panels of the tank, hidden in POV so the room shows through the glass */
   sidePanels: Object3D[];
   /** the tank size changed (setTankSize): rebuild the room and tank around it, in place, and refit the camera.
@@ -178,9 +190,29 @@ export function createStage(container: HTMLElement): Stage {
 
   // ---- materials kept across tank rebuilds (their state, such as the chosen background, carries over) ----
   const glassMat = new MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.06, depthWrite: false, side: DoubleSide });
+  // Looking into the tank from outside and out through a side pane, the room behind would show with no water in the way
+  // (it reads as a white panel). Each side gets a sheet of water colour just inside the glass, facing in: from outside
+  // only the far one faces the camera, so it tints the room behind it but nothing in the tank in front of it
+  const sideWaterMat = new MeshBasicMaterial({ transparent: true, opacity: 0.55, depthWrite: false, fog: false });
+  sideWaterMat.color = fog.color; // the water's colour, kept in step as the water gets dirty
+  // From inside the tank the room is out of the water fog (fogged piece by piece, the furniture washed out while the
+  // walls stayed clear), so it would look as sharp through dirty water as through clean. This lines the glass on the
+  // inside instead, seen only from in there, in the water's colour and as opaque as the fog is at that distance: the
+  // whole room behind a pane is hazed evenly by the water up to it, a little when clean and nearly hidden when filthy.
+  // Dirty water clouds even the nearest pane, though: hazeMin sets a least strength (the fog only builds with distance).
+  const hazeMat = new MeshBasicMaterial({ side: BackSide, transparent: true, opacity: 0.94, depthWrite: false });
+  hazeMat.color = fog.color;
+  const hazeMin = { value: 0 };
+  hazeMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uHazeMin = hazeMin;
+    sh.fragmentShader = "uniform float uHazeMin;\n" + sh.fragmentShader.replace("#include <fog_fragment>",
+      "#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.a *= uHazeMin + (1.0 - uHazeMin) * fogFactor;\n#endif");
+  };
+  hazeMat.customProgramCacheKey = () => "water-haze";
   const backdropTex = backgroundTexture("classic");
   const backdropMat = new MeshStandardMaterial({ map: backdropTex, emissiveMap: backdropTex, emissive: 0xffffff, color: 0x000000, roughness: 1, metalness: 0 });
   const backTint = new Color();
+  const roomCancel = new Color(1, 1, 1); // the Tank Light cancelled out on the room (before the room tint)
   const sheenMat = new ShaderMaterial({
     uniforms: { uCam: { value: new Vector3() }, uSize: { value: new Vector3() } },
     vertexShader: `varying vec2 vUv;
@@ -228,12 +260,12 @@ void main() {
   // size can replace it in place (see rebuild).
   function buildTank() {
     const root = new Group();
-    // ---- room: wallpaper, window, sideboard the tank stands on, floor (see room.ts) ----
+    // ---- room: the bedroom from the floor plan, the stand the tank sits on, furniture (see room.ts) ----
     const W = TANK.w, H = TANK.h, D = TANK.d;
     // the frame, glass and lid reach HEAD above the water line: an air gap for the Tank Light, like a real tank
     const HEAD = TANK.head, T = H + HEAD;
     const room = createRoom();
-    root.add(room.group, room.povOnly);
+    root.add(room.group, room.povOnly, room.overhead);
 
     // ---- tank frame (rounded black-ish trim) ----
     const trim = 0.14;
@@ -281,6 +313,12 @@ void main() {
       side.position.set(sx * (W / 2 + 0.02), T / 2, 0);
       root.add(side);
       sidePanels.push(side);
+      // the water sheet, from the gravel up to the water line
+      const water = new Mesh(new PlaneGeometry(D, H + 0.375), sideWaterMat);
+      water.rotation.y = side.rotation.y;
+      water.position.set(sx * (W / 2 - 0.01), (H - 0.375) / 2, 0);
+      root.add(water);
+      sidePanels.push(water);
     }
     // rimless (Glass style) edges: with no frame, the panes' polished edges show as thin teal-green lines, the way thick
     // aquarium glass looks edge-on. The bottom edges, where you look through the base pane's whole width, are deeper.
@@ -384,8 +422,30 @@ void main() {
     murk.position.set(0, (H + TANK.sand) / 2, D / 2 - 0.03);
     murk.renderOrder = 6;
     root.add(murk);
+    // algae grows on the side panes too: the same film just inside each one, facing out (so from outside only the near
+    // one shows, over whatever is behind it). Children of the front film: they show, hide and fade with it
+    for (const sx of [-1, 1]) {
+      const side = new Mesh(new PlaneGeometry(D - 0.06, H - TANK.sand + 0.1), murk.material);
+      side.rotation.y = sx * Math.PI / 2;
+      side.position.set(sx * (W / 2 - 0.03), 0, -(D / 2 - 0.03));
+      side.renderOrder = 6;
+      murk.add(side);
+    }
+    // ... and the dirty water clouds the view from above: a film just under the water line, facing up
+    const top = new Mesh(new PlaneGeometry(W - 0.06, D - 0.06), murk.material);
+    top.rotation.x = -Math.PI / 2;
+    top.position.set(0, H - 0.04 - murk.position.y, -(D / 2 - 0.03));
+    top.renderOrder = 6;
+    murk.add(top);
+    // the water haze, just inside the glass and under the water line (drawn after the room's see-through bits, and
+    // before what floats in the water in front of it)
+    const haze = new Mesh(new BoxGeometry(W - 0.08, H - 0.06, D - 0.08), hazeMat);
+    haze.position.y = (H - 0.06) / 2;
+    haze.renderOrder = 1;
+    haze.visible = false;
+    root.add(haze);
 
-    return { root, W, T, D, room, hood, lidStrip, lidHit, frame, glassEdges, sidePanels, floor, skirt, sideSkirts, surface, sg, sPos, sBase, murk, sideSkirtMat };
+    return { root, W, T, D, room, hood, lidStrip, lidHit, frame, glassEdges, sidePanels, floor, skirt, sideSkirts, surface, sg, sPos, sBase, murk, haze, sideSkirtMat };
   }
   let t = buildTank();
   scene.add(t.root);
@@ -420,7 +480,16 @@ void main() {
       // the light is for the tank: cancel its tint and brightness on the room's furniture, books and pictures
       const bc = beam.color, hs = hemi.color, hi = hemi.intensity, bi = beam.intensity * ROOM_SPILL;
       const ch = (a: number, b: number) => MathUtils.clamp(2.4 / Math.max(0.3, hi * a + bi * b + sun.intensity * 0.3), 0.55, 1.5);
-      roomLitMat.color.setRGB(ch(hs.r, bc.r), ch(hs.g, bc.g), ch(hs.b, bc.b));
+      roomCancel.setRGB(ch(hs.r, bc.r), ch(hs.g, bc.g), ch(hs.b, bc.b));
+      roomLitMat.color.copy(roomCancel).multiply(roomTint);
+    },
+    setRoomTime(hour, night, lights, time) {
+      t.room.setTime(hour, night, lights, time);
+    },
+    setRoomTint(c) {
+      if (c.equals(roomTint)) return;
+      roomTint.copy(c);
+      roomLitMat.color.copy(roomCancel).multiply(roomTint);
     },
     setBeamSpot(sx, sz, width) {
       lampSpot(sx, sz, _spot);
@@ -447,11 +516,15 @@ void main() {
     front,
     maxPixelRatio,
     glassMat,
+    sideWaterMat,
     murk: t.murk,
+    haze: t.haze,
+    hazeMin,
     povOnly: [t.room.povOnly],
+    overhead: [t.room.overhead],
     roomFrontZ: t.room.frontZ,
     roomBounds: t.room.bounds,
-    pendant: t.room.pendant,
+    roomCutaway: (cam, freeFly) => t.room.cutaway(cam, freeFly),
     sidePanels: t.sidePanels,
     floorHeight,
     setBackground(id) {
@@ -509,7 +582,7 @@ void main() {
   };
   let photoUrl: string | undefined;
   // materials made fresh by each build (shared ones such as the gravel's are reused, so they're left alone)
-  const keep = new Set<unknown>([glassMat, backdropMat, sheenMat, floorMat, decorMat, plantMat, roomLitMat]);
+  const keep = new Set<unknown>([glassMat, sideWaterMat, hazeMat, backdropMat, sheenMat, floorMat, decorMat, plantMat, roomLitMat]);
   stage.rebuild = () => {
     const old = t;
     scene.remove(old.root);
@@ -534,10 +607,11 @@ void main() {
     stage.photoHit = t.room.photoHit;
     t.room.setPhoto(photoUrl);
     stage.murk = t.murk;
+    stage.haze = t.haze;
     stage.povOnly = [t.room.povOnly];
+    stage.overhead = [t.room.overhead];
     stage.roomFrontZ = t.room.frontZ;
     stage.roomBounds = t.room.bounds;
-    stage.pendant = t.room.pendant;
     stage.sidePanels = t.sidePanels;
     stage.resize();
   };

@@ -37,9 +37,9 @@ bun run typecheck    # TypeScript check
   **Move** drag decor and gear · **Tank** your pets (Pets), the water (Water) and the gear (Equipment) · **Shop** the Pet Store (tanks on shelves) and Supplies.
 - Keyboard: `1`–`3` tools (press again to switch off), `S` shop, `Tab` the Tank panel, `Esc` closes panels or resumes a paused game.
 - Wallpaper mode: with the Look tool, hold the tank away from any fish. A ripple rolls across the screen, the HUD hides, the camera locks to the front view and the page goes full screen; you can still scrub. Hold again (or `Esc`) to leave. Swipe the bottom of the screen or press `A`/`D` for your other tanks, tap to knock on the glass, and the screen stays awake. Pets that need you (escaped, sick, hungry, dead) or bad water pulse as markers at the top centre: tap one to go fix it. iPhone Safari can't go full screen, so there it only hides the HUD (the installed app is full screen already).
-- 3D fish cam: joystick on mobile (on the right with the left-handed option), `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit. The HUD fades in during the swoop, thin fins fade softly edge-on, and the open-front tank looks out into a living room.
+- 3D fish cam: joystick on mobile (on the right with the left-handed option), `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit. The HUD fades in during the swoop, thin fins fade softly edge-on, and the open-front tank looks out into the bedroom.
 - Hold the picture frame beside the tank to put your own picture in it (shrunk on your device and kept in your save).
-- The tank stands on a sideboard in a bright living room, with a lamp, books, a plant and framed prints beside it.
+- The tank stands on its stand under the window of a small bedroom, with a desk (monitor, keyboard, mouse and laptop) and chair to one side, a messy red bed, a bookshelf, a wardrobe and the door.
 
 ## Fish
 
@@ -83,7 +83,7 @@ src/
   haptics.ts      vibration feedback on supported phones
   prefs.ts        reduce motion and left-handed 3D layout settings
   styles.css      HUD and panel styles
-  scene/          renderer and tank, living room, backdrops and substrates, light shafts and other effects, shared materials
+  scene/          renderer and tank, bedroom and its furniture, backdrops and substrates, light shafts and other effects, shared materials
   controls/       2D / 3D camera rig and player swim controller
   entities/pets/  the pet classes: Pet → Fish / Critter (Shrimp, Snail) → species with their own habits
   systems/        water simulation, day/night, food and bubbles, surface ripples, cleaning, snail shells, placed items

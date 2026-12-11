@@ -20,6 +20,12 @@ before the edges of the pane, so it never shows as a shape. It's only drawn from
 With the rimless **Glass** tank style (Tank → Equipment) the frame is hidden and the panes' edges show as thin
 teal-green lines, deeper along the bottom, like thick aquarium glass seen edge-on.
 
+**Dirty water** shows from every view. From outside the tank, a green algae film lies inside the front and side panes
+and under the water line, and each side pane carries a sheet of the water's colour; they stay while the camera swoops
+in and give way only once it is in the water. In the fish cam the glass is lined on the inside with a **water haze**:
+the water's colour, as thick as the water fog is at that distance and never thinner than the dirt allows, so the
+room seen out through the glass is sharp in clean water, misty when it's dirty and nearly hidden when it's filthy.
+
 **Tank Light** (`scene/stage.ts`, `scene/fx.ts`): a real spotlight under the lid plus a light-shaft volume, both driven by
 one shared `BEAM` (position, aim and cone angle). The Lv 2 light's **Position** and **Beam width** settings move it live
 ([Supplies](supplies.md)).

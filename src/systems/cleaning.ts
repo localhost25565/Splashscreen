@@ -165,6 +165,24 @@ export class CleaningSystem {
     this.dirty = true;
   }
 
+  /**
+   * Keep spot i on its own pane of the tank as it is now: saved spots come back at the positions they had, which were
+   * on the glass of whatever size the tank was then. After an upgrade (or from an older save) they would hang in the
+   * water, so each one is pressed back onto its pane and kept inside it and below the water line.
+   */
+  private onGlass(i: number) {
+    const hw = TANK.w / 2, hd = TANK.d / 2, e = 0.02, w = this.aw[i];
+    const clamp = (v: number, lim: number) => Math.max(-lim, Math.min(lim, v));
+    if (w < 2) {
+      this.ax[i] = clamp(this.ax[i], hw - 0.2);
+      this.az[i] = w === 0 ? hd - e : -hd + e;
+    } else {
+      this.ax[i] = w === 2 ? -hw + e : hw - e;
+      this.az[i] = clamp(this.az[i], hd - 0.2);
+    }
+    this.ay[i] = Math.max(TANK.sand + 0.15, Math.min(TANK.h - 0.2, this.ay[i]));
+  }
+
   /** Put saved algae back exactly as it was (same spots, sizes and growth). */
   load(a: number[]) {
     for (let k = 0; k + 7 < a.length && this.algae < this.maxAlgae; k += 8) {
@@ -174,6 +192,7 @@ export class CleaningSystem {
       this.aw[i] = w & 3;
       this.at[i] = w >> 2;
       this.as[i] = a[k + 4]; this.ag[i] = a[k + 5]; this.ar[i] = a[k + 6]; this.aa[i] = a[k + 7];
+      this.onGlass(i);
     }
     this.dirty = true;
   }
@@ -246,6 +265,7 @@ export class CleaningSystem {
     if (!this.dirty) return;
     this.dirty = false;
     for (let i = 0; i < this.algae; i++) {
+      this.onGlass(i);
       const g = this.ag[i];
       const k = this.as[i] * (0.25 + 0.75 * g);
       _s.set(k * this.aa[i], k / this.aa[i], 1);

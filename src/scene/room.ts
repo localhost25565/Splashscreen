@@ -1,56 +1,63 @@
-// The room around the tank, redone: a bright striped-wallpaper wall with a mint wainscot, a wide
-// sideboard the tank stands on (lamp, books, plant and a photo on top), framed prints, a wood floor, a rug, and (for the 3D fish cam) a sofa, side lamp and a
-// distant room shell. All flat vertex-colored geometry built in code, merged into a few meshes.
+// The room around the tank: a small bedroom laid out from the owner's floor plan, widened to 5 × 3 m (1 unit = 10 cm). The tank
+// stands on its drawer-and-door stand under the window; the desk (monitor, keyboard, mouse, laptop) and its chair are
+// against the wall to its right with the messy bed beyond, the bookshelf and wardrobe on the left, and a closed door.
+// Ivory white walls and a light oak floor. Faces the camera can never see in play are dropped. All vertex-coloured geometry built in code (the
+// furniture itself is in furniture.ts), merged into a few meshes.
 import type { MeshBasicMaterialParameters } from "three";
-import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, SphereGeometry, SRGBColorSpace, Texture, TextureLoader, Vector3 } from "three";
+import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, FrontSide, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Ray, Shape, SphereGeometry, SRGBColorSpace, Texture, TextureLoader, Vector3 } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { decorMat as tankDecorMat } from "./materials";
+import { bed, box, chair, closet, col, desk, door, lightPool, pottedPlant, shelf, trashCan, windowSet, type Part } from "./furniture";
 
 export interface Room {
   /** everything in the room (always visible) */
   group: Group;
-  /** distant room shell, only drawn while the 3D fish cam is active */
+  /** the wall on the room's open side, with the door: only drawn while the camera is inside the room */
   povOnly: Group;
+  /** the ceiling and its light: drawn in the 3D views, even while the camera is still flying in from outside */
+  overhead: Group;
   /** z of the room's far wall: a camera beyond it is outside the 3D room */
   frontZ: number;
   /** the inside of the room: a camera swung round the tank must stay within it */
-  bounds: { x: number; yMin: number; yMax: number; zMin: number; zMax: number };
-  /** the hanging ceiling light (shade + cord), and the point to measure the camera's distance from */
-  pendant: { group: Group; center: Vector3 };
+  bounds: { xMin: number; xMax: number; yMin: number; yMax: number; zMin: number; zMax: number };
   /** the picture frame's window, for holding it (never drawn) */
   photoHit: Mesh;
   /** show the player's own picture (a data URL) in the frame, or the fish drawing again */
   setPhoto(url: string | undefined): void;
+  /** hide each piece of furniture that stands between the camera and the tank (free flight: only one the camera is inside) */
+  cutaway(cam: Vector3, freeFly: boolean): void;
+  /**
+   * Follow the clock: the sky, sun, moon and clouds outside the window, and the room's own lights. `hour` 0..24,
+   * `night` 0 (day) .. 1 (night), `lights` 0 (off) .. 1 (on) for the ceiling lamp and the screens, `time` the play
+   * clock in seconds (the clouds drift by it).
+   */
+  setTime(hour: number, night: number, lights: number, time: number): void;
 }
 
 /** the room's own lit material (a copy, so the Tank Light's colour can be cancelled out on the furniture without touching the tank's decor) */
 const decorMat = tankDecorMat.clone();
 export const roomLitMat = decorMat;
+// The room is outside the water: the scene's water fog stops at the glass. Seen from inside the tank (the fish's-eye
+// view) the whole room takes one even tint instead (see main.ts), shared by every room material through this colour
+decorMat.fog = false;
+export const roomTint = new Color(1, 1, 1);
 
 const sstep = MathUtils.smoothstep;
-const clamp = MathUtils.clamp;
-const col = (hex: number) => (_x: number, _y: number, _z: number, o: Color) => o.setHex(hex);
-const basic = (extra: MeshBasicMaterialParameters = {}) => new MeshBasicMaterial({ vertexColors: true, fog: false, ...extra });
+/** a soft light pool's material: added on top of whatever it lies on (its colour sets how strong it is) */
+const additive = () => new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, color: 0x000000 });
+const basic = (extra: MeshBasicMaterialParameters = {}) => {
+  const m = new MeshBasicMaterial({ vertexColors: true, fog: false, ...extra });
+  if (extra.color === undefined) m.color = roomTint;
+  return m;
+};
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
 
-/** a box with a faint top-to-bottom shade so flat parts don't look like paper cut-outs */
-const box = (w: number, h: number, d: number, hex: number, x: number, y: number, z: number) =>
-  paint(new BoxGeometry(w, h, d), (_x, py, _z, o) => o.setHex(hex).offsetHSL(0, 0, (py / Math.max(h, 0.6)) * 0.05)).translate(x, y, z);
-
-const WARM = new Color(0xffb878);
 const CREAM = 0xfbf4e4;
-
-/** Soft darkening toward the edges and the floor. */
-function lit(o: Color, x: number, y: number, lamps: [number, number][]) {
-  let g = 0;
-  for (const [lx, ly] of lamps) g = Math.max(g, Math.exp(-(((x - lx) / 4.2) ** 2 + ((y - ly) / 4.6) ** 2)));
-  o.lerp(WARM, g * 0.2);
-  o.multiplyScalar(1 - 0.2 * sstep(Math.hypot(x * 0.7, (y - 3) * 0.6), 7, 18));
-}
+const GLOW = new Color(0xffe2b0); // the ceiling light's warm white
 
 /** A hand-drawn fish: one looping line for the body and tail, a dot eye and a little smile. Centred, facing +z. */
 function fishDoodle(): BufferGeometry[] {
@@ -58,7 +65,7 @@ function fishDoodle(): BufferGeometry[] {
   // points are traced off the drawing in its own pixels (y down)
   const at = (x: number, y: number) => new Vector3((x - 42) * S, (35 - y) * S, 0);
   const out: BufferGeometry[] = [];
-  const dot = (p: Vector3, r: number) => out.push(paint(new CircleGeometry(r, 10), col(INK)).translate(p.x, p.y, p.z));
+  const dot = (p: Vector3, r: number) => out.push(paint(new CircleGeometry(r, 6), col(INK)).translate(p.x, p.y, p.z));
   const line = (pts: [number, number][], width = 0.017) => {
     const path = new CatmullRomCurve3(pts.map(([x, y]) => at(x, y)), false, "centripetal").getPoints(pts.length * 8);
     for (let i = 1; i < path.length; i++) {
@@ -90,7 +97,7 @@ function photoWindow() {
   lean.position.y = T * Math.sin(LEAN);
   lean.rotation.x = -LEAN;
   stand.add(lean);
-  const material = new MeshStandardMaterial({ roughness: 0.8 });
+  const material = new MeshStandardMaterial({ roughness: 0.8, fog: false });
   material.color = roomLitMat.color; // the Tank Light's colour is cancelled on it like on the rest of the room
   const picture = new Mesh(new PlaneGeometry(w, h), material);
   picture.position.set(0, H / 2, -0.043); // just in front of the card with the drawing on it
@@ -159,317 +166,393 @@ function photoStand(): BufferGeometry[] {
   return parts;
 }
 
+/** plan centimetres per world unit: the room is laid out from the floor plan, widened to 500 × 300 cm so the desk stands well clear of the tank
+ * (X west → east, Y north → south) */
+const CM = 10;
+const PLAN = { X: 500, Y: 300 };
+
+/** a piece of furniture the camera may need to see past: hidden while it stands between the camera and the tank */
+interface Prop {
+  obj: Group;
+  boxes: Box3[];
+}
+
 export function createRoom(): Room {
   const group = new Group();
+  const povOnly = new Group();
+  const overhead = new Group();
   const D = TANK.d;
-  const wallZ = -D / 2 - 0.5; // the sideboard sits flush against the wall
-  const floorY = -6.7;
-  const wallTop = 22;
-  const wainH = 4.2;
-  // props beside the tank were laid out for the Medium tank (8 wide): a wider tank pushes them outward so they don't poke into it
-  const sh = Math.max(0, TANK.w / 2 - 4);
-  const lamps: [number, number][] = []; // no lamps in the room: the Tank Light is the light source
+  // The tank stands under the window: its back faces the plan's north wall. +x runs east toward the desk and the bed's
+  // headboard, +z south toward the room's open side (where the camera stands), so the bookshelf and wardrobe are on
+  // the left of the front view and the desk on the right.
+  const wallZ = -D / 2 - 1.0; // room behind the tank for the gear on its back rim and the window sill
+  const floorY = -6.7, ceilY = floorY + 25, H = ceilY - floorY; // a 2.5 m ceiling
+  // the stand is long enough for the tank, books one side, the photo stand and a plant the other (and an escaped snail)
+  const standL = TANK.w + 5.4;
+  const Xt = 202; // plan X of the tank's middle: centred under the window
+  const wX = -Xt / CM, eX = (PLAN.X - Xt) / CM, southZ = wallZ + PLAN.Y / CM;
+  const px = (X: number) => (X - Xt) / CM;
+  const pz = (Y: number) => wallZ + Y / CM;
+  const props: Prop[] = [];
+  const screens: MeshBasicMaterial[] = [], screenPools: MeshBasicMaterial[] = [];
 
-  // ------------------------------------------------------------------ wall
-  const wallW = 70;
-  const wallH = wallTop - floorY;
-  const wall = paint(new PlaneGeometry(wallW, wallH, 234, 22).translate(0, floorY + wallH / 2, wallZ), (x, y, _z, o) => {
-    const i = Math.round((x + wallW / 2) / 0.3);
-    o.setHex(Math.floor(i / 6) % 2 === 0 ? 0x2f6b80 : 0x285d72); // wide soft stripes
-    o.multiplyScalar(0.95 + 0.05 * sstep(y, floorY + wainH, floorY + wainH + 8)); // a touch deeper near the floor
-    lit(o, x, y, lamps);
-  });
-  const wain = paint(new PlaneGeometry(wallW, wainH, 234, 3).translate(0, floorY + wainH / 2, wallZ + 0.03), (x, y, _z, o) => {
-    const i = Math.round((x + wallW / 2) / 0.3);
-    o.setHex(i % 2 === 0 ? 0x2c8576 : 0x35957f); // beadboard grooves
-    o.multiplyScalar(0.9 + 0.1 * sstep(y, floorY, floorY + wainH));
-    lit(o, x, y, lamps);
-  });
-  group.add(new Mesh(merge([wall, wain]), basic()));
-  group.add(new Mesh(merge([
-    box(wallW, 0.28, 0.34, CREAM, 0, floorY + wainH + 0.1, wallZ + 0.17), // chair rail
-    box(wallW, 0.6, 0.24, CREAM, 0, floorY + 0.3, wallZ + 0.12), // baseboard
-  ]), decorMat));
+  // ------------------------------------------------------------------ walls
+  // Each wall is built flat (u along it, v up from the floor, facing +z) and then stood in place.
+  const rotY = (a: number) => new Matrix4().makeRotationY(a);
+  const at = (x: number, y: number, z: number) => new Matrix4().makeTranslation(x, y, z);
+  const WALLS = {
+    north: { len: eX - wX, m: at(wX, floorY, wallZ) }, // behind the tank; u = plan X
+    east: { len: southZ - wallZ, m: at(eX, floorY, wallZ).multiply(rotY(-Math.PI / 2)) }, // u = plan Y
+    south: { len: eX - wX, m: at(eX, floorY, southZ).multiply(rotY(Math.PI)) }, // u = 400 - plan X
+    west: { len: southZ - wallZ, m: at(wX, floorY, southZ).multiply(rotY(Math.PI / 2)) }, // u = 300 - plan Y
+  };
+  type Hole = { u0: number; u1: number; v0: number; v1: number };
+  const WINDOW: Hole = { u0: 115 / CM, u1: 285 / CM, v0: 9.5, v1: 19.5 }; // north wall, behind the tank
+  const DOOR = { u0: (PLAN.X - 194) / CM, u1: (PLAN.X - 110) / CM, h: 20.6 }; // south wall, well along from the wardrobe in the corner
 
-  // ------------------------------------------------------------------ floor + rug
-  const planks: BufferGeometry[] = [paint(new PlaneGeometry(wallW, 40).rotateX(-Math.PI / 2).translate(0, floorY - 0.01, wallZ + 20), col(0x4a2c18))];
-  const PW = 1.4;
-  for (let k = -25; k <= 25; k++) {
-    const v = hash(k + 5);
-    planks.push(
-      paint(new PlaneGeometry(PW - 0.06, 40, 1, 4).rotateX(-Math.PI / 2).translate(k * PW, floorY, wallZ + 20), (x, _y, z, o) => {
-        o.setHex(0xb87444).offsetHSL((v - 0.5) * 0.02, (v - 0.5) * 0.1, (v - 0.5) * 0.12);
-        o.multiplyScalar(1 - 0.3 * sstep(Math.abs(x), 6, 26));
-        o.multiplyScalar(1 - 0.22 * sstep(wallZ + 4 - z, 0, 4)); // darker where wall meets floor
-      }),
-    );
+  // Plain ivory white walls: a few flat quads each, cut only where the shading changes (a touch deeper near the floor,
+  // the ceiling and into the corners)
+  const wallParts = (len: number, hole?: Hole) => {
+    const out: BufferGeometry[] = [];
+    const rect = (u0: number, u1: number, v0: number, v1: number) => {
+      if (u1 - u0 < 1e-3 || v1 - v0 < 1e-3) return;
+      const cols = [u0, ...[1.5, 3, len - 3, len - 1.5].filter((u) => u > u0 + 1e-3 && u < u1 - 1e-3), u1];
+      const rows = [v0, ...[3, 6, H - 3].filter((v) => v > v0 + 1e-3 && v < v1 - 1e-3), v1];
+      for (let i = 0; i + 1 < cols.length; i++) {
+        const a = cols[i], b = cols[i + 1];
+        for (let j = 0; j + 1 < rows.length; j++) {
+          const g = new PlaneGeometry(b - a, rows[j + 1] - rows[j]).translate((a + b) / 2, (rows[j] + rows[j + 1]) / 2, 0);
+          out.push(paint(g, (u, v, _z, o) => {
+            o.setHex(0xfffff0);
+            o.multiplyScalar(0.9 + 0.1 * sstep(v, 0, 6));
+            o.multiplyScalar(0.84 + 0.16 * sstep(Math.min(u, len - u), 0, 3));
+            o.multiplyScalar(0.92 + 0.08 * sstep(H - v, 0, 3));
+          }));
+        }
+      }
+    };
+    if (!hole) rect(0, len, 0, H);
+    else {
+      rect(0, hole.u0, 0, H);
+      rect(hole.u1, len, 0, H);
+      rect(hole.u0, hole.u1, 0, hole.v0);
+      rect(hole.u0, hole.u1, hole.v1, H);
+    }
+    return out;
+  };
+  const shellMat = basic();
+  for (const [name, w] of Object.entries(WALLS)) {
+    const shell = wallParts(w.len, name === "north" ? WINDOW : undefined);
+    for (const g of shell) g.applyMatrix4(w.m);
+    // the wall on the room's open side (the front camera looks in past it) only shows once the camera is inside
+    (name === "south" ? povOnly : group).add(new Mesh(merge(shell), shellMat));
+  }
+
+  // the window behind the tank (north wall) and the door (south wall, open side: with its wall)
+  const win = windowSet(WINDOW.u0, WINDOW.u1, WINDOW.v0, WINDOW.v1, CREAM);
+  for (const g of [...win.lit, ...win.glass]) g.applyMatrix4(WALLS.north.m);
+  group.add(new Mesh(merge(win.lit), decorMat)); // (the view outside follows the clock: see "time of day" below)
+  const glass = new Mesh(merge(win.glass), basic({ color: 0xcfeaf5, transparent: true, opacity: 0.14, depthWrite: false }));
+  group.add(glass);
+  const doorParts = door(DOOR.u0, DOOR.u1, DOOR.h, CREAM, true); // its handle away from the wardrobe
+  for (const g of doorParts) g.applyMatrix4(WALLS.south.m);
+  povOnly.add(new Mesh(merge(doorParts), decorMat));
+
+  // ------------------------------------------------------------------ floor and ceiling
+  const fd = southZ - wallZ, midZ = (wallZ + southZ) / 2;
+  // Light natural oak boards running away from the camera, cut to different lengths with their end joints staggered
+  // from row to row; each board a slightly different honey tone with a soft streak of grain down it. The thin gaps
+  // between them show the darker seam colour underneath
+  const planks: BufferGeometry[] = [paint(new PlaneGeometry(eX - wX, fd).rotateX(-Math.PI / 2).translate((wX + eX) / 2, floorY - 0.01, midZ), col(0x9c7a4e))];
+  const PW = 1.25, GAP = 0.04;
+  for (let x0 = wX, k = 0; x0 < eX - 0.05; x0 += PW, k++) {
+    const w = Math.min(PW, eX - x0) - GAP;
+    let z0 = wallZ - hash(k * 3 + 1) * 9; // start each row part-way through a board, so the joints don't line up
+    for (let j = 0; z0 < southZ - 0.05; j++) {
+      const len = 7 + hash(k * 17 + j * 5) * 9;
+      const a = Math.max(z0, wallZ), b = Math.min(z0 + len, southZ) - GAP;
+      z0 += len;
+      if (b - a < 0.3) continue;
+      const v = hash(k * 31 + j * 7 + 2), grain = hash(k * 13 + j * 11) - 0.5, atWall = a <= wallZ + 1e-3 || b >= southZ - GAP - 1e-3;
+      planks.push(
+        paint(new PlaneGeometry(w, b - a, 2, atWall ? 4 : 2).rotateX(-Math.PI / 2).translate(x0 + GAP / 2 + w / 2, floorY, (a + b) / 2), (x, _y, z, o) => {
+          o.setHex(0xd8bf95).offsetHSL((v - 0.5) * 0.025, (v - 0.5) * 0.08, (v - 0.5) * 0.1);
+          // the grain: the board's middle a touch lighter or darker than its edges
+          const mid = 1 - Math.abs((x - x0 - GAP / 2 - w / 2) / (w / 2));
+          o.offsetHSL(0, 0, mid * grain * 0.06);
+          o.multiplyScalar(1 - 0.22 * (1 - sstep(Math.min(x - wX, eX - x, z - wallZ, southZ - z), 0, 3))); // darker along the walls
+        }),
+      );
+    }
   }
   group.add(new Mesh(merge(planks), basic()));
-  const rug = paint(new CircleGeometry(11, 48), (x, y, _z, o) => {
-    const r = Math.hypot(x, y) / 11;
-    o.setHex(r > 0.9 ? 0xe9c36c : r > 0.78 ? 0x2f5d79 : r > 0.7 ? 0xf1e6cc : 0xd8654a);
-  });
-  rug.rotateX(-Math.PI / 2).scale(1.35, 1, 0.55);
-  const rugMesh = new Mesh(rug, basic());
-  rugMesh.position.set(0, floorY + 0.012, 1.4);
-  group.add(rugMesh);
+  // the ceiling (the lamp's warm glow on it is a light of its own, which switches off: see "time of day" below)
+  const lightX = (wX + eX) / 2, lightZ = midZ;
+  const ceil = paint(new PlaneGeometry(eX - wX, fd), col(0xf3f1ea));
+  ceil.rotateX(Math.PI / 2).translate(lightX, ceilY, midZ);
+  overhead.add(new Mesh(ceil, shellMat));
 
-  // ------------------------------------------------------------------ sideboard (the tank stands on it)
-  const SBW = 19, bodyD = D + 0.8, front = bodyD / 2;
+  // ------------------------------------------------------------------ the tank stand (spot 7 on the plan)
+  // its back runs to the wall, past the gap left behind the tank
+  const back = wallZ + 0.05, front = D / 2 + 0.4, bodyD = front - back, bodyZ = (front + back) / 2;
+  const slabBack = wallZ + 0.02, slabFront = D / 2 + 0.8;
   const sb: BufferGeometry[] = [
-    box(SBW + 0.6, 0.35, bodyD + 0.8, 0xd9a566, 0, -0.55, 0), // top slab
-    box(SBW, 6, bodyD, 0x9a6540, 0, -3.7, 0), // body
-    box(SBW, 0.5, bodyD - 0.2, 0x5a3a24, 0, floorY + 0.25, 0), // plinth
+    box(standL + 0.6, 0.35, slabFront - slabBack, 0xd9a566, 0, -0.55, (slabFront + slabBack) / 2, "z"), // top slab
+    box(standL, 6, bodyD, 0x9a6540, 0, -3.7, bodyZ, "zY"), // body (its back is to the wall, its top under the slab)
+    box(standL, 0.5, bodyD - 0.2, 0x5a3a24, 0, floorY + 0.25, bodyZ, "zy"), // plinth
   ];
-  const panelW = SBW / 4;
-  for (let i = 0; i < 4; i++) {
-    const px = -SBW / 2 + panelW * (i + 0.5);
-    sb.push(box(panelW - 0.28, 1.0, 0.1, 0xb27a4c, px, -1.4, front + 0.05)); // drawer front
-    sb.push(box(0.5, 0.12, 0.14, 0xf0cf7a, px, -1.4, front + 0.14)); // drawer pull
-    sb.push(box(panelW - 0.28, 3.95, 0.1, 0xb27a4c, px, -4.2, front + 0.05)); // door
-    sb.push(box(panelW - 0.9, 3.3, 0.05, 0x9c6a43, px, -4.2, front + 0.11)); // raised panel
-    const hx = px + (i % 2 === 0 ? 1 : -1) * (panelW / 2 - 0.5);
+  const panels = Math.max(2, Math.round(standL / 4.2)), panelW = standL / panels;
+  for (let i = 0; i < panels; i++) {
+    const x = -standL / 2 + panelW * (i + 0.5);
+    sb.push(box(panelW - 0.28, 1.0, 0.1, 0xb27a4c, x, -1.4, front + 0.05)); // drawer front
+    sb.push(box(0.5, 0.12, 0.14, 0xf0cf7a, x, -1.4, front + 0.14)); // drawer pull
+    sb.push(box(panelW - 0.28, 3.95, 0.1, 0xb27a4c, x, -4.2, front + 0.05)); // door
+    sb.push(box(panelW - 0.9, 3.3, 0.05, 0x9c6a43, x, -4.2, front + 0.11)); // raised panel
+    const hx = x + (i % 2 === 0 ? 1 : -1) * (panelW / 2 - 0.5);
     sb.push(paint(new SphereGeometry(0.16, 10, 8), col(0xf0cf7a)).translate(hx, -3.2, front + 0.2)); // knob
   }
   group.add(new Mesh(merge(sb), decorMat));
 
-  // ------------------------------------------------------------------ things on the sideboard
+  // things on the stand: the photo stand and a plant right of the tank (and a trash can on the floor at its right end)
   const topY = -0.375;
   const decor: BufferGeometry[] = [];
-  // stack of books (left)
-  [0xe0584d, 0x3f7fc4, 0xf2c14e].forEach((c, i) => decor.push(box(1.35 - i * 0.12, 0.26, 0.95, c, -5.05 - sh + i * 0.05, topY + 0.13 + i * 0.26, 0.7)));
-  // plant in a pot (right)
-  decor.push(paint(new CylinderGeometry(0.62, 0.44, 0.85, 16), (_x, y, _z, o) => o.setHex(0xd8714a).offsetHSL(0, 0, y * 0.08)).translate(6.2 + sh, topY + 0.43, -0.2));
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const leaf = paint(new IcosahedronGeometry(0.34, 1), (_x, y, _z, o) => o.setHex(i % 2 ? 0x4fa36a : 0x76c585).offsetHSL(0, 0, y * 0.12));
-    leaf.scale(0.62, 1.9, 0.62).rotateZ(Math.cos(a) * 0.5).rotateX(Math.sin(a) * 0.5);
-    leaf.translate(6.2 + sh + Math.cos(a) * 0.3, topY + 1.55 + (i % 3) * 0.12, -0.2 + Math.sin(a) * 0.22);
-    decor.push(leaf);
-  }
-  // photo stand (right, in front of the plant), turned a little toward the tank
-  // it stands just off the tank's right side, near enough to see (and hold) on a narrow screen
+  for (const g of trashCan()) decor.push(g.translate(standL / 2 + 1.75, floorY, 0.4));
+  const plantX = TANK.w / 2 + 2.05, plantZ = -0.95;
+  decor.push(...pottedPlant(plantX, topY, plantZ, 1, 7, true));
+  // photo stand just off the tank's right side, turned a little toward the tank: near enough to see (and hold) on a narrow screen
   const photoX = TANK.w / 2 + 1.05;
   for (const g of photoStand()) decor.push(g.rotateY(STAND.TURN).translate(photoX, topY, 0.9));
   const photo = photoWindow();
   photo.stand.position.set(photoX, topY, 0.9);
   group.add(photo.stand);
   group.add(new Mesh(merge(decor), decorMat));
-  // ------------------------------------------------------------------ prints on the wall either side of the tank
-  const prints: BufferGeometry[] = [];
-  const frame = (cx: number, cy: number, w: number, h: number, bg: number) => {
-    prints.push(box(w + 0.34, h + 0.34, 0.12, CREAM, cx, cy, wallZ + 0.1));
-    prints.push(paint(new PlaneGeometry(w, h, 1, 4).translate(cx, cy, wallZ + 0.17), (_x, y, _z, o) => o.setHex(bg).offsetHSL(0, 0, (y - cy) * 0.025)));
+
+  // a print over the bed's headboard (east wall)
+  const bedU = 234 / CM, pv = 14.3;
+  const prints: BufferGeometry[] = [box(4.6, 3.3, 0.12, CREAM, bedU, pv, 0.1)];
+  prints.push(paint(new PlaneGeometry(4.2, 2.9, 1, 4).translate(bedU, pv, 0.17), (_x, y, _z, o) => o.setHex(0x5fb4c9).offsetHSL(0, 0, (y - pv) * 0.03)));
+  const fish = (cu: number, cv: number, s: number, hex: number) => {
+    prints.push(paint(new CircleGeometry(0.5 * s, 20).scale(1.35, 0.85, 1).translate(cu, cv, 0.18), col(hex)));
+    prints.push(paint(new CircleGeometry(0.4 * s, 3).rotateZ(Math.PI).translate(cu - 0.8 * s, cv, 0.18), col(hex)));
+    prints.push(paint(new CircleGeometry(0.07 * s, 10).translate(cu + 0.38 * s, cv + 0.1 * s, 0.19), col(0x16303a)));
   };
-  frame(-6.2 - sh, 4.3, 1.7, 2.3, 0x5fb4c9);
-  const fish = (cx: number, cy: number, s: number, hex: number) => {
-    prints.push(paint(new CircleGeometry(0.5 * s, 20).scale(1.35, 0.85, 1).translate(cx, cy, wallZ + 0.18), col(hex)));
-    prints.push(paint(new CircleGeometry(0.4 * s, 3).rotateZ(Math.PI).translate(cx - 0.8 * s, cy, wallZ + 0.18), col(hex)));
-    prints.push(paint(new CircleGeometry(0.07 * s, 10).translate(cx + 0.38 * s, cy + 0.1 * s, wallZ + 0.19), col(0x16303a)));
-  };
-  fish(-5.95 - sh, 4.6, 0.75, 0xf2793a);
-  fish(-6.1 - sh, 3.7, 0.45, 0xf6c34a);
-  frame(6.2 + sh, 4.3, 1.7, 2.3, 0xf4b6a0);
-  prints.push(paint(new CircleGeometry(0.36, 20).translate(6.3 + sh, 4.95, wallZ + 0.18), col(0xfff2a8)));
-  prints.push(paint(new CircleGeometry(0.6, 28, 0, Math.PI).scale(1, 0.9, 1).translate(5.95 + sh, 3.15, wallZ + 0.18), col(0x7cc58a)));
-  prints.push(paint(new CircleGeometry(0.5, 28, 0, Math.PI).scale(1, 0.8, 1).translate(6.55 + sh, 3.15, wallZ + 0.19), col(0x5aa874)));
+  fish(bedU + 0.6, pv + 0.5, 1.0, 0xf2793a);
+  fish(bedU - 0.9, pv - 0.6, 0.6, 0xf6c34a);
+  for (const g of prints) g.applyMatrix4(WALLS.east.m);
   group.add(new Mesh(merge(prints), decorMat));
 
-  // ------------------------------------------------------------------ living-room furniture (visible from the 3D fish cam)
-  const sofa: BufferGeometry[] = [];
-  const sfx = 13, sfz = wallZ + 3.2;
-  sofa.push(box(7.2, 1.2, 3, 0x4f8fa3, sfx, floorY + 0.9, sfz));
-  sofa.push(box(7.2, 2.6, 0.9, 0x3f7488, sfx, floorY + 2.1, sfz - 1.05));
-  for (const s of [-1, 1]) sofa.push(box(0.9, 1.9, 3, 0x3f7488, sfx + s * 3.15, floorY + 1.45, sfz));
-  for (const dx of [-1.55, 1.55]) sofa.push(box(2.8, 0.55, 2.2, 0x62a1b4, sfx + dx, floorY + 1.7, sfz + 0.1));
-  sofa.push(box(1.1, 1.1, 0.4, 0xf2c14e, sfx - 2.2, floorY + 2.6, sfz + 0.2).rotateZ(0.2));
-  for (const dx of [-3.2, 3.2]) for (const dz of [-1.2, 1.2]) sofa.push(paint(new CylinderGeometry(0.14, 0.1, 0.4, 8), col(0x5a3b26)).translate(sfx + dx, floorY + 0.2, sfz + dz));
-  const tx = -12.5, tz = wallZ + 3;
-  sofa.push(
-    paint(new CylinderGeometry(1.5, 1.5, 0.2, 20), col(0xc99560)).translate(tx, floorY + 3.1, tz),
-    paint(new CylinderGeometry(0.14, 0.2, 3, 8), col(0x5a3b26)).translate(tx, floorY + 1.5, tz),
-    paint(new CylinderGeometry(0.8, 0.9, 0.12, 14), col(0x5a3b26)).translate(tx, floorY + 0.06, tz),
-  );
-  sofa.push(paint(new CylinderGeometry(0.9, 0.65, 1.4, 14), col(0xd8714a)).translate(-16, floorY + 0.7, wallZ + 1.2));
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const leaf = paint(new SphereGeometry(0.5, 8, 6), col(i % 2 ? 0x4fa36a : 0x3f8f58)).scale(0.5, 2.6, 0.25);
-    leaf.rotateZ(Math.cos(a) * 0.55).rotateX(Math.sin(a) * 0.55).translate(-16 + Math.cos(a) * 0.6, floorY + 2.7, wallZ + 1.2 + Math.sin(a) * 0.6);
-    sofa.push(leaf);
-  }
-  group.add(new Mesh(merge(sofa), decorMat));
-
-  // ------------------------------------------------------------------ the rest of the room (3D fish cam only)
-  // Looking out of the tank you see the far wall, the side walls and the floor between: a big picture window
-  // with an outdoor view, a bookshelf, a door, prints, an armchair, plants and a ceiling lamp, so it reads as a
-  // real living room (not a plain box).
-  const povOnly = new Group();
-  const frontZ = wallZ + 38, sideX = 28, ceilY = 24;
-  const zf = frontZ; // the far wall; things stand in front of it (toward the tank, smaller z)
-  // (painted before a plane is moved, so x / y are local: y is shifted to world height here)
-  const midY = (ceilY + floorY) / 2;
-  const paper = (x: number, ly: number, _z: number, o: Color) => {
-    const y = ly + midY;
-    o.setHex(Math.floor((x + 40) / 1.8) % 2 === 0 ? 0x2f6b80 : 0x285d72);
-    if (y < floorY + wainH) o.setHex(0x2f8a79);
-    o.multiplyScalar(MathUtils.lerp(0.8, 1, clamp((y - floorY) / 14, 0, 1)));
+  // ------------------------------------------------------------------ furniture, placed from the plan
+  const addProp = (m: Matrix4, parts: Part[]) => {
+    const obj = new Group(), boxes: Box3[] = [], lit: BufferGeometry[] = [], glow: BufferGeometry[] = [], pool: BufferGeometry[] = [];
+    for (const p of parts) {
+      const b = new Box3();
+      for (const g of [...p.lit, ...(p.glow ?? [])]) {
+        g.applyMatrix4(m);
+        g.computeBoundingBox();
+        b.union(g.boundingBox!);
+      }
+      boxes.push(b.expandByScalar(0.1));
+      lit.push(...p.lit);
+      glow.push(...(p.glow ?? []));
+      for (const g of p.pool ?? []) pool.push(g.applyMatrix4(m));
+    }
+    if (pool.length) {
+      const light = new Mesh(merge(pool), additive());
+      screenPools.push(light.material);
+      obj.add(light);
+    }
+    if (lit.length) obj.add(new Mesh(merge(lit), decorMat));
+    if (glow.length) {
+      // screens: their layers share one plane, so they draw in order (after the furniture) without writing depth;
+      // each sits inside its bezel, whose depth still hides whatever is behind it
+      const screen = new Mesh(merge(glow), basic({ depthWrite: false }));
+      screen.material.color = new Color(1, 1, 1); // its own: the screens switch off at night
+      screens.push(screen.material);
+      screen.renderOrder = 1;
+      obj.add(screen);
+    }
+    group.add(obj);
+    props.push({ obj, boxes });
   };
-  // lit materials here must not fog (the fish cam's water fog would wash far furniture out)
-  const shellMat = basic();
-  const litMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, fog: false });
-  const addShell = (list: BufferGeometry[], m: Material) => povOnly.add(new Mesh(merge(list), m));
+  const WALL_GAP = 0.08; // just off the wall
+  // 3: the bed, headboard against the east wall, along the south wall, its open side toward the room
+  addProp(at(eX - WALL_GAP - 19.5 / 2, floorY, pz(234)).multiply(rotY(-Math.PI / 2)), bed());
+  // 1: the desk against the east wall, facing west, and 2: its chair pulled out in front of it, turned a little
+  addProp(at(eX - WALL_GAP - 6.7 / 2, floorY, pz(82)).multiply(rotY(-Math.PI / 2)), desk());
+  addProp(at(px(410), floorY, pz(78)).multiply(rotY(Math.PI / 2 - 0.3)), chair());
+  // 6: the bookshelf, back to the west wall, and 5: the wardrobe flush in the corner by the door
+  addProp(at(wX + WALL_GAP + 4.2 / 2, floorY, pz(57)).multiply(rotY(Math.PI / 2)), shelf());
+  // as deep as the shelf, running from the corner along the wall until just short of it (the shelf's top board ends at
+  // plan Y 62 and the wardrobe's top overhangs its body by 0.15)
+  const closetW = southZ - WALL_GAP - (pz(62) + 0.1 + 0.15 + 0.35);
+  addProp(at(wX + WALL_GAP + 4.2 / 2, floorY, southZ - WALL_GAP - closetW / 2).multiply(rotY(Math.PI / 2)), closet(closetW, 4.2));
 
-  const frontW = paint(new PlaneGeometry(sideX * 2, ceilY - floorY, 60, 1), paper);
-  frontW.rotateY(Math.PI).translate(0, midY, zf);
-  povOnly.add(new Mesh(frontW, shellMat));
-  for (const s of [-1, 1]) {
-    const sw = paint(new PlaneGeometry(zf - wallZ, ceilY - floorY, 20, 1), paper);
-    sw.rotateY(-s * Math.PI / 2).translate(s * sideX, midY, (zf + wallZ) / 2);
-    povOnly.add(new Mesh(sw, shellMat));
+  // ------------------------------------------------------------------ ceiling light (3D views only)
+  // a flush round ceiling lamp: a slim white base and a shallow glowing diffuser, brightest in the middle
+  overhead.add(new Mesh(paint(new CylinderGeometry(2.6, 2.6, 0.16, 36, 1, true), col(0xf4f3ef), true).translate(lightX, ceilY - 0.08, lightZ), decorMat));
+  const dome = new SphereGeometry(2.5, 36, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.14, 1);
+  const lampMat = basic();
+  lampMat.color = new Color(1, 1, 1); // its own: dims to a pale grey when the lamp is off
+  overhead.add(new Mesh(paint(dome, (x, _y, z, o) => o.setHex(0xfffaf0).lerp(GLOW, sstep(Math.hypot(x, z), 1.2, 2.5) * 0.8), true).translate(lightX, ceilY - 0.16, lightZ), lampMat));
+
+  // ------------------------------------------------------------------ cutaway
+  // the tank's corners and middle: a piece of furniture that hides any of them from the camera steps out of view
+  const tankH = TANK.h + TANK.head;
+  const tankPts: Vector3[] = [new Vector3(0, tankH / 2, 0)];
+  for (const x of [-TANK.w / 2, TANK.w / 2]) for (const y of [0, tankH]) for (const z of [-D / 2, D / 2]) tankPts.push(new Vector3(x, y, z));
+  const ray = new Ray(), hit = new Vector3(), dir = new Vector3();
+  const blocks = (cam: Vector3, b: Box3) => {
+    for (const p of tankPts) {
+      dir.subVectors(p, cam);
+      const dist = dir.length();
+      ray.set(cam, dir.divideScalar(dist));
+      if (ray.intersectBox(b, hit) && hit.distanceTo(cam) < dist) return true;
+    }
+    return false;
+  };
+  // ... and so does one right in front of the camera, even beside the tank: swung round, the narrow camera can end up
+  // next to the chair, the wardrobe or the shelf, which then fill the edge of the screen as a dark slab
+  const inFront = (cam: Vector3, b: Box3) => b.distanceToPoint(cam) < 0.3 * cam.distanceTo(tankPts[0]);
+  const cutaway = (cam: Vector3, freeFly: boolean) => {
+    for (const p of props) p.obj.visible = !p.boxes.some((b) => b.containsPoint(cam) || (!freeFly && (blocks(cam, b) || inFront(cam, b))));
+  };
+
+  // ------------------------------------------------------------------ faces nobody can see
+  // In play the camera is in the tank or in front of it: never behind the tank's back glass, never below its floor,
+  // and kept clear of the side walls (beyond the open south side it may go far back and high up). A face that turns
+  // its back on that whole space (backs against walls, low undersides, the outside of the window frame and door) can
+  // never be seen, so it is dropped. (Only the debug noclip camera can go elsewhere.)
+  const seen = { lo: [wX + 1, topY - 0.25, -D / 2 - 0.2], hi: [eX - 1, 1e3, 1e3] };
+  const _m = new Matrix4(), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _n = new Vector3();
+  const visibleFace = () => {
+    _n.subVectors(_b, _a).cross(_c.sub(_a)); // (_c now holds c - a)
+    let best = 0;
+    for (let k = 0; k < 3; k++) best += Math.max(_n.getComponent(k) * seen.lo[k], _n.getComponent(k) * seen.hi[k]);
+    return best - _n.dot(_a) > 1e-6 || _n.lengthSq() < 1e-12;
+  };
+  for (const root of [group, povOnly, overhead]) {
+    root.updateMatrixWorld(true);
+    const inv = root.matrixWorld.clone().invert();
+    root.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh || mesh.geometry.index || (mesh.material as MeshBasicMaterial).side !== FrontSide) return;
+      const geo = mesh.geometry, pos = geo.getAttribute("position");
+      _m.multiplyMatrices(inv, mesh.matrixWorld);
+      const keep: number[] = [];
+      for (let t = 0; t + 2 < pos.count; t += 3) {
+        _a.fromBufferAttribute(pos, t).applyMatrix4(_m);
+        _b.fromBufferAttribute(pos, t + 1).applyMatrix4(_m);
+        _c.fromBufferAttribute(pos, t + 2).applyMatrix4(_m);
+        if (visibleFace()) keep.push(t);
+      }
+      if (keep.length * 3 === pos.count) return;
+      const out = new BufferGeometry();
+      for (const name of Object.keys(geo.attributes)) {
+        const a = geo.getAttribute(name), size = a.itemSize, arr = new Float32Array(keep.length * 3 * size);
+        keep.forEach((t, i) => arr.set((a.array as Float32Array).subarray(t * size, (t + 3) * size), i * 3 * size));
+        out.setAttribute(name, new BufferAttribute(arr, size));
+      }
+      geo.dispose();
+      mesh.geometry = out;
+    });
   }
-  const ceil = paint(new PlaneGeometry(sideX * 2, zf - wallZ), col(0xc9dcdf));
-  ceil.rotateX(Math.PI / 2).translate(0, ceilY, (zf + wallZ) / 2);
-  povOnly.add(new Mesh(ceil, shellMat));
 
-  // trim: baseboard, chair rail and crown moulding on the far and side walls
-  const trim2: BufferGeometry[] = [
-    box(sideX * 2, 0.6, 0.3, CREAM, 0, floorY + 0.3, zf - 0.15),
-    box(sideX * 2, 0.3, 0.4, CREAM, 0, floorY + wainH + 0.1, zf - 0.2),
-    box(sideX * 2, 0.7, 0.6, CREAM, 0, ceilY - 0.35, zf - 0.3),
-  ];
-  for (const s of [-1, 1]) {
-    trim2.push(box(0.3, 0.6, zf - wallZ, CREAM, s * (sideX - 0.15), floorY + 0.3, (zf + wallZ) / 2));
-    trim2.push(box(0.4, 0.3, zf - wallZ, CREAM, s * (sideX - 0.2), floorY + wainH + 0.1, (zf + wallZ) / 2));
-    trim2.push(box(0.6, 0.7, zf - wallZ, CREAM, s * (sideX - 0.3), ceilY - 0.35, (zf + wallZ) / 2));
-  }
-  addShell(trim2, litMat);
+  // ------------------------------------------------------------------ time of day
+  // The view out of the window (only sky, sun, moon and clouds) and the room's own lights follow the clock. The lights
+  // are faked, cheaply: soft pools added on top of what they fall on (the window's daylight or moonlight on the floor,
+  // the screens' glow on the desk, the lamp's on the ceiling and floor), so no real light makes every material costlier.
+  // The room's darkness itself is the night tint over the whole view (main.ts lightens and warms it while the lamp is on).
+  // (Built after the pass above: none of this has faces to drop, and the sun, moon and clouds move.)
+  const wcu = (WINDOW.u0 + WINDOW.u1) / 2, wcv = (WINDOW.v0 + WINDOW.v1) / 2, ww = WINDOW.u1 - WINDOW.u0, wh = WINDOW.v1 - WINDOW.v0;
+  const vw = ww + 14, vh = wh + 10, vz = -4, vy = wcv + 2; // big enough to fill the opening from anywhere in the room
+  const skyGeo = paint(new PlaneGeometry(vw, vh, 1, 6), col(0xffffff)).translate(wcu, vy, vz).applyMatrix4(WALLS.north.m);
+  const skyCol = skyGeo.getAttribute("color") as BufferAttribute, skyPos = skyGeo.getAttribute("position") as BufferAttribute;
+  const skyBottom = floorY + vy - vh / 2;
+  const sky = new Mesh(skyGeo, basic());
+  // the sun, a full moon with a few faint craters, and puffy clouds: each its own colour, so night can grey them
+  const tinted = (geo: BufferGeometry) => new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, fog: false }));
+  const sun = tinted(paint(new CircleGeometry(1.1, 28), col(0xffffff)));
+  const moon = tinted(merge([
+    paint(new CircleGeometry(1.0, 28), col(0xf3f0de)),
+    ...([[-0.3, 0.24, 0.21], [0.33, -0.14, 0.15], [0.06, -0.47, 0.12]] as const).map(([x, y, r]) => paint(new CircleGeometry(r, 12), col(0xd8d3bb)).translate(x, y, 0.01)),
+  ]));
+  const cloudGeo = merge([[0, 0, 1], [-0.95, -0.15, 0.7], [0.95, -0.12, 0.75], [0.35, 0.35, 0.65]].map(([x, y, r]) =>
+    paint(new CircleGeometry(r, 18).scale(1.35, 0.8, 1), col(0xffffff)).translate(x, y, 0)));
+  const cloudMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
+  const clouds = [[0.0, 2.8, 1.0], [0.27, 0.9, 0.75], [0.52, 3.9, 0.6], [0.78, 1.7, 0.85]].map(([at, dv, s]) => {
+    const c = new Mesh(cloudGeo, cloudMat);
+    c.scale.setScalar(s);
+    return { c, at, v: wcv + dv };
+  });
+  group.add(sky, sun, moon, ...clouds.map((c) => c.c));
 
-  // a window: outdoor view (sky, sun, clouds, hills, trees) behind a white frame with mullions and curtains
-  const windowOn = (face: "far" | "left" | "right", cx: number, cy: number, ww: number, wh: number, along: number) => {
-    // `along` is the position along the wall (x for the far wall, z for the side walls)
-    const parts: BufferGeometry[] = [];
-    const deco: BufferGeometry[] = [];
-    const place = (g: BufferGeometry, u: number, v: number, d: number) => {
-      // u: along the wall, v: height, d: how far in front of the wall
-      if (face === "far") return g.translate(u, v, zf - d);
-      const sx = face === "left" ? -1 : 1;
-      return g.rotateY(-sx * Math.PI / 2).translate(sx * (sideX - d), v, u);
+  // the light the window lets in, on the floor in front of the stand; the lamp's on the ceiling and floor below it
+  const winX = wX + wcu;
+  const winPool = new Mesh(lightPool(ww * 1.3, 13, 0, -3).translate(winX, floorY + 0.03, slabFront + 6.2), additive());
+  const ceilGlow = new Mesh(lightPool(22, 20).rotateX(Math.PI).translate(lightX, ceilY - 0.03, lightZ), additive());
+  const lampPool = new Mesh(lightPool(30, 24).translate(lightX, floorY + 0.025, lightZ), additive());
+  group.add(winPool, lampPool);
+  overhead.add(ceilGlow);
+
+  const C = (hex: number) => new Color(hex);
+  const SKY = { dayTop: C(0x58a6e4), dayBot: C(0xd2ebfb), duskTop: C(0x5b5d9c), duskBot: C(0xf6a56c), nightTop: C(0x081029), nightBot: C(0x1c2d58) };
+  const SUN = C(0xfff3ae), SUN_LOW = C(0xffa65e), CLOUD_DUSK = C(0xffcdb6), CLOUD_NIGHT = C(0x36415f);
+  const DAYLIGHT = C(0xfff0d8), DUSKLIGHT = C(0xffa060), MOONLIGHT = C(0x8aa6ff), LAMP = C(0xffd9a0), SCREEN = C(0x9fc0ff), SCREEN_OFF = C(0x101318);
+  const top = new Color(), bot = new Color(), tmp = new Color(), tmp2 = new Color(), pos = new Vector3();
+  const place = (m: Mesh, u: number, v: number, dz: number) => m.position.copy(pos.set(u, v, vz + dz).applyMatrix4(WALLS.north.m));
+  let lastSky = "";
+  function setTime(hour: number, night: number, lights: number, time: number) {
+    const twilight = 4 * night * (1 - night); // the warm glow while the sun goes down or comes up
+    // the sky: a gradient, repainted only when it has changed enough to see
+    top.copy(SKY.dayTop).lerp(SKY.nightTop, night).lerp(SKY.duskTop, twilight * 0.7);
+    bot.copy(SKY.dayBot).lerp(SKY.nightBot, night).lerp(SKY.duskBot, twilight * 0.85);
+    const key = top.getHexString() + bot.getHexString();
+    if (key !== lastSky) {
+      lastSky = key;
+      for (let i = 0; i < skyPos.count; i++) {
+        tmp.copy(bot).lerp(top, sstep((skyPos.getY(i) - skyBottom) / vh, 0.15, 0.95));
+        skyCol.setXYZ(i, tmp.r, tmp.g, tmp.b);
+      }
+      skyCol.needsUpdate = true;
+    }
+    // the sun crosses from 4:30 AM to 5:30 PM and the moon from 4:30 PM to 5:30 AM (each setting midway through the
+    // sky's two-hour fade), rising and setting behind the wall below the window; low in the sky the sun goes orange
+    const arc = (p: number, m: Mesh, dz: number) => {
+      m.visible = p > 0 && p < 1;
+      // (highest at two thirds up the window, clear of the frame's top rail)
+      if (m.visible) place(m, wcu + (p - 0.5) * (ww + 6), WINDOW.v0 - 2.2 + Math.sin(Math.PI * p) * (wh * 0.66 + 2.2), dz);
+      return Math.sin(Math.PI * Math.min(1, Math.max(0, p)));
     };
-    const faceFar = (g: BufferGeometry) => (face === "far" ? g.rotateY(Math.PI) : g);
-    void cx;
-    // sky
-    parts.push(place(faceFar(paint(new PlaneGeometry(ww, wh, 1, 10), (_x, y, _z, o) => o.setHex(0x6fc2f0).lerp(new Color(0xfff0c8), sstep(wh / 2 - y, 0.1, wh)))), along, cy, 0.04));
-    // sun + clouds
-    parts.push(place(faceFar(paint(new CircleGeometry(wh * 0.09, 24), col(0xfff3ae))), along + ww * 0.22, cy + wh * 0.2, 0.06));
-    parts.push(place(faceFar(paint(new CircleGeometry(wh * 0.08, 16).scale(2.6, 0.8, 1), col(0xffffff))), along - ww * 0.2, cy + wh * 0.25, 0.06));
-    parts.push(place(faceFar(paint(new CircleGeometry(wh * 0.06, 16).scale(2.4, 0.8, 1), col(0xffffff))), along + ww * 0.05, cy + wh * 0.05, 0.06));
-    // hills (two layers) + a few round trees
-    const hill = (r: number, sy: number, hex: number, u: number, d: number) =>
-      parts.push(place(faceFar(paint(new CircleGeometry(r, 36, 0, Math.PI).scale(1, sy, 1), (_x, y, _z, o) => o.setHex(hex).offsetHSL(0, 0, y * 0.015))), along + u, cy - wh / 2, d));
-    hill(ww * 0.42, 0.34, 0x93d3a0, -ww * 0.22, 0.07);
-    hill(ww * 0.5, 0.26, 0x6fb783, ww * 0.2, 0.08);
-    for (let i = 0; i < 4; i++) {
-      const u = (i - 1.5) * ww * 0.2;
-      parts.push(place(faceFar(paint(new CircleGeometry(wh * 0.07, 14), col(i % 2 ? 0x4f9a68 : 0x3f8758))), along + u, cy - wh * 0.28 + (i % 2) * 0.12 * wh, 0.1));
-      deco.push(place(box(wh * 0.025, wh * 0.14, 0.05, 0x7a5236, 0, 0, 0), along + u, cy - wh * 0.39 + (i % 2) * 0.12 * wh, 0.09));
+    const sunUp = arc((hour - 4.5) / 13, sun, 0.02);
+    sun.material.color.copy(SUN_LOW).lerp(SUN, sstep(sunUp, 0.15, 0.6)).multiply(roomTint);
+    arc((((hour - 16.5) % 24) + 24) % 24 / 13, moon, 0.015);
+    moon.material.color.copy(roomTint);
+    // clouds drift slowly across, wrapping round; greyed blue at night, pinkish at dusk
+    for (const c of clouds) {
+      const u = wcu - vw / 2 + ((((c.at * vw + time * 0.05) % vw) + vw) % vw);
+      place(c.c, u, c.v, 0.03);
     }
-    // frame, mullions, sill
-    const t = 0.35;
-    deco.push(
-      place(box(ww + t * 2, t, 0.35, CREAM, 0, 0, 0), along, cy + wh / 2 + t / 2, 0.18),
-      place(box(ww + t * 2, t, 0.35, CREAM, 0, 0, 0), along, cy - wh / 2 - t / 2, 0.18),
-      place(box(t, wh, 0.35, CREAM, 0, 0, 0), along - ww / 2 - t / 2, cy, 0.18),
-      place(box(t, wh, 0.35, CREAM, 0, 0, 0), along + ww / 2 + t / 2, cy, 0.18),
-      place(box(ww + t * 3, 0.3, 0.9, CREAM, 0, 0, 0), along, cy - wh / 2 - t - 0.1, 0.45),
-    );
-    for (const f of [-1 / 3, 1 / 3]) deco.push(place(box(0.2, wh, 0.2, CREAM, 0, 0, 0), along + f * ww, cy, 0.14));
-    deco.push(place(box(ww, 0.2, 0.2, CREAM, 0, 0, 0), along, cy + wh * 0.1, 0.14));
-    // curtains
-    for (const s of [-1, 1]) {
-      const c = paint(new PlaneGeometry(ww * 0.14, wh + 1.6, 8, 4), (x, _y, _z, o) => o.setHex(0xf09a85).offsetHSL(0, 0, Math.sin(x * 4) * 0.04));
-      const cp = c.getAttribute("position") as BufferAttribute;
-      for (let i = 0; i < cp.count; i++) cp.setZ(i, Math.sin(cp.getX(i) * 4) * 0.12);
-      c.computeVertexNormals();
-      parts.push(place(faceFar(c), along + s * (ww / 2 + ww * 0.1), cy - 0.2, 0.55));
-    }
-    deco.push(place(box(ww * 1.5, 0.12, 0.12, 0x8a5a38, 0, 0, 0), along, cy + wh / 2 + 1.0, 0.7));
-    addShell(parts, new MeshBasicMaterial({ vertexColors: true, fog: false, side: DoubleSide }));
-    addShell(deco, litMat);
-  };
-  windowOn("far", 0, 5, 14, 8, 0);
-  windowOn("left", 0, 4, 9, 6, (zf + wallZ) / 2 + 4);
-  windowOn("right", 0, 4, 9, 6, (zf + wallZ) / 2 + 4);
-
-  // bookshelf (far wall, left of the window)
-  const shelfX = -15.5;
-  const bs: BufferGeometry[] = [box(5.4, 11, 1.4, 0xb98550, shelfX, floorY + 5.5, zf - 0.7)];
-  const bookCols = [0xe0584d, 0x3f7fc4, 0xf2c14e, 0x5aa86b, 0x8e5bb5, 0xf2793a, 0x4aa3a0, 0xd9a0b8];
-  for (let r = 0; r < 4; r++) {
-    const ry = floorY + 0.4 + r * 2.7;
-    bs.push(box(5.0, 0.18, 1.2, 0xd7a96e, shelfX, ry + 2.5, zf - 0.75)); // shelf board
-    let x = shelfX - 2.2;
-    for (let i = 0; i < 9 && x < shelfX + 2.1; i++) {
-      const h = 1.5 + hash(r * 17 + i) * 0.8, w = 0.28 + hash(r * 31 + i) * 0.2;
-      bs.push(box(w, h, 0.9, bookCols[(r * 3 + i) % bookCols.length], x + w / 2, ry + 0.1 + h / 2, zf - 0.8));
-      x += w + 0.04;
-    }
+    cloudMat.color.setRGB(1, 1, 1).lerp(CLOUD_DUSK, twilight * 0.8).lerp(CLOUD_NIGHT, night * (1 - twilight * 0.5)).multiply(roomTint);
+    // window light: daylight by day (orange at dusk), a little moonlight at night
+    tmp.copy(DAYLIGHT).multiplyScalar(0.1).lerp(tmp2.copy(MOONLIGHT).multiplyScalar(0.32), night);
+    tmp.add(tmp2.copy(DUSKLIGHT).multiplyScalar(0.12 * twilight));
+    (winPool.material as MeshBasicMaterial).color.copy(tmp).multiply(roomTint);
+    // the lamp: its diffuser greys when off; its glow shows most against the dark
+    lampMat.color.setScalar(0.62 + 0.38 * lights).multiply(roomTint);
+    (ceilGlow.material as MeshBasicMaterial).color.copy(LAMP).multiplyScalar(lights * (0.2 + 0.3 * night)).multiply(roomTint);
+    (lampPool.material as MeshBasicMaterial).color.copy(LAMP).multiplyScalar(lights * (0.03 + 0.1 * night)).multiply(roomTint);
+    // the screens go black when switched off, and light the desk round them while on
+    for (const m of screens) m.color.copy(SCREEN_OFF).lerp(tmp.setRGB(1, 1, 1), lights).multiply(roomTint);
+    for (const m of screenPools) m.color.copy(SCREEN).multiplyScalar(lights * (0.05 + 0.3 * night)).multiply(roomTint);
   }
-  addShell(bs, litMat);
+  setTime(12, 0, 1, 0);
 
-  // door (far wall, right of the window)
-  const doorX = 15.5;
-  addShell([
-    box(4.9, 9.9, 0.3, CREAM, doorX, floorY + 4.95, zf - 0.15),
-    box(4.2, 9.4, 0.25, 0xb27a4c, doorX, floorY + 4.7, zf - 0.3),
-    box(3.2, 3.6, 0.1, 0x9c6a43, doorX, floorY + 6.6, zf - 0.45),
-    box(3.2, 3.6, 0.1, 0x9c6a43, doorX, floorY + 2.7, zf - 0.45),
-    paint(new SphereGeometry(0.2, 10, 8), col(0xf0cf7a)).translate(doorX - 1.5, floorY + 4.7, zf - 0.55),
-  ], litMat);
-
-  // prints on the far wall either side of the window
-  const farPrints: BufferGeometry[] = [];
-  for (const [px, bg] of [[-8.6, 0x5fb4c9], [8.6, 0xf4b6a0]] as const) {
-    farPrints.push(box(2.9, 3.7, 0.12, CREAM, px, 5.4, zf - 0.1));
-    farPrints.push(paint(new PlaneGeometry(2.55, 3.35, 1, 4).rotateY(Math.PI).translate(px, 5.4, zf - 0.18), (_x, y, _z, o) => o.setHex(bg).offsetHSL(0, 0, y * 0.025)));
-  }
-  farPrints.push(paint(new CircleGeometry(0.6, 20).rotateY(Math.PI).translate(8.9, 6.4, zf - 0.2), col(0xfff2a8)));
-  farPrints.push(paint(new CircleGeometry(1.5, 28, 0, Math.PI).scale(1, 0.55, 1).rotateY(Math.PI).translate(8.6, 4.0, zf - 0.2), col(0x7cc58a)));
-  farPrints.push(paint(new CircleGeometry(0.9, 20).scale(1.35, 0.85, 1).rotateY(Math.PI).translate(-8.4, 5.7, zf - 0.2), col(0xf2793a)));
-  farPrints.push(paint(new CircleGeometry(0.6, 3).rotateZ(0).rotateY(Math.PI).translate(-9.55, 5.7, zf - 0.2), col(0xf2793a)));
-  addShell(farPrints, basic());
-
-  // armchair + plants near the far wall, a plant by each side wall, a pendant light
-  const chair: BufferGeometry[] = [];
-  const ax = -6.5, az = zf - 4.5;
-  chair.push(box(3.6, 1.2, 3.2, 0xf2793a, ax, floorY + 1.0, az), box(3.6, 2.6, 0.8, 0xd9622a, ax, floorY + 2.2, az + 1.2));
-  for (const s of [-1, 1]) chair.push(box(0.7, 1.9, 3.2, 0xd9622a, ax + s * 1.65, floorY + 1.6, az));
-  chair.push(box(2.4, 0.5, 2.5, 0xf79458, ax, floorY + 1.8, az - 0.1));
-  for (const dx of [-1.5, 1.5]) for (const dz of [-1.2, 1.2]) chair.push(paint(new CylinderGeometry(0.14, 0.1, 0.5, 8), col(0x5a3b26)).translate(ax + dx, floorY + 0.25, az + dz));
-  const plantAt = (x: number, z: number, h: number, pot: number) => {
-    chair.push(paint(new CylinderGeometry(pot, pot * 0.7, pot * 1.5, 14), col(0xd8714a)).translate(x, floorY + pot * 0.75, z));
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const leaf = paint(new SphereGeometry(0.55, 8, 6), col(i % 2 ? 0x4fa36a : 0x3f8f58)).scale(0.5, h / 2.4, 0.25);
-      leaf.rotateZ(Math.cos(a) * 0.5).rotateX(Math.sin(a) * 0.5).translate(x + Math.cos(a) * pot * 0.8, floorY + pot * 1.5 + h * 0.4, z + Math.sin(a) * pot * 0.8);
-      chair.push(leaf);
-    }
-  };
-  plantAt(5.5, zf - 1.8, 5, 0.9);
-  plantAt(-sideX + 1.8, (zf + wallZ) / 2 + 10, 4.5, 0.8);
-  plantAt(sideX - 1.8, (zf + wallZ) / 2 - 2, 4.5, 0.8);
-  // side tables with books under the side windows' view
-  chair.push(box(4, 0.25, 2.2, 0xc99560, sideX - 2.2, floorY + 2.6, (zf + wallZ) / 2 + 4), box(0.3, 2.6, 2, 0x8a5a38, sideX - 1.2, floorY + 1.3, (zf + wallZ) / 2 + 4), box(0.3, 2.6, 2, 0x8a5a38, sideX - 3.2, floorY + 1.3, (zf + wallZ) / 2 + 4));
-  addShell(chair, litMat);
-  const glow = [new Mesh(paint(new CylinderGeometry(1.0, 1.7, 1.5, 20, 1, true), col(0xffe9b5)), basic({ side: DoubleSide }))];
-  glow[0].position.set(0, ceilY - 3.6, (zf + wallZ) / 2 + 4); // pendant shade
-  // the pendant (shade + cord) is its own group so it can be hidden when the orbiting camera gets close to it
-  const pendant = new Group();
-  pendant.add(glow[0], new Mesh(merge([paint(new CylinderGeometry(0.05, 0.05, 2.6, 6), col(0x3a3a40)).translate(0, ceilY - 1.3, (zf + wallZ) / 2 + 4)]), litMat));
-  povOnly.add(pendant);
   return {
-    group, povOnly, frontZ, bounds: { x: sideX, yMin: floorY, yMax: ceilY, zMin: wallZ, zMax: zf },
-    pendant: { group: pendant, center: new Vector3(0, ceilY - 2.5, (zf + wallZ) / 2 + 4) },
+    group, povOnly, overhead, frontZ: southZ,
+    bounds: { xMin: wX, xMax: eX, yMin: floorY, yMax: ceilY, zMin: wallZ, zMax: southZ },
     photoHit: photo.hit,
     setPhoto: photo.setPhoto,
+    cutaway,
+    setTime,
   };
 }

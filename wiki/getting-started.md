@@ -139,8 +139,13 @@ bars says what (for example "Wants more room: the tank is crowded").
 
 **Look and feel.** The 3D HUD fades in while the camera swoops toward the fish (no white boxes popping in). Thin fins fade
 softly when seen edge-on and have soft rims, so they never show as hard slivers. Lighting is soft and even. Looking out of
-the tank shows the living room (sideboard, lamp, rug, sofa, side lamp and a plant; a distant room shell is drawn only
-in 3D view), not a void. The room's hanging ceiling light disappears while the orbiting camera swings right past it, so it never gets sliced by the camera.
+the tank shows the bedroom it stands in, laid out from a floor plan (5 × 3 m), with ivory white walls: the tank stands under the
+window, the desk (monitor, keyboard, mouse and laptop) and its chair are against the wall to its right with the messy red
+bed beyond, and a bookshelf, a wardrobe and the closed door are on the left. The wall on the room's open side (with the
+door) and the ceiling are drawn only once the camera is inside the room, and any piece of furniture standing between
+the camera and the tank steps out of view as the view swings round. A flush round light glows in the middle of the ceiling. The
+window shows the sky at the time of day (sun, clouds, sunset, moon), and from 11 PM to 6:30 AM the ceiling light and
+screens switch off and the room goes dark.
 
 **Dashing costs energy.** Each dash uses 6 points of the fish's hunger meter, and a fish below 35 hunger (the
 point where fish start looking for food) is too weak to dash: the dash button greys out and is disabled until you feed
