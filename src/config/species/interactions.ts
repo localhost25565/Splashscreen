@@ -47,6 +47,19 @@ const RULES: MixRule[] = [
   // big mouths in the open water: angelfish snap up tiny fish, and an arowana takes anything small enough
   { by: ["angel"], hits: (d) => (isFish(d) && d.size <= 0.95 && d.id !== "betta" ? 0.25 : smallShrimp(d) ? 0.1 : 0), note: (d) => (d.kind === "shrimp" ? "Nervous: an angelfish may snap up small shrimp" : "Nervous: an angelfish eats tiny fish") },
   { by: ["arowana"], hits: (d) => (isFish(d) && d.id !== "arowana" && d.size <= 1.2 ? 0.35 : smallShrimp(d) ? 0.15 : 0), note: (d) => (d.kind === "shrimp" ? "Nervous: an arowana snaps at shrimp that swim up" : "Stressed: an arowana hunts small fish") },
+  // bala sharks are peaceful, but tiny fish fit in their mouths
+  { by: ["bala"], hits: (d) => (isFish(d) && d.size <= 0.8 && d.id !== "bala" ? 0.15 : 0), note: () => "Nervous: bala sharks may eat tiny fish" },
+  // red piranhas: a hungry pack goes after anything it can catch; small, slow and long-finned fish suffer most
+  {
+    by: ["piranha"],
+    hits: (d, c) => {
+      if (d.id === "piranha" || d.id === "arowana") return 0;
+      const pack = c.piranha < 4 ? 1.15 : 1;
+      if (isFish(d)) return (LONG_FINNED.has(d.id) || slowFish(d) || d.size <= 1.0 ? 0.35 : 0.2) * pack;
+      return (d.kind === "shrimp" || d.kind === "snail" ? 0.15 : 0.1) * pack;
+    },
+    note: (d) => (isFish(d) ? "Stressed: red piranhas hunt it" : "Nervous: red piranhas snap at it"),
+  },
   // crabs and crayfish
   {
     by: ["panther"],

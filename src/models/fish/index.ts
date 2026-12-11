@@ -14,6 +14,8 @@ import { guppy, guppyDesign } from "./designs/guppy";
 import { silverDollar } from "./designs/silverDollar";
 import { angelDesign } from "./designs/angelfish";
 import { arowanaDesign } from "./designs/arowana";
+import { piranha } from "./designs/piranha";
+import { balaShark } from "./designs/balaShark";
 import { buildDwarfFrog } from "./rigs/dwarfFrog";
 import { buildAxolotl } from "./rigs/axolotl";
 import { buildMuskTurtle } from "./rigs/muskTurtle";
@@ -34,6 +36,8 @@ export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
   kuhli: kuhliLoach,
   silver: silverDollar,
   barb: tigerBarb,
+  piranha,
+  bala: balaShark,
 };
 
 /** species with a hand-built rig instead of a FishDesign (own parts and animation; see dwarfFrog.ts) */

@@ -27,10 +27,12 @@ Each fish has **hunger**, **happiness** and **health**.
 | Musk Turtle | *Sternotherus species* | $18 | 20–28 °C | 1.1 |
 | Freshwater Angelfish | *Pterophyllum scalare* | $18 (+) | 24–29 °C | 1.3 |
 | Arowana | *Osteoglossum bicirrhosum* | $35 (+) | 24–30 °C | 2.4 |
+| Red Piranha | *Pygocentrus nattereri* | $22 | 24–28 °C | 1.4 |
+| Bala Shark | *Balantiocheilos melanopterus* | $11 | 22–28 °C | 1.1 |
 
 **Sizes** are sensible rather than true to life (real goldfish and silver dollars would crowd these tanks), but they are
 calibrated together: a pet's on-screen length follows its real adult length on a compressed curve (gentler below the betta so the
-small fish stay small, stronger above it so the big ones fit a tank), anchored on the betta (`size` 0.9, about 6.5 cm). From the top: arowana 3.3 (the biggest pet, about 2.4× a goldfish's length), axolotl 1.6, angelfish 1.4 (no longer than a goldfish, but its
+small fish stay small, stronger above it so the big ones fit a tank), anchored on the betta (`size` 0.9, about 6.5 cm). From the top: arowana 3.3 (the biggest pet, about 2.4× a goldfish's length), axolotl 1.6, bala shark 1.45, piranha 1.4, angelfish 1.4 (no longer than a goldfish, but its
 fins make it the tallest), kuhli loach 1.53, silver dollar 1.35, musk turtle 1.3, goldfish 1.25, tiger barb and GloFish 1.14, betta 0.9,
 dwarf frog 0.9, neon tetra 0.76 and guppy 0.75. (Sizes are per-model scale, so a fish with a long tail, like the goldfish or guppy, looks bigger than its number.) Shrimp run from 0.27 (crystal) to 0.72 (vampire),
 crabs and crayfish from 0.2 (pom pom) to 0.42 (panther), and snails from 0.2 (pond) to 0.4 (mystery). Each pet also varies 0.85–1.15× from its seed. The sizes are the `size` values in `SPECIES`.
@@ -58,6 +60,8 @@ behaves differently when nothing urgent is going on.
 | **Silver Dollar** | Peaceful shoaler: swims in a school like the tetras, cruising the middle of the tank. Every 25–50 s it swims to a plant and nibbles it for about 6 seconds (leaf bits drift off, now and then it leaves a little waste, and about 1 bite in 25 chews the plant loose; tap it to replant, like a goldfish dig). | A school of 3 or more silver dollars, and an uncrowded tank. |
 | **Freshwater Angelfish** | Rare in the store (about 1 delivery in 2 brings one), sold on the Rare & Unique shelf. A tall, kite-shaped silver cichlid with black bars and long trailing fins. Six colours: Silver, Zebra (+$2), Gold (+$3), Blue (+$5), Marble (+$4) and the rare Koi (+$8). It glides slowly through the middle of the tank, never darting. | Warm water (24–29 °C), at least 2 plants to glide between and an uncrowded tank. Tiny fish (tetras, guppies, dwarf frogs) and small shrimp make poor tank mates: it stresses them. |
 | **Arowana** | Rare in the store (about 3 deliveries in 10), sold on the Rare & Unique shelf. A long surface cruiser with big scales, an upturned mouth and two chin barbels. Comes in Silver, Green (+$10), Golden (+$25) and the rare Super Red (+$40). It patrols the top of the tank. | Plenty of room: it is unhappy once the tank passes 70% full. Fish up to a goldfish in size and small shrimp are stressed by it. |
+| **Red Piranha** | Rare in the store (about 9 deliveries in 20), sold on the Rare & Unique shelf. A deep, speckled silver shoaler with a red belly and an underbite. Cruises the middle of the tank in a pack, faster than most. **A fin nipper**: now and then it picks a tank mate it stresses and chases it, biting once (4 health, 10 happiness). | A school of 4 or more piranhas, warm water (24–28 °C) and an uncrowded tank (unhappy past 80% full). Stresses every other fish except the arowana (small, slow and long-finned ones most), and shrimp and snails a little. |
+| **Bala Shark** | Fast, flashy shoaler that streaks through the middle and upper tank in a school, a silver torpedo with big eyes and black-edged fins. Not a real shark. | A school of 3 or more, and an uncrowded tank (unhappy past 80% full). Tiny fish (size 0.8 or less) are nervous around it. |
 | **Musk Turtle** | Small, bottom-walking turtle (Sternotherus species) that plods along the gravel, rests for long spells and only rarely floats up to rest near the surface. **Land requirement:** it rarely leaves the water. A small haul-out spot or a submerged branch near the surface is recommended for resting and UV exposure, but many individuals go months without fully exiting the water, so the game never makes it leave the tank. **Basking Platform:** with one in the tank, the turtle often (about 4 in 10 wanders) swims to the foot of the ramp, walks up it and rests on the deck for 25 to 60 seconds, mostly out of the water. | Plants and cover to hide in; tiger barbs nip at it. |
 | **African Dwarf Frog** | Gentle, fully aquatic frog that kick-glides around the bottom. Nocturnal: it dozes by day (resting on the gravel or floating at the surface) and is busier at night. Every minute or so it swims up to gulp air, and now and then it noses slowly along the gravel sniffing for food. | Plants to rest on, and 2 or more dwarf frogs. |
 | **Kuhli Loach** | Shy, slinky bottom dweller that wriggles along the gravel and between plants. | Plants to hide in, and 2 or more kuhli loaches. |
@@ -91,6 +95,8 @@ Each species has a "needs score" from 0 to 1. Unmet needs reduce happiness by up
 - **Tiger barb:** drops to 0.35 with fewer than 3 barbs, 0.7 with 3 or 4 (it wants 5 or more), and −0.15 if any betta is in the tank.
 - **Axolotl:** −0.4 if any tiger barb is in the tank, −0.2 for a betta, −0.15 with no plants.
 - **Freshwater angelfish:** −0.35 with fewer than 2 plants, and falls as the tank gets crowded past 80% of capacity.
+- **Red piranha:** drops to 0.35 if alone, 0.7 with 2 or 3 (it wants 4 or more), and falls as the tank gets crowded past 80% of capacity.
+- **Bala shark:** drops to 0.35 if alone, 0.7 with only two (it wants 3 or more), and falls as the tank gets crowded past 80% of capacity.
 - **Arowana:** falls as the tank gets crowded past 70% of capacity.
 - **Crystal shrimp (red or black):** falls as cleanliness drops below 75% (up to −0.6).
 
