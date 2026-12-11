@@ -57,6 +57,8 @@ export interface PanelHost {
   /** Tank Light: how well plants use its colour (1 = white), and how many more plants it wants than the tank has */
   lightInfo(): { spectrum: number; excess: number; wants: number; plants: number };
   resetGame(): void;
+  /** show or hide one of your tanks from friends (online play only) */
+  setTankHidden(tank: number, hidden: boolean): void;
   /** Settings → Sync now (null when this copy of the game has no online server) */
   sync: null | { run(): Promise<string | null>; last(): number; name(): string | null };
   toast(msg: string): void;
@@ -335,6 +337,21 @@ export class Panels {
       card.querySelector(".tc-pets")!.textContent = `${pets}/${size.maxPets} pets`;
       card.querySelector(".tc-items")!.textContent = `${items}/${size.maxItems} plants & decor`;
       // the tank you're in has its "Here" badge instead
+      // online play: whether friends can see this tank (tap to switch)
+      if (this.host.sync) {
+        const share = document.createElement("button");
+        share.className = "tc-share" + (t.hidden ? " off" : "");
+        share.innerHTML = iconText(t.hidden ? "eyeOff" : "look", t.hidden ? "Hidden from friends" : "Friends can see it");
+        share.setAttribute("aria-pressed", String(!t.hidden));
+        share.addEventListener("click", (e) => {
+          e.stopPropagation();
+          sound.click();
+          this.host.setTankHidden(i, !t.hidden);
+          this.host.toast(t.hidden ? `${t.name} is hidden from friends` : `Friends can see ${t.name} again`);
+          this.renderTanks();
+        });
+        card.querySelector(".tc-main")!.appendChild(share);
+      }
       if (here) card.querySelector(".tc-when")!.remove();
       else card.querySelector(".tc-when")!.textContent = away < 1 ? "Visited just now" : away < 60 ? `Visited ${away} min ago` : `Visited ${Math.floor(away / 60)} h ago`;
       card.querySelector(".tc-rename")!.addEventListener("click", (e) => {

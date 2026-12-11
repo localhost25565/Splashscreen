@@ -7,7 +7,7 @@
 Everything saves to `localStorage`: money, fish (including dead ones), items, gear, food, medicine, water state and
 poop (with each poop's size), empty snail shells, food in the water (floating, sinking or on the gravel; after a break of a minute or more it has all sunk, and anything that sat on the gravel over 30 seconds has rotted into poop), the pet store's stock, the tank size, the tank lid and feeder settings, the Tank Light's level, colour and modes, snails waiting on the sideboard, your picture for the sideboard frame (a small WebP or JPEG as base64 text), and whether the game was paused. Music, sound, graphics, haptics, reduce-motion and left-handed choices are separate `localStorage` keys, so Start over and Import leave them alone. A save from before the Splashscreen rename (`fishtank.save.v1`) is still read.
 Multiplayer adds two lists to the save: the gift and trade steps already applied (`mpDone`) and copies of your pets
-waiting at the pet post office (`mpOut`); see [Multiplayer](multiplayer.md). Your player name and its sign-in token are
+waiting at the pet post office (`mpOut`), and each tank can be marked hidden from friends (`hidden`); see [Multiplayer](multiplayer.md). Your player name and its sign-in token are
 a separate key (`splashscreen.player`), so Start over and Load backup keep them.
 You can move your game between devices with **Settings → Backup → Save backup / Load backup** (all tanks at once; older
 exported files still import).

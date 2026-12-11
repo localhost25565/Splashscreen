@@ -558,6 +558,13 @@ const panels = new Panels({
     save();
   },
   goToTank: (i) => goToTank(i),
+  setTankHidden(i, hidden) {
+    if (!state.tanks[i]) return;
+    if (hidden) state.tanks[i].hidden = true;
+    else delete state.tanks[i].hidden;
+    save();
+    void mp.upload().catch(() => {}); // friends see the change straight away
+  },
   renameTank(i, name) {
     if (!state.tanks[i] || !name.trim()) return;
     state.tanks[i].name = name.trim().slice(0, 16);
@@ -2124,7 +2131,7 @@ const mpHost: MpHost = {
   busy: () => upgrading || resetting || rig.inPov,
   tanks() {
     save(); // packs the tank on screen (or, on a visit, your waiting game) into the tank list
-    return own().tanks;
+    return own().tanks.filter((t) => !t.hidden); // hidden tanks never leave the device
   },
   findPet: (ref) => ownPets().find(({ pet }) => matches(pet, ref))?.pet ?? null,
   takePet(ref) {

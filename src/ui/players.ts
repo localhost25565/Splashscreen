@@ -419,6 +419,7 @@ export class PlayersUi {
       sound.click();
       this.view = { kind: "tabs" };
       this.render();
+      void this.loadFriends(); // their tank and pet counts may have changed
     });
     body.appendChild(back);
     const p = this.player;

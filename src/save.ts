@@ -57,6 +57,8 @@ export interface TankSave {
   look: { background: string; substrate: string; frame?: "framed" | "glass" };
   /** epoch ms this tank was last running: time away is counted per tank */
   savedAt: number;
+  /** kept off the server: friends can't see or visit it */
+  hidden?: true;
 }
 
 export interface GameState {
@@ -245,6 +247,7 @@ function packTank(s: GameState): TankSave {
     escaped: s.escaped,
     look: { background: s.look.background, substrate: s.look.substrate, frame: s.look.frame },
     savedAt: s.savedAt,
+    hidden: s.tanks[s.active]?.hidden,
   };
 }
 
@@ -397,6 +400,7 @@ function cleanTank(t: unknown, i: number): TankSave | null {
     escaped: Array.isArray(t.escaped) ? cleanEscaped(t.escaped) : undefined,
     look: { background: str(isObj(t.look) ? t.look.background : "", "classic", 32), substrate: str(isObj(t.look) ? t.look.substrate : "", "sand", 32), frame: isObj(t.look) && t.look.frame === "glass" ? "glass" : isObj(t.look) && t.look.frame === "framed" ? "framed" : undefined },
     savedAt: num(t.savedAt, Date.now(), 0, Date.now()),
+    hidden: t.hidden === true ? true : undefined,
   };
 }
 

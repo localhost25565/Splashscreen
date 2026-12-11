@@ -59,6 +59,7 @@ const FACE = `<circle cx="12" cy="12" r="9" ${T}/>`;
 const EYES = `<circle cx="9" cy="10.2" r="1.15" ${S}/><circle cx="15" cy="10.2" r="1.15" ${S}/>`;
 
 const ICONS: Record<string, [Tone, string]> = {
+  eyeOff: ["slate", `<path d="M2.5 12c2.5-4.2 5.7-6.3 9.5-6.3s7 2.1 9.5 6.3c-2.5 4.2-5.7 6.3-9.5 6.3S5 16.2 2.5 12z" ${T}/><circle cx="12" cy="12" r="3.2"/><path d="M4 4l16 16"/>`],
   look: ["blue", `<path d="M2.5 12c2.5-4.2 5.7-6.3 9.5-6.3s7 2.1 9.5 6.3c-2.5 4.2-5.7 6.3-9.5 6.3S5 16.2 2.5 12z" ${T}/><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="1.4" ${S}/>`],
   feed: ["orange", `<g transform="rotate(50 12 11)"><rect x="8" y="5" width="8" height="12" rx="2" ${T}/><path d="M8 8.2h8"/></g>
     <circle cx="19.2" cy="14.4" r="1.1" ${S}/><circle cx="21" cy="18.4" r=".95" ${S}/><circle cx="17.2" cy="19.6" r="1" ${S}/>`],
@@ -143,7 +144,7 @@ const ICONS: Record<string, [Tone, string]> = {
 };
 
 export type IconName =
-  | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "aquarium" | "tankStyle" | "swap" | "vibrate" | "joystick" | "calm" | "music" | "cloudSync" | "database" | "alert" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
+  | "look" | "eyeOff" | "feed" | "clean" | "move" | "wave" | "tank" | "aquarium" | "tankStyle" | "swap" | "vibrate" | "joystick" | "calm" | "music" | "cloudSync" | "database" | "alert" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
   | "heart" | "heartBroken" | "sparkle" | "bubbles" | "temp" | "fish" | "boost" | "close" | "check" | "plant"
   | "sprout" | "decor" | "wrench" | "pill" | "flame" | "bulb" | "sun" | "moon" | "clock" | "snowflake" | "swirl" | "pencil" | "info" | "happy"
   | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear" | "rotateCw" | "rotateCcw" | "up" | "players" | "gift";

@@ -22,6 +22,9 @@ multiplayer server can be reached, you can also add friends, look at their tanks
 - **Friends are one-way**, like following: adding someone puts them on your list and shows you on their "Added you"
   list until they add you back. Only friends' tanks can be visited; there is no list of everyone. **Remove from
   friends** is at the bottom of a friend's page.
+- **Hiding a tank.** In My Tanks, each tank has a **Friends can see it** / **Hidden from friends** switch. A hidden
+  tank is never uploaded (the server drops its copy at the next upload, which happens straight away), so friends
+  can't see or visit it, ask for its pets in a trade, or count its pets. Gifts you accept can still land in it.
 - **Sync now** (Settings → Online) sends your tanks and fetches your offers straight away, instead of waiting for
   the next check-in, and shows when the last sync was.
 - **Visiting.** Tap a friend to see their tanks, then a tank to visit it. A visit shows their tank exactly as they
