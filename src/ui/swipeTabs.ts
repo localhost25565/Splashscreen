@@ -7,6 +7,8 @@ export class SwipeTabs {
   index = 0;
   private ink: HTMLElement;
   private buttons: HTMLButtonElement[] = [];
+  /** swiping the body changes tab only while this says so (a sheet that also shows other pages turns it off there) */
+  enabled = () => true;
 
   constructor(
     tabsEl: HTMLElement,
@@ -72,7 +74,7 @@ export class SwipeTabs {
     // thumbnails would start the browser's own image drag (and cancel the swipe)
     body.addEventListener("dragstart", (e) => e.preventDefault());
     body.addEventListener("pointerdown", (e) => {
-      if (pid !== -1 || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (pid !== -1 || (e.pointerType === "mouse" && e.button !== 0) || !this.enabled()) return;
       if ((e.target as HTMLElement).closest("input, textarea, [role=slider]")) return;
       pid = e.pointerId;
       x0 = e.clientX;

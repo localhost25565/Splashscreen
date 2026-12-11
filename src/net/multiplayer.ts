@@ -207,7 +207,7 @@ export class Multiplayer {
   }
 
   private async tick() {
-    if (this.running) return;
+    if (this.running) return void this.kick(5000); // a sync is running: check in again after it
     this.running = true;
     try {
       if (!navigator.onLine) return this.setOnline(false);
@@ -320,11 +320,20 @@ export class Multiplayer {
       return e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Sync failed";
     } finally {
       this.running = false;
+      if (!document.hidden) this.kick(this.online ? POLL_MS : POLL_MS / 2); // carry on with the regular check-ins
     }
   }
 
-  /** upload your tanks if they changed since the last upload */
-  async upload() {
+  /** upload your tanks if they changed since the last upload (one upload at a time, each with the tanks as they
+   *  are when it starts, so an older copy can never land after a newer one) */
+  upload(): Promise<void> {
+    const run = () => this.uploadNow();
+    const next = this.uploads.then(run, run);
+    this.uploads = next.catch(() => {});
+    return next;
+  }
+  private uploads: Promise<void> = Promise.resolve();
+  private async uploadNow() {
     if (!this.profile) return;
     const tanks = this.host.tanks();
     const json = JSON.stringify(tanks);
@@ -351,10 +360,7 @@ export class Multiplayer {
     const token = this.profile.token;
     const r = await this.call(() => api<{ friends: PlayerInfo[]; addedYou: PlayerInfo[] }>("GET", "/friends", { token, timeout: 60_000 }));
     this.setOnline(true);
-    if (this.addedYou !== r.addedYou.length) {
-      this.addedYou = r.addedYou.length;
-      this.onChange();
-    }
+    this.addedYou = r.addedYou.length; // (the caller redraws the badges)
     return r;
   }
 
@@ -385,7 +391,7 @@ export class Multiplayer {
   async refreshOffers() {
     if (!this.profile) return;
     const token = this.profile.token;
-    const r = await this.call(() => api<{ offers: Offer[]; addedYou?: number }>("GET", "/offers", { token }));
+    const r = await this.call(() => api<{ offers: Offer[]; addedYou?: number }>("GET", "/offers?sales=1", { token }));
     this.offers = r.offers;
     this.addedYou = r.addedYou ?? 0;
     this.rescueLost();
@@ -414,6 +420,16 @@ export class Multiplayer {
       changed = true;
     }
     if (changed) this.host.save();
+  }
+
+  /** give back a sale's price paid for an accept that didn't go through */
+  private unpay(id: string, price: number) {
+    const d = this.host.done();
+    const k = d.indexOf("paid:" + id);
+    if (k < 0) return;
+    d.splice(k, 1);
+    this.host.pay(price);
+    this.host.save();
   }
 
   private has(k: string) {
@@ -473,7 +489,7 @@ export class Multiplayer {
           p.dead = false;
           if (o.kind === "trade" && o.want && o.wantId !== null) this.host.takePet({ ...o.want, id: o.wantId });
           const price = o.kind === "sale" ? Math.max(0, Math.round(o.price ?? 0)) : 0;
-          if (price) this.host.pay(-price);
+          if (price && !this.has("paid:" + o.id)) this.host.pay(-price); // (normally already paid when you tapped Buy)
           const where = this.host.givePet(p);
           this.host.toast(
             price ? `You bought ${p.name} the ${petLabel(p)} from ${o.from.name} for $${money(price)}. ${p.name} moved into ${where}!` : `${p.name} the ${petLabel(p)} from ${o.from.name} moved into ${where}!`,
@@ -528,14 +544,23 @@ export class Multiplayer {
       pet = o.want && o.wantId !== null ? this.host.findPet({ ...o.want, id: o.wantId }) : null;
       if (!pet) return `${o.want?.name ?? "That pet"} isn't in your tanks any more, so this trade can't happen. Decline it instead.`;
     } else if (!this.host.hasRoom()) return "All your tanks are full. Make some room first.";
-    if (o.kind === "sale" && this.host.money() < (o.price ?? 0)) return `You need $${money(o.price ?? 0)} to buy ${o.pet.name}. You have $${money(this.host.money())}.`;
+    const price = o.kind === "sale" ? Math.max(0, Math.round(o.price ?? 0)) : 0;
+    if (price && this.host.money() < price) return `You need $${money(price)} to buy ${o.pet.name}. You have $${money(this.host.money())}.`;
+    // a sale's price is paid now, before asking the server, so it can't be spent while the answer is on its way
+    // ("paid:" tells the arrival step it's done; a failed request gives it back)
+    if (price && !this.has("paid:" + o.id)) {
+      this.host.pay(-price);
+      this.mark("paid:" + o.id);
+      this.host.save();
+    }
     try {
-      const r = await api<{ offer: Offer }>("POST", `/offers/${o.id}/accept`, { body: pet ? { pet } : {}, token: this.profile.token });
+      const r = await api<{ offer: Offer }>("POST", `/offers/${o.id}/accept`, { body: pet ? { pet, sales: true } : { sales: true }, token: this.profile.token });
       this.replace(r.offer);
       await this.applyAll();
       this.onChange();
       return null;
     } catch (e) {
+      if (price && !this.has("got:" + o.id)) this.unpay(o.id, price);
       this.failed(e);
       if (e instanceof ApiError && e.status === 409) void this.refreshOffers().catch(() => {});
       return e instanceof ApiError ? e.message : "Something went wrong";

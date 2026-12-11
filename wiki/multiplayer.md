@@ -17,10 +17,11 @@ multiplayer server can be reached, you can also add friends, look at their tanks
   - **Friends**: you, an **Add friend** box (type a friend's exact player name; capitals don't matter), the players
     who **added you** that you haven't added back (**Add back**), and your friends with their number of tanks and
     pets and whether they're online (the game checked in within the last 3 minutes). Up to 200 friends.
-  - **Offers**: the gifts and trades for you, and the ones you sent that are still waiting. The sheet opens on
+  - **Offers**: the gifts, sales and trades for you, and the ones you sent that are still waiting. The sheet opens on
     this tab when an offer is waiting.
 - **Friends are one-way**, like following: adding someone puts them on your list and shows you on their "Added you"
-  list until they add you back. Only friends' tanks can be visited; there is no list of everyone. **Remove from
+  list until they add you back. There is no list of everyone: you can only see the tanks of your friends and of
+  players who added you, and only send offers to your friends. **Remove from
   friends** is at the bottom of a friend's page.
 - **Hiding a tank.** In My Tanks, each tank has a **Friends can see it** / **Hidden from friends** switch. A hidden
   tank is never uploaded (the server drops its copy at the next upload, which happens straight away), so friends
@@ -37,10 +38,16 @@ multiplayer server can be reached, you can also add friends, look at their tanks
   your tanks. It leaves your tank at once and waits "at the pet post office" until they answer. If they say yes it
   moves into their tank; if they say no, don't answer within 7 days, or you **Take back** the gift, it swims back
   into one of your tanks.
+- **Sales.** **Sell a pet** (next to Give) lets you pick one of your pets and set a price (it suggests the store
+  price; $0.01 to $9,999.99). The pet waits at the post office as with a gift. If they **Buy**, the price leaves
+  their money and is added to yours at your next check-in; if they say no, don't answer in time, or you take the
+  offer back, the pet comes home. The buyer pays the moment they tap Buy (and gets it back if that fails), so the
+  money can't be spent twice while the answer is on its way.
 - **Trades.** On a visit, **Their pets** lists the pets in that tank; **Trade** on one of them lets you offer one of
   yours for it. Your pet waits at the post office as with a gift. If they accept, the two pets swap tanks.
-- **Answering.** In the Offers tab, **Accept** / **Trade** or **No thanks**. A gift needs a free spot in one of
-  your tanks; a trade needs the pet they asked for to still be in your tanks.
+- **Answering.** In the Offers tab, **Accept** / **Buy** / **Trade** or **No thanks**. A gift or a sale needs a
+  free spot in one of your tanks (and a sale enough money); a trade needs the pet they asked for to still be in
+  your tanks.
 - A pet that arrives goes into the tank on screen if it has room, else into the first of your tanks that does
   (else into the tank on screen anyway). It keeps its name, look and stats.
 - You can have up to 10 offers waiting at once.
@@ -62,8 +69,10 @@ multiplayer server can be reached, you can also add friends, look at their tanks
   changed. Others see that copy, so a visit shows your tanks as they were a few minutes ago.
 - **Moving pets safely.** The save is the truth for your pets, so moving one is done in steps that each game applies
   to its own save exactly once. The steps are keyed by the offer's id and remembered in the save (`mpDone`):
-  `sent:<id>` (your offered pet leaves), `done:<id>` (a traded pet arrives, or a declined / withdrawn / expired one
-  comes back) and `got:<id>` (an accepted pet arrives, and for a trade the pet they asked for leaves). Then the game
+  `sent:<id>` (your offered pet leaves), `done:<id>` (a traded pet or a sale's money arrives, or a declined /
+  withdrawn / expired pet comes back), `paid:<id>` (you tapped Buy: the price left your money) and `got:<id>` (an
+  accepted pet arrives; for a trade the pet they asked for leaves, for a sale the price is paid unless `paid` already
+  did). Then the game
   **settles** the offer so the server stops reporting it. A reply that gets lost or a reload in between can't
   duplicate or lose a pet: the step is simply applied at the next check-in. Offer ids are made by the game, so a
   retried send can't send twice. Pets waiting at the post office are also copied into the save (`mpOut`): if the
@@ -87,10 +96,10 @@ All JSON. Calls marked 🔑 need `Authorization: Bearer <token>`.
 | GET 🔑 | `/api/friends` | `{ friends, addedYou }`: your friends, and players who added you that you haven't added back |
 | POST 🔑 | `/api/friends` | `{ name }` → the friend (404 if nobody has that name) |
 | DELETE 🔑 | `/api/friends/:id` | remove a friend |
-| GET | `/api/players/:id` | one player's tanks |
-| GET 🔑 | `/api/offers` | your open offers and finished ones your game hasn't settled, plus `addedYou` (how many added you) |
-| POST 🔑 | `/api/offers` | `{ id, to, kind: "gift" \| "trade", pet, wantId? }` |
-| POST 🔑 | `/api/offers/:id/accept` | recipient; a trade sends `{ pet }`, the pet they asked for |
+| GET 🔑 | `/api/players/:id` | one player's tanks (only for their friends and players they added) |
+| GET 🔑 | `/api/offers?sales=1` | your open offers and finished ones your game hasn't settled, plus `addedYou` (how many added you). Without `sales=1` (a game from before sales) sales sent to you are left out |
+| POST 🔑 | `/api/offers` | `{ id, to, kind: "gift" \| "sale" \| "trade", pet, wantId?, price? }` (`to` must be on your friends list; `price` in cents) |
+| POST 🔑 | `/api/offers/:id/accept` | recipient, `{ sales: true }`; a trade also sends `pet`, the pet they asked for |
 | POST 🔑 | `/api/offers/:id/decline` · `/cancel` · `/settle` | recipient says no · sender takes it back · your game applied the outcome |
 
 ## Hosting the server on Render

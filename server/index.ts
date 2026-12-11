@@ -23,6 +23,8 @@ const MAX_OPEN_OFFERS = 10;
 const MAX_PRICE = 999_999;
 /** most friends one player can have */
 const MAX_FRIENDS = 200;
+/** most "added you" players listed (and counted for the badge) */
+const MAX_ADDED_YOU = 50;
 /** a player counts as online when the game checked in this recently */
 const ONLINE_MS = 3 * 60_000;
 
@@ -227,7 +229,7 @@ route("GET", "/api/friends", async (req) => {
   const addedYou: PlayerRow[] = await sql`
     select p.id, p.name, p.tank_count, p.pet_count, p.last_seen from friends f join players p on p.id = f.player_id
     where f.friend_id = ${me.id} and not exists (select 1 from friends g where g.player_id = ${me.id} and g.friend_id = f.player_id)
-    order by f.created_at desc limit 50`;
+    order by f.created_at desc limit ${MAX_ADDED_YOU}`;
   return { friends: friends.map(playerOut), addedYou: addedYou.map(playerOut) };
 });
 
@@ -239,6 +241,8 @@ route("POST", "/api/friends", async (req) => {
   const [p]: PlayerRow[] = await sql`select id, name, tank_count, pet_count, last_seen from players where name_key = ${name.toLowerCase()}`;
   if (!p) throw new HttpError(404, `Nobody is called "${name}"`);
   if (p.id === me.id) throw new HttpError(400, "That's you!");
+  const [already] = await sql`select 1 from friends where player_id = ${me.id} and friend_id = ${p.id}`;
+  if (already) return { friend: playerOut(p) };
   const [{ n }] = await sql`select count(*)::int as n from friends where player_id = ${me.id}`;
   if (n >= MAX_FRIENDS) throw new HttpError(429, `You already have ${MAX_FRIENDS} friends`);
   await sql`insert into friends (player_id, friend_id) values (${me.id}, ${p.id}) on conflict do nothing`;
@@ -267,15 +271,18 @@ route("GET", "/api/players/:id", async (req, { id }) => {
 /** your open offers and the ones whose outcome your game hasn't picked up yet (polled every minute; also the heartbeat) */
 route("GET", "/api/offers", async (req) => {
   const me = await auth(req);
+  // a game from before sales (cached by a browser) would take a sale for a free gift: it doesn't see them
+  const sales = new URL(req.url).searchParams.get("sales") === "1";
   await sql`update offers set status = 'expired', decided_at = now(), to_settled = true
             where status = 'pending' and created_at < now() - make_interval(days => ${OFFER_DAYS}) and (from_id = ${me.id} or to_id = ${me.id})`;
   const rows: OfferRow[] = await sql`
     select o.*, f.name as from_name, t.name as to_name from offers o
     join players f on f.id = o.from_id join players t on t.id = o.to_id
-    where (o.from_id = ${me.id} and not o.from_settled) or (o.to_id = ${me.id} and not o.to_settled)
+    where ((o.from_id = ${me.id} and not o.from_settled) or (o.to_id = ${me.id} and not o.to_settled))
+      and (${sales} or o.kind <> 'sale' or o.from_id = ${me.id})
     order by o.created_at desc limit 100`;
-  // (for the badge) players who added you that you haven't added back
-  const [{ n }] = await sql`select count(*)::int as n from friends f where f.friend_id = ${me.id}
+  // (for the badge) players who added you that you haven't added back, counted as far as /friends lists them
+  const [{ n }] = await sql`select least(count(*), ${MAX_ADDED_YOU})::int as n from friends f where f.friend_id = ${me.id}
                             and not exists (select 1 from friends g where g.player_id = ${me.id} and g.friend_id = f.player_id)`;
   return { offers: rows.map((o) => offerOut(o, me.id)), addedYou: n };
 });
@@ -334,6 +341,7 @@ route("POST", "/api/offers/:id/accept", async (req, params) => {
   if (o.to_id !== me.id) throw new HttpError(403, "Not your offer to accept");
   if (o.status === "accepted") return { offer: offerOut(o, me.id) }; // a retry
   if (o.status !== "pending") throw new HttpError(409, `This offer was ${o.status}`);
+  if (o.kind === "sale" && b.sales !== true) throw new HttpError(409, "Update the game to buy pets");
   let wantPet: string | null = null;
   if (o.kind === "trade") {
     const p = cleanPet(b.pet);

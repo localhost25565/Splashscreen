@@ -137,6 +137,8 @@ const TANK_TABS: [string, IconName][] = [
 export class Panels {
   private shopTabs: SwipeTabs;
   private tankTabs: SwipeTabs;
+  /** redraws the open Settings page's graphics choice (one listener for every time Settings is drawn) */
+  private gfxSync: (() => void) | null = null;
   /** pet cards whose details are expanded on the Tank → Pets tab */
   private openPets = new Set<number>();
   /** the HUD's gauge grid: lives on the Water tab, detached while another tab shows */
@@ -148,6 +150,7 @@ export class Panels {
     for (const id of SHEETS) this.swipeToClose($(id), id);
     this.shopTabs = new SwipeTabs($("shopTabs"), $("shopGrid"), TABS.map(([, l, ic]) => [l, ic]), () => this.renderShop());
     this.tankTabs = new SwipeTabs($("tankTabs"), $("tankBody"), TANK_TABS, () => this.renderTank());
+    graphics.onChange(() => this.gfxSync?.());
   }
 
   private get tab(): Tab {
@@ -608,7 +611,7 @@ export class Panels {
       seg.appendChild(b);
     }
     sync();
-    graphics.onChange(() => seg.isConnected && sync());
+    this.gfxSync = () => seg.isConnected && sync();
     body.appendChild(gr);
     // on/off rows: haptics, reduced motion and (touch screens) the left-handed 3D layout
     const switchRow = (ic: IconName, label: string, sub: string, value: boolean, set: (on: boolean) => void, disabled = false) => {

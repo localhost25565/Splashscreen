@@ -52,8 +52,14 @@ export async function migrate() {
   await sql`create index if not exists friends_friend on friends (friend_id)`;
   // sales came later: a price on the offer, and "sale" as a kind (older databases had a gift/trade-only check)
   await sql`alter table offers add column if not exists price int`;
-  await sql`alter table offers drop constraint if exists offers_kind_check`;
-  await sql`alter table offers add constraint offers_kind_check check (kind in ('gift', 'trade', 'sale'))`;
+  await sql`
+    do $$ begin
+      if not exists (select 1 from pg_constraint where conname = 'offers_kind_check' and pg_get_constraintdef(oid) like '%sale%') then
+        alter table offers drop constraint if exists offers_kind_check;
+        alter table offers add constraint offers_kind_check check (kind in ('gift', 'trade', 'sale'));
+      end if;
+    exception when duplicate_object then null; -- another instance starting at the same moment added it
+    end $$`;
   await sql`create index if not exists offers_from on offers (from_id) where not from_settled`;
   await sql`create index if not exists offers_to on offers (to_id) where not to_settled`;
 }

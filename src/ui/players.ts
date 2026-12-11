@@ -56,6 +56,8 @@ export class PlayersUi {
   private listError: string | null = null;
   private loading = false;
   private player: VisitedPlayer | null = null;
+  /** why the friend's page couldn't load (kept apart from the friends list's own error) */
+  private playerError: string | null = null;
   /** the add-friend box: what's typed, and the answer to the last try */
   private addValue = "";
   private addMsg: { text: string; bad: boolean } | null = null;
@@ -63,6 +65,7 @@ export class PlayersUi {
 
   constructor(private mp: Multiplayer, private panels: Panels, private host: PlayersHost) {
     this.tabs = new SwipeTabs($("playersTabs"), $("playersBody"), [["Friends", "players"], ["Offers", "gift"]], () => this.render());
+    this.tabs.enabled = () => this.view.kind === "tabs"; // a friend's page and the visit's pets don't swipe
     // a count on each tab: players who added you, and offers waiting for your answer
     $("playersTabs").querySelectorAll(".tab").forEach((t, i) => t.insertAdjacentHTML("beforeend", `<span class="badge hidden" id="${i ? "offersBadge" : "friendsBadge"}"></span>`));
     $("btnPlayers").addEventListener("click", () => {
@@ -95,6 +98,14 @@ export class PlayersUi {
 
   /** the Friends button shows while the server can be reached; its badge counts offers for you and new friend adds */
   refreshButton() {
+    this.badges();
+    // redraw the open tab, unless you're typing in it (and fetch the "added you" list again when its count changed)
+    if (!this.panels.isShown("playersPanel") || this.view.kind !== "tabs" || this.typing()) return;
+    if (this.mp.addedYou !== this.addedYou.length && !this.friendsLoad) void this.loadFriends();
+    else this.render();
+  }
+
+  private badges() {
     $("btnPlayers").classList.toggle("hidden", !this.mp.online);
     const offers = this.mp.incoming.length, adds = this.mp.addedYou;
     const set = (id: string, n: number) => {
@@ -105,12 +116,10 @@ export class PlayersUi {
     set("playersBadge", offers + adds);
     set("offersBadge", offers);
     set("friendsBadge", adds);
-    // redraw the open tab, unless you're typing in it
-    const typing = document.activeElement instanceof HTMLInputElement && $("playersBody").contains(document.activeElement);
-    if (this.panels.isShown("playersPanel") && this.view.kind === "tabs" && !typing) {
-      if (adds !== this.addedYou.length) void this.loadFriends();
-      else this.render();
-    }
+  }
+
+  private typing() {
+    return document.activeElement instanceof HTMLInputElement && $("playersBody").contains(document.activeElement);
   }
 
   open() {
@@ -124,7 +133,11 @@ export class PlayersUi {
     void this.mp.refreshOffers().catch(() => {});
   }
 
-  private async loadFriends() {
+  private friendsLoad: Promise<void> | null = null;
+  private loadFriends() {
+    return (this.friendsLoad ??= this.fetchFriends().finally(() => (this.friendsLoad = null)));
+  }
+  private async fetchFriends() {
     if (!this.mp.profile) return this.render();
     this.loading = true;
     this.listError = null;
@@ -137,23 +150,27 @@ export class PlayersUi {
       this.listError = e instanceof ApiError ? e.message : "Can't reach the server";
     }
     this.loading = false;
-    if (this.view.kind === "tabs" || this.view.kind === "player") this.render();
+    this.badges();
+    if (this.view.kind === "player" || (this.view.kind === "tabs" && !this.typing())) this.render(); // (a friend's page: its add / remove button)
   }
 
   private async openPlayer(p: { id: string; name: string }) {
     sound.click();
     this.view = { kind: "player", id: p.id, name: p.name };
     this.player = null;
-    this.loading = true;
-    this.listError = null;
+    this.playerError = null;
     this.render();
+    let got: VisitedPlayer | null = null, err: string | null = null;
     try {
-      this.player = await this.mp.player(p.id);
+      got = await this.mp.player(p.id);
     } catch (e) {
-      this.listError = e instanceof ApiError ? e.message : "Can't reach the server";
+      err = e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Can't reach the server";
     }
-    this.loading = false;
-    if (this.view.kind === "player" && this.view.id === p.id) this.render();
+    // (only if you're still on this friend's page: a slow answer must not fill in another one)
+    if (this.view.kind !== "player" || this.view.id !== p.id) return;
+    this.player = got;
+    this.playerError = err;
+    this.render();
   }
 
   /** the visit HUD: whose tank, which one, and the arrows to their other tanks */
@@ -355,6 +372,7 @@ export class PlayersUi {
         this.friends = (this.friends ?? []).filter((f) => f.id !== p.id);
         this.view = { kind: "tabs" };
         this.render();
+        void this.loadFriends(); // if they added you too, they move to "Added you"
         return null;
       },
     });
@@ -432,7 +450,7 @@ export class PlayersUi {
     });
     body.appendChild(back);
     const p = this.player;
-    if (!p) return void body.appendChild(el("p", "mp-note" + (this.listError ? " warn" : ""), this.listError ?? "Loading their tanks…"));
+    if (!p) return void body.appendChild(el("p", "mp-note" + (this.playerError ? " warn" : ""), this.playerError ?? "Loading their tanks…"));
     const seen = el("p", "mp-note", seenText(p.lastSeen, p.online));
     body.appendChild(seen);
     if (!p.tanks.length) {

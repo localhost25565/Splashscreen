@@ -60,7 +60,7 @@ controlled in 3D. Full details are in [the wiki](wiki/pets.md).
 
 At the first start you pick a player name. While the game can reach its server, the **Friends** button (beside My
 Tanks) lets you add friends by their player name and lists them with their tanks and pets: visit a tank to look around it and swim with its pets in 3D,
-send a pet as a **gift**, or offer one of yours in a **trade** for one of theirs. The game still plays offline; your
+send a pet as a **gift**, **sell** one for a price you set, or offer one of yours in a **trade** for one of theirs. The game still plays offline; your
 save stays on your device and a copy of your tanks is uploaded every few minutes. The server (`server/`, Bun +
 Postgres) runs on Render from `render.yaml`. Details, the API and hosting steps: [wiki](wiki/multiplayer.md).
 
