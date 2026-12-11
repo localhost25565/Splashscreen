@@ -1,0 +1,77 @@
+// Postgres storage for the multiplayer server: players (with a snapshot of their tanks) and offers (gifts and trades).
+// Uses Bun's built-in Postgres client, so the server needs no npm packages.
+import { SQL } from "bun";
+
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error("DATABASE_URL is not set (postgres://user:pass@host:5432/db)");
+  process.exit(1);
+}
+export const sql = new SQL(url);
+
+/** Create the tables if they aren't there yet (safe to run on every start). */
+export async function migrate() {
+  await sql`
+    create table if not exists players (
+      id          uuid primary key default gen_random_uuid(),
+      name        text not null,
+      name_key    text not null unique,
+      token_hash  text not null unique,
+      tanks       jsonb not null default '[]'::jsonb,
+      tank_count  int not null default 0,
+      pet_count   int not null default 0,
+      created_at  timestamptz not null default now(),
+      updated_at  timestamptz,
+      last_seen   timestamptz not null default now()
+    )`;
+  await sql`create index if not exists players_last_seen on players (last_seen desc)`;
+  await sql`
+    create table if not exists offers (
+      id            uuid primary key,
+      from_id       uuid not null references players(id) on delete cascade,
+      to_id         uuid not null references players(id) on delete cascade,
+      kind          text not null check (kind in ('gift', 'trade')),
+      pet           jsonb not null,
+      want_id       int,
+      want_preview  jsonb,
+      want_pet      jsonb,
+      status        text not null default 'pending' check (status in ('pending', 'accepted', 'declined', 'cancelled', 'expired')),
+      from_settled  boolean not null default false,
+      to_settled    boolean not null default false,
+      created_at    timestamptz not null default now(),
+      decided_at    timestamptz
+    )`;
+  await sql`create index if not exists offers_from on offers (from_id) where not from_settled`;
+  await sql`create index if not exists offers_to on offers (to_id) where not to_settled`;
+}
+
+export interface PlayerRow {
+  id: string;
+  name: string;
+  tanks: unknown;
+  tank_count: number;
+  pet_count: number;
+  updated_at: Date | null;
+  last_seen: Date;
+}
+
+export interface OfferRow {
+  id: string;
+  from_id: string;
+  to_id: string;
+  from_name: string;
+  to_name: string;
+  kind: "gift" | "trade";
+  pet: Record<string, unknown>;
+  want_id: number | null;
+  want_preview: Record<string, unknown> | null;
+  want_pet: Record<string, unknown> | null;
+  status: "pending" | "accepted" | "declined" | "cancelled" | "expired";
+  from_settled: boolean;
+  to_settled: boolean;
+  created_at: Date;
+  decided_at: Date | null;
+}
+
+/** offers older than this that nobody answered expire, and the pet goes back to its owner */
+export const OFFER_DAYS = 7;

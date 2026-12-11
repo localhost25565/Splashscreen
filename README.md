@@ -29,6 +29,7 @@ bun run dev          # dev server with hot reload → open the printed URL
 bun run build        # production build → ./dist
 bun run preview      # serve ./dist at http://localhost:4173
 bun run typecheck    # TypeScript check
+bun run server       # multiplayer server (needs DATABASE_URL; see wiki/multiplayer.md)
 ```
 
 ## Play
@@ -55,6 +56,14 @@ Mystery, Ramshorn, Malaysian Trumpet, Assassin, Bladder & Pond), plus the Pom Po
 breed (or get hunted by assassin snails), and the big ones (bamboo and vampire shrimp, mystery snail, panther crab) can be
 controlled in 3D. Full details are in [the wiki](wiki/pets.md).
 
+## Multiplayer
+
+At the first start you pick a player name. While the game can reach its server, the **Players** button (beside My
+Tanks) lists everyone else with their tanks and pets: visit a tank to look around it and swim with its pets in 3D,
+send a pet as a **gift**, or offer one of yours in a **trade** for one of theirs. The game still plays offline; your
+save stays on your device and a copy of your tanks is uploaded every few minutes. The server (`server/`, Bun +
+Postgres) runs on Render from `render.yaml`. Details, the API and hosting steps: [wiki](wiki/multiplayer.md).
+
 ## Install as an app
 
 The built game is a PWA that runs full screen and works offline after the first visit.
@@ -67,12 +76,15 @@ Desktop Chrome / Edge: the install icon in the address bar.
 `.github/workflows/deploy.yml` builds with Bun and publishes `dist/` to GitHub Pages on every push to `main`.
 One-time setup: **Settings → Pages → Source: GitHub Actions**.
 `netlify.toml` is there to host the same build on Netlify.
+The multiplayer server deploys to Render as a Blueprint (`render.yaml`: a Docker web service that also serves the game,
+plus a Postgres database). Point the GitHub Pages build at it with the repository variable `MP_SERVER_URL`.
 
 ## Project layout
 
 ```
 index.html        app shell + HUD markup
 server.ts         static server for ./dist (bun run preview)
+server/           multiplayer server: names, tank copies, gifts and trades (Bun + Postgres)
 scripts/          production build (PWA manifest, icons, service worker) and the icon generator
 src/
   main.ts         bootstrap, main loop, input, economy, check-ins
@@ -89,7 +101,8 @@ src/
   systems/        water simulation, day/night, food and bubbles, surface ripples, cleaning, snail shells, placed items
   models/         procedural fish (designs and rigs), shrimp and snails, plants, decor and gear
   store/          the Pet Store and its random stock
-  ui/             HUD, panels, SVG icons, 3D controls, thumbnails, loader
+  net/            multiplayer: server calls, check-ins, gifts and trades
+  ui/             HUD, panels, SVG icons, 3D controls, thumbnails, loader, Players sheet
 ```
 
 The full file-by-file layout and how to add a species or shop item are in the [wiki](wiki/code-layout.md).

@@ -12,6 +12,7 @@ For setup and hosting, see the [README](../README.md).
 | [Pet Store](pet-store.md) | Shelves, rotation, stock and deliveries |
 | [Supplies](supplies.md) | Plants, decor, gear, food, [more tanks](supplies.md#more-tanks), tank sizes and the lid, backgrounds and substrates |
 | [Saving and time away](saving.md) | What is saved, time-away catch-up |
+| [Multiplayer](multiplayer.md) | Player names, visiting other players' tanks, gifts and trades, the server and hosting it on Render |
 | [Graphics, sound, UI and technical notes](graphics-sound-ui.md) | Quality modes, audio, haptics, loading screen, PWA, performance, hosting |
 | [Project layout](code-layout.md) | File-by-file map of the source |
 | [Adding content](adding-content.md) | Pet classes, adding a pet, other content |

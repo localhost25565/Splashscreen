@@ -1,0 +1,114 @@
+# Multiplayer: visiting tanks, gifts and trades
+
+[← Wiki index](README.md)
+
+The game is still a local game first: your save stays on your device and everything works offline. When the
+multiplayer server can be reached, you can also look at other players' tanks and send each other pets.
+
+## Playing
+
+- **Your player name.** At the very first start the game asks for a name (3 to 16 letters, numbers, spaces, dots,
+  dashes or underscores; no two players share one). **Later** plays on without one; the Players sheet asks again.
+  Without a connection the name is kept and you're signed up as soon as the server answers. Rename yourself from the
+  Players sheet.
+- **The Players button** (two people, beside My Tanks) shows while the game can reach the server. Its red badge
+  counts gifts and trades waiting for your answer. It opens the **Players** sheet: you, the offers for you, the
+  offers you sent that are still waiting, and every other player with their number of tanks and pets and whether
+  they're online (the game checked in within the last 3 minutes).
+- **Visiting.** Tap a player to see their tanks, then a tank to visit it. A visit shows their tank exactly as they
+  last left it (pets, plants, decor, gear, water, light, background and substrate), in its own size. Only two things
+  work there: **looking around** (drag, pinch or wheel) and **swimming as one of their pets** in 3D (tap it). The
+  arrows at the top go through their other tanks, **✕** (or `Esc`) brings you home.
+  Nothing in their tank changes while you visit: their pets don't get hungry, nothing is eaten or dug up, and
+  no money is earned. Your own tank waits for you like a paused game (no time away is counted for it).
+- **Gifts.** **Give a pet** (on a visit, or on a player's page) lets you pick one of your living pets from any of
+  your tanks. It leaves your tank at once and waits "at the pet post office" until they answer. If they say yes it
+  moves into their tank; if they say no, don't answer within 7 days, or you **Take back** the gift, it swims back
+  into one of your tanks.
+- **Trades.** On a visit, **Their pets** lists the pets in that tank; **Trade** on one of them lets you offer one of
+  yours for it. Your pet waits at the post office as with a gift. If they accept, the two pets swap tanks.
+- **Answering.** In the Players sheet, **Accept** / **Trade** or **No thanks**. A gift needs a free spot in one of
+  your tanks; a trade needs the pet they asked for to still be in your tanks.
+- A pet that arrives goes into the tank on screen if it has room, else into the first of your tanks that does
+  (else into the tank on screen anyway). It keeps its name, look and stats.
+- You can have up to 10 offers waiting at once.
+
+## How it works
+
+| Part | Where |
+| --- | --- |
+| Server: names, tank copies, offers | `server/index.ts` (routes), `server/db.ts` (Postgres tables) |
+| Game side: sign-up, check-ins, uploads, offers | `src/net/multiplayer.ts`, `src/net/api.ts` |
+| UI: name prompt, Players sheet, visit bar, pet pickers | `src/ui/players.ts` |
+| Visits (showing their tank, going home) and moving pets in and out of your tanks | `src/main.ts` (multiplayer section) |
+
+- **Identity.** Signing up returns an id and a secret token, kept in `localStorage` (`splashscreen.player`, separate
+  from the save, so Start over and Load backup keep your name). The server stores only a hash of the token. If the
+  server no longer knows you (its database was reset), the game signs up again under the same name.
+- **Check-ins.** Every minute while the game is open it asks the server for its offers (this is also the "online"
+  heartbeat). Every 3 minutes, and when the app goes to the background, it uploads a copy of all its tanks if they
+  changed. Others see that copy, so a visit shows your tanks as they were a few minutes ago.
+- **Moving pets safely.** The save is the truth for your pets, so moving one is done in steps that each game applies
+  to its own save exactly once. The steps are keyed by the offer's id and remembered in the save (`mpDone`):
+  `sent:<id>` (your offered pet leaves), `done:<id>` (a traded pet arrives, or a declined / withdrawn / expired one
+  comes back) and `got:<id>` (an accepted pet arrives, and for a trade the pet they asked for leaves). Then the game
+  **settles** the offer so the server stops reporting it. A reply that gets lost or a reload in between can't
+  duplicate or lose a pet: the step is simply applied at the next check-in. Offer ids are made by the game, so a
+  retried send can't send twice. Pets waiting at the post office are also copied into the save (`mpOut`): if the
+  server stops listing such an offer (its database was reset), the pet comes home two minutes after it was sent.
+- **Visits** reuse the tank switcher: your game is saved and set aside (`visit.home`), the flat tank fields are
+  filled with a cleaned copy of their tank (`visitTank` in `save.ts`, the same sanitising as a loaded save) and the
+  scene is rebuilt. While visiting, the simulation, money and tools are off, and `save()` writes your waiting game,
+  not the visited tank (so a reload mid-visit comes back to your own tank). Going home puts your game back and
+  rebuilds the scene.
+
+### API
+
+All JSON. Calls marked 🔑 need `Authorization: Bearer <token>`.
+
+| Method | Path | |
+| --- | --- | --- |
+| GET | `/api/health` | the server and database are up |
+| POST | `/api/register` | `{ name }` → `{ id, name, token }` (409 if the name is taken) |
+| GET / PUT 🔑 | `/api/me` | who you are / `{ name }` to rename |
+| PUT 🔑 | `/api/me/tanks` | `{ tanks: TankSave[] }`, up to 10 tanks and 600 kB |
+| GET | `/api/players` | everyone who has shared tanks, last seen first (`?q=` name prefix) |
+| GET | `/api/players/:id` | one player's tanks |
+| GET 🔑 | `/api/offers` | your open offers and finished ones your game hasn't settled |
+| POST 🔑 | `/api/offers` | `{ id, to, kind: "gift" \| "trade", pet, wantId? }` |
+| POST 🔑 | `/api/offers/:id/accept` | recipient; a trade sends `{ pet }`, the pet they asked for |
+| POST 🔑 | `/api/offers/:id/decline` · `/cancel` · `/settle` | recipient says no · sender takes it back · your game applied the outcome |
+
+## Hosting the server on Render
+
+The server is plain Bun with Bun's built-in Postgres client (no npm packages). If `dist/` exists it serves the game
+too, so one Render web service hosts both.
+
+1. Push the repository to GitHub, then in Render: **New → Blueprint**, pick the repository. `render.yaml` creates
+   the web service `splashscreen` (Docker, from `Dockerfile`) and the Postgres database `splashscreen-db`, and
+   wires `DATABASE_URL`. The tables are created on the first start.
+2. Open `https://<your service>.onrender.com`: that copy of the game already uses the server.
+3. For the GitHub Pages copy: in the GitHub repository, **Settings → Secrets and variables → Actions → Variables**,
+   add `MP_SERVER_URL` = `https://<your service>.onrender.com`; the next deploy points the game there. For Netlify,
+   set the same environment variable in the site's build settings.
+4. Optionally set `ALLOWED_ORIGINS` on the Render service to your game's origins (comma-separated, e.g.
+   `https://you.github.io`) instead of `*`.
+
+Render's free plan puts the service to sleep after 15 minutes without visitors; the first call then takes up to a
+minute while it wakes, and the game waits for it. Free Render Postgres databases expire after a while (see Render's
+current limits): when that happens, players sign up again automatically and upload their tanks again, but open
+offers are gone. Pets that were waiting at the post office aren't lost: their sender's game keeps a copy and brings
+them home a couple of minutes later.
+
+### Running it locally
+
+```bash
+# a Postgres database, e.g. with Docker:
+docker run -d --name splash-db -e POSTGRES_PASSWORD=splash -p 5432:5432 postgres:16
+bun run build                                   # optional: the server then hosts the game too
+DATABASE_URL=postgres://postgres:splash@localhost:5432/postgres bun run server   # → http://localhost:8787
+```
+
+The dev server (`bun run dev`) has no API of its own: open it with `?server=http://localhost:8787` once (it's
+remembered on that device; `?server=` alone forgets it). The same works for pointing any copy of the game at
+another server.

@@ -12,11 +12,15 @@ move and show mood) and the [art style](../README.md#art-style).
 ```
 index.html               app shell + HUD markup
 server.ts                static server for ./dist (bun run preview)
+server/                  multiplayer server (bun run server): index.ts (API routes, auth, rate limits; serves ./dist too) ·
+                         db.ts (Postgres tables: players with their tank copies, offers). See multiplayer.md
+Dockerfile, render.yaml  the multiplayer server with the built game, as a Render Blueprint (web service + Postgres)
 netlify.toml             Netlify build and cache settings
 scripts/build.ts         production build + PWA manifest, icons and service worker
 scripts/icon.ts          procedural app icon → PNG
 src/
-  main.ts                bootstrap, main loop, tools/input, economy, check-ins, predation (crabs), saving, switching tanks and moving pets
+  main.ts                bootstrap, main loop, tools/input, economy, check-ins, predation (crabs), saving, switching tanks and moving pets,
+                         multiplayer visits (someone else's tank on screen, your game set aside) and pets arriving or leaving
   audio.ts               music and sound effects (wallpaper mode's splash in and drain out too), generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
   config/                game data, split by topic; `import … from "./config"` gets all of it (index.ts re-exports)
     tank.ts              tank sizes and the water volume (the active tank's size; setTankSize changes it in place)
@@ -35,6 +39,8 @@ src/
   update.ts              seamless updates: registers the service worker; a new build waits, then switches on at start-up or when the app is backgrounded (saves first), never mid-play (also while paused or shopping)
   prefs.ts               comfort settings: reduce motion and the left-handed 3D layout
   styles.css             HUD and panel styles
+  net/api.ts             multiplayer server calls (where the server is: ?server=, MP_SERVER_URL at build time, or the page's origin)
+  net/multiplayer.ts     player name, check-ins, tank uploads, gifts and trades applied once each (mpDone / mpOut in the save)
   save.ts                localStorage state: save version 2 keeps a list of tanks (TankSave); the active one is unpacked flat into GameState
   scene/stage.ts         renderer, camera fit, soft lights, the Tank Light spotlight (BEAM, movable from Lv 2), tank frame or rimless
                          glass edges, glass sheen, lid, back panel, gravel, water surface, fog
@@ -95,6 +101,7 @@ src/
   ui/swipeTabs.ts        tab row with a sliding highlight + swipe between pages (Supplies, Tank)
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models
+  ui/players.ts          multiplayer UI: first-start name prompt, Players sheet (offers, players, their tanks), visit bar, pet pickers
   ui/photo.ts            your own picture for the sideboard frame: shrinks it to a small JPEG, and its popup
   ui/noZoom.ts           blocks double-tap / pinch zoom on phones
   store/petStore.ts      Pet Store: 3D shop tanks on shelves, swipe between them, tap a fish, Buy / Back

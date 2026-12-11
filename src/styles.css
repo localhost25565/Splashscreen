@@ -394,20 +394,20 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 ::-webkit-scrollbar-corner { background: transparent; }
 
 /* ---------- Supplies + Tank: bottom drawer on mobile, side sheet on desktop ---------- */
-#shop::before, #tankPanel::before, #settingsPanel::before, #tanksPanel::before {
+#shop::before, #tankPanel::before, #settingsPanel::before, #tanksPanel::before, #playersPanel::before {
   content: ""; align-self: center; flex: none; width: 40px; height: 5px; margin-top: 8px;
   border-radius: 999px; background: #c3d3d7;
 }
 @media (min-width: 700px) and (pointer: fine) {
-  #shop, #tankPanel, #settingsPanel, #tanksPanel, #shop.tall {
+  #shop, #tankPanel, #settingsPanel, #tanksPanel, #playersPanel, #shop.tall {
     left: auto; right: 0; top: 0; bottom: 0; transform: none;
     width: min(460px, 42vw); height: auto; max-height: none;
     border-radius: 22px 0 0 22px; box-shadow: -10px 0 40px rgba(0, 20, 30, 0.35);
     padding-top: var(--safe-t);
     animation: side 0.34s var(--ease-out);
   }
-  #shop.closing, #tankPanel.closing, #settingsPanel.closing, #tanksPanel.closing { animation: sideOut 0.2s ease-in forwards; }
-  #shop::before, #tankPanel::before, #settingsPanel::before, #tanksPanel::before { display: none; }
+  #shop.closing, #tankPanel.closing, #settingsPanel.closing, #tanksPanel.closing, #playersPanel.closing { animation: sideOut 0.2s ease-in forwards; }
+  #shop::before, #tankPanel::before, #settingsPanel::before, #tanksPanel::before, #playersPanel::before { display: none; }
   .sheet-body { flex: 1; min-height: 0; }
 }
 @keyframes side { from { transform: translateX(60px); opacity: 0; } }
@@ -415,14 +415,14 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 
 /* mobile drawers open at half the screen; pull the handle up for full height (.full) */
 @media not all and (min-width: 700px) and (pointer: fine) {
-  #shop, #tankPanel, #settingsPanel, #tanksPanel { height: 52%; max-height: none; transition: height 0.38s var(--ease-out); }
-  #shop.full, #tankPanel.full, #settingsPanel.full, #tanksPanel.full { height: calc(100% - 56px - var(--safe-t)); }
-  #shop::before, #tankPanel::before, #settingsPanel::before, #tanksPanel::before { width: 44px; height: 5px; margin-top: 8px; margin-bottom: 2px; }
+  #shop, #tankPanel, #settingsPanel, #tanksPanel, #playersPanel { height: 52%; max-height: none; transition: height 0.38s var(--ease-out); }
+  #shop.full, #tankPanel.full, #settingsPanel.full, #tanksPanel.full, #playersPanel.full { height: calc(100% - 56px - var(--safe-t)); }
+  #shop::before, #tankPanel::before, #settingsPanel::before, #tanksPanel::before, #playersPanel::before { width: 44px; height: 5px; margin-top: 8px; margin-bottom: 2px; }
   .sheet-body { flex: 1; min-height: 0; }
 }
 /* drag-to-dismiss handle area on the mobile drawers */
-#shop .sheet-head, #tankPanel .sheet-head, #settingsPanel .sheet-head, #tanksPanel .sheet-head { touch-action: none; }
-#shop, #tankPanel, #settingsPanel, #tanksPanel { touch-action: pan-y; }
+#shop .sheet-head, #tankPanel .sheet-head, #settingsPanel .sheet-head, #tanksPanel .sheet-head, #playersPanel .sheet-head { touch-action: none; }
+#shop, #tankPanel, #settingsPanel, #tanksPanel, #playersPanel { touch-action: pan-y; }
 
 /* species info under a fish row */
 .sp-info { margin: -4px 0 8px; padding: 8px 12px; background: #eef6f7; border-radius: 12px; font-size: 12.5px; }
@@ -559,8 +559,8 @@ input[type="range"]:disabled { opacity: 0.4; }
 
 /* desktop side sheets cover the top-right corner: tuck the clock away while one is open */
 @media (min-width: 700px) and (pointer: fine) {
-  #app:has(#shop:not(.hidden), #tankPanel:not(.hidden), #settingsPanel:not(.hidden), #tanksPanel:not(.hidden)) #clock,
-  #app:has(#shop:not(.hidden), #tankPanel:not(.hidden), #settingsPanel:not(.hidden), #tanksPanel:not(.hidden)) #btnTanks { opacity: 0; pointer-events: none; }
+  #app:has(#shop:not(.hidden), #tankPanel:not(.hidden), #settingsPanel:not(.hidden), #tanksPanel:not(.hidden), #playersPanel:not(.hidden)) #clock,
+  #app:has(#shop:not(.hidden), #tankPanel:not(.hidden), #settingsPanel:not(.hidden), #tanksPanel:not(.hidden), #playersPanel:not(.hidden)) #btnTanks { opacity: 0; pointer-events: none; }
 }
 .fishrow { padding: 10px 0; gap: 10px; }
 
@@ -916,3 +916,75 @@ html.wallpaper #view:not(.wall-touch) ~ #hud2d #brush { opacity: 0; }
 }
 #wallHint.show { opacity: 1; transform: translate(-50%, 0); }
 html.reduce-motion #wallHint { transition: none; }
+
+/* ---------- multiplayer (src/ui/players.ts) ---------- */
+/* the Players button sits beside My Tanks while the server can be reached; the badge counts offers for you */
+#btnPlayers { position: absolute; right: 74px; top: calc(60px + var(--safe-t)); width: 56px; height: 44px; border-radius: 22px; z-index: 1; pointer-events: auto; box-shadow: 0 4px 14px rgba(0, 20, 30, 0.25); }
+#btnPlayers .ic { width: 26px; height: 26px; }
+.badge { position: absolute; top: -5px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 10px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 20, 30, 0.3); }
+@media (min-width: 700px) and (pointer: fine) {
+  #app:has(#shop:not(.hidden), #tankPanel:not(.hidden), #settingsPanel:not(.hidden), #tanksPanel:not(.hidden), #playersPanel:not(.hidden)) #btnPlayers { opacity: 0; pointer-events: none; }
+}
+.mp-me { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 18px; background: #e3f7ee; margin: 0 0 10px; }
+.mp-me-main { flex: 1; min-width: 0; }
+.mp-me-main small { display: block; color: var(--muted); font-size: 12px; font-weight: 700; }
+.mp-me-main b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-me .btn, .mp-list-head .btn, .mp-back { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.mp-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #22b3c4; color: #fff; font-weight: 900; font-size: 18px; }
+.mp-h { margin: 14px 0 8px; font-size: 15px; }
+.mp-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mp-note { margin: 6px 2px 10px; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.mp-note.warn { color: #b35a00; }
+.mp-search { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 9px 12px; border: 2px solid #cfe0e4; border-radius: 12px; font: inherit; font-size: 15px; }
+.mp-search:focus { outline: none; border-color: #22b3c4; }
+.mp-rows { display: flex; flex-direction: column; gap: 8px; }
+.mp-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: #f3f8f9; text-align: left; width: 100%; }
+.mp-row:active { background: #e6f0f2; }
+.mp-row-main { flex: 1; min-width: 0; }
+.mp-row-main b { display: block; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-row-main small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.mp-seen { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); }
+.mp-seen.on { color: #1f9d63; }
+.mp-seen.on::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 5px; }
+.mp-offer { padding: 12px; border-radius: 18px; background: #fff4f8; box-shadow: 0 0 0 2px #ffd3e2 inset; margin: 0 0 10px; }
+.mp-offer-pics { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.mp-offer-pics img { width: 88px; height: 66px; border-radius: 12px; background: #d5ecf2; }
+.mp-offer-pics .ic { width: 26px; height: 26px; }
+.mp-offer p { margin: 8px 0; font-size: 14px; line-height: 1.4; text-align: center; }
+.mp-offer-actions { display: flex; gap: 8px; }
+.mp-offer-actions .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 10px; border-radius: 12px; font-size: 14px; }
+.mp-back { margin: 0 0 4px; font-size: 14px; }
+.mp-back .chev { width: 16px; height: 16px; }
+.mp-strip { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mp-strip img { width: 40px; height: 30px; border-radius: 8px; background: #d5ecf2; }
+.tank-card .mp-visit { color: #1a8fb0; display: inline-flex; align-items: center; gap: 4px; }
+.mp-gift { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 12px; background: #ffe3ee; color: #c2255c; }
+.mp-pet { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 16px; background: #f3f8f9; margin: 0 0 8px; }
+.mp-pet img, .mp-choice img { flex: none; width: 72px; height: 54px; border-radius: 12px; background: #d5ecf2; }
+.mp-pet-main { flex: 1; min-width: 0; text-align: left; }
+.mp-pet-main b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-pet-main small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+.mp-pet .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 12px; }
+#confirmPopup .mp-pick { max-height: 80vh; display: flex; flex-direction: column; }
+#confirmPopup .mp-pick .choices { overflow-y: auto; min-height: 0; }
+#confirmPopup .mp-choice { justify-content: flex-start; padding: 8px 10px; gap: 12px; background: #eef7f9; flex: none; }
+#confirmPopup .mp-err { margin: -6px 0 14px; color: #c2253c; font-weight: 700; font-size: 13.5px; }
+
+/* visiting another player's tank: only their tank, a look-around hint and the visit bar (3D swimming still works) */
+#app.visiting #hud2d { display: none !important; }
+#app.visiting:has(#hud3d:not(.hidden)) #visitHud { display: none; }
+#app.visiting:has(.sheet:not(.hidden)) :is(.visit-bar, .visit-hint) { display: none; }
+#visitHud { z-index: 3; }
+.visit-top { position: absolute; left: 10px; right: 10px; top: calc(8px + var(--safe-t)); display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.visit-top > * { pointer-events: auto; }
+#visitLeave { width: 48px; height: 48px; flex: none; }
+.visit-title { flex: 1; min-width: 0; max-width: 420px; margin: 0 auto 0 0; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 22px; }
+.vt-text { flex: 1; min-width: 0; text-align: center; }
+.vt-text small { display: block; font-size: 12px; font-weight: 700; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-text b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vt-arrow { flex: none; width: 36px; height: 36px; border-radius: 50%; font-size: 26px; line-height: 1; font-weight: 800; color: #1a8fb0; background: #e4f4f8; }
+.visit-hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(84px + var(--safe-b)); padding: 7px 14px; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; opacity: 0.85; }
+.visit-bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(18px + var(--safe-b)); display: flex; gap: 10px; pointer-events: auto; }
+.visit-bar .btn { display: inline-flex; align-items: center; gap: 8px; padding: 13px 18px; border-radius: 16px; font-size: 15px; box-shadow: 0 4px 14px rgba(0, 20, 30, 0.25); white-space: nowrap; }
+.visit-bar .btn:not(.primary) { background: var(--panel); }
+.visit-bar .btn:disabled { opacity: 0.5; }

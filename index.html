@@ -70,6 +70,7 @@
         </header>
         <div id="clock" class="pill" aria-label="Time of day"><span id="clockIcon"></span><b id="clockText">6:00 AM</b></div>
         <button id="btnTanks" class="round" aria-label="My tanks"><i data-icon="aquarium"></i></button>
+        <button id="btnPlayers" class="round hidden" aria-label="Players"><i data-icon="players"></i><span id="playersBadge" class="badge hidden"></span></button>
         <div id="pauseOverlay" class="hidden"><div class="pill">Paused · tap anywhere to resume</div></div>
         <div id="hint" class="hint"></div>
         <div id="feedChooser" class="chooser hidden">
@@ -107,6 +108,23 @@
         </div>
       </div>
 
+      <!-- ===== visiting another player's tank: look around and swim only ===== -->
+      <div id="visitHud" class="layer hidden">
+        <header class="visit-top">
+          <button id="visitLeave" class="round" aria-label="Go home" data-icon="close"></button>
+          <div class="visit-title pill">
+            <button id="visitPrev" class="vt-arrow" aria-label="Their previous tank">&#8249;</button>
+            <div class="vt-text"><small id="visitWho"></small><b id="visitTank"></b></div>
+            <button id="visitNext" class="vt-arrow" aria-label="Their next tank">&#8250;</button>
+          </div>
+        </header>
+        <div class="visit-hint pill">Drag to look around · tap a pet to swim with it</div>
+        <nav class="visit-bar">
+          <button id="visitPets" class="btn"><i data-icon="fish"></i> Their pets</button>
+          <button id="visitGift" class="btn primary"><i data-icon="gift"></i> Give a pet</button>
+        </nav>
+      </div>
+
       <!-- ===== pet store: browse the shop's tanks ===== -->
       <div id="store" class="layer hidden">
         <div id="storeTouch"></div>
@@ -133,6 +151,11 @@
       <div id="tanksPanel" class="sheet hidden">
         <div class="sheet-head"><h2>My Tanks</h2><button class="close" data-close="tanksPanel" data-icon="close"></button></div>
         <div class="sheet-body" id="tanksBody"></div>
+      </div>
+
+      <div id="playersPanel" class="sheet hidden">
+        <div class="sheet-head"><h2 id="playersTitle">Players</h2><button class="close" data-close="playersPanel" data-icon="close"></button></div>
+        <div class="sheet-body" id="playersBody"></div>
       </div>
 
       <div id="settingsPanel" class="sheet hidden">

@@ -24,7 +24,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
+      # the multiplayer server (Render): set it under Settings → Secrets and variables → Actions → Variables
       - run: bun run build
+        env:
+          MP_SERVER_URL: ${{ vars.MP_SERVER_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

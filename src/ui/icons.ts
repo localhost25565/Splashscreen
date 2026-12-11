@@ -74,6 +74,8 @@ const ICONS: Record<string, [Tone, string]> = {
   // a square with a solid top and dashed sides and bottom (Tank style: framed vs rimless glass)
   tankStyle: ["slate", `<path d="M14 21h1"/><path d="M21 14v1"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2"/><path d="M3 9v1"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 21h1"/>`],
   // two arrows trading places (switch to another tank)
+  players: ["teal", `<circle cx="9" cy="8" r="3.4" ${T}/><path d="M2.8 19.5c.6-3.6 3-5.6 6.2-5.6s5.6 2 6.2 5.6z" ${T}/><circle cx="16.6" cy="8.6" r="2.6"/><path d="M17 13.9c2.4.3 4 2 4.4 4.9h-3.6"/>`],
+  gift: ["pink", `<rect x="3.5" y="8.5" width="17" height="4" rx="1" ${T2}/><path d="M5 12.5v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7" ${T}/><path d="M12 8.5v12"/><path d="M12 8.5C10.6 5 6.8 4.6 7 6.8c.2 1.6 2.8 1.7 5 1.7zM12 8.5c1.4-3.5 5.2-3.9 5-1.7-.2 1.6-2.8 1.7-5 1.7z"/>`],
   swap: ["slate", `<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>`],
   // a phone buzzing (the Haptics setting)
   vibrate: ["purple", `<rect x="8" y="5" width="8" height="14" rx="2" ${T}/><path d="m2 8 2 2-2 2 2 2-2 2"/><path d="m22 8-2 2 2 2-2 2 2 2"/>`],
@@ -144,7 +146,7 @@ export type IconName =
   | "look" | "feed" | "clean" | "move" | "wave" | "tank" | "aquarium" | "tankStyle" | "swap" | "vibrate" | "joystick" | "calm" | "music" | "cloudSync" | "database" | "alert" | "shop" | "soundOn" | "soundOff" | "flake" | "pellet"
   | "heart" | "heartBroken" | "sparkle" | "bubbles" | "temp" | "fish" | "boost" | "close" | "check" | "plant"
   | "sprout" | "decor" | "wrench" | "pill" | "flame" | "bulb" | "sun" | "moon" | "clock" | "snowflake" | "swirl" | "pencil" | "info" | "happy"
-  | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear" | "rotateCw" | "rotateCcw" | "up";
+  | "worried" | "sick" | "warning" | "star" | "money" | "flower" | "pause" | "play" | "gear" | "rotateCw" | "rotateCcw" | "up" | "players" | "gift";
 
 /** inline SVG markup for an icon (coloured with its default tone unless the context overrides it) */
 export function icon(name: IconName, cls = "") {

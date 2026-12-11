@@ -122,7 +122,7 @@ function readFolded(): string[] {
   }
 }
 /** every sheet (drawer on phones, side panel on desktop); only one is open at a time */
-const SHEETS = ["shop", "tankPanel", "settingsPanel", "tanksPanel"] as const;
+const SHEETS = ["shop", "tankPanel", "settingsPanel", "tanksPanel", "playersPanel"] as const;
 // Tank: how the water is doing, the equipment, and your pets
 const TANK_TABS: [string, IconName][] = [
   ["Pets", "fish"],
@@ -291,6 +291,11 @@ export class Panels {
     const el = $(id);
     el.classList.remove("closing", "full");
     if (el.classList.contains("hidden")) el.classList.remove("hidden");
+  }
+
+  /** show a sheet whose contents another module draws (the Players sheet, ui/players.ts) */
+  openSheet(id: (typeof SHEETS)[number]) {
+    this.reveal(id);
   }
 
   /** the Supplies sheet (plants, decor, gear, food); fish are bought in the pet store */

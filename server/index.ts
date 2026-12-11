@@ -1,0 +1,376 @@
+// Splashscreen multiplayer server: player names, tank snapshots, and pet gifts / trades between players.
+// Runs on Bun with Postgres (DATABASE_URL). If ./dist exists (bun run build), it serves the game too, so one Render
+// web service can host both.
+//
+//   DATABASE_URL=postgres://… bun server/index.ts
+//
+// The game itself stays local-first: each client keeps its own save and uploads a copy of its tanks every few
+// minutes. Gifts and trades go through the offers table, which both sides poll and settle (see src/net/multiplayer.ts).
+import { resolve, sep } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { sql, migrate, OFFER_DAYS, type OfferRow, type PlayerRow } from "./db";
+
+const PORT = Number(process.env.PORT ?? 8787);
+/** comma-separated origins allowed to call the API from a browser ("*" = any; the API uses bearer tokens, not cookies) */
+const ORIGINS = (process.env.ALLOWED_ORIGINS ?? "*").split(",").map((s) => s.trim()).filter(Boolean);
+const DIST = resolve(import.meta.dir, "../dist");
+const HAS_DIST = await Bun.file(resolve(DIST, "index.html")).exists();
+
+/** largest tank upload accepted (all of a player's tanks together) */
+const MAX_TANKS_BYTES = 600_000;
+const MAX_TANKS = 10;
+const MAX_PET_BYTES = 4_000;
+/** open (unanswered) offers one player may have out at once */
+const MAX_OPEN_OFFERS = 10;
+/** a player counts as online when the game checked in this recently */
+const ONLINE_MS = 3 * 60_000;
+
+// ---------------------------------------------------------------------------------------------------------------
+// helpers
+class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const hashToken = (t: string) => createHash("sha256").update(t).digest("hex");
+
+function cors(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin");
+  const allow = ORIGINS.includes("*") ? "*" : origin && ORIGINS.includes(origin) ? origin : "";
+  if (!allow) return {};
+  return {
+    "Access-Control-Allow-Origin": allow,
+    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+async function body(req: Request, max = 20_000): Promise<Record<string, any>> {
+  const text = await req.text();
+  if (text.length > max) throw new HttpError(413, "Too much data");
+  try {
+    const v = JSON.parse(text || "{}");
+    if (!isObj(v)) throw new Error();
+    return v;
+  } catch {
+    throw new HttpError(400, "Bad JSON");
+  }
+}
+
+/** the player a request's bearer token belongs to (also marks them as seen) */
+async function auth(req: Request): Promise<{ id: string; name: string }> {
+  const h = req.headers.get("authorization") ?? "";
+  const token = h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+  if (!token || token.length > 200) throw new HttpError(401, "Not signed in");
+  const [p] = await sql`update players set last_seen = now() where token_hash = ${hashToken(token)} returning id, name`;
+  if (!p) throw new HttpError(401, "Unknown player");
+  return p;
+}
+
+// ---- simple per-IP rate limits (in memory: fine for one small instance)
+const buckets = new Map<string, { n: number; reset: number }>();
+function limit(req: Request, key: string, max: number, windowMs: number) {
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || server.requestIP(req)?.address || "?";
+  const k = key + "|" + ip;
+  const now = Date.now();
+  let b = buckets.get(k);
+  if (!b || b.reset < now) buckets.set(k, (b = { n: 0, reset: now + windowMs }));
+  if (++b.n > max) throw new HttpError(429, "Slow down a little");
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, b] of buckets) if (b.reset < now) buckets.delete(k);
+}, 60_000);
+
+// ---- validation
+/** 3–16 letters, digits, spaces, dots, dashes or underscores */
+function cleanName(v: unknown): string {
+  if (typeof v !== "string") throw new HttpError(400, "Pick a name");
+  const name = v.replace(/\s+/g, " ").trim();
+  if (name.length < 3 || name.length > 16) throw new HttpError(400, "Names are 3 to 16 characters");
+  if (!/^[\p{L}\p{N} ._-]+$/u.test(name)) throw new HttpError(400, "Use letters, numbers, spaces, dots, dashes or underscores");
+  return name;
+}
+
+/** a pet as the game saves it; the receiving game sanitises it again before it is used */
+function cleanPet(v: unknown): Record<string, unknown> {
+  if (!isObj(v)) throw new HttpError(400, "Bad pet");
+  if (typeof v.species !== "string" || !/^[a-zA-Z][a-zA-Z0-9]{0,30}$/.test(v.species)) throw new HttpError(400, "Bad pet");
+  if (!Number.isInteger(v.id) || typeof v.name !== "string") throw new HttpError(400, "Bad pet");
+  if (v.dead === true) throw new HttpError(400, "That pet has passed away");
+  if (JSON.stringify(v).length > MAX_PET_BYTES) throw new HttpError(400, "Bad pet");
+  return v;
+}
+
+/** the pet with this id in a tank snapshot (alive only) */
+function findPet(tanks: unknown, id: number): Record<string, any> | null {
+  if (!Array.isArray(tanks)) return null;
+  for (const t of tanks) if (isObj(t) && Array.isArray(t.fish)) for (const f of t.fish) if (isObj(f) && f.id === id && !f.dead) return f;
+  return null;
+}
+
+const preview = (f: Record<string, any>) => ({ id: f.id, name: f.name, species: f.species, variant: f.variant, seed: f.seed, grow: f.grow });
+
+function offerOut(o: OfferRow, me: string) {
+  const mine = o.from_id === me ? "from" : "to";
+  return {
+    id: o.id,
+    kind: o.kind,
+    status: o.status,
+    mine,
+    from: { id: o.from_id, name: o.from_name },
+    to: { id: o.to_id, name: o.to_name },
+    pet: o.pet,
+    wantId: o.want_id,
+    want: o.want_preview,
+    wantPet: o.want_pet,
+    settled: mine === "from" ? o.from_settled : o.to_settled,
+    createdAt: o.created_at,
+    decidedAt: o.decided_at,
+  };
+}
+
+async function loadOffer(id: string, me: string): Promise<OfferRow> {
+  const [o] = await sql`
+    select o.*, f.name as from_name, t.name as to_name from offers o
+    join players f on f.id = o.from_id join players t on t.id = o.to_id
+    where o.id = ${id}`;
+  if (!o || (o.from_id !== me && o.to_id !== me)) throw new HttpError(404, "No such offer");
+  return o;
+}
+
+function offerId(v: string | undefined): string {
+  if (!v || !UUID.test(v)) throw new HttpError(404, "No such offer");
+  return v.toLowerCase();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// routes
+type Handler = (req: Request, params: Record<string, string>) => Promise<unknown>;
+const routes: [string, RegExp, Handler][] = [];
+const route = (method: string, path: string, h: Handler) => {
+  const re = new RegExp("^" + path.replace(/:(\w+)/g, "(?<$1>[^/]+)") + "$");
+  routes.push([method, re, h]);
+};
+
+route("GET", "/api/health", async () => {
+  await sql`select 1`;
+  return { ok: true, time: Date.now() };
+});
+
+/** pick a name: returns the new player's id and their secret token (kept by the game, sent as a bearer token) */
+route("POST", "/api/register", async (req) => {
+  limit(req, "register", 10, 3600_000);
+  const b = await body(req);
+  const name = cleanName(b.name);
+  const token = randomBytes(32).toString("hex");
+  try {
+    const [p] = await sql`insert into players (name, name_key, token_hash) values (${name}, ${name.toLowerCase()}, ${hashToken(token)}) returning id, name`;
+    return { id: p.id, name: p.name, token };
+  } catch (e) {
+    if ((e as { errno?: string; code?: string }).errno === "23505" || String(e).includes("duplicate key")) throw new HttpError(409, "That name is taken");
+    throw e;
+  }
+});
+
+route("GET", "/api/me", async (req) => {
+  const me = await auth(req);
+  return me;
+});
+
+/** change your name */
+route("PUT", "/api/me", async (req) => {
+  const me = await auth(req);
+  const name = cleanName((await body(req)).name);
+  try {
+    await sql`update players set name = ${name}, name_key = ${name.toLowerCase()} where id = ${me.id}`;
+  } catch (e) {
+    if (String(e).includes("duplicate key")) throw new HttpError(409, "That name is taken");
+    throw e;
+  }
+  return { id: me.id, name };
+});
+
+/** the game uploads a copy of all its tanks every few minutes */
+route("PUT", "/api/me/tanks", async (req) => {
+  limit(req, "tanks", 30, 60_000);
+  const me = await auth(req);
+  const b = await body(req, MAX_TANKS_BYTES);
+  if (!Array.isArray(b.tanks) || b.tanks.length > MAX_TANKS || !b.tanks.every(isObj)) throw new HttpError(400, "Bad tanks");
+  const tanks = b.tanks as Record<string, any>[];
+  const pets = tanks.reduce((n, t) => n + (Array.isArray(t.fish) ? t.fish.filter((f: any) => isObj(f) && !f.dead).length : 0), 0);
+  await sql`update players set tanks = ${JSON.stringify(tanks)}::text::jsonb, tank_count = ${tanks.length}, pet_count = ${pets}, updated_at = now() where id = ${me.id}`;
+  return { ok: true };
+});
+
+/** everyone who has uploaded tanks, most recently seen first */
+route("GET", "/api/players", async (req) => {
+  limit(req, "list", 60, 60_000);
+  const q = new URL(req.url).searchParams.get("q")?.trim().toLowerCase().slice(0, 16) ?? "";
+  const rows: PlayerRow[] = q
+    ? await sql`select id, name, tank_count, pet_count, updated_at, last_seen from players where updated_at is not null and name_key like ${q.replace(/[\\%_]/g, "\\$&") + "%"} order by last_seen desc limit 200`
+    : await sql`select id, name, tank_count, pet_count, updated_at, last_seen from players where updated_at is not null order by last_seen desc limit 200`;
+  const now = Date.now();
+  return {
+    players: rows.map((p) => ({ id: p.id, name: p.name, tanks: p.tank_count, pets: p.pet_count, lastSeen: p.last_seen, online: now - new Date(p.last_seen).getTime() < ONLINE_MS })),
+  };
+});
+
+/** one player's tanks, to visit */
+route("GET", "/api/players/:id", async (req, { id }) => {
+  limit(req, "visit", 60, 60_000);
+  if (!UUID.test(id)) throw new HttpError(404, "No such player");
+  const [p]: PlayerRow[] = await sql`select id, name, tanks, tank_count, pet_count, updated_at, last_seen from players where id = ${id}`;
+  if (!p) throw new HttpError(404, "No such player");
+  return { id: p.id, name: p.name, tanks: p.tanks, lastSeen: p.last_seen, updatedAt: p.updated_at, online: Date.now() - new Date(p.last_seen).getTime() < ONLINE_MS };
+});
+
+/** your open offers and the ones whose outcome your game hasn't picked up yet (polled every minute; also the heartbeat) */
+route("GET", "/api/offers", async (req) => {
+  const me = await auth(req);
+  await sql`update offers set status = 'expired', decided_at = now(), to_settled = true
+            where status = 'pending' and created_at < now() - make_interval(days => ${OFFER_DAYS}) and (from_id = ${me.id} or to_id = ${me.id})`;
+  const rows: OfferRow[] = await sql`
+    select o.*, f.name as from_name, t.name as to_name from offers o
+    join players f on f.id = o.from_id join players t on t.id = o.to_id
+    where (o.from_id = ${me.id} and not o.from_settled) or (o.to_id = ${me.id} and not o.to_settled)
+    order by o.created_at desc limit 100`;
+  return { offers: rows.map((o) => offerOut(o, me.id)) };
+});
+
+/** send a gift, or propose a trade for one of their pets. The id is made by the game so a retry can't send twice. */
+route("POST", "/api/offers", async (req) => {
+  limit(req, "offer", 20, 60_000);
+  const me = await auth(req);
+  const b = await body(req);
+  const id = offerId(typeof b.id === "string" ? b.id : undefined);
+  const kind = b.kind === "trade" ? "trade" : b.kind === "gift" ? "gift" : null;
+  if (!kind) throw new HttpError(400, "Bad offer");
+  if (typeof b.to !== "string" || !UUID.test(b.to)) throw new HttpError(404, "No such player");
+  if (b.to.toLowerCase() === me.id) throw new HttpError(400, "That's you!");
+  const pet = cleanPet(b.pet);
+
+  // a retry of an offer that already went through
+  const [existing] = await sql`select id, from_id from offers where id = ${id}`;
+  if (existing) {
+    if (existing.from_id !== me.id) throw new HttpError(409, "Offer id in use");
+    return { offer: offerOut(await loadOffer(id, me.id), me.id) };
+  }
+  const [to]: PlayerRow[] = await sql`select id, tanks from players where id = ${b.to}`;
+  if (!to) throw new HttpError(404, "No such player");
+  let wantId: number | null = null, want: Record<string, unknown> | null = null;
+  if (kind === "trade") {
+    if (!Number.isInteger(b.wantId)) throw new HttpError(400, "Pick a pet to trade for");
+    const f = findPet(to.tanks, b.wantId);
+    if (!f) throw new HttpError(409, "That pet isn't in their tanks any more");
+    wantId = b.wantId;
+    want = preview(f);
+  }
+  const [{ n }] = await sql`select count(*)::int as n from offers where from_id = ${me.id} and status = 'pending'`;
+  if (n >= MAX_OPEN_OFFERS) throw new HttpError(429, `You already have ${MAX_OPEN_OFFERS} offers waiting for an answer`);
+  const [dup] = await sql`select 1 from offers where from_id = ${me.id} and status = 'pending' and (pet->>'id')::int = ${pet.id as number}`;
+  if (dup) throw new HttpError(409, "That pet is already on its way to someone");
+  await sql`insert into offers (id, from_id, to_id, kind, pet, want_id, want_preview)
+            values (${id}, ${me.id}, ${to.id}, ${kind}, ${JSON.stringify(pet)}::text::jsonb, ${wantId}, ${want ? JSON.stringify(want) : null}::text::jsonb)`;
+  return { offer: offerOut(await loadOffer(id, me.id), me.id) };
+});
+
+/** the recipient says yes. For a trade the game sends the pet it gives in return. */
+route("POST", "/api/offers/:id/accept", async (req, params) => {
+  const me = await auth(req);
+  const id = offerId(params.id);
+  const b = await body(req);
+  const o = await loadOffer(id, me.id);
+  if (o.to_id !== me.id) throw new HttpError(403, "Not your offer to accept");
+  if (o.status === "accepted") return { offer: offerOut(o, me.id) }; // a retry
+  if (o.status !== "pending") throw new HttpError(409, `This offer was ${o.status}`);
+  let wantPet: string | null = null;
+  if (o.kind === "trade") {
+    const p = cleanPet(b.pet);
+    if (p.id !== o.want_id || p.species !== o.want_preview?.species) throw new HttpError(400, "That's not the pet they asked for");
+    wantPet = JSON.stringify(p);
+  }
+  const [done] = await sql`update offers set status = 'accepted', decided_at = now(), want_pet = ${wantPet}::text::jsonb
+                           where id = ${id} and status = 'pending' returning id`;
+  if (!done) throw new HttpError(409, "This offer was just withdrawn");
+  return { offer: offerOut(await loadOffer(id, me.id), me.id) };
+});
+
+route("POST", "/api/offers/:id/decline", async (req, params) => {
+  const me = await auth(req);
+  const id = offerId(params.id);
+  const [done] = await sql`update offers set status = 'declined', decided_at = now(), to_settled = true
+                           where id = ${id} and to_id = ${me.id} and status = 'pending' returning id`;
+  if (!done) throw new HttpError(409, "This offer can't be declined now");
+  return { offer: offerOut(await loadOffer(id, me.id), me.id) };
+});
+
+/** the sender takes back an offer nobody has answered */
+route("POST", "/api/offers/:id/cancel", async (req, params) => {
+  const me = await auth(req);
+  const id = offerId(params.id);
+  const [done] = await sql`update offers set status = 'cancelled', decided_at = now(), to_settled = true
+                           where id = ${id} and from_id = ${me.id} and status = 'pending' returning id`;
+  if (!done) throw new HttpError(409, "Too late: they already answered");
+  return { offer: offerOut(await loadOffer(id, me.id), me.id) };
+});
+
+/** the game has applied the outcome to its save (pet added or returned): stop sending this offer to it */
+route("POST", "/api/offers/:id/settle", async (req, params) => {
+  const me = await auth(req);
+  const id = offerId(params.id);
+  await sql`update offers set from_settled = from_settled or from_id = ${me.id}, to_settled = to_settled or to_id = ${me.id}
+            where id = ${id} and status <> 'pending' and (from_id = ${me.id} or to_id = ${me.id})`;
+  return { ok: true };
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// server
+await migrate();
+
+async function serveStatic(path: string): Promise<Response> {
+  if (path.endsWith("/")) path += "index.html";
+  const full = resolve(DIST, "." + path);
+  if (full.startsWith(DIST + sep)) {
+    const file = Bun.file(full);
+    if (await file.exists()) {
+      const headers: Record<string, string> = path === "/sw.js" ? { "Cache-Control": "no-cache" } : {};
+      return new Response(file, { headers });
+    }
+  }
+  return new Response(Bun.file(resolve(DIST, "index.html")));
+}
+
+const server = Bun.serve({
+  port: PORT,
+  async fetch(req) {
+    const url = new URL(req.url);
+    let path: string;
+    try {
+      path = decodeURIComponent(url.pathname);
+    } catch {
+      return new Response("Bad request", { status: 400 });
+    }
+    if (!path.startsWith("/api/")) return HAS_DIST ? serveStatic(path) : new Response("Splashscreen server", { status: 200 });
+    const head = cors(req);
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: head });
+    for (const [method, re, h] of routes) {
+      const m = re.exec(path);
+      if (!m || method !== req.method) continue;
+      try {
+        const out = await h(req, m.groups ?? {});
+        return Response.json(out, { headers: { ...head, "Cache-Control": "no-store" } });
+      } catch (e) {
+        if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status, headers: head });
+        console.error(req.method, path, e);
+        return Response.json({ error: "Server error" }, { status: 500, headers: head });
+      }
+    }
+    return Response.json({ error: "Not found" }, { status: 404, headers: head });
+  },
+});
+console.log(`Splashscreen server → http://localhost:${server.port}${HAS_DIST ? " (serving ./dist too)" : ""}`);

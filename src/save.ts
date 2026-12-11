@@ -150,6 +150,12 @@ export interface GameState {
   stats: { earned: number; fed: number; scrubbed: number };
   /** pet store tanks (generated on first visit) */
   store?: StoreTankSave[];
+  /** multiplayer: gift / trade steps already applied to this save ("sent:<offer id>", "done:…", "got:…"), so a step
+   *  the server reports again is never applied twice (see net/multiplayer.ts) */
+  mpDone?: string[];
+  /** multiplayer: your pets waiting "at the post office" (offered, not answered yet), kept here too so they come home
+   *  even if the server forgets the offer (its database was reset) */
+  mpOut?: { id: string; pet: FishSave; at: number }[];
 }
 
 /** One fish waiting in a store tank. */
@@ -316,7 +322,7 @@ const ITEM_KINDS = new Set(["plant", "decor"]);
 const GEAR_IDS = new Set(CATALOG.filter((c) => c.kind === "gear" && !c.extraTank).map((c) => c.id));
 const ITEM_IDS = new Set(CATALOG.filter((c) => ITEM_KINDS.has(c.kind)).map((c) => c.id));
 
-function cleanFish(f: unknown): FishSave | null {
+export function cleanFish(f: unknown): FishSave | null {
   if (!isObj(f) || typeof f.species !== "string" || !Object.prototype.hasOwnProperty.call(SPECIES, f.species)) return null;
   const species = f.species as SpeciesId;
   const out: FishSave = {
@@ -419,6 +425,13 @@ export function sanitizeSave(raw: unknown): any | null {
   if (raw.paused === true) out.paused = true;
   if (out.paused && typeof raw.pausedAt === "number") out.pausedAt = num(raw.pausedAt, Date.now(), 0, Date.now());
   if (isPhoto(raw.photo)) out.photo = raw.photo;
+  if (Array.isArray(raw.mpDone)) out.mpDone = raw.mpDone.filter((x): x is string => typeof x === "string" && x.length < 80).slice(-300);
+  if (Array.isArray(raw.mpOut)) {
+    out.mpOut = list(raw.mpOut, (o) => {
+      const pet = isObj(o) && typeof o.id === "string" && o.id.length < 80 ? cleanFish(o.pet) : null;
+      return pet && isObj(o) ? { id: o.id as string, pet, at: num(o.at, 0, 0, 1e14) } : null;
+    }, 50);
+  }
   for (const k of ["checkinAt", "checkinFrom", "checkinTimer"]) if (typeof raw[k] === "number" && Number.isFinite(raw[k])) out[k] = raw[k];
   if (Array.isArray(raw.store)) {
     out.store = list(raw.store, (t) => (isObj(t) && typeof t.species === "string" && Object.prototype.hasOwnProperty.call(SPECIES, t.species) ? { species: t.species as SpeciesId, restockAt: num(t.restockAt, 0, 0, 1e14), fish: list(t.fish, (f) => (isObj(f) ? { variant: normalizeVariant(t.species as SpeciesId, typeof f.variant === "string" ? f.variant : undefined), seed: num(f.seed, 0) } : null), 50) } : null), 50);
@@ -434,6 +447,15 @@ export function sanitizeSave(raw: unknown): any | null {
     Object.assign(out, { fish: t.fish, items: t.items, gear: t.gear, gearPos: t.gearPos, gearV: t.gearV, env: t.env, escaped: t.escaped, tank: raw.tank === undefined ? undefined : t.tank });
   }
   return out;
+}
+
+/** another player's tank (from the multiplayer server), cleaned like a save and filled in for viewing; null if it isn't one */
+export function visitTank(raw: unknown, i: number): TankSave | null {
+  const t = cleanTank(raw, i);
+  if (!t) return null;
+  fixTank(t, newTank(""));
+  t.escaped = [];
+  return t;
 }
 
 export function loadState(): GameState {
