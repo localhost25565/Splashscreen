@@ -752,7 +752,7 @@ export class Panels {
     if (!t) return null;
     const r = document.createElement("div");
     r.className = "row stack";
-    r.innerHTML = `<div><label></label><small>Move your whole game to another device: make a code here, then type it on the other device. A code works once and runs out after 15 minutes. Entering one replaces the game on that device.</small></div><div class="data-btns"><button class="btn ghost" data-act="make">Make code</button></div><div class="data-btns"><input type="text" maxlength="9" placeholder="ABCD-EFGH" autocapitalize="characters" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:.12em"><button class="btn ghost" data-act="use">Use code</button></div>`;
+    r.innerHTML = `<div><label></label><small>Move your whole game to another device: make a code here, then type it on the other device. A code works once and runs out after 15 minutes. Entering one replaces the game on that device, and it signs that device in as the same online player.</small></div><div class="data-btns"><button class="btn ghost" data-act="make">Make code</button></div><div class="data-btns"><input type="text" maxlength="9" placeholder="ABCD-EFGH" autocapitalize="characters" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:.12em"><button class="btn ghost" data-act="use">Use code</button></div>`;
     r.querySelector("label")!.innerHTML = iconText("cloudSync", "Transfer code");
     const make = r.querySelector<HTMLButtonElement>('[data-act="make"]')!;
     const use = r.querySelector<HTMLButtonElement>('[data-act="use"]')!;

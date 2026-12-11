@@ -607,7 +607,7 @@ const panels = new Panels({
         async make() {
           save();
           try {
-            const r = await api<{ code: string; minutes: number }>("POST", "/transfer", { body: { data: exportSave() }, timeout: 30_000 });
+            const r = await api<{ code: string; minutes: number }>("POST", "/transfer", { body: { data: JSON.stringify({ save: JSON.parse(exportSave()), player: mp.profile }) }, timeout: 30_000 });
             return r;
           } catch (e) {
             return { error: e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Couldn't make a code" };
@@ -620,8 +620,17 @@ const panels = new Panels({
           } catch (e) {
             return e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Couldn't use that code";
           }
-          const err = importSave(data);
+          // a code made by this version carries the save and the online identity; older exports are the bare save
+          let bundle: { save?: unknown; player?: unknown } | null = null;
+          try {
+            const v = JSON.parse(data);
+            if (v && typeof v === "object" && "save" in v) bundle = v;
+          } catch {
+            /* importSave reports it */
+          }
+          const err = importSave(bundle ? JSON.stringify(bundle.save) : data);
           if (err) return err;
+          if (bundle?.player) Multiplayer.adopt(bundle.player); // same player on both devices
           resetting = true; // the pagehide save would otherwise write the old tank back
           location.reload();
           return null;

@@ -155,6 +155,20 @@ export class Multiplayer {
   private lastUpload = 0;
   private lastUploaded = "";
 
+  /** Take over an online identity brought from another device (a transfer code), replacing this device's own.
+   *  Written straight to storage: the page reloads right after. False if it isn't a usable profile. */
+  static adopt(p: unknown): boolean {
+    const o = p as Partial<Profile> | null;
+    if (!o || typeof o.id !== "string" || typeof o.token !== "string" || typeof o.name !== "string") return false;
+    if (!/^[0-9a-f-]{36}$/i.test(o.id) || !/^[0-9a-f]{20,200}$/i.test(o.token) || o.name.length > 40) return false;
+    try {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({ profile: { id: o.id, name: o.name, token: o.token } } satisfies Stored));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   constructor(private host: MpHost) {
     try {
       const s = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "{}") as Stored;
