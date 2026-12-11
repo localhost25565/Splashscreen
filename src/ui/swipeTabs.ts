@@ -9,7 +9,7 @@ export class SwipeTabs {
   private buttons: HTMLButtonElement[] = [];
 
   constructor(
-    private tabsEl: HTMLElement,
+    tabsEl: HTMLElement,
     private body: HTMLElement,
     private tabs: [label: string, ic: IconName][],
     private render: () => void,

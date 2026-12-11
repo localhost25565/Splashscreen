@@ -1,5 +1,5 @@
 // Renderer, camera, lights, room, tank frame, gravel floor, water surface and fog.
-import { AdditiveBlending, BackSide, PCFShadowMap, ShaderMaterial, SpotLight, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
+import { AdditiveBlending, BackSide, PCFShadowMap, ShaderMaterial, SpotLight, BoxGeometry, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { floorMat, decorMat, plantMat } from "./materials";
@@ -190,7 +190,6 @@ export function createStage(container: HTMLElement): Stage {
     }
     beam.shadow.radius = lowShadows ? 2 : 5;
   });
-  const hemiSky = new Color(0xffffff), hemiGround = new Color(0xa9c9d2);
 
   // ---- materials kept across tank rebuilds (their state, such as the chosen background, carries over) ----
   const glassMat = new MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.06, depthWrite: false, side: DoubleSide });

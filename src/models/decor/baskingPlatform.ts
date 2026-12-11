@@ -5,7 +5,6 @@
 // The model's origin is on the glass at the water line: +x runs out into the tank, z along the glass. The right-hand
 // glass turns it half a turn. Its height follows the tank only through the ramp's depth.
 import { BoxGeometry, type BufferGeometry, type Color, CylinderGeometry, ExtrudeGeometry, Shape } from "three";
-import { TANK } from "../../config";
 import { lerpHex, merge, paint, solid } from "../geo";
 
 /** how far the deck's top sits under the water line (a turtle's shell is ~0.33 tall: most of it stays out) */

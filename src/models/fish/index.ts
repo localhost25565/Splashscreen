@@ -83,6 +83,8 @@ interface Built {
   refs: number;
 }
 const geoCache = new Map<string, Built>();
+/** models from CUSTOM_MODELS: nothing in them is shared, so releaseFish frees every part */
+const ownsParts = new WeakSet<FishModel>();
 
 /**
  * A betta's flare: the gill covers swing out and the dark membrane under them (the "beard") drops below the chin.
@@ -293,7 +295,11 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
   variant = normalizeVariant(species, variant);
   if (SPECIES[species].kind !== "fish") return buildCritter(species, variant);
   const custom = CUSTOM_MODELS[species];
-  if (custom) return custom(seed, variant);
+  if (custom) {
+    const m = custom(seed, variant);
+    ownsParts.add(m);
+    return m;
+  }
   const d = designFor(species, variant, seed);
   const b = buildGeometry(d);
   const uniforms: FishUniforms = {
@@ -341,6 +347,16 @@ export function buildFish(species: SpeciesId, variant?: string, seed?: number): 
  */
 export function releaseFish(m: FishModel) {
   m.material.dispose();
+  if (ownsParts.delete(m)) {
+    // hand-built rigs (frog, axolotl, turtle) make fresh geometry and materials for every model: free them all
+    m.root.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) mat.dispose();
+    });
+    return;
+  }
   for (const [key, b] of geoCache) {
     if (b.geo !== (m.body as Mesh).geometry) continue;
     b.refs = Math.max(0, b.refs - 1);

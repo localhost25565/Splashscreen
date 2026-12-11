@@ -29,12 +29,6 @@ const LOOKS: Record<string, FlowerLook> = {
   pearl: { id: "pearl", body: 0xe8e2de, back: 0xcbc0bc, belly: 0xfaf8f6, hump: 0xf28a8a, blotch: 0x2a2224, fin0: 0xd8d0d0, fin1: 0xf0e8e8, spangle: 0.7, eye: 0x6a8ae0 },
 };
 
-/** soft blotch noise (the same flowers every time) */
-function blotch(y: number, z: number) {
-  const a = Math.sin(z * 15 + 0.8) * Math.sin(y * 13 - 1.4);
-  const b = Math.sin(z * 8 - y * 9 + 2.1) * Math.sin(z * 5 + y * 12);
-  return 0.5 + 0.5 * (a * 0.6 + b * 0.55);
-}
 /** sparse bright dots */
 function dots(y: number, z: number, x: number) {
   return Math.sin(z * 70 + 0.3) * Math.sin(y * 70 + x * 25 + 1.2) * Math.sin(z * 31 - y * 23);

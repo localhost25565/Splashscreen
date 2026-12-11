@@ -1,6 +1,6 @@
 // Shop/fish-list thumbnails rendered from the real procedural models (no image files).
 import { Box3, BoxGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, IcosahedronGeometry, MathUtils, Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Scene, Sphere, SphereGeometry, Vector2, WebGLRenderer } from "three";
-import { SPECIES, catalogById, type SpeciesId } from "../config";
+import { catalogById, type SpeciesId } from "../config";
 import { buildFish, releaseFish } from "../models/fish";
 import { meshFor } from "../systems/items";
 import { bubbler } from "../models/gear/bubbler";

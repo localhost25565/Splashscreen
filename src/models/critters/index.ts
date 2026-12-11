@@ -56,8 +56,6 @@ function cached(species: SpeciesId, variant: string): Cached {
   return c;
 }
 
-const mats = new Map<string, MeshStandardMaterial>();
-
 /** Create a shrimp or snail model (same interface as a fish model, so the rest of the game needs no special cases). */
 export function buildCritter(species: SpeciesId, variant?: string): FishModel {
   const def = SPECIES[species];

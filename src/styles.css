@@ -570,7 +570,15 @@ input[type="range"]:disabled { opacity: 0.4; }
 .store-title b, .store-title small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .store-top .small-money { flex: none; }
 .store-top .btn { flex: none; }
-@media (max-width: 400px) { .store-top .btn { padding: 8px 10px; } .store-title small { font-size: 10.5px; } }
+.store-title .hint-shelf:not(:empty)::after { content: " · "; }
+@media (max-width: 400px) {
+  .store-top .btn { padding: 8px 10px; }
+  .store-title small { font-size: 10.5px; }
+  /* too narrow for one line: the shelf name over a short swipe hint */
+  .store-title .hint-shelf, .store-title .hint-swipe { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .store-title .hint-shelf:not(:empty)::after { content: none; }
+  .store-title .hint-more { display: none; }
+}
 
 /* sheet headers: buttons keep one line */
 .sheet-head .btn { white-space: nowrap; flex: none; }
@@ -865,11 +873,18 @@ html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after 
 .shop-sec.folded .chev { transform: rotate(-90deg); }
 .shop-sec-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.3s var(--ease-out); }
 .shop-sec.folded .shop-sec-body { grid-template-rows: 0fr; }
-/* padding keeps the card shadows from being clipped while the section folds */
-.shop-sec-grid { min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 2px 6px 14px; margin: 0 -6px -8px; }
-.shop-sec.folded .shop-sec-grid { visibility: hidden; transition: visibility 0s 0.3s; }
+/* padding keeps the card shadows from being clipped while the section folds; it folds away with the row, so a closed
+   section shrinks all the way to nothing instead of leaving a strip of card tops showing until the cards hide */
+.shop-sec-grid {
+  min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; padding: 2px 6px 14px; margin: 0 -6px -8px;
+  transition: padding 0.3s var(--ease-out), margin 0.3s var(--ease-out);
+}
+.shop-sec.folded .shop-sec-grid {
+  padding-top: 0; padding-bottom: 0; margin-bottom: 0; visibility: hidden;
+  transition: padding 0.3s var(--ease-out), margin 0.3s var(--ease-out), visibility 0s 0.3s;
+}
 .shop-room { margin-bottom: 4px; }
-@media (prefers-reduced-motion: reduce) { .shop-sec-body, .shop-section .chev { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .shop-sec-body, .shop-sec-grid, .shop-sec.folded .shop-sec-grid, .shop-section .chev { transition: none; } }
 
 /* levelled gear: one card per chain, with a pip per level and an Upgrade button once you own a level */
 .shop-card .lv { display: flex; align-items: center; gap: 4px; margin: 3px 0 1px; }
