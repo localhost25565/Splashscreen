@@ -103,6 +103,7 @@ src/
   ui/thumbs.ts           shop thumbnails rendered from the real models
   ui/players.ts          multiplayer UI: first-start name prompt, Friends sheet (add friend, friends, offers, their tanks), visit bar, pet pickers
   ui/photo.ts            your own picture for the sideboard frame: shrinks it to a small JPEG, and its popup
+  ui/pip.ts              picture-in-picture (desktop Chrome / Edge): moves the tank's canvas into a floating window and back
   ui/noZoom.ts           blocks double-tap / pinch zoom on phones
   store/petStore.ts      Pet Store: 3D shop tanks on shelves, swipe between them, tap a fish, Buy / Back
   store/stock.ts         random limited stock, deliveries, out of stock

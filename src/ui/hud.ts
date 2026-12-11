@@ -19,9 +19,16 @@ export function fitApp() {
   const vv = window.visualViewport;
   const w = Math.round(vv?.width ?? window.innerWidth);
   const h = Math.round(Math.max(vv?.height ?? 0, window.innerHeight));
-  appSize.w = w;
-  appSize.h = h;
+  appSize.w = sizeWin ? sizeWin.innerWidth : w;
+  appSize.h = sizeWin ? sizeWin.innerHeight : h;
   document.documentElement.style.setProperty("--app-h", h + "px");
+}
+
+/** the window the tank is drawn in when it isn't this one (picture-in-picture): appSize follows that window instead */
+let sizeWin: Window | null = null;
+export function sizeFrom(win: Window | null) {
+  sizeWin = win;
+  fitApp();
 }
 
 /** keep the app sized to the viewport as it settles or changes (rotation, returning to the app) */

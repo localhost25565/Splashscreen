@@ -461,6 +461,11 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
   :root { --safe-t: calc(env(safe-area-inset-top, 0px) * 1.5); }
 }
 
+/* picture-in-picture: the tank floats in its own window, and the page says where it went */
+#pipNote { position: absolute; inset: 0; z-index: 25; display: grid; place-items: center; cursor: pointer; background: linear-gradient(180deg, #cdeef4, #8fcfdc); }
+#pipNote .pill { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 22px; text-align: center; }
+#pipNote small { opacity: 0.7; }
+html.pip #hud2d, html.pip #hud3d, html.pip #wallHint { visibility: hidden; }
 #gameOver { position: absolute; inset: 0; z-index: 100; display: grid; place-items: center; pointer-events: auto; background: rgba(10, 30, 40, 0.6); }
 #gameOver.hidden { display: none; }
 

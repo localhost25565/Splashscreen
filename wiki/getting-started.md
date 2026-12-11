@@ -80,6 +80,21 @@ screen to go back to the tool you had before.
   seconds before you leave pop up as you do. Usually there are none; sometimes one repeats what the marker you tapped
   already said. The escaped-pet toast is the exception: it isn't made in wallpaper mode, since its marker says it.
   Options if this changes: clear toasts on leaving, or don't make any while wallpaper mode is on.
+
+### Picture-in-picture (desktop Chrome and Edge)
+
+Press **`P`** and the tank moves into a small window (520 × 360, resizable) that stays on top of your other apps, so it
+can sit in a corner while you work. The game keeps running there even when its tab is in the background, and the page
+shows "Your tank is in its own window" in its place. The camera goes back to the front view and the Look tool comes back.
+
+- In the window the tank is only watched: a **click knocks on the glass**. There are no tools, HUD or markers.
+- **`P`** or **`Esc`** (in the window), **`P`** or a click on the page, or the window's own close button bring the
+  tank back to the page.
+- It isn't offered in the fish cam, while paused, in the Pet Store or while a tank is switching.
+- It uses the Document Picture-in-Picture API, which only Chromium browsers on desktop have (Chrome and Edge, and the app
+  installed from them). Elsewhere `P` does nothing.
+- A new build isn't switched on while the tank is in the window (it would reload the page and close it); it waits until
+  the tank is back.
 - The ripple is a post pass (`src/scene/screenRipple.ts`) that only runs for the ~1 s it plays.
 
 ### Pause

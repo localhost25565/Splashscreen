@@ -17,7 +17,8 @@ import { haptics } from "./haptics";
 import { graphics } from "./graphics";
 import { clearState, defaultState, exportSave, importSave, loadState, newTank, skipPausedTime, switchTank, writeState, type FishSave, type GameState, type ItemSave, type TankSave } from "./save";
 import { setTankSize } from "./config";
-import { $, Hud, fitApp, fmtMoney, appSize, watchViewport, type GaugeLevel } from "./ui/hud";
+import { $, Hud, fitApp, fmtMoney, appSize, sizeFrom, watchViewport, type GaugeLevel } from "./ui/hud";
+import { TankPip, pipSupported } from "./ui/pip";
 import { PetStore } from "./store/petStore";
 import { GlowHalos } from "./systems/glowHalos";
 import { fishFx } from "./models/fish/swimMaterial";
@@ -25,7 +26,7 @@ import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
 import { cropPopup, isPhoto, loadPhoto, photoPopup } from "./ui/photo";
 import { bubbleBoot, bubbleOpen, bubbleWipe } from "./ui/bubbleWipe";
-import { applyUpdate, initUpdates } from "./update";
+import { applyUpdate, holdUpdatesWhile, initUpdates } from "./update";
 import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
@@ -1671,6 +1672,12 @@ view.addEventListener("wheel", (e) => {
 
 // keyboard shortcuts in 2D
 window.addEventListener("keydown", (e) => {
+  // P: the tank floats in its own window (desktop Chrome / Edge), and P again brings it back
+  if (tankPip.isOpen) {
+    if (e.code === "KeyP" && !e.repeat) tankPip.close();
+    return; // the page only says where the tank went
+  }
+  if (e.code === "KeyP" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e)) return openPip();
   if (paused) {
     if (e.code === "Escape") setPaused(false);
     return;
@@ -1966,6 +1973,56 @@ function onFullscreenChange() {
 }
 document.addEventListener("fullscreenchange", onFullscreenChange);
 document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+
+// ------------------------------------------------------------------ picture-in-picture (desktop Chrome / Edge)
+// P floats the tank in a small window above every other app. The canvas and its overlays move into that window and
+// the game keeps running in it (its frames come from that window, so they don't stop when this tab is in the
+// background). There it is only watched: a click knocks on the glass, and P, Esc or the window's own close button bring
+// it back. This page shows a note in its place until then.
+const PIP_W = 520, PIP_H = 360;
+const pipNote = $("pipNote");
+const typing = (e: KeyboardEvent) => /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? "");
+const tankPip = new TankPip(view, {
+  opened(win) {
+    sizeFrom(win); // taps and the camera's shape follow the floating window
+    document.documentElement.classList.add("pip");
+    pipNote.classList.remove("hidden");
+    win.addEventListener("resize", onResize);
+    // the page's own handlers on the tank (tools, holding, swiping into a fish) never see the window's pointer
+    const quiet = (e: Event) => {
+      e.stopPropagation();
+      if (e.type === "wheel" || e.type === "contextmenu") e.preventDefault();
+      if (e.type === "pointerdown" && (e as PointerEvent).button === 0) tapGlass((e as PointerEvent).clientX, (e as PointerEvent).clientY);
+    };
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "wheel", "contextmenu", "dblclick"]) {
+      win.document.addEventListener(type, quiet, { capture: true, passive: false });
+    }
+    win.addEventListener("keydown", (e) => {
+      if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) tankPip.close();
+    });
+    onResize();
+    loopIn(win);
+  },
+  closed() {
+    sizeFrom(null);
+    document.documentElement.classList.remove("pip");
+    pipNote.classList.add("hidden");
+    onResize();
+    loopIn(window);
+  },
+});
+pipNote.addEventListener("click", () => tankPip.close());
+holdUpdatesWhile(() => tankPip.isOpen); // a new build waits until the tank is back in the page
+
+function openPip() {
+  if (!pipSupported() || rig.inPov || paused || store.isOpen || noclip.enabled || upgrading || resetting) return;
+  exitWallpaper();
+  panels.close();
+  setTool("look");
+  rig.orbitReset();
+  rig.zoomReset();
+  void tankPip.open(PIP_W, PIP_H);
+}
 
 // ------------------------------------------------------------------ POV mode
 function enterPov(f: Pet) {
@@ -2460,8 +2517,25 @@ function glowers() {
 }
 let pausedDirty = true;
 let pausedDrawT = 0;
-function frame(now: number) {
-  requestAnimationFrame(frame);
+/** the window whose frames drive the game: this one, or the picture-in-picture window while the tank is in it */
+let loopWin: Window = window;
+let loopId = 0;
+function nextFrame() {
+  loopId = loopWin.requestAnimationFrame(frame);
+}
+function loopIn(win: Window) {
+  try {
+    loopWin.cancelAnimationFrame(loopId);
+  } catch { /* that window is already closing */ }
+  loopWin = win;
+  nextFrame();
+}
+/** the tank can be seen: this tab is showing, or the tank floats in its own window */
+const tankShown = () => (tankPip.win ? !tankPip.win.document.hidden : !document.hidden);
+function frame() {
+  // (this page's clock: another window's frame times count from when that window opened)
+  const now = performance.now();
+  nextFrame();
   // wallpaper battery saver: idle on battery, run every other 60 Hz frame (skipped time is added to the next dt)
   const capped = wallIdleCapped(now);
   if (capped && now - last < 1000 / WALL_IDLE_FPS - 4) return;
@@ -2470,7 +2544,7 @@ function frame(now: number) {
   const frameDt = Math.min(0.05, rawDt);
   let dt = frameDt;
   // (not while capped: 30 fps on purpose must not look like a slow device and cost resolution or quality)
-  if (!document.hidden && !capped) adaptResolution(Math.min(rawDt, 0.1));
+  if (tankShown() && !capped) adaptResolution(Math.min(rawDt, 0.1));
 
   if (paused) {
     applyUpdate(); // nobody is playing: a downloaded new version can switch on now
@@ -2702,9 +2776,9 @@ function frame(now: number) {
 // debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
 if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, noclip, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, mp, playersUi, visitTank, leaveVisit, get visit() { return visit; }, get tool() { return tool; }, get capped() { return wallIdleCapped(performance.now()); } };
 
-requestAnimationFrame((t) => {
-  last = t;
-  frame(t);
+requestAnimationFrame(() => {
+  last = performance.now();
+  frame();
   (window as unknown as { __booted: boolean }).__booted = true;
   document.documentElement.classList.add("booted");
   try { sessionStorage.removeItem("splashscreen.reloaded"); } catch { /* private mode */ }
