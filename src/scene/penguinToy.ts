@@ -30,9 +30,9 @@ export function penguinToy(): BufferGeometry[] {
     c.copy(dark);
     // the face: the front of the head under a hairline that rises over each eye and dips at the middle
     const hair = 3.04 - 0.42 * (1 - ss(ax, 0, 0.5)) - 0.6 * ss(ax, 0.7, 1.1);
-    const face = ss(nz, 0.1, 0.35) * ss(y, 1.95, 2.1) * (1 - ss(y, hair - 0.06, hair + 0.06)) * (1 - ss(ax, 1.0, 1.2));
+    const face = ss(nz, 0.1, 0.35) * ss(y, 1.62, 1.8) * (1 - ss(y, hair - 0.06, hair + 0.06)) * (1 - ss(ax, 1.0, 1.2));
     // the belly: an oval on the front of the body
-    const belly = ss(nz, 0.15, 0.4) * (1 - ss(Math.hypot(x / 0.98, (y - 1.05) / 0.86), 0.92, 1.0)) * (1 - ss(y, 1.78, 1.9));
+    const belly = ss(nz, 0.1, 0.3) * (1 - ss(Math.hypot(x / 0.98, (y - 1.05) / 0.86) * (y > 1.6 ? 0.8 : 1), 0.92, 1.0)) * (1 - ss(y, 2.05, 2.15)) * (1 - ss(ax, 0.8, 0.95) * ss(y, 1.5, 1.7)); // (the white neck stays between the shoulders)
     c.lerp(white, Math.max(face, belly));
     // rosy cheeks on the face, orange beak, orange feet
     c.lerp(pink, (1 - ss(Math.hypot(ax - 0.8, y - 2.12), 0.12, 0.3)) * face * 0.75);
