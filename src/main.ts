@@ -15,7 +15,8 @@ import { DAY_SECONDS, GAME_HOUR, NIGHT_SECONDS, NightTint, type TankOutline, clo
 import { TankFx } from "./scene/fx";
 import { haptics } from "./haptics";
 import { graphics } from "./graphics";
-import { clearState, defaultState, exportSave, importSave, loadState, newTank, skipPausedTime, switchTank, writeState, type FishSave, type GameState, type ItemSave, type TankSave } from "./save";
+import { clearState, defaultState, exportSave, importSave, loadState, newTank, putSave, skipPausedTime, storedSave, switchTank, writeState, type FishSave, type GameState, type ItemSave, type TankSave } from "./save";
+import { CloudSync, noteSave, type Conflict } from "./net/cloud";
 import { setTankSize } from "./config";
 import { $, Hud, fitApp, fmtMoney, appSize, sizeFrom, watchViewport, type GaugeLevel } from "./ui/hud";
 import { TankPip, pipSupported } from "./ui/pip";
@@ -23,7 +24,7 @@ import { PetStore } from "./store/petStore";
 import { GlowHalos } from "./systems/glowHalos";
 import { fishFx } from "./models/fish/swimMaterial";
 import { backgroundById, substrateById } from "./scene/look";
-import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
+import { Panels, choicePopup, confirmPopup, type DebugHost } from "./ui/panels";
 import { cropPopup, isPhoto, loadPhoto, photoPopup } from "./ui/photo";
 import { bubbleBoot, bubbleOpen, bubbleWipe } from "./ui/bubbleWipe";
 import { applyUpdate, holdUpdatesWhile, initUpdates } from "./update";
@@ -102,6 +103,8 @@ let lastClock = "";
 const SUN = `<svg viewBox="0 0 24 24" fill="none" stroke="#f0a020" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5" fill="#ffd84d"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>`;
 const MOON = `<svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="#8fa3e8" stroke="#5a6bb8" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
 let paused = false;
+/** set during the regular autosave (cloud sync tells it apart from saves the player's actions cause) */
+let autoSaving = false;
 /** the page is about to restart for a bigger tank */
 let upgrading = false;
 /** visiting another player's tank (multiplayer): the scene shows a copy of theirs, and your own game waits in `home`.
@@ -601,13 +604,30 @@ const panels = new Panels({
   },
   toast: (msg) => hud.toast(msg),
   // (mp is made further down; these only run once the game is going)
-  sync: API_BASE ? { run: () => mp.syncNow(), last: () => mp.lastSync, name: () => mp.name } : null,
+  sync: API_BASE
+    ? {
+        run: () => mp.syncNow(),
+        last: () => mp.lastSync,
+        name: () => mp.name,
+        cloud: {
+          status: () => cloud.status(),
+          available: () => cloud.available,
+          on: () => cloud.on,
+          setOn: (on) => cloud.setOn(on),
+          conflict: () => !!cloud.conflict,
+          choose: () => cloud.reask(),
+        },
+      }
+    : null,
   transfer: API_BASE
     ? {
         async make() {
           save();
+          // with the cloud save on, the code says which cloud revision its game is, so the new device starts in step
+          await cloud.upload();
           try {
-            const r = await api<{ code: string; minutes: number }>("POST", "/transfer", { body: { data: JSON.stringify({ save: JSON.parse(exportSave()), player: mp.profile }) }, timeout: 30_000 });
+            const bundle = { save: JSON.parse(exportSave()), player: mp.profile, cloud: cloud.bundleInfo() };
+            const r = await api<{ code: string; minutes: number }>("POST", "/transfer", { body: { data: JSON.stringify(bundle) }, timeout: 30_000 });
             return r;
           } catch (e) {
             return { error: e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Couldn't make a code" };
@@ -621,7 +641,7 @@ const panels = new Panels({
             return e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Couldn't use that code";
           }
           // a code made by this version carries the save and the online identity; older exports are the bare save
-          let bundle: { save?: unknown; player?: unknown } | null = null;
+          let bundle: { save?: unknown; player?: unknown; cloud?: unknown } | null = null;
           try {
             const v = JSON.parse(data);
             if (v && typeof v === "object" && "save" in v) bundle = v;
@@ -630,7 +650,10 @@ const panels = new Panels({
           }
           const err = importSave(bundle ? JSON.stringify(bundle.save) : data);
           if (err) return err;
-          if (bundle?.player) Multiplayer.adopt(bundle.player); // same player on both devices
+          if (bundle?.player && Multiplayer.adopt(bundle.player)) {
+            // same player on both devices; and the same cloud save, from the revision the code's game was synced at
+            CloudSync.adoptTransfer((bundle.player as { id: string }).id, bundle.cloud);
+          }
           resetting = true; // the pagehide save would otherwise write the old tank back
           location.reload();
           return null;
@@ -2091,7 +2114,7 @@ let resetting = false;
 function save() {
   if (resetting) return;
   // visiting: the scene holds someone else's tank (never saved); your own game waits in visit.home and is saved from there
-  if (visit) return writeState(visit.home);
+  if (visit) return void (writeState(visit.home), noteSave(autoSaving));
   state.fish = [...fish, ...corpses].map((f) => f.toSave());
   state.escaped = escaped.map((e) => ({ s: e.f.toSave(), left: +e.left.toFixed(1), x: +e.spot.x.toFixed(2), z: +e.spot.z.toFixed(2), face: +e.face.toFixed(2) }));
   state.env.waste = cleaning.wastePositions();
@@ -2101,6 +2124,7 @@ function save() {
   state.env.food = food.toSave();
   state.paused = paused && !upgrading;
   writeState(state);
+  noteSave(autoSaving);
 }
 // ------------------------------------------------------------------ several tanks
 /** a pet is still alive in one of the tanks on the shelf (so an empty active tank isn't game over) */
@@ -2279,6 +2303,46 @@ const mpHost: MpHost = {
   toast: (msg, ic) => hud.toast(msg, ic),
 };
 const mp = new Multiplayer(mpHost);
+
+// ------------------------------------------------------------------ cloud save (net/cloud.ts)
+const cloud = new CloudSync({
+  player: () => mp.profile,
+  save: () => save(),
+  load(text) {
+    // another device's game (sanitised): restart on it, behind the usual boot bubbles
+    resetting = true; // the pagehide save would otherwise write this game back
+    putSave(text);
+    location.reload();
+  },
+  quiet: () => !visit && !upgrading && !resetting && !rig.inPov && !store.isOpen,
+  ask: askCloud,
+  changed: () => panels.refreshSync(),
+});
+mp.cloud = cloud;
+
+/** another device saved newer progress while this one has progress of its own: the player picks one whole game */
+function askCloud(c: Conflict): boolean {
+  if (document.getElementById("confirmPopup")) return false; // (asked once that popup is gone)
+  const ago = (t: number) => {
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString();
+  };
+  const what = (s: Conflict["mine"]) => (s ? `$${fmtMoney(s.cents)} · ${s.pets} ${s.pets === 1 ? "pet" : "pets"} · ${s.tanks} ${s.tanks === 1 ? "tank" : "tanks"}` : "");
+  const other = c.remote.deviceLabel || "your other device";
+  choicePopup(
+    "Which game do you want?",
+    `You played on ${other} too, and both games have progress the other doesn't. Pick the one to keep: it becomes your game on every device. Gifts, sales and trades from either one still count.`,
+    [
+      { label: "Use this device", sub: `${what(c.mine)} · played here ${ago(c.mine?.savedAt ?? Date.now())}` },
+      c.theirs
+        ? { label: "Use the other device", sub: `${what(c.theirs)} · saved on ${other} ${ago(Date.parse(c.remote.updatedAt) || c.theirs.savedAt)}` }
+        : { label: "Use the other device", sub: "It needs a newer version of the game: Settings → Check for updates", disabled: true },
+    ],
+    (k) => void cloud.choose(k === 0 ? "mine" : "theirs").then(() => mp.kick(500)),
+    "Decide later",
+  );
+  return true;
+}
 
 /** Show one of another player's tanks. The first time, your own game is saved and set aside until you leave. */
 function visitTank(player: VisitedPlayer, i: number) {
@@ -2793,7 +2857,9 @@ function frame() {
   saveTimer += dt;
   if (saveTimer > 8) {
     saveTimer = 0;
+    autoSaving = true;
     save();
+    autoSaving = false;
   }
 
   setTankOffstage(false); // the store's own sounds (and anything the player does) play as normal
@@ -2809,7 +2875,7 @@ function frame() {
 }
 
 // debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
-if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, noclip, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, mp, playersUi, visitTank, leaveVisit, get visit() { return visit; }, get tool() { return tool; }, get capped() { return wallIdleCapped(performance.now()); } };
+if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, noclip, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, mp, cloud, save, playersUi, visitTank, leaveVisit, get visit() { return visit; }, get tool() { return tool; }, get capped() { return wallIdleCapped(performance.now()); } };
 
 requestAnimationFrame(() => {
   last = performance.now();
@@ -2822,6 +2888,8 @@ requestAnimationFrame(() => {
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
       void bubbleOpen();
+      const from = cloud.takeLoaded();
+      if (from) setTimeout(() => hud.toast(`Picked up your game from ${from}`, "cloudSync"), 700);
       // first start: ask for a player name (it can wait: "Later" plays on without one)
       if (mp.needsName) setTimeout(() => !document.getElementById("confirmPopup") && playersUi.askName(true), 900);
     }),

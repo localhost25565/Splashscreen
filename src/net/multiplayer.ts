@@ -15,10 +15,11 @@
 //              the price is paid)
 // After applying a step the game "settles" the offer so the server stops reporting it.
 import { api, ApiError, API_BASE } from "./api";
-import { cleanFish, visitTank, type FishSave, type TankSave } from "../save";
+import { cleanFish, visitTank, MP_DONE_MAX, type FishSave, type TankSave } from "../save";
 import { petTitle, SPECIES, type SpeciesId } from "../config";
 import type { IconName } from "../ui/icons";
 import { isPhoto } from "../ui/photo";
+import type { CloudSync } from "./cloud";
 
 const money = (cents: number) => (cents / 100).toFixed(2);
 
@@ -76,6 +77,8 @@ export interface Offer {
   wantPet: unknown;
   /** a sale's price in cents */
   price: number | null;
+  /** your game already applied its outcome (only finished offers listed again with `all=1` have this set) */
+  settled?: boolean;
   createdAt: string;
 }
 
@@ -146,6 +149,8 @@ export class Multiplayer {
   offers: Offer[] = [];
   /** players who added you as a friend that you haven't added back (from the last check-in) */
   addedYou = 0;
+  /** the cloud save (net/cloud.ts), checked at every check-in; set by main.ts */
+  cloud: CloudSync | null = null;
   /** something the HUD or the Players sheet shows has changed */
   onChange = () => {};
   private timer = 0;
@@ -209,8 +214,13 @@ export class Multiplayer {
     window.addEventListener("offline", () => this.setOnline(false));
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) this.kick();
-      else if (this.profile && this.online) void this.upload().catch(() => {}); // last copy before the app goes away
+      else if (this.profile && this.online) {
+        // last copies before the app goes away
+        void this.upload().catch(() => {});
+        void this.cloud?.upload(true);
+      }
     });
+    window.addEventListener("pagehide", () => void (this.profile && this.cloud?.upload(true)));
     this.kick();
   }
 
@@ -237,6 +247,9 @@ export class Multiplayer {
       this.setOnline(true);
       if (!this.profile && this.pendingName) await this.registerPending();
       if (this.profile) {
+        // the cloud save first: if another device's newer game is loaded here, the page restarts on it
+        await this.cloud?.check();
+        if (this.cloud?.reloading) return;
         await this.refreshOffers();
         if (Date.now() - this.lastUpload > UPLOAD_MS) await this.upload();
         this.lastSync = Date.now();
@@ -329,11 +342,15 @@ export class Multiplayer {
       this.setOnline(true);
       if (!this.profile && this.pendingName) await this.registerPending();
       if (!this.profile) return this.nameIssue ?? "Couldn't sign you in";
+      await this.cloud?.check(true);
+      if (this.cloud?.reloading) return null;
       await this.refreshOffers();
       this.lastUploaded = ""; // send a fresh copy even if nothing changed
       await this.upload();
       this.lastSync = Date.now();
       this.onChange();
+      if (this.cloud?.conflict) return "Another device saved newer progress: choose which game to keep";
+      if (this.cloud?.on && this.cloud.failed) return "Your tanks and offers are up to date, but the cloud save couldn't be sent. It will try again.";
       return null;
     } catch (e) {
       this.failed(e);
@@ -409,15 +426,31 @@ export class Multiplayer {
   }
 
   // ---- offers ---------------------------------------------------------------------------------------------------
-  async refreshOffers() {
+  /**
+   * Fetch your offers and apply what they say. Normally only the ones not settled yet; with `all` (or when a pet at
+   * the post office seems lost) also the finished ones of the last 30 days, settled or not. That catches a save up
+   * after cloud sync switched to another copy of the game: the steps another device applied (and settled) are
+   * applied to this copy too, unless it has them already (`mpDone`), so a pet sold there leaves here as well, and a
+   * pet that seems lost is only brought home if the server really doesn't know its offer.
+   */
+  async refreshOffers(all = false) {
     if (!this.profile) return;
     const token = this.profile.token;
-    const r = await this.call(() => api<{ offers: Offer[]; addedYou?: number }>("GET", "/offers?sales=1", { token }));
+    const get = (all: boolean) => this.call(() => api<{ offers: Offer[]; addedYou?: number }>("GET", "/offers?sales=1" + (all ? "&all=1" : ""), { token }));
+    const replay = all || !!this.cloud?.replayWanted;
+    let r = await get(replay);
+    if (!replay && this.seemsLost(r.offers)) r = await get(true);
     this.offers = r.offers;
     this.addedYou = r.addedYou ?? 0;
     this.rescueLost();
-    await this.applyAll();
+    if ((await this.applyAll()) && replay) this.cloud?.replayDone();
     this.onChange();
+  }
+
+  /** a pet at the post office whose offer isn't in this list (and was sent a while ago) */
+  private seemsLost(offers: Offer[]) {
+    const known = new Set(offers.map((o) => o.id));
+    return this.host.outbox().some((o) => !known.has(o.id) && Date.now() - o.at >= LOST_MS);
   }
 
   /**
@@ -440,7 +473,10 @@ export class Multiplayer {
       this.host.toast(`The pet post office lost track of ${o.pet.name}, so ${o.pet.name} swam back home to ${where}.`, "wave");
       changed = true;
     }
-    if (changed) this.host.save();
+    if (changed) {
+      this.host.save();
+      void this.cloud?.upload(); // (the other devices see it soon, see applyAll)
+    }
   }
 
   /** give back a sale's price paid for an accept that didn't go through */
@@ -459,12 +495,16 @@ export class Multiplayer {
   private mark(k: string) {
     const d = this.host.done();
     d.push(k);
-    if (d.length > 300) d.splice(0, d.length - 300);
+    if (d.length > MP_DONE_MAX) d.splice(0, d.length - MP_DONE_MAX);
   }
 
-  /** apply every step the server reports that this save hasn't applied yet, then settle the finished offers */
-  private async applyAll() {
-    if (this.host.busy()) return void this.kick(5000);
+  /** apply every step the server reports that this save hasn't applied yet, then settle the finished offers
+   *  (false when it has to wait: the game is busy) */
+  private async applyAll(): Promise<boolean> {
+    if (this.host.busy()) {
+      this.kick(5000);
+      return false;
+    }
     let changed = false;
     const settle: string[] = [];
     for (const o of this.offers) {
@@ -526,11 +566,18 @@ export class Multiplayer {
       this.host.save();
       this.lastUploaded = ""; // the tanks changed: send a fresh copy at the next check-in
       this.lastUpload = 0;
+      // and the cloud save goes up now, so another device signed in as you can't still offer a pet that left. (These
+      // steps don't count as progress of this device's own: if the cloud moved on, this device simply takes the newer
+      // game and applies the steps to it again.)
+      void this.cloud?.upload();
     }
-    if (!settle.length || !this.profile) return;
+    // (finished offers listed again for a catch-up are already settled: they are only dropped from the list)
+    const post = settle.filter((id) => !this.offers.find((o) => o.id === id)?.settled);
+    this.offers = this.offers.filter((o) => !o.settled && !settle.includes(o.id));
+    if (!post.length || !this.profile) return true;
     const token = this.profile.token;
-    await Promise.all(settle.map((id) => api("POST", `/offers/${id}/settle`, { token }).catch(() => {})));
-    this.offers = this.offers.filter((o) => !settle.includes(o.id));
+    await Promise.all(post.map((id) => api("POST", `/offers/${id}/settle`, { token }).catch(() => {})));
+    return true;
   }
 
   private replace(o: Offer) {
@@ -554,6 +601,7 @@ export class Multiplayer {
       return null;
     } catch (e) {
       this.failed(e);
+      if (e instanceof ApiError && e.status === 409) this.kick(500); // (another device of yours moved it: catch up)
       return e instanceof ApiError ? e.message : "Something went wrong";
     }
   }

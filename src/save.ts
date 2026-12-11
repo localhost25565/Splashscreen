@@ -174,7 +174,11 @@ export interface StoreTankSave {
   restockAt: number;
 }
 
-const KEY = "splashscreen.save.v1";
+export const SAVE_KEY = "splashscreen.save.v1";
+const KEY = SAVE_KEY;
+/** how many applied multiplayer steps a save remembers (`mpDone`). It must outlast the finished offers the server
+ *  lists again for a cloud-sync catch-up (`/api/offers?all=1`: up to 200 offers, two steps each per side). */
+export const MP_DONE_MAX = 1000;
 /** save key from before the rename to Splashscreen: still read so nobody loses their tank */
 const OLD_KEY = "fishtank.save.v1";
 
@@ -432,7 +436,7 @@ export function sanitizeSave(raw: unknown): any | null {
   if (raw.paused === true) out.paused = true;
   if (out.paused && typeof raw.pausedAt === "number") out.pausedAt = num(raw.pausedAt, Date.now(), 0, Date.now());
   if (isPhoto(raw.photo)) out.photo = raw.photo;
-  if (Array.isArray(raw.mpDone)) out.mpDone = raw.mpDone.filter((x): x is string => typeof x === "string" && x.length < 80).slice(-300);
+  if (Array.isArray(raw.mpDone)) out.mpDone = raw.mpDone.filter((x): x is string => typeof x === "string" && x.length < 80).slice(-MP_DONE_MAX);
   if (Array.isArray(raw.mpOut)) {
     out.mpOut = list(raw.mpOut, (o) => {
       const pet = isObj(o) && typeof o.id === "string" && o.id.length < 80 ? cleanFish(o.pet) : null;
@@ -526,6 +530,38 @@ export function clearState() {
 /** the saved game as text, for saving to a file */
 export function exportSave(): string {
   return localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY) ?? JSON.stringify(defaultState());
+}
+
+/** the saved game exactly as stored (null when there is none yet) */
+export function storedSave(): string | null {
+  try {
+    return localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** store a saved game's text as it is (cloud sync: an already sanitised copy from another device) */
+export function putSave(text: string): boolean {
+  try {
+    localStorage.setItem(KEY, text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A short summary of a saved game, to tell two copies apart (cloud sync asks which one to keep). Null if it isn't one. */
+export function saveSummary(raw: string): { cents: number; pets: number; tanks: number; savedAt: number } | null {
+  let s: any;
+  try {
+    s = sanitizeSave(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+  if (!s) return null;
+  const tanks: TankSave[] = s.version === 2 ? s.tanks : [{ fish: s.fish } as TankSave];
+  return { cents: s.cents, pets: tanks.reduce((n, t) => n + t.fish.filter((f) => !f.dead).length, 0), tanks: tanks.length, savedAt: s.savedAt };
 }
 
 /** check imported text is a saved game and store it; returns an error message, or null when it worked */

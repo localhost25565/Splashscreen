@@ -10,7 +10,12 @@ Multiplayer adds two lists to the save: the gift and trade steps already applied
 waiting at the pet post office (`mpOut`), and each tank can be marked hidden from friends (`hidden`); see [Multiplayer](multiplayer.md). Your player name and its sign-in token are
 a separate key (`splashscreen.player`), so Start over and Load backup keep them.
 You can move your game between devices with **Settings → Backup → Save backup / Load backup** (all tanks at once; older
-exported files still import).
+exported files still import). With an online player name, **Same game on all your devices** (Settings → Online) keeps
+the save itself on the server and in step on every device signed in as you; see
+[Multiplayer → Cloud save](multiplayer.md#cloud-save-the-same-game-on-all-your-devices). Only the save key is synced:
+the device settings above, the server address and the player sign-in stay on each device, and the sync bookkeeping
+(which cloud revision this device has, its device id, the on/off choice) is its own key, `splashscreen.cloud`. Start
+over and Load backup replace the game on every synced device (they upload like any other change).
 
 **Several tanks (save version 2).** The save keeps a list of tanks, each with its own pets, items, gear, water, look and
 the time it was last running, plus which one is active. In memory the active tank's fields sit flat beside the player's

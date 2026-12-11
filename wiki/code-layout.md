@@ -41,6 +41,7 @@ src/
   styles.css             HUD and panel styles
   net/api.ts             multiplayer server calls (where the server is: ?server=, or MP_SERVER_URL at build time; neither = offline only)
   net/multiplayer.ts     player name, check-ins, tank uploads, gifts and trades applied once each (mpDone / mpOut in the save)
+  net/cloud.ts           cloud save: the whole save synced between devices of one player (revisions, asking which game to keep)
   save.ts                localStorage state: save version 2 keeps a list of tanks (TankSave); the active one is unpacked flat into GameState
   scene/stage.ts         renderer, camera fit, soft lights, the Tank Light spotlight (BEAM, movable from Lv 2), tank frame or rimless
                          glass edges, glass sheen, lid, back panel, gravel, water surface, fog

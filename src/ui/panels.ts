@@ -60,7 +60,24 @@ export interface PanelHost {
   /** show or hide one of your tanks from friends (online play only) */
   setTankHidden(tank: number, hidden: boolean): void;
   /** Settings → Sync now (null when this copy of the game has no online server) */
-  sync: null | { run(): Promise<string | null>; last(): number; name(): string | null };
+  sync: null | {
+    run(): Promise<string | null>;
+    last(): number;
+    name(): string | null;
+    /** cloud save: the same game on every device signed in as this player */
+    cloud: {
+      /** a line about where it stands (synced when, off, another device newer) */
+      status(): string;
+      /** there is an online player to sync as */
+      available(): boolean;
+      on(): boolean;
+      setOn(on: boolean): void;
+      /** another device saved newer progress and the player hasn't chosen yet */
+      conflict(): boolean;
+      /** ask again which game to keep */
+      choose(): void;
+    };
+  };
   /** Settings → Transfer code (null when this copy of the game has no online server) */
   transfer: null | {
     /** upload the save; the code to type on the other device, or an error message */
@@ -146,6 +163,11 @@ export class Panels {
   private tankTabs: SwipeTabs;
   /** redraws the open Settings page's graphics choice (one listener for every time Settings is drawn) */
   private gfxSync: (() => void) | null = null;
+  private syncShow: (() => void) | null = null;
+  /** the cloud save's status changed: redraw it if Settings is open */
+  refreshSync() {
+    this.syncShow?.();
+  }
   /** pet cards whose details are expanded on the Tank → Pets tab */
   private openPets = new Set<number>();
   /** the HUD's gauge grid: lives on the Water tab, detached while another tab shows */
@@ -666,6 +688,7 @@ export class Panels {
     zone.className = "danger-zone";
     zone.innerHTML = `<h3></h3><p>Erases all your tanks, fish, decorations, supplies, money and progress, then starts a brand new tank with the beginner kit. This can't be undone, and music, sound and graphics settings are kept.</p><button class="btn danger big"></button>`;
     zone.querySelector("h3")!.innerHTML = iconText("alert", "Start Over");
+    if (this.host.sync?.cloud.on()) zone.querySelector("p")!.textContent += " Your other devices start over too: they play this same game.";
     const reset = zone.querySelector<HTMLButtonElement>("button")!;
     reset.textContent = "Start Over";
     reset.addEventListener("click", () => {
@@ -674,22 +697,46 @@ export class Panels {
     body.appendChild(zone);
   }
 
-  /** Settings → Online: send your tanks to the server now and fetch the latest offers */
+  /** Settings → Online: send your tanks and your cloud save now and fetch the latest offers; switch the cloud save
+   *  on or off, see when it last synced, and choose a game when another device saved newer progress */
   private syncRow() {
     const sync = this.host.sync;
     if (!sync) return null;
+    const cloud = sync.cloud;
     const r = document.createElement("div");
-    r.className = "row update-row";
-    r.innerHTML = `<div style="flex:1;min-width:0"><label></label><small></small></div><button class="btn ghost">Sync now</button>`;
+    r.className = "row stack";
+    r.innerHTML = `<div class="row-head"><div style="flex:1;min-width:0"><label></label><small class="who"></small></div><button class="btn ghost" data-act="sync">Sync now</button></div>
+      <div class="row-head"><div style="flex:1;min-width:0"><label class="sub-label">Same game on all your devices</label><small class="cloud"></small></div><button class="toggle" role="switch" aria-label="Same game on all your devices"></button></div>
+      <div class="data-btns" hidden><button class="btn primary" data-act="choose">Choose a game</button></div>`;
     r.querySelector("label")!.innerHTML = iconText("players", "Online");
-    const sub = r.querySelector("small")!;
-    const btn = r.querySelector<HTMLButtonElement>("button")!;
+    const who = r.querySelector<HTMLElement>("small.who")!;
+    const line = r.querySelector<HTMLElement>("small.cloud")!;
+    const btn = r.querySelector<HTMLButtonElement>('[data-act="sync"]')!;
+    const toggle = r.querySelector<HTMLButtonElement>(".toggle")!;
+    const choose = r.querySelector<HTMLButtonElement>('[data-act="choose"]')!;
     const show = () => {
-      const last = sync.last(), who = sync.name();
+      const last = sync.last(), name = sync.name();
       const ago = last ? Math.round((Date.now() - last) / 60000) : -1;
-      sub.textContent = (who ? `Playing as ${who}. ` : "") + (last ? `Last synced ${ago < 1 ? "just now" : `${ago} min ago`}` : "Your tanks sync every few minutes while you play");
+      who.textContent = (name ? `Playing as ${name}. ` : "") + (last ? `Tanks and offers synced ${ago < 1 ? "just now" : `${ago} min ago`}` : "Your tanks sync every few minutes while you play");
+      line.textContent = cloud.status();
+      const on = cloud.on();
+      toggle.classList.toggle("on", on);
+      toggle.setAttribute("aria-checked", String(on));
+      toggle.disabled = !cloud.available();
+      choose.parentElement!.hidden = !cloud.conflict();
     };
+    this.syncShow = () => r.isConnected && show();
     show();
+    toggle.addEventListener("click", () => {
+      sound.click();
+      cloud.setOn(!cloud.on());
+      show();
+      if (cloud.on()) void sync.run().then(show); // check the cloud straight away
+    });
+    choose.addEventListener("click", () => {
+      sound.click();
+      cloud.choose();
+    });
     btn.addEventListener("click", async () => {
       sound.click();
       btn.disabled = true;
@@ -699,7 +746,7 @@ export class Panels {
       btn.textContent = "Sync now";
       if (!r.isConnected) return;
       show();
-      this.host.toast(err ?? "Synced: your tanks and offers are up to date");
+      this.host.toast(err ?? (cloud.on() ? "Synced: your game, tanks and offers are up to date" : "Synced: your tanks and offers are up to date"));
     });
     return r;
   }
@@ -752,7 +799,7 @@ export class Panels {
     if (!t) return null;
     const r = document.createElement("div");
     r.className = "row stack";
-    r.innerHTML = `<div><label></label><small>Move your whole game to another device: make a code here, then type it on the other device. A code works once and runs out after 15 minutes. Entering one replaces the game on that device, and it signs that device in as the same online player.</small></div><div class="data-btns"><button class="btn ghost" data-act="make">Make code</button></div><div class="data-btns"><input type="text" maxlength="9" placeholder="ABCD-EFGH" autocapitalize="characters" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:.12em"><button class="btn ghost" data-act="use">Use code</button></div>`;
+    r.innerHTML = `<div><label></label><small>Sign another device in as you: make a code here, then type it on the other device. It carries your whole game and your player name; after that the two devices keep playing the same game by themselves (Same game on all your devices, above). A code works once and runs out after 15 minutes. Entering one replaces the game on that device.</small></div><div class="data-btns"><button class="btn ghost" data-act="make">Make code</button></div><div class="data-btns"><input type="text" maxlength="9" placeholder="ABCD-EFGH" autocapitalize="characters" autocomplete="off" spellcheck="false" style="flex:1;min-width:0;text-transform:uppercase;letter-spacing:.12em"><button class="btn ghost" data-act="use">Use code</button></div>`;
     r.querySelector("label")!.innerHTML = iconText("cloudSync", "Transfer code");
     const make = r.querySelector<HTMLButtonElement>('[data-act="make"]')!;
     const use = r.querySelector<HTMLButtonElement>('[data-act="use"]')!;
@@ -1691,11 +1738,12 @@ export function confirmPopup(title: string, text: string, okLabel: string, onOk:
   }
 }
 
-/** In-game popup with a list of choices (one button each) and Cancel. */
-function choicePopup(title: string, text: string, options: { label: string; sub: string; disabled?: boolean }[], onPick: (index: number) => void) {
+/** In-game popup with a list of choices (one button each) and Cancel (`cancel` renames it). */
+export function choicePopup(title: string, text: string, options: { label: string; sub: string; disabled?: boolean }[], onPick: (index: number) => void, cancel = "Cancel") {
   const wrap = document.createElement("div");
   wrap.id = "confirmPopup";
-  wrap.innerHTML = `<div class="pill"><h2></h2><p></p><div class="choices"></div><div class="actions"><button class="btn">Cancel</button></div></div>`;
+  wrap.innerHTML = `<div class="pill"><h2></h2><p></p><div class="choices"></div><div class="actions"><button class="btn"></button></div></div>`;
+  wrap.querySelector(".actions button")!.textContent = cancel;
   wrap.querySelector("h2")!.textContent = title;
   wrap.querySelector("p")!.textContent = text;
   const close = () => wrap.remove();

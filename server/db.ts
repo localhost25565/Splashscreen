@@ -69,6 +69,18 @@ export async function migrate() {
       data        text not null,
       expires_at  timestamptz not null
     )`;
+  // cloud saves: each player's whole saved game, so several devices signed in as one player play the same game.
+  // `rev` goes up by one on every upload; an upload names the rev it was based on and is refused if that isn't the
+  // latest (compare-and-set), so one device can never silently overwrite another's newer progress.
+  await sql`
+    create table if not exists saves (
+      player_id     uuid primary key references players(id) on delete cascade,
+      data          text not null,
+      rev           bigint not null,
+      device        text not null default '',
+      device_label  text not null default '',
+      updated_at    timestamptz not null default now()
+    )`;
   await sql`create index if not exists offers_from on offers (from_id) where not from_settled`;
   await sql`create index if not exists offers_to on offers (to_id) where not to_settled`;
 }

@@ -26,13 +26,14 @@ function resolveBase(): string {
 export const API_BASE = resolveBase();
 
 export class ApiError extends Error {
-  /** HTTP status, or 0 when the server couldn't be reached (offline, timed out, not a server) */
-  constructor(public status: number, message: string) {
+  /** HTTP status, or 0 when the server couldn't be reached (offline, timed out, not a server).
+   *  `data` is the whole error answer (a 409 on a cloud save upload carries the newer revision's details). */
+  constructor(public status: number, message: string, public data?: unknown) {
     super(message);
   }
 }
 
-export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, opts: { body?: unknown; token?: string; timeout?: number } = {}): Promise<T> {
+export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, opts: { body?: unknown; token?: string; timeout?: number; keepalive?: boolean } = {}): Promise<T> {
   if (!API_BASE) throw new ApiError(0, "No multiplayer server set up");
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), opts.timeout ?? 15_000);
@@ -41,7 +42,7 @@ export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: st
     const headers: Record<string, string> = {};
     if (opts.body !== undefined) headers["Content-Type"] = "application/json";
     if (opts.token) headers.Authorization = "Bearer " + opts.token;
-    res = await fetch(API_BASE + "/api" + path, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), signal: ctl.signal, cache: "no-store" });
+    res = await fetch(API_BASE + "/api" + path, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), signal: ctl.signal, cache: "no-store", keepalive: opts.keepalive });
   } catch {
     throw new ApiError(0, "Can't reach the server");
   } finally {
@@ -56,7 +57,7 @@ export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: st
   }
   if (!res.ok) {
     const msg = data && typeof data === "object" && typeof (data as { error?: unknown }).error === "string" ? (data as { error: string }).error : `Error ${res.status}`;
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, msg, data);
   }
   return data as T;
 }

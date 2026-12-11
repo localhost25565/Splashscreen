@@ -62,8 +62,16 @@ controlled in 3D. Full details are in [the wiki](wiki/pets.md).
 At the first start you pick a player name. While the game can reach its server, the **Friends** button (beside My
 Tanks) lets you add friends by their player name and lists them with their tanks and pets: visit a tank to look around it and swim with its pets in 3D,
 send a pet as a **gift**, **sell** one for a price you set, or offer one of yours in a **trade** for one of theirs. The game still plays offline; your
-save stays on your device and a copy of your tanks is uploaded every few minutes. The server (`server/`, Bun +
-Postgres) runs on Render from `render.yaml`. Details, the API and hosting steps: [wiki](wiki/multiplayer.md).
+save stays on your device and a copy of your tanks is uploaded every few minutes.
+
+**Same game on all your devices** (Settings → Online, on by default once you have a player name): your whole save is
+also kept on the server, so every device signed in as you plays the same game. Sign a new device in once with a
+**transfer code** (Settings → Transfer code); after that it syncs by itself: when you open the game, come back to it or
+every minute, it picks up newer progress from your other device, and it uploads yours soon after you do something and
+when you leave. If both devices made progress the other hasn't seen, it asks which game to keep (**Use this device** /
+**Use the other device**) and never overwrites one without asking; nothing is merged, so money and pets can't be
+doubled. Sound, graphics, haptics, motion and left-handed settings stay per device. Offline play works as before.
+The server (`server/`, Bun + Postgres) runs on Render from `render.yaml`. Details, the API and hosting steps: [wiki](wiki/multiplayer.md#cloud-save-the-same-game-on-all-your-devices).
 
 ## Install as an app
 
@@ -103,7 +111,7 @@ src/
   systems/        water simulation, day/night, food and bubbles, surface ripples, cleaning, snail shells, placed items
   models/         procedural fish (designs and rigs), shrimp and snails, plants, decor and gear
   store/          the Pet Store and its random stock
-  net/            multiplayer: server calls, check-ins, gifts and trades
+  net/            multiplayer: server calls, check-ins, gifts and trades, cloud save sync
   ui/             HUD, panels, SVG icons, 3D controls, thumbnails, loader, Friends sheet
 ```
 

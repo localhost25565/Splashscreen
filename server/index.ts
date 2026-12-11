@@ -19,6 +19,11 @@ const MAX_TANKS = 10;
 const MAX_PET_BYTES = 4_000;
 /** largest saved game a transfer code can carry */
 const MAX_TRANSFER_CHARS = 1_000_000;
+/** largest saved game kept for cloud sync (the same as a transfer code carries) */
+const MAX_SAVE_CHARS = MAX_TRANSFER_CHARS;
+/** finished offers listed again (`/api/offers?all=1`) so a game that took over another device's save can catch up */
+const REPLAY_DAYS = 30;
+const REPLAY_MAX = 200;
 /** transfer code letters: no 0/O, 1/I/L or other look-alikes */
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 /** the frame's picture: a small WebP or JPEG data URL, as the game makes it (src/ui/photo.ts) */
@@ -38,7 +43,8 @@ const ONLINE_MS = 3 * 60_000;
 // ---------------------------------------------------------------------------------------------------------------
 // helpers
 class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  /** `extra` is sent along with the error message (e.g. the newer cloud save's revision on a 409) */
+  constructor(public status: number, message: string, public extra?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -314,19 +320,76 @@ route("GET", "/api/players/:id", async (req, { id }) => {
   return { id: p.id, name: p.name, tanks: p.tanks, photo: p.photo, lastSeen: p.last_seen, updatedAt: p.updated_at, online: Date.now() - new Date(p.last_seen).getTime() < ONLINE_MS };
 });
 
+// ---- cloud save: the player's whole game, shared by every device signed in as them
+const DEVICE_ID = /^[a-z0-9]{8,40}$/;
+const saveMeta = (r: { rev: number | string | bigint; updated_at: Date; device: string; device_label: string }) => ({
+  rev: Number(r.rev),
+  updatedAt: r.updated_at,
+  device: r.device,
+  deviceLabel: r.device_label,
+});
+
+/** your cloud save's revision; its data too unless your game already has that revision (`?have=<rev>`).
+ *  `{ rev: 0 }` when there is none yet. Only your own token can read it. */
+route("GET", "/api/save", async (req) => {
+  limit(req, "save-get", 120, 60_000);
+  const me = await auth(req);
+  const have = Number(new URL(req.url).searchParams.get("have") ?? -1);
+  const [r] = await sql`select rev, updated_at, device, device_label, case when rev = ${Number.isSafeInteger(have) ? have : -1} then null else data end as data
+                        from saves where player_id = ${me.id}`;
+  if (!r) return { rev: 0 };
+  return { ...saveMeta(r), ...(r.data !== null ? { data: r.data } : {}) };
+});
+
+/** upload your whole save: `{ base, data, device, label }`. `base` is the revision it was made from (0 = there was
+ *  none); if the cloud save has moved on since (another device uploaded), nothing is written and the answer is 409
+ *  with the newer revision's details, so the game can ask the player which one to keep. */
+route("PUT", "/api/save", async (req) => {
+  limit(req, "save-put", 30, 60_000);
+  const me = await auth(req);
+  const b = await body(req, MAX_SAVE_CHARS + 2000);
+  const base = b.base;
+  if (!Number.isSafeInteger(base) || base < 0) throw new HttpError(400, "Bad revision");
+  const data = b.data;
+  if (typeof data !== "string" || data.length < 2) throw new HttpError(400, "That isn't saved game data");
+  if (data.length > MAX_SAVE_CHARS) throw new HttpError(413, "That save is too big to sync");
+  try {
+    const v = JSON.parse(data);
+    if (!isObj(v) || (v.version !== 1 && v.version !== 2)) throw new Error();
+  } catch {
+    throw new HttpError(400, "That isn't saved game data");
+  }
+  const device = typeof b.device === "string" && DEVICE_ID.test(b.device) ? b.device : "";
+  const label = typeof b.label === "string" ? b.label.replace(/[^\p{L}\p{N} ._()\/-]/gu, "").slice(0, 40).trim() : "";
+  const [r] =
+    base === 0
+      ? await sql`insert into saves (player_id, data, rev, device, device_label) values (${me.id}, ${data}, 1, ${device}, ${label})
+                  on conflict (player_id) do nothing returning rev, updated_at, device, device_label`
+      : await sql`update saves set data = ${data}, rev = rev + 1, device = ${device}, device_label = ${label}, updated_at = now()
+                  where player_id = ${me.id} and rev = ${base} returning rev, updated_at, device, device_label`;
+  if (r) return saveMeta(r);
+  const [cur] = await sql`select rev, updated_at, device, device_label from saves where player_id = ${me.id}`;
+  throw new HttpError(409, "Another device saved newer progress", cur ? saveMeta(cur) : { rev: 0 });
+});
+
 /** your open offers and the ones whose outcome your game hasn't picked up yet (polled every minute; also the heartbeat) */
 route("GET", "/api/offers", async (req) => {
   const me = await auth(req);
   // a game from before sales (cached by a browser) would take a sale for a free gift: it doesn't see them
-  const sales = new URL(req.url).searchParams.get("sales") === "1";
+  const q = new URL(req.url).searchParams;
+  const sales = q.get("sales") === "1";
+  // all=1: also the finished offers of the last REPLAY_DAYS, settled or not. A game that switched to another device's
+  // save (cloud sync) re-applies the steps that save hasn't seen, and checks a pet at the post office is really lost.
+  const all = q.get("all") === "1";
   await sql`update offers set status = 'expired', decided_at = now(), to_settled = true
             where status = 'pending' and created_at < now() - make_interval(days => ${OFFER_DAYS}) and (from_id = ${me.id} or to_id = ${me.id})`;
   const rows: OfferRow[] = await sql`
     select o.*, f.name as from_name, t.name as to_name from offers o
     join players f on f.id = o.from_id join players t on t.id = o.to_id
-    where ((o.from_id = ${me.id} and not o.from_settled) or (o.to_id = ${me.id} and not o.to_settled))
+    where (${all} and (o.from_id = ${me.id} or o.to_id = ${me.id}) and o.created_at > now() - make_interval(days => ${REPLAY_DAYS})
+           or (o.from_id = ${me.id} and not o.from_settled) or (o.to_id = ${me.id} and not o.to_settled))
       and (${sales} or o.kind <> 'sale' or o.from_id = ${me.id})
-    order by o.created_at desc limit 100`;
+    order by o.created_at desc limit ${all ? REPLAY_MAX : 100}`;
   // (for the badge) players who added you that you haven't added back, counted as far as /friends lists them
   const [{ n }] = await sql`select least(count(*), ${MAX_ADDED_YOU})::int as n from friends f where f.friend_id = ${me.id}
                             and not exists (select 1 from friends g where g.player_id = ${me.id} and g.friend_id = f.player_id)`;
@@ -373,6 +436,13 @@ route("POST", "/api/offers", async (req) => {
   if (n >= MAX_OPEN_OFFERS) throw new HttpError(429, `You already have ${MAX_OPEN_OFFERS} offers waiting for an answer`);
   const [dup] = await sql`select 1 from offers where from_id = ${me.id} and status = 'pending' and (pet->>'id')::int = ${pet.id as number}`;
   if (dup) throw new HttpError(409, "That pet is already on its way to someone");
+  // a pet that already left in an accepted offer (pets that come back or arrive get a new id, so this one is gone):
+  // another device signed in as this player hasn't caught up yet (cloud sync), and must not hand it out twice
+  const seed = typeof pet.seed === "number" && Number.isFinite(pet.seed) ? pet.seed : null;
+  const [gone] = await sql`select 1 from offers where from_id = ${me.id} and status = 'accepted' and (pet->>'id')::int = ${pet.id as number}
+                           and pet->>'species' = ${pet.species as string}
+                           and (case when jsonb_typeof(pet->'seed') = 'number' then (pet->>'seed')::float8 end) is not distinct from ${seed}::float8 limit 1`;
+  if (gone) throw new HttpError(409, "That pet already went to someone from your other device. Give the game a moment to catch up.");
   await sql`insert into offers (id, from_id, to_id, kind, pet, want_id, want_preview, price)
             values (${id}, ${me.id}, ${to.id}, ${kind}, ${JSON.stringify(pet)}::text::jsonb, ${wantId}, ${want ? JSON.stringify(want) : null}::text::jsonb, ${price})`;
   return { offer: offerOut(await loadOffer(id, me.id), me.id) };
@@ -452,7 +522,7 @@ const server = Bun.serve({
         const out = await h(req, m.groups ?? {});
         return Response.json(out, { headers: { ...head, "Cache-Control": "no-store" } });
       } catch (e) {
-        if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status, headers: head });
+        if (e instanceof HttpError) return Response.json({ ...e.extra, error: e.message }, { status: e.status, headers: head });
         console.error(req.method, path, e);
         return Response.json({ error: "Server error" }, { status: 500, headers: head });
       }
