@@ -2,7 +2,7 @@
 // sideboard the tank stands on (lamp, books, plant and a photo on top), framed prints, a wood floor, a rug, and (for the 3D fish cam) a sofa, side lamp and a
 // distant room shell. All flat vertex-colored geometry built in code, merged into a few meshes.
 import type { MeshBasicMaterialParameters } from "three";
-import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, IcosahedronGeometry, Material, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, SphereGeometry, Vector3 } from "three";
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { decorMat as tankDecorMat } from "./materials";
@@ -46,6 +46,76 @@ function lit(o: Color, x: number, y: number, lamps: [number, number][]) {
   for (const [lx, ly] of lamps) g = Math.max(g, Math.exp(-(((x - lx) / 4.2) ** 2 + ((y - ly) / 4.6) ** 2)));
   o.lerp(WARM, g * 0.2);
   o.multiplyScalar(1 - 0.2 * sstep(Math.hypot(x * 0.7, (y - 3) * 0.6), 7, 18));
+}
+
+/** A hand-drawn fish: one looping line for the body and tail, a dot eye and a little smile. Centred, facing +z. */
+function fishDoodle(): BufferGeometry[] {
+  const INK = 0x1c1a1a, S = 0.0096;
+  // points are traced off the drawing in its own pixels (y down)
+  const at = (x: number, y: number) => new Vector3((x - 42) * S, (35 - y) * S, 0);
+  const out: BufferGeometry[] = [];
+  const dot = (p: Vector3, r: number) => out.push(paint(new CircleGeometry(r, 10), col(INK)).translate(p.x, p.y, p.z));
+  const line = (pts: [number, number][], width = 0.017) => {
+    const path = new CatmullRomCurve3(pts.map(([x, y]) => at(x, y)), false, "centripetal").getPoints(pts.length * 8);
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1], b = path[i];
+      const len = a.distanceTo(b);
+      const seg = new PlaneGeometry(len, width).rotateZ(Math.atan2(b.y - a.y, b.x - a.x)).translate((a.x + b.x) / 2, (a.y + b.y) / 2, 0);
+      out.push(paint(seg, col(INK)));
+    }
+    for (const p of path) dot(p, width / 2); // round the joints and ends
+  };
+  // one stroke from the tail's lower tip, over the body, round the nose and under to the upper tip
+  line([[80, 51], [71, 45], [60, 35], [47, 24], [32, 18], [18, 19], [8, 25], [4, 35], [8, 45], [19, 52], [33, 52], [48, 46], [60, 35], [70, 25], [79, 18]]);
+  line([[79, 18], [81, 34], [80, 51]]); // the tail's back edge
+  line([[12, 40], [16, 43], [21, 40]], 0.012); // smile
+  dot(at(15, 32), 0.022); // eye
+  return out;
+}
+
+/**
+ * A black L-shaped photo stand: a frame with one tall window, leaning back, and a flat foot behind it that curves up into
+ * its back.
+ * It stands on y = 0, facing +z.
+ */
+function photoStand(): BufferGeometry[] {
+  const W = 1.15, H = 1.77, T = 0.14, LEAN = 0.17, FOOT = 0.6, RISE = 0.34;
+  const BLACK = 0x1d1d21;
+  const ww = W - 0.26, wh = H - 0.26, wy = 0.13, r = 0.08; // the same border all round
+
+  // the frame's face, with a rounded window
+  const face = new Shape();
+  face.moveTo(-W / 2, 0).lineTo(W / 2, 0).lineTo(W / 2, H).lineTo(-W / 2, H).closePath();
+  const x0 = -ww / 2, x1 = ww / 2, y1 = wy + wh;
+  const hole = new Path();
+  hole.moveTo(x0, wy + r).lineTo(x0, y1 - r).quadraticCurveTo(x0, y1, x0 + r, y1);
+  hole.lineTo(x1 - r, y1).quadraticCurveTo(x1, y1, x1, y1 - r);
+  hole.lineTo(x1, wy + r).quadraticCurveTo(x1, wy, x1 - r, wy);
+  hole.lineTo(x0 + r, wy).quadraticCurveTo(x0, wy, x0, wy + r);
+  face.holes.push(hole);
+  const parts = [
+    paint(new ExtrudeGeometry(face, { depth: T, bevelEnabled: false, curveSegments: 5 }).translate(0, 0, -T), col(BLACK)),
+    box(W - 0.06, H - 0.06, 0.02, BLACK, 0, H / 2, -T + 0.025), // back plate, just inside so it never flickers against the frame
+    box(W - 0.2, 0.006, 0.025, 0x050506, 0, H + 0.003, -T / 2), // the slot the picture slides into
+  ];
+
+  // the card, set a little way into the window, with the fish doodle in the middle
+  parts.push(paint(new PlaneGeometry(ww + 0.04, wh + 0.04), col(0xf4f2ec)).translate(0, wy + wh / 2, -0.05));
+  for (const g of fishDoodle()) parts.push(g.translate(0, wy + wh / 2, -0.046));
+
+  // lean the frame back, with its back bottom edge on the table
+  const lift = T * Math.sin(LEAN);
+  for (const g of parts) g.rotateX(-LEAN).translate(0, lift, 0);
+
+  // the foot, drawn side on (x is depth, y is height) and extruded across the frame's width
+  const back = T * Math.cos(LEAN); // where the frame's back face meets the table
+  const onBack = (y: number, in_ = 0) => [-y * Math.sin(LEAN) - back + in_, y * Math.cos(LEAN)] as const;
+  const foot = new Shape();
+  foot.moveTo(-back + 0.05, 0).lineTo(-back - FOOT, 0).lineTo(-back - FOOT, 0.04).lineTo(-back - 0.28, 0.06);
+  foot.quadraticCurveTo(...onBack(0.05, -0.03), ...onBack(RISE, -0.004));
+  foot.lineTo(...onBack(RISE, 0.05)).closePath(); // ends inside the frame's back, behind the picture
+  parts.push(paint(new ExtrudeGeometry(foot, { depth: W, bevelEnabled: false, curveSegments: 10 }).rotateY(-Math.PI / 2).translate(W / 2, 0, 0), col(0x25252a)));
+  return parts;
 }
 
 export function createRoom(): Room {
@@ -136,12 +206,8 @@ export function createRoom(): Room {
     leaf.translate(6.2 + sh + Math.cos(a) * 0.3, topY + 1.55 + (i % 3) * 0.12, -0.2 + Math.sin(a) * 0.22);
     decor.push(leaf);
   }
-  // little framed photo (right, in front of the plant)
-  decor.push(
-    box(1.15, 1.35, 0.07, CREAM, 5.05 + sh, topY + 0.7, 0.9),
-    paint(new PlaneGeometry(0.9, 1.1), (_x, y, _z, o) => o.setHex(0x8fd0e6).lerp(new Color(0xf6e7b4), sstep(y, -0.3, 0.55))).translate(5.05 + sh, topY + 0.7, 0.95),
-    paint(new CircleGeometry(0.22, 18, 0, Math.PI), col(0x6bbf7a)).translate(4.9 + sh, topY + 0.42, 0.96),
-  );
+  // photo stand (right, in front of the plant), turned a little toward the tank
+  for (const g of photoStand()) decor.push(g.rotateY(-0.32).translate(5.05 + sh, topY, 0.9));
   group.add(new Mesh(merge(decor), decorMat));
   // ------------------------------------------------------------------ prints on the wall either side of the tank
   const prints: BufferGeometry[] = [];
