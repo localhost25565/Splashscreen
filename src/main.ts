@@ -2104,6 +2104,11 @@ function refreshBoost() {
 // ------------------------------------------------------------------ water look
 const _water = new Color();
 const _roomTint = new Color();
+const _timeTone = new Color();
+const WHITE = new Color(1, 1, 1);
+/** the room's light in the 3D views: through the window at sunset / sunrise, and from its own lamp after dark */
+const TONE_DUSK = new Color(1, 0.66, 0.46);
+const TONE_LAMP = new Color(1, 0.8, 0.56);
 function updateWater() {
   const e = state.env;
   const dirt = Math.pow(1 - e.cleanliness / 100, 1.3);
@@ -2118,6 +2123,15 @@ function updateWater() {
   // the room stays out of the water fog: from inside the tank it is seen through the water and glass as one even
   // tint, a little dimmer and bluer (murkier the dirtier the water)
   _roomTint.setRGB(1, 1, 1).lerp(_water, b * (0.3 + 0.45 * dirt)).multiplyScalar(1 - b * (0.2 + 0.25 * dirt));
+  // ...and the time of day. The front view reads it from the sky in the window behind the tank; the 3D views mostly
+  // look away from it, so the room itself takes the tone: a golden glow through the window as the sun goes down or
+  // comes up, and a warm lamp-lit cast in the evening
+  const nAmt = nightAmount(state.time), twilight = 4 * nAmt * (1 - nAmt);
+  _timeTone.setRGB(1, 1, 1).lerp(TONE_DUSK, twilight).lerp(TONE_LAMP, nAmt * Math.max(0, roomLights) * 0.85);
+  _roomTint.multiply(_timeTone.lerp(WHITE, 1 - b));
+  // from inside a lit tank the night overlay only darkens the tank, so the room takes its own night here
+  const [sr, sg, sb] = nightTint.roomShade;
+  _roomTint.r *= sr; _roomTint.g *= sg; _roomTint.b *= sb;
   stage.setRoomTint(_roomTint);
   causticStrength.value = 0.2 * (1 - dirt * 0.8);
   // the camera in the water (the fish's view, once the swoop has passed through the front glass): from there the
@@ -2468,7 +2482,7 @@ function frame(now: number) {
 }
 
 // debug hook for automated checks: dev server and SPLASH_DEV=1 builds only, compiled out of production
-if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, get tool() { return tool; }, get capped() { return wallIdleCapped(performance.now()); } };
+if (process.env.NODE_ENV !== "production") (window as unknown as { __game: unknown }).__game = { spawnFish, state, fish, rig, enterPov, exitPov, noclip, setTool, food, cleaning, shells, items, sound, ripples, escaped, letEscape, floorHeight, camera, enterWallpaper, exitWallpaper, goToTank, wallStepTank, newTank, TANK, scene, panels, store, corpses, get tool() { return tool; }, get capped() { return wallIdleCapped(performance.now()); } };
 
 requestAnimationFrame((t) => {
   last = t;

@@ -42,6 +42,8 @@ src/
                          ceiling light, the cutaway that hides furniture standing between the camera and the tank, and
                          setTime: the sky, sun, moon and clouds outside the window and the lamp and screens (off 11 PM to
                          6:30 AM) following the clock, their light faked with soft additive pools
+  scene/sky.ts           the view out of the window as a shader: sky gradient, sun, moon, stars and a cloud layer drawn from
+                         the view direction, so they sit infinitely far away and the window frame slides over them
   scene/furniture.ts     the bedroom's furniture: messy bed, desk with monitor, keyboard, mouse and laptop, office chair,
                          bookshelf, wardrobe, closed door and casement window
   scene/look.ts          tank backgrounds and substrate colours (the Backdrops and Substrates sections of the shop's Decor tab)

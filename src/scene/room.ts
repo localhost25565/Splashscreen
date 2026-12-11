@@ -8,6 +8,7 @@ import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CatmullRomCurv
 import { TANK } from "../config";
 import { paint, merge } from "../models/geo";
 import { decorMat as tankDecorMat } from "./materials";
+import { createSky } from "./sky";
 import { bed, box, chair, closet, col, desk, door, lightPool, pottedPlant, shelf, trashCan, windowSet, type Part } from "./furniture";
 
 export interface Room {
@@ -468,23 +469,10 @@ export function createRoom(): Room {
   const skyGeo = paint(new PlaneGeometry(vw, vh, 1, 6), col(0xffffff)).translate(wcu, vy, vz).applyMatrix4(WALLS.north.m);
   const skyCol = skyGeo.getAttribute("color") as BufferAttribute, skyPos = skyGeo.getAttribute("position") as BufferAttribute;
   const skyBottom = floorY + vy - vh / 2;
-  const sky = new Mesh(skyGeo, basic());
-  // the sun, a full moon with a few faint craters, and puffy clouds: each its own colour, so night can grey them
-  const tinted = (geo: BufferGeometry) => new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, fog: false }));
-  const sun = tinted(paint(new CircleGeometry(1.1, 28), col(0xffffff)));
-  const moon = tinted(merge([
-    paint(new CircleGeometry(1.0, 28), col(0xf3f0de)),
-    ...([[-0.3, 0.24, 0.21], [0.33, -0.14, 0.15], [0.06, -0.47, 0.12]] as const).map(([x, y, r]) => paint(new CircleGeometry(r, 12), col(0xd8d3bb)).translate(x, y, 0.01)),
-  ]));
-  const cloudGeo = merge([[0, 0, 1], [-0.95, -0.15, 0.7], [0.95, -0.12, 0.75], [0.35, 0.35, 0.65]].map(([x, y, r]) =>
-    paint(new CircleGeometry(r, 18).scale(1.35, 0.8, 1), col(0xffffff)).translate(x, y, 0)));
-  const cloudMat = new MeshBasicMaterial({ vertexColors: true, fog: false });
-  const clouds = [[0.0, 2.8, 1.0], [0.27, 0.9, 0.75], [0.52, 3.9, 0.6], [0.78, 1.7, 0.85]].map(([at, dv, s]) => {
-    const c = new Mesh(cloudGeo, cloudMat);
-    c.scale.setScalar(s);
-    return { c, at, v: wcv + dv };
-  });
-  group.add(sky, sun, moon, ...clouds.map((c) => c.c));
+  // the sun, moon, stars and clouds are painted onto it as if infinitely far away (see sky.ts)
+  const skyView = createSky(roomTint);
+  const sky = new Mesh(skyGeo, skyView.material);
+  group.add(sky);
 
   // the light the window lets in, on the floor in front of the stand; the lamp's on the ceiling and floor below it
   const winX = wX + wcu;
@@ -496,10 +484,14 @@ export function createRoom(): Room {
 
   const C = (hex: number) => new Color(hex);
   const SKY = { dayTop: C(0x58a6e4), dayBot: C(0xd2ebfb), duskTop: C(0x5b5d9c), duskBot: C(0xf6a56c), nightTop: C(0x081029), nightBot: C(0x1c2d58) };
-  const SUN = C(0xfff3ae), SUN_LOW = C(0xffa65e), CLOUD_DUSK = C(0xffcdb6), CLOUD_NIGHT = C(0x36415f);
+  const SUN = C(0xfff3ae), SUN_LOW = C(0xffa65e), MOON = C(0xf3f0de), CLOUD_DUSK = C(0xffcdb6), CLOUD_NIGHT = C(0x36415f), WHITE = C(0xffffff);
   const DAYLIGHT = C(0xfff0d8), DUSKLIGHT = C(0xffa060), MOONLIGHT = C(0x8aa6ff), LAMP = C(0xffd9a0), SCREEN = C(0x9fc0ff), SCREEN_OFF = C(0x101318);
-  const top = new Color(), bot = new Color(), tmp = new Color(), tmp2 = new Color(), pos = new Vector3();
-  const place = (m: Mesh, u: number, v: number, dz: number) => m.position.copy(pos.set(u, v, vz + dz).applyMatrix4(WALLS.north.m));
+  const top = new Color(), bot = new Color(), tmp = new Color(), tmp2 = new Color();
+  /** a direction in the sky across the window (world space: the window looks out north, toward -z) */
+  const skyDir = (out: Vector3, p: number, peak: number) => {
+    const az = (p - 0.5) * 2.1, el = Math.sin(Math.PI * MathUtils.clamp(p, 0, 1)) * (peak + 0.06) - 0.06;
+    return out.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+  };
   let lastSky = "";
   function setTime(hour: number, night: number, lights: number, time: number) {
     const twilight = 4 * night * (1 - night); // the warm glow while the sun goes down or comes up
@@ -516,23 +508,18 @@ export function createRoom(): Room {
       skyCol.needsUpdate = true;
     }
     // the sun crosses from 4:30 AM to 5:30 PM and the moon from 4:30 PM to 5:30 AM (each setting midway through the
-    // sky's two-hour fade), rising and setting behind the wall below the window; low in the sky the sun goes orange
-    const arc = (p: number, m: Mesh, dz: number) => {
-      m.visible = p > 0 && p < 1;
-      // (highest at two thirds up the window, clear of the frame's top rail)
-      if (m.visible) place(m, wcu + (p - 0.5) * (ww + 6), WINDOW.v0 - 2.2 + Math.sin(Math.PI * p) * (wh * 0.66 + 2.2), dz);
-      return Math.sin(Math.PI * Math.min(1, Math.max(0, p)));
-    };
-    const sunUp = arc((hour - 4.5) / 13, sun, 0.02);
-    sun.material.color.copy(SUN_LOW).lerp(SUN, sstep(sunUp, 0.15, 0.6)).multiply(roomTint);
-    arc((((hour - 16.5) % 24) + 24) % 24 / 13, moon, 0.015);
-    moon.material.color.copy(roomTint);
-    // clouds drift slowly across, wrapping round; greyed blue at night, pinkish at dusk
-    for (const c of clouds) {
-      const u = wcu - vw / 2 + ((((c.at * vw + time * 0.05) % vw) + vw) % vw);
-      place(c.c, u, c.v, 0.03);
-    }
-    cloudMat.color.setRGB(1, 1, 1).lerp(CLOUD_DUSK, twilight * 0.8).lerp(CLOUD_NIGHT, night * (1 - twilight * 0.5)).multiply(roomTint);
+    // sky's two-hour fade), rising and setting into the haze on the horizon; low in the sky the sun goes orange
+    const sunP = (hour - 4.5) / 13, moonP = ((((hour - 16.5) % 24) + 24) % 24) / 13;
+    skyDir(skyView.sunDir, sunP, 0.6);
+    skyDir(skyView.moonDir, moonP, 0.55);
+    const sunUp = Math.sin(Math.PI * MathUtils.clamp(sunP, 0, 1));
+    skyView.sun.copy(SUN_LOW).lerp(SUN, sstep(sunUp, 0.15, 0.6));
+    skyView.moon.copy(MOON);
+    skyView.haze.copy(bot).lerp(WHITE, 0.15 * (1 - night)).lerp(SKY.duskBot, twilight * 0.4);
+    skyView.glow.copy(SKY.duskBot);
+    // clouds drift slowly across; greyed blue at night, pinkish at dusk
+    skyView.cloud.setRGB(1, 1, 1).lerp(CLOUD_DUSK, twilight * 0.8).lerp(CLOUD_NIGHT, night * (1 - twilight * 0.5));
+    skyView.set(sunP > 0 && sunP < 1 ? 1 : 0, moonP > 0 && moonP < 1 ? 1 : 0, night * (1 - twilight), twilight, time * 0.006);
     // window light: daylight by day (orange at dusk), a little moonlight at night
     tmp.copy(DAYLIGHT).multiplyScalar(0.1).lerp(tmp2.copy(MOONLIGHT).multiplyScalar(0.32), night);
     tmp.add(tmp2.copy(DUSKLIGHT).multiplyScalar(0.12 * twilight));
