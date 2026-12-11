@@ -176,9 +176,14 @@ the pom pom crab waves its pom-poms high and often, the panther crab and the cra
   stress comes from it (`mixedTank`, applied for all species in `speciesNeeds` in `main.ts`), so the info card says why a
   pet is unhappy. The rules: a **betta** stresses every other fish (guppies most) and small shrimp; **tiger barbs** stress
   slow and long-finned fish (axolotl, turtle, betta, guppy, goldfish, dwarf frog most; a gang under five is nastier); **goldfish,
-  axolotl and musk turtle** make small shrimp nervous, and the turtle small snails; the **panther crab**, **pom pom crab** and
-  **crayfish** worry the prey they hunt. Beyond stress, two behaviours are real: tiger barbs **nip** (`nips` on the species: now
-  and then one chases a fish it stresses and bites once, −3 health, −9 happiness), and the betta, goldfish, axolotl and musk
+  axolotl and musk turtle** make small shrimp nervous, and the turtle small snails; **angelfish** worry tiny fish (not bettas)
+  and small shrimp; an **arowana** stresses any smaller fish and small shrimp; **bala sharks** make tiny fish a little nervous;
+  a **flowerhorn** bullies every other fish (slow and long-finned ones most) except the arowana and piranha, and unsettles
+  shrimp and snails a little; **red piranhas** stress everything but the arowana (small, slow and long-finned fish most;
+  a pack under four is nastier); the **panther crab**, **pom pom crab** and **crayfish** worry the prey they hunt. A pet's
+  stress from all of these adds up to at most 0.6 need points. Beyond stress, two behaviours are real: tiger barbs, red
+  piranhas and flowerhorns **nip** (`nips` on the species: now and then one chases a fish it stresses and bites once;
+  barbs −3 health, −9 happiness, piranhas and flowerhorns −4 health, −10 happiness), and the betta, goldfish, axolotl and musk
   turtle have `predator` data too (betta: baby shrimp; goldfish and axolotl: small shrimp and fry; turtle: snails, small shrimp
   and fry), run by the same `tryPredation` as the crabs. Crabs and crayfish still never eat each other.
 - **Controlling them (3D cam):** only the big ones: bamboo shrimp, vampire shrimp, mystery snail and panther crab. Tapping a tiny pet

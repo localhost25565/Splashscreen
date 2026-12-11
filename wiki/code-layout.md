@@ -17,10 +17,11 @@ scripts/build.ts         production build + PWA manifest, icons and service work
 scripts/icon.ts          procedural app icon → PNG
 src/
   main.ts                bootstrap, main loop, tools/input, economy, check-ins, predation (crabs), saving, switching tanks and moving pets
-  audio.ts               music and sound effects, generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
+  audio.ts               music and sound effects (wallpaper mode's splash in and drain out too), generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
   config/                game data, split by topic; `import … from "./config"` gets all of it (index.ts re-exports)
     tank.ts              tank sizes and the water volume (the active tank's size; setTankSize changes it in place)
-    species/             types.ts (SpeciesDef, LookCodec, HabitatContext) · index.ts (the SPECIES registry + look helpers, incl. lookParts / withLookPart for the debug spawner) · util.ts
+    species/             types.ts (SpeciesDef, LookCodec, HabitatContext) · index.ts (the SPECIES registry + look helpers, incl. lookParts / withLookPart for the debug spawner) · util.ts ·
+                         interactions.ts (the mixed-tank table: who stresses, nips or hunts whom; `mixedTank`, `stressFrom`)
       fish/              betta.ts (+ betta designer tables) · guppy.ts (+ guppy designer tables) · tetra.ts · glofish.ts (+ six glow colours) ·
                          tigerBarb.ts · goldfish.ts · kuhli.ts · silverDollar.ts · balaShark.ts · angelfish.ts · arowana.ts · piranha.ts · flowerhorn.ts · axolotl.ts (+ colours) · dwarfFrog.ts (+ colour × pattern looks) · muskTurtle.ts
       shrimp/            cherry · amano · bamboo · vampire · ghost · crystal
@@ -45,8 +46,10 @@ src/
                          6:30 AM) following the clock, their light faked with soft additive pools
   scene/sky.ts           the view out of the window as a shader: sky gradient, sun, moon, stars and a cloud layer drawn from
                          the view direction, so they sit infinitely far away and the window frame slides over them
-  scene/furniture.ts     the bedroom's furniture: messy bed, desk with monitor, keyboard, mouse and laptop, office chair,
-                         bookshelf, wardrobe, closed door and casement window
+  scene/furniture.ts     the bedroom's furniture: messy bed (pillows propped on the headboard, penguin plush at the foot), desk with
+                         monitor, keyboard, mouse, laptop and phone, office chair, bookshelf, wardrobe, closed door and casement window
+  scene/penguinToy.ts    the penguin plush: a sculpted shell (penguinToyData.ts, ~7k triangles packed as base64) painted with vertex
+                         colours in code, with eyes and cheeks set on its surface
   scene/look.ts          tank backgrounds and substrate colours (the Backdrops and Substrates sections of the shop's Decor tab)
   scene/fx.ts            light shafts (tinted by the Tank Light's colour), motes and other High-quality effects
   scene/materials.ts     shared materials, plant sway + caustic shader patches
