@@ -2,6 +2,7 @@
 //   floor  - walking on the gravel (grazing, looking for food)
 //   front / back - stuck to the front or back glass, scraping up algae
 //   swim   - a short shrimp swim (or the plop down to the gravel after being dropped in)
+//   wall / deck - on a day out to a Basking Platform: up the end glass beside it, then wandering on its deck
 // They share the Pet stats (hunger, happiness, sickness) so the rest of the game needs no special cases.
 // Shrimp and Snail (species/) add what differs between the two.
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
@@ -9,10 +10,10 @@ import { TANK } from "../../config";
 import { floorHeight } from "../../scene/stage";
 import type { FishSave } from "../../save";
 import { Pet } from "./pet";
-import { hollowCollide, type PetWorld } from "./world";
+import { type BaskDeck, hollowCollide, type PetWorld } from "./world";
 
-export type CrawlMode = "floor" | "front" | "back" | "swim";
-type Task = "wander" | "food" | "graze" | "climb" | "descend" | "tuck";
+export type CrawlMode = "floor" | "front" | "back" | "swim" | "wall" | "deck";
+type Task = "wander" | "food" | "graze" | "climb" | "descend" | "tuck" | "bask";
 
 /** feet rest this far off the glass */
 const SKIN = 0.02;
@@ -29,6 +30,7 @@ const _d = new Vector3();
 const _m = new Matrix4();
 const _q = new Quaternion();
 const _e = new Euler(0, 0, 0, "YXZ");
+const _deck: BaskDeck = { x0: 0, z0: 0, dir: 1, y: 0, len: 1, hw: 0.5 };
 
 const wrap = (a: number) => (a > PI ? a - 2 * PI : a < -PI ? a + 2 * PI : a);
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
@@ -48,6 +50,13 @@ export abstract class Critter extends Pet {
   /** seconds left alarmed after a tap on the glass nearby */
   private alarmT = 0;
   private swimAmt = 0;
+  /** the world as last seen (pickGoal runs outside think) */
+  private pw: PetWorld | null = null;
+  /** the Basking Platform it is heading for / is on, which side of the deck (z) it climbs by, and seconds left on the deck */
+  private deck: BaskDeck = { x0: 0, z0: 0, dir: 1, y: 0, len: 1, hw: 0.5 };
+  private baskSign = 1;
+  private baskLeft = 0;
+  private wallUp = true;
   private base: { scale: number; length: number; total: number; noseZ: number; radius: number; up: number; down: number };
 
   constructor(s: FishSave) {
@@ -140,10 +149,15 @@ export abstract class Critter extends Pet {
     return w ? w.floorAt(x, z) : floorHeight(x, z);
   }
 
+  /** x of the end glass the deck hangs on (feet rest on it) */
+  private glassX() {
+    return -this.deck.dir * (TANK.w / 2 - SKIN);
+  }
+
   override clampToTank(w?: PetWorld) {
     const p = this.pos;
     const m = this.wallMargin;
-    p.x = MathUtils.clamp(p.x, -TANK.w / 2 + m, TANK.w / 2 - m);
+    if (this.mode !== "wall" && this.mode !== "deck") p.x = MathUtils.clamp(p.x, -TANK.w / 2 + m, TANK.w / 2 - m);
     const edge = TANK.d / 2 - m;
     const fl = this.floorAt(w ?? null, p.x, p.z);
     switch (this.mode) {
@@ -159,6 +173,14 @@ export abstract class Critter extends Pet {
         p.z = backZ();
         p.y = MathUtils.clamp(p.y, fl + 0.02, TANK.h - 0.6);
         break;
+      case "wall":
+        p.x = this.glassX();
+        p.z = MathUtils.clamp(p.z, -edge, edge);
+        p.y = MathUtils.clamp(p.y, fl + 0.02, Math.max(TANK.h - 0.3, this.deck.y + 0.03)); // high enough to step onto the deck
+        break;
+      case "deck":
+        p.y = this.deck.y + 0.01;
+        break;
       default:
         p.z = MathUtils.clamp(p.z, -edge, edge);
         p.y = MathUtils.clamp(p.y, this.floorAt(w ?? null, p.x, p.z) + 0.01, TANK.h - 0.35);
@@ -167,7 +189,7 @@ export abstract class Critter extends Pet {
 
   /** hard push out of decor and plants standing on the gravel */
   private collide(w: PetWorld) {
-    if (this.mode === "front" || this.mode === "back") return;
+    if (this.mode === "front" || this.mode === "back" || this.mode === "wall" || this.mode === "deck") return;
     const p = this.pos;
     for (const o of w.obstacles) {
       if (this.mode === "swim" && p.y > TANK.sand + o.h + 0.1) continue;
@@ -188,8 +210,12 @@ export abstract class Critter extends Pet {
   // ------------------------------------------------------------ orientation: feet on the surface
   private orient(dt: number, w: PetWorld | null) {
     const p = this.pos;
-    if (this.mode === "floor" || this.mode === "swim") {
-      if (this.mode === "swim") {
+    if (this.mode === "wall") {
+      // on the end glass: the back faces into the tank, the head points the way it is going (up, down or along)
+      _n.set(this.deck.dir, 0, 0);
+      _f.set(0, Math.sin(this.hd), Math.cos(this.hd));
+    } else if (this.mode === "floor" || this.mode === "swim" || this.mode === "deck") {
+      if (this.mode === "swim" || this.mode === "deck") {
         _n.set(0, 1, 0);
       } else {
         // lean with the slope of the gravel
@@ -216,6 +242,15 @@ export abstract class Critter extends Pet {
     const c = this.def.crawl!;
     const edge = TANK.d / 2 - this.wallMargin;
     if (this.mode !== "floor") return;
+    const w = this.pw;
+    // a day out: up the end glass onto a Basking Platform
+    if (allowHop && c.bask && w && !w.night && this.hunger > 60 && Math.random() < 0.12 && w.baskingDeck(this.pos, this.deck)) {
+      this.baskSign = this.deck.z0 > 0 ? -1 : 1;
+      this.goal.set(this.glassX() + this.deck.dir * this.wallMargin, 0, MathUtils.clamp(this.deck.z0 + this.baskSign * (this.deck.hw + 0.12), -edge, edge));
+      this.task = "bask";
+      this.stuck = 0;
+      return;
+    }
     const r = Math.random();
     if (r < c.climb) {
       // walk to the front or back glass and climb it
@@ -283,6 +318,7 @@ export abstract class Critter extends Pet {
   // ------------------------------------------------------------ autonomous behaviour
   override think(w: PetWorld) {
     const dt = w.dt;
+    this.pw = w;
     const c = this.def.crawl!;
     this.begging = false;
     this.sleeping = false;
@@ -326,7 +362,8 @@ export abstract class Critter extends Pet {
         if (this.mode === "floor") {
           this.goal.set(_t.x, 0, _t.z);
           this.task = "food";
-        } else this.stay = 0; // glass: go down
+        } else if (this.mode === "wall" || this.mode === "deck") this.baskLeft = 0; // off the platform
+        else this.stay = 0; // glass: go down
       } else if (!night && this.hunger < 65 && c.hop > 0 && this.mode === "floor" && w.nearestFood(this.pos, _t) && this.pos.distanceTo(_t) < 3.5) {
         this.mode = "swim";
         this.swimLeft = 4;
@@ -338,7 +375,14 @@ export abstract class Critter extends Pet {
       }
     }
 
-    if (this.mode === "floor") this.walkFloor(w, speed, turn);
+    if (this.mode === "wall" || this.mode === "deck") {
+      // the platform is gone (or moved to another glass), or it is night / mealtime: leave
+      if (!w.baskingDeck(this.pos, _deck) || _deck.dir !== this.deck.dir || Math.abs(_deck.z0 - this.deck.z0) > 0.3) { this.mode = "swim"; this.swimLeft = 0; this.task = "wander"; return; }
+      this.deck.y = _deck.y;
+      if (night || this.hunger < 50) this.baskLeft = 0;
+      if (this.mode === "wall") this.walkWall(w, speed, turn);
+      else this.walkDeck(w, speed, turn);
+    } else if (this.mode === "floor") this.walkFloor(w, speed, turn);
     else this.walkGlass(w, speed, turn);
     this.collide(w);
     this.clampToTank(w);
@@ -357,6 +401,14 @@ export abstract class Critter extends Pet {
         this.hd = PI / 2;
         this.stay = rand(10, 24);
         this.glassGoal(w);
+      } else if (this.task === "bask") {
+        // at the foot of the end glass beside the deck: up it goes
+        this.mode = "wall";
+        this.wallUp = true;
+        this.baskLeft = rand(25, 50);
+        this.hd = PI / 2;
+        this.pos.x = this.glassX();
+        this.task = "wander";
       } else if (this.task === "tuck") {
         this.rest = rand(8, 16); // asleep in its spot (it may shuffle a little in between)
         this.goal.x += rand(-0.08, 0.08);
@@ -379,6 +431,79 @@ export abstract class Critter extends Pet {
       this.stuck = 0;
       this.pickGoal();
     }
+  }
+
+  /** Up (or down) the end glass beside the deck, then on or off the deck's edge. */
+  private walkWall(w: PetWorld, speed: number, turn: number) {
+    const dt = w.dt, p = this.pos, d = this.deck;
+    if (this.baskLeft <= 0) this.wallUp = false;
+    const zEdge = MathUtils.clamp(d.z0 + this.baskSign * (d.hw + 0.12), -TANK.d / 2 + 0.3, TANK.d / 2 - 0.3);
+    const ty = this.wallUp ? d.y : this.floorAt(w, p.x, p.z) + 0.01;
+    const dz = zEdge - p.z, dy = ty - p.y;
+    const dist = Math.hypot(dz, dy);
+    if (this.wallUp ? dist < 0.08 : p.y <= ty + 0.08) {
+      if (this.wallUp) {
+        // step off the glass onto the deck's side edge
+        this.mode = "deck";
+        p.x = d.x0 + d.dir * 0.25;
+        p.z = d.z0 + this.baskSign * (d.hw - 0.12);
+        p.y = d.y + 0.01;
+        this.hd = d.dir > 0 ? PI / 2 : -PI / 2; // heading into the tank
+        this.goal.set(p.x + d.dir * 0.4, p.y, d.z0);
+        this.rest = rand(0.5, 1.5);
+      } else {
+        this.mode = "floor";
+        this.hd = d.dir > 0 ? PI / 2 : -PI / 2; // heading into the tank
+        this.task = "wander";
+        this.pickGoal(false);
+        this.rest = rand(0.5, 1.5);
+      }
+      this.vel.set(0, 0, 0);
+      return;
+    }
+    const want = Math.atan2(dy, dz);
+    const diff = wrap(want - this.hd);
+    this.hd += MathUtils.clamp(diff, -turn * dt, turn * dt);
+    const v = speed * 1.5 * Math.max(0, Math.cos(diff)) * Math.min(1, dist / 0.2 + 0.25);
+    this.vel.set(0, Math.sin(this.hd) * v, Math.cos(this.hd) * v);
+    p.y += this.vel.y * dt;
+    p.z += this.vel.z * dt;
+  }
+
+  /** Wandering about on the deck, resting here and there, until it is time to go back down. */
+  private walkDeck(w: PetWorld, speed: number, turn: number) {
+    const dt = w.dt, p = this.pos, d = this.deck;
+    this.baskLeft -= dt;
+    const inside = d.hw - 0.12;
+    // time to go (or night): head for the edge it came up by, then down the glass
+    if (this.baskLeft <= 0) {
+      this.goal.set(d.x0 + d.dir * 0.25, p.y, d.z0 + this.baskSign * inside);
+      const left = Math.hypot(this.goal.x - p.x, this.goal.z - p.z);
+      if (left < 0.1) {
+        this.mode = "wall";
+        this.wallUp = false;
+        this.hd = -PI / 2;
+        p.x = this.glassX();
+        p.z = d.z0 + this.baskSign * (d.hw + 0.12);
+        this.vel.set(0, 0, 0);
+        return;
+      }
+    } else if (Math.hypot(this.goal.x - p.x, this.goal.z - p.z) < 0.1) {
+      this.rest = rand(2, 7);
+      this.goal.set(d.x0 + d.dir * rand(0.3, d.len - 0.3), p.y, d.z0 + rand(-inside, inside));
+      this.vel.set(0, 0, 0);
+      return;
+    }
+    const dx = this.goal.x - p.x, dz = this.goal.z - p.z;
+    const dist = Math.hypot(dx, dz);
+    const diff = wrap(Math.atan2(dx, dz) - this.hd);
+    this.hd += MathUtils.clamp(diff, -turn * dt, turn * dt);
+    const v = speed * Math.max(0, Math.cos(diff)) * Math.min(1, dist / 0.2 + 0.25);
+    this.vel.set(Math.sin(this.hd) * v, 0, Math.cos(this.hd) * v);
+    p.addScaledVector(this.vel, dt);
+    // stay on the turf
+    p.x = MathUtils.clamp(p.x, Math.min(d.x0 + d.dir * 0.12, d.x0 + d.dir * (d.len - 0.15)), Math.max(d.x0 + d.dir * 0.12, d.x0 + d.dir * (d.len - 0.15)));
+    p.z = MathUtils.clamp(p.z, d.z0 - inside, d.z0 + inside);
   }
 
   private walkGlass(w: PetWorld, speed: number, turn: number) {
@@ -461,6 +586,12 @@ export abstract class Critter extends Pet {
     const vig = this.computeVigor(w.temp, w.oxygen);
     this.rest = 0;
     const boosting = boost > 1;
+    if (this.mode === "wall" || this.mode === "deck") {
+      // taken over mid-trip: drop down to the gravel
+      this.mode = "floor";
+      p.y = this.floorAt(w, p.x, p.z);
+      this.vel.set(0, 0, 0);
+    }
     const mv = Math.max(-0.4, moveY);
     const onGlass = this.mode === "front" || this.mode === "back";
     if (onGlass && c.climb > 0 && !boosting) {

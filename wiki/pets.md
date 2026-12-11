@@ -132,6 +132,7 @@ the pom pom crab waves its pom-poms high and often, the panther crab and the cra
 
 - **Moving about:** they graze the gravel, climb the front and back glass (you see their feet from outside), and
   shrimp take short swims, or swim up to floating food. New pets plop in from the top and sink to the gravel.
+- **Basking Platform:** pom pom and panther crabs, dwarf crayfish and mystery and nerite snails sometimes climb the end glass beside a platform, step onto its deck and wander there for 25 to 50 seconds before climbing back down. They only go by day and when not hungry.
 - **Clean-up crew:** they scrape algae off the glass (cleanliness goes up), eat leftover food on the gravel, and give a
   little free cleaning by grazing. Grazing also keeps their hunger from running out in a healthy tank.
 - **Population:** they count toward bioload (babies count less), so a crowd of them can still overcrowd the tank.

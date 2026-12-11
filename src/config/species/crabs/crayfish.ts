@@ -53,7 +53,7 @@ export const crayfish: SpeciesDef = {
   variants: CRAYFISH_COLORS.flatMap((c) => CRAYFISH_PATTERNS.map((p) => ({ id: `${c.id}-${p.id}`, name: `${c.name} ${p.name}`, extra: c.extra, weight: c.weight }))),
   look,
   stock: [2, 5],
-  crawl: { speed: 0.17, turn: 4.5, climb: 0.1, hop: 0.05, tidy: 0.0014, graze: 0.07 },
+  crawl: { speed: 0.17, turn: 4.5, climb: 0.1, hop: 0.05, tidy: 0.0014, graze: 0.07, bask: true },
   breeds: { when: "clean", max: 8, need: 2 },
   predator: { chance: 0.2, shrimp: "baby", fish: "nip" },
 };

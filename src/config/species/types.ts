@@ -36,6 +36,8 @@ export interface CrawlDef {
   tidy: number;
   /** hunger it gets back per second from grazing (so it never starves in a healthy tank) */
   graze: number;
+  /** climbs the end glass onto a Basking Platform's deck now and then to rest there (crabs, crayfish, mystery and nerite snails) */
+  bask?: boolean;
 }
 
 /** A species that multiplies on its own. */

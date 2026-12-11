@@ -9,5 +9,5 @@ export const nerite: SpeciesDef = {
   speed: 0.1, turn: 2.5, size: 0.31, bioload: 0.35, hungerRate: 0.1, tempMin: 21, tempMax: 28, depth: [0, 0], schooling: false,
   variants: [{ id: "zebra", name: "Zebra" }, { id: "tiger", name: "Tiger", extra: 50 }],
   stock: [2, 4],
-  crawl: { speed: 0.055, turn: 2.5, climb: 0.5, hop: 0, tidy: 0.003, graze: 0.06 },
+  crawl: { speed: 0.055, turn: 2.5, climb: 0.5, hop: 0, tidy: 0.003, graze: 0.06, bask: true },
 };

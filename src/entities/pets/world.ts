@@ -51,6 +51,16 @@ export function hollowCollide(o: Obstacle, p: Vector3, pr: number): boolean {
   return true;
 }
 
+/** A basking platform's deck: it hangs from the end glass at x0 (z0 is the middle of its width), reaching out `len` toward the tank's middle (dir is +1 or -1 along x), its top at height y. */
+export interface BaskDeck {
+  x0: number;
+  z0: number;
+  dir: number;
+  y: number;
+  len: number;
+  hw: number;
+}
+
 /** The tank as a pet sees it, rebuilt by the game each frame. */
 export interface PetWorld {
   temp: number;
@@ -76,6 +86,8 @@ export interface PetWorld {
   nearestPlant(p: Vector3, out: Vector3): boolean;
   /** top of the nearest basking platform's slab (a turtle rests there) and, with `path`, the stairs up to it, or false when there is none */
   baskingSpot(p: Vector3, out: Vector3, path?: Vector3[]): boolean;
+  /** the nearest basking platform's deck, or false when there is none */
+  baskingDeck(p: Vector3, out: BaskDeck): boolean;
   /** nearest floating plant: writes a spot just under it */
   nearestFloater(p: Vector3, out: Vector3): boolean;
   /** every pet in the tank (for flocking, chasing, territory) */

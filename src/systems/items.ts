@@ -3,7 +3,7 @@ import { Box3, BoxGeometry, BufferGeometry, Camera, Color, Group, MathUtils, Mes
 import { catalogById, TANK } from "../config";
 import { decorGeometry, gearGeometry, plantGeometry } from "../models/items";
 import { baskingLayout } from "../models/decor/baskingPlatform";
-import type { Obstacle } from "../entities/pets";
+import type { BaskDeck, Obstacle } from "../entities/pets";
 import { decorMat, plantMat } from "../scene/materials";
 import { castShadows, floorHeight, surfaceWave } from "../scene/stage";
 import type { GameState, ItemSave } from "../save";
@@ -281,11 +281,30 @@ export class ItemSystem {
     at(out, L.deckL * 0.55, L.deckTop);
     if (path) {
       const pts: [number, number][] = [[L.footX, L.footY]];
-      for (let k = 1; k <= 3; k++) pts.push([L.deckL + L.rampRun * (1 - k / 4), L.deckTop + L.curve(1 - k / 4)]); // up the ramp
+      for (let k = 1; k <= 3; k++) pts.push([L.deckL + L.rampRun * (1 - k / 4), L.deckTop - L.rampDrop * (1 - k / 4)]); // up the ramp
       pts.push([L.deckL - 0.3, L.deckTop]);
       pts.forEach(([lx, y], i) => at((path[i] ??= new Vector3()), lx, y));
       path.length = pts.length;
     }
+    return true;
+  }
+
+  /** The nearest Basking Platform's deck as pets see it (see BaskDeck); false when there is none. */
+  baskingDeck(p: Vector3, out: BaskDeck): boolean {
+    let best: ItemSave | null = null, bd = 1e9;
+    for (const it of this.s.items) {
+      if (it.id !== "basking") continue;
+      const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = it; }
+    }
+    if (!best) return false;
+    const L = baskingLayout();
+    out.x0 = best.x;
+    out.z0 = best.z;
+    out.dir = Math.cos(best.rot) >= 0 ? 1 : -1; // +1 on the left glass (out is +x), -1 on the right
+    out.y = TANK.h + L.deckTop;
+    out.len = L.deckL;
+    out.hw = L.deckW / 2;
     return true;
   }
 

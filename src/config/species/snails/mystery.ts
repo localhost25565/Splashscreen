@@ -14,6 +14,6 @@ export const mystery: SpeciesDef = {
     { id: "purple", name: "Purple", extra: 150, weight: 1 },
   ],
   stock: [1, 3],
-  crawl: { speed: 0.066, turn: 2, climb: 0.4, hop: 0, tidy: 0.002, graze: 0.06 },
+  crawl: { speed: 0.066, turn: 2, climb: 0.4, hop: 0, tidy: 0.002, graze: 0.06, bask: true },
   rideable: true,
 };

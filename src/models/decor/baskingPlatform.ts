@@ -14,12 +14,11 @@ const DECK_L = 1.8; // how far the deck juts out from the glass
 const DECK_W = 1.0; // along the glass
 const RAMP_RUN = 1.0; // how far the ramp reaches out past the deck's end (always shorter than the deck)
 const RAMP_DROP = 0.4; // how far its foot is below the deck's top
-/** the ramp's height below the deck top at u = 0 (where it meets the deck) .. 1 (its foot): flat at the deck, easing down into the water */
-const rampCurve = (u: number) => -RAMP_DROP * Math.pow(u, 1.5);
+const SLOPE = Math.atan2(RAMP_DROP, RAMP_RUN); // a gentle ~22 degrees
 
 /** the layout for the current tank (model coordinates: x out from the glass, y up from the water line, z along the glass) */
 export function baskingLayout() {
-  return { deckTop: -DECK_DROP, deckL: DECK_L, deckW: DECK_W, rampDrop: RAMP_DROP, rampRun: RAMP_RUN, footX: DECK_L + RAMP_RUN + 0.15, footY: -DECK_DROP - RAMP_DROP, curve: rampCurve };
+  return { deckTop: -DECK_DROP, deckL: DECK_L, deckW: DECK_W, rampDrop: RAMP_DROP, rampRun: RAMP_RUN, footX: DECK_L + RAMP_RUN + 0.15, footY: -DECK_DROP - RAMP_DROP };
 }
 
 const hash = (x: number, z: number) => {
@@ -43,28 +42,14 @@ function slab(len: number): BufferGeometry {
   ]);
 }
 
-/** bend a slab running along +x (length `len`) so its top follows the ramp curve (y below the start, as a function of x) */
-function bend(g: BufferGeometry, len: number): BufferGeometry {
-  const pos = g.getAttribute("position");
-  for (let i = 0; i < pos.count; i++) {
-    const x = Math.min(len, Math.max(0, pos.getX(i)) ), y = pos.getY(i);
-    const u = x / len, e = 0.001;
-    const slope = ((rampCurve(Math.min(1, u + e)) - rampCurve(Math.max(0, u - e))) / (Math.min(1, u + e) - Math.max(0, u - e))) / len; // dy/dx
-    const n = Math.hypot(1, slope);
-    // offset from the curve along its normal, so the turf keeps its thickness on the slope
-    pos.setXYZ(i, x + (-slope / n) * y + Math.min(0, pos.getX(i)), rampCurve(u) + (1 / n) * y, pos.getZ(i));
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
 export function baskingPlatform(): BufferGeometry {
   const L = baskingLayout();
   const parts: BufferGeometry[] = [];
   // the long flat deck, out from the glass
   parts.push(slab(L.deckL).translate(0, L.deckTop, 0));
-  // the shorter ramp: the same slab bent into a curve that is level where it meets the deck and eases down to its foot
-  parts.push(bend(slab(L.rampRun), L.rampRun).translate(L.deckL, L.deckTop, 0));
+  // the shorter ramp: the same slab tilted down from the deck's far end (it tucks a hair under the deck so there is no gap)
+  const len = Math.hypot(L.rampRun, L.rampDrop) + 0.04;
+  parts.push(slab(len).translate(-0.02, 0, 0).rotateZ(-SLOPE).translate(L.deckL, L.deckTop, 0));
   // the acrylic bracket against the glass, two triangular gussets under the deck and two suction cups behind it
   parts.push(solid(new BoxGeometry(0.03, 0.55, 0.9).translate(0.015, L.deckTop - 0.13 - 0.275, 0), 0xdbe8ee));
   const tri = new Shape().moveTo(0, 0).lineTo(0.75, 0).lineTo(0, -0.5).lineTo(0, 0);

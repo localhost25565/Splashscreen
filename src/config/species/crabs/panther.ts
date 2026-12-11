@@ -11,6 +11,6 @@ export const panther: SpeciesDef = {
   stock: [1, 3],
   rare: 0.7,
   rideable: true,
-  crawl: { speed: 0.16, turn: 3.5, climb: 0.08, hop: 0, tidy: 0.001, graze: 0.06 },
+  crawl: { speed: 0.16, turn: 3.5, climb: 0.08, hop: 0, tidy: 0.001, graze: 0.06, bask: true },
   predator: { chance: 0.5, snails: true, shrimp: "any", fish: "slow" },
 };

@@ -702,6 +702,7 @@ const world: PetWorld = {
   },
   nearestPlant: (p, out) => items.nearestPlant(p, out),
   baskingSpot: (p, out, path) => items.baskingSpot(p, out, path),
+  baskingDeck: (p, out) => items.baskingDeck(p, out),
   nearestFloater: (p, out) => items.nearestFloater(p, out),
   fish,
   puff(x, y, z) {
