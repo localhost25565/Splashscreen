@@ -1,4 +1,6 @@
 // Algae spots on the glass + fish waste on the gravel. Both are scrubbable from the 2D view.
+// Two kinds of algae: green glass algae (too much light; anywhere on the glass; fish and snails graze it) and
+// brown diatoms (overfeeding; a dusty film low on the glass that spreads fast; only snails and shrimp eat it).
 import { Camera, Color, DoubleSide, Euler, InstancedMesh, Matrix4, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3 } from "three";
 import { TANK } from "../config";
 import { SHARED } from "../models/particles";
@@ -21,6 +23,7 @@ const WALL_Q = [
 ];
 
 const ALGAE_COLORS = [0x4f8f2f, 0x6aa83a, 0x3f7a35, 0x7fb04a, 0x5b8a3a];
+const DIATOM_COLORS = [0x8a6a35, 0x7a5a2c, 0x9a7b3e, 0x6e5230, 0x93733a];
 
 export class CleaningSystem {
   readonly maxAlgae = 110;
@@ -34,6 +37,13 @@ export class CleaningSystem {
   private ag = new Float32Array(this.maxAlgae); // growth 0..1
   private ar = new Float32Array(this.maxAlgae); // patch rotation on the glass
   private aa = new Float32Array(this.maxAlgae); // patch stretch (width / height)
+  private at = new Uint8Array(this.maxAlgae); // 0 green glass algae, 1 brown diatoms
+  /** brown diatoms among the spots */
+  get diatoms() {
+    let n = 0;
+    for (let i = 0; i < this.algae; i++) n += this.at[i];
+    return n;
+  }
 
   readonly maxWaste = 70;
   readonly wasteMesh: InstancedMesh;
@@ -74,13 +84,16 @@ export class CleaningSystem {
     return Math.round((Math.max(0, this.algaeStart - cleanliness) / this.algaeStart) * this.maxAlgae * 0.9);
   }
 
-  private spawnAlgae(grown = false) {
+  private spawnAlgae(grown = false, brownShare = 0) {
     if (this.algae >= this.maxAlgae) return;
     const i = this.algae++;
+    const brown = Math.random() < brownShare ? 1 : 0;
+    this.at[i] = brown;
     // walls: 0 front, 1 back, 2 left, 3 right. Front is weighted (most visible).
     const r = Math.random();
     const w = r < 0.5 ? 0 : r < 0.75 ? 1 : r < 0.875 ? 2 : 3;
-    const y = TANK.sand + 0.25 + Math.pow(Math.random(), 0.7) * (TANK.h - TANK.sand - 0.4);
+    // diatoms film the lower glass (where the food settles); green algae spreads anywhere the light reaches
+    const y = TANK.sand + 0.25 + (brown ? Math.pow(Math.random(), 1.6) * 0.5 : Math.pow(Math.random(), 0.7)) * (TANK.h - TANK.sand - 0.4);
     const hw = TANK.w / 2, hd = TANK.d / 2;
     const e = 0.02;
     if (w < 2) {
@@ -92,10 +105,10 @@ export class CleaningSystem {
     }
     this.ay[i] = TANK.h - y + TANK.sand; // more algae near the bottom & sides
     this.aw[i] = w;
-    this.as[i] = 0.07 + Math.random() * 0.16;
+    this.as[i] = brown ? 0.09 + Math.random() * 0.14 : 0.07 + Math.random() * 0.16;
     this.ag[i] = grown ? 1 : 0;
     this.ar[i] = Math.random() * Math.PI * 2;
-    this.aa[i] = 0.55 + Math.random() * 0.9;
+    this.aa[i] = brown ? 0.9 + Math.random() * 0.9 : 0.55 + Math.random() * 0.9; // diatoms smear out wide
     this.dirty = true;
   }
 
@@ -103,7 +116,7 @@ export class CleaningSystem {
     const j = --this.algae;
     this.ax[i] = this.ax[j]; this.ay[i] = this.ay[j]; this.az[i] = this.az[j];
     this.aw[i] = this.aw[j]; this.as[i] = this.as[j]; this.ag[i] = this.ag[j];
-    this.ar[i] = this.ar[j]; this.aa[i] = this.aa[j];
+    this.ar[i] = this.ar[j]; this.aa[i] = this.aa[j]; this.at[i] = this.at[j];
     this.dirty = true;
   }
 
@@ -111,7 +124,7 @@ export class CleaningSystem {
   nearestAlgae(p: Vector3, out: Vector3, range: number): boolean {
     let best = -1, bd = range * range;
     for (let i = 0; i < this.algae; i++) {
-      if (this.ag[i] < 0.5) continue;
+      if (this.ag[i] < 0.5 || this.at[i]) continue; // fish leave the brown film to snails and shrimp
       const d2 = (this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2 + (this.az[i] - p.z) ** 2;
       if (d2 < bd) { bd = d2; best = i; }
     }
@@ -124,6 +137,7 @@ export class CleaningSystem {
   nibbleAlgae(p: Vector3, r: number, out: Vector3): boolean {
     let best = -1, bd = r * r;
     for (let i = 0; i < this.algae; i++) {
+      if (this.at[i]) continue;
       const d2 = (this.ax[i] - p.x) ** 2 + (this.ay[i] - p.y) ** 2 + (this.az[i] - p.z) ** 2;
       if (d2 < bd) { bd = d2; best = i; }
     }
@@ -133,11 +147,11 @@ export class CleaningSystem {
     return true;
   }
 
-  /** Flattened algae for the save file: x, y, z, wall, size, growth, rotation, stretch per spot. */
+  /** Flattened algae for the save file: x, y, z, wall (+4 for diatoms), size, growth, rotation, stretch per spot. */
   toSave(): number[] {
     const out: number[] = [];
     for (let i = 0; i < this.algae; i++) {
-      out.push(+this.ax[i].toFixed(2), +this.ay[i].toFixed(2), +this.az[i].toFixed(2), this.aw[i], +this.as[i].toFixed(3), +this.ag[i].toFixed(2), +this.ar[i].toFixed(2), +this.aa[i].toFixed(2));
+      out.push(+this.ax[i].toFixed(2), +this.ay[i].toFixed(2), +this.az[i].toFixed(2), this.aw[i] + this.at[i] * 4, +this.as[i].toFixed(3), +this.ag[i].toFixed(2), +this.ar[i].toFixed(2), +this.aa[i].toFixed(2));
     }
     return out;
   }
@@ -156,16 +170,18 @@ export class CleaningSystem {
     for (let k = 0; k + 7 < a.length && this.algae < this.maxAlgae; k += 8) {
       const i = this.algae++;
       this.ax[i] = a[k]; this.ay[i] = a[k + 1]; this.az[i] = a[k + 2];
-      this.aw[i] = Math.max(0, Math.min(3, a[k + 3] | 0));
+      const w = Math.max(0, Math.min(7, a[k + 3] | 0));
+      this.aw[i] = w & 3;
+      this.at[i] = w >> 2;
       this.as[i] = a[k + 4]; this.ag[i] = a[k + 5]; this.ar[i] = a[k + 6]; this.aa[i] = a[k + 7];
     }
     this.dirty = true;
   }
 
   /** Instantly set algae to match cleanliness (on load). */
-  syncAlgae(cleanliness: number) {
+  syncAlgae(cleanliness: number, brownShare = 0) {
     const t = this.targetAlgae(cleanliness);
-    while (this.algae < t) this.spawnAlgae(true);
+    while (this.algae < t) this.spawnAlgae(true, brownShare);
   }
 
   addWaste(x: number, y: number, z: number, k = 1) {
@@ -200,17 +216,18 @@ export class CleaningSystem {
     return this.as[i] / 0.15;
   }
 
-  update(dt: number, cleanliness: number) {
+  /** `brownShare` (0..1): how much of the new growth is diatoms rather than green algae (overfed vs over-lit) */
+  update(dt: number, cleanliness: number, brownShare = 0) {
     // grow toward the algae count implied by cleanliness
     this.spawnCooldown -= dt;
     const target = this.targetAlgae(cleanliness);
     if (this.algae < target && this.spawnCooldown <= 0) {
-      this.spawnAlgae();
+      this.spawnAlgae(false, brownShare);
       this.spawnCooldown = 2;
     }
     for (let i = 0; i < this.algae; i++) {
       if (this.ag[i] < 1) {
-        this.ag[i] = Math.min(1, this.ag[i] + dt * 0.04);
+        this.ag[i] = Math.min(1, this.ag[i] + dt * (this.at[i] ? 0.07 : 0.04));
         this.dirty = true;
       }
     }
@@ -234,7 +251,7 @@ export class CleaningSystem {
       _s.set(k * this.aa[i], k / this.aa[i], 1);
       _p.set(this.ax[i], this.ay[i], this.az[i]);
       this.algaeMesh.setMatrixAt(i, _m.compose(_p, _q.copy(WALL_Q[this.aw[i]]).multiply(_r.setFromAxisAngle(_z, this.ar[i])), _s));
-      this.algaeMesh.setColorAt(i, _c.setHex(ALGAE_COLORS[(i * 7 + this.aw[i]) % ALGAE_COLORS.length]));
+      this.algaeMesh.setColorAt(i, _c.setHex((this.at[i] ? DIATOM_COLORS : ALGAE_COLORS)[(i * 7 + this.aw[i]) % ALGAE_COLORS.length]));
     }
     this.algaeMesh.count = this.algae;
     this.algaeMesh.instanceMatrix.needsUpdate = true;

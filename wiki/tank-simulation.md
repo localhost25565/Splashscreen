@@ -12,6 +12,11 @@ are getting hungry. Time to feed them!"), at most once every 90 seconds per gaug
   or when a dead fish is still in the tank. A filter slows it (with none, the water gets dirty noticeably faster). Algae spots on the glass and a green water tint
   follow it (algae only starts below 90%; a starter tank takes about an hour to get really dirty). Scrubbing
   restores it, and so does a fish nibbling algae.
+  **Two kinds of algae** need different care. **Green glass algae** comes from too much light for your plants (add
+  plants or turn the light down), grows anywhere on the glass, and fish, snails and shrimp all graze it. **Brown
+  diatoms** come from overfeeding (food rotting on the gravel): a dusty tan film low on the glass that spreads fast, and
+  only snails and shrimp eat it, so feed less and clean up leftovers. Which kind a new spot is depends on which
+  problem is bigger.
 - **Oxygen** is used by fish (more when hot or crowded). It returns from surface exchange (better with a stronger
   filter), live plants (×1.3 / ×1.5 / ×1.7 with the Tank Light on at Low / Medium / High) and the air bubbler. When oxygen is low, fish gasp at the surface and move sluggishly.
 - **Temperature** drifts with the room's day cycle. The heater and chiller pull it toward your target. Cold makes

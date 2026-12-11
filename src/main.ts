@@ -293,7 +293,7 @@ function loadWorld() {
   }
   // saved algae comes back exactly as it was; syncAlgae only tops up what the water has grown while away
   cleaning.load(state.env.algae ?? []);
-  cleaning.syncAlgae(state.env.cleanliness);
+  cleaning.syncAlgae(state.env.cleanliness, brownShare());
 }
 
 /** SHRIMP_DECAY: seconds a dead shrimp keeps fouling the water; SHRIMP_HIT: the cleanliness lost at once */
@@ -637,6 +637,12 @@ function openStore() {
 }
 
 // ------------------------------------------------------------------ simulation helpers
+/** Share of new algae that is brown diatoms: overfeeding (food rotting on the gravel) pushes it up, too much light for the plants pushes green up */
+function brownShare() {
+  const green = 0.25 + env.lightExcess(state.time, plantStats.count) * 0.9;
+  const brown = 0.25 + food.settledCount() * 0.35;
+  return brown / (green + brown);
+}
 const envIn = { bioload: 0, fishCount: 0, plantO2: 0, plantCount: 0, wasteCount: 0, rottingFood: 0, deadFish: 0, surfaceCover: 0 };
 function envInputs() {
   let b = 0;
@@ -2311,7 +2317,7 @@ function frame(now: number) {
   if (dn === "dusk") hud.toast("Night falls over the tank. Sweet dreams, fish!", "star");
   else if (dn === "dawn") hud.toast("Good morning! The sun is up.", "star");
   food.update(dt, state.time);
-  cleaning.update(dt, state.env.cleanliness);
+  cleaning.update(dt, state.env.cleanliness, brownShare());
   shells.update(dt);
   const decay = state.env.decay;
   if (decay?.length) {
