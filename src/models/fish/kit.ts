@@ -1,6 +1,7 @@
 // Shared building blocks for the fish models: body lofting, spline fins, eyes, pectorals.
 // Each species file (betta.ts, guppy.ts, ...) describes its own shape and colors with these.
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, MathUtils, SphereGeometry, SplineCurve, Vector2 } from "three";
+import type { Vector3 } from "three";
 import type { SpeciesId } from "../../config";
 import { lerpHex, paint } from "../geo";
 
@@ -75,6 +76,12 @@ export interface FishDesign {
   wave?: { k?: number; front?: number; amp?: number; start?: number };
   pectoral: { scale: number; c0?: number; c1?: number; shade?: FinShade };
   bodyColor(spot: BodySpot, out: Color): void;
+  /**
+   * Reshape the body surface in place (a jutting jaw, a hump): move `p`, a vertex of the body loft. t 0 (tail) .. 1
+   * (nose); ring is where it sits around its ring, -1 (belly) .. 1 (back), following the rounded nose. Colours come
+   * from the unsculpted shape.
+   */
+  sculpt?(p: Vector3, t: number, ring: number): void;
   /** fluorescent glow 0..1: the fish gives off its own light, faintly always and much more under the Tank Light (GloFish) */
   glow?: number;
   /** shimmer 0..1: sparkling, mirror-like flashes that ripple along the body, brighter under the Tank Light (silver dollar, neon tetra) */

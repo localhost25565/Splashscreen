@@ -2,7 +2,7 @@
 //   designs/  one FishDesign per species (betta, guppy, neonTetra, glofish, tigerBarb, fancyGoldfish, kuhliLoach, silverDollar)
 //   rigs/     hand-built models with their own animation (dwarfFrog, axolotl)
 // This file turns a FishDesign into one merged, swimming mesh.
-import { Box3, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, TorusGeometry } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, Group, MathUtils, Mesh, MeshStandardMaterial, Object3D, TorusGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BASE_FISH_SCALE, SPECIES, normalizeVariant, sizeFromSeed, type SpeciesId } from "../../config";
 import { paint } from "../geo";
@@ -143,18 +143,36 @@ function buildGeometry(d: FishDesign): Built {
   const parts: BufferGeometry[] = [];
 
   // ---------- body ----------
-  parts.push(
-    paint(
-      bodyGeometry(p, ...(d.bodyRes ?? [22, 16])),
-      (_x, y, z, o) => {
-        const t = MathUtils.clamp((z + half) / p.len, 0, 1);
-        const hh = sample(p.h, p.t, t) || 0.05;
-        const yc = p.y ? sample(p.y, p.t, t) : 0;
-        d.bodyColor({ t, vy: MathUtils.clamp((y - yc) / hh, -1, 1), x: _x, y, z }, o);
-      },
-      true,
-    ),
-  );
+  const bodyColorAt = (x: number, y: number, z: number, o: Color) => {
+    const t = MathUtils.clamp((z + half) / p.len, 0, 1);
+    const hh = sample(p.h, p.t, t) || 0.05;
+    const yc = p.y ? sample(p.y, p.t, t) : 0;
+    d.bodyColor({ t, vy: MathUtils.clamp((y - yc) / hh, -1, 1), x, y, z }, o);
+  };
+  const bodyGeo = bodyGeometry(p, ...(d.bodyRes ?? [22, 16]));
+  if (d.sculpt) {
+    // colour from the unsculpted shape, then move the welded vertices and shade smooth, so the reshaped parts
+    // (a jutting jaw) stay one seamless surface with the body
+    const pos = bodyGeo.getAttribute("position") as BufferAttribute;
+    const col = new Float32Array(pos.count * 3);
+    const v = new Vector3(), c = new Color();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      bodyColorAt(v.x, v.y, v.z, c);
+      col.set([c.r, c.g, c.b], i * 3);
+      const t = MathUtils.clamp((v.z + half) / p.len, 0, 1);
+      const cap = t > 0.5 ? Math.min(1, Math.sqrt(Math.max(0, 1 - t) / 0.03)) : 1;
+      const hh = sample(p.h, p.t, t) * cap;
+      const yc = p.y ? sample(p.y, p.t, t) : 0;
+      d.sculpt(v, t, hh > 1e-4 ? MathUtils.clamp((v.y - yc) / hh, -1, 1) : 0);
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    bodyGeo.setAttribute("color", new BufferAttribute(col, 3));
+    bodyGeo.computeVertexNormals();
+    parts.push(bodyGeo.toNonIndexed());
+  } else {
+    parts.push(paint(bodyGeo, (x, y, z, o) => bodyColorAt(x, y, z, o), true));
+  }
 
   // ---------- eyes ----------
   const er = d.eye.r;
