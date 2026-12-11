@@ -9,7 +9,7 @@ export const muskTurtle: SpeciesDef = {
   scientific: "Sternotherus species",
   name: "Musk Turtle",
   price: 1800,
-  blurb: "A small, bottom-walking turtle that almost never leaves the water. Give it a branch or rock to rest on.",
+  blurb: "A small, bottom-walking turtle that almost never leaves the water. Give it a Basking Platform to haul out on.",
   speed: 0.4,
   turn: 2.2,
   size: 1.0,

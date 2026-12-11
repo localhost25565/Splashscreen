@@ -69,6 +69,9 @@ const _up = new Vector3(0, 1, 0);
 const _n = new Vector3();
 const _tilt = new Quaternion();
 
+/** height of the Basking Platform's slab top above the gravel (see models/decor/baskingPlatform.ts) */
+const BASKING_TOP = 1.72;
+
 export class ItemSystem {
   readonly group = new Group();
   readonly obstacles: Obstacle[] = [];
@@ -252,6 +255,21 @@ export class ItemSystem {
     }
     if (!best) return false;
     out.set(best.x, floorHeight(best.x, best.z) + 0.6, best.z);
+    return true;
+  }
+
+  /** Top of the nearest Basking Platform's slab (a turtle hauls out there); writes it to `out`. */
+  baskingSpot(p: Vector3, out: Vector3): boolean {
+    let best: ItemSave | null = null, bd = 1e9;
+    for (const it of this.s.items) {
+      if (it.id !== "basking") continue;
+      const d2 = (it.x - p.x) ** 2 + (it.z - p.z) ** 2;
+      if (d2 < bd) { bd = d2; best = it; }
+    }
+    if (!best) return false;
+    const cs = Math.cos(best.rot), sn = Math.sin(best.rot);
+    const lx = 0.3; // the slab's centre in the model's own coordinates
+    out.set(best.x + lx * cs, floorHeight(best.x, best.z) - 0.05 + BASKING_TOP, best.z - lx * sn);
     return true;
   }
 
