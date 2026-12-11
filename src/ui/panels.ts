@@ -57,6 +57,8 @@ export interface PanelHost {
   /** Tank Light: how well plants use its colour (1 = white), and how many more plants it wants than the tank has */
   lightInfo(): { spectrum: number; excess: number; wants: number; plants: number };
   resetGame(): void;
+  /** Settings → Sync now (null when this copy of the game has no online server) */
+  sync: null | { run(): Promise<string | null>; last(): number; name(): string | null };
   toast(msg: string): void;
   /** the saved game as text */
   exportSave(): string;
@@ -628,6 +630,8 @@ export class Panels {
     group("music", "Music", "Calm background tunes", "music", "musicVol");
     group("bubbles", "Sound effects", "Splashes, coins and clicks", "sfx", "sfxVol");
     body.appendChild(this.updateRow());
+    const sr = this.syncRow();
+    if (sr) body.appendChild(sr);
     body.appendChild(this.dataRow());
     const zone = document.createElement("div");
     zone.className = "danger-zone";
@@ -639,6 +643,36 @@ export class Panels {
       confirmPopup("Reset tank?", "Everything will be erased and you'll start a brand new tank.", "Reset", () => this.host.resetGame());
     });
     body.appendChild(zone);
+  }
+
+  /** Settings → Online: send your tanks to the server now and fetch the latest offers */
+  private syncRow() {
+    const sync = this.host.sync;
+    if (!sync) return null;
+    const r = document.createElement("div");
+    r.className = "row update-row";
+    r.innerHTML = `<div style="flex:1;min-width:0"><label></label><small></small></div><button class="btn ghost">Sync now</button>`;
+    r.querySelector("label")!.innerHTML = iconText("players", "Online");
+    const sub = r.querySelector("small")!;
+    const btn = r.querySelector<HTMLButtonElement>("button")!;
+    const show = () => {
+      const last = sync.last(), who = sync.name();
+      const ago = last ? Math.round((Date.now() - last) / 60000) : -1;
+      sub.textContent = (who ? `Playing as ${who}. ` : "") + (last ? `Last synced ${ago < 1 ? "just now" : `${ago} min ago`}` : "Your tanks sync every few minutes while you play");
+    };
+    show();
+    btn.addEventListener("click", async () => {
+      sound.click();
+      btn.disabled = true;
+      btn.textContent = "Syncing…";
+      const err = await sync.run();
+      btn.disabled = false;
+      btn.textContent = "Sync now";
+      if (!r.isConnected) return;
+      show();
+      this.host.toast(err ?? "Synced: your tanks and offers are up to date");
+    });
+    return r;
   }
 
   /** Settings → Saved data: Export downloads the save as a file, Import loads one back. */
@@ -1508,11 +1542,16 @@ export class Panels {
       const det = card.querySelector<HTMLElement>(".pet-more")!;
       det.hidden = !open;
       if (open) {
-        det.innerHTML = `<small class="sci"></small><p class="lore"></p><p class="needs"></p><p class="note"></p>
+        det.innerHTML = `<small class="sci"></small><p class="lore"></p><p class="needs"></p><p class="temp-need"></p><p class="note"></p>
           <div class="pet-more-actions">${s.tanks.length > 1 ? `<button class="btn ghost move">${iconText("move", "Move tank")}</button>` : ""}<button class="btn danger give">${iconText("wave", "Give to a friend")}</button></div>`;
         det.querySelector(".sci")!.textContent = sp.scientific;
         det.querySelector(".lore")!.textContent = sp.lore;
         det.querySelector(".needs")!.textContent = "Needs: " + sp.needs;
+        // the water this species likes, next to what the tank is now (red when it's outside that range)
+        const w = s.env.temp, cold = w < sp.tempMin, hot = w > sp.tempMax;
+        const tn = det.querySelector<HTMLElement>(".temp-need")!;
+        tn.innerHTML = iconText("temp", `Likes ${sp.tempMin}–${sp.tempMax}°C · tank is ${w.toFixed(1)}°C${cold ? " (too cold)" : hot ? " (too warm)" : ""}`);
+        tn.classList.toggle("bad", cold || hot);
         const noteEl = det.querySelector<HTMLElement>(".note")!;
         if (f.note && st[0] < 3) noteEl.remove(); // already shown on the card
         else noteEl.innerHTML = f.note ? iconText("worried", f.note) : iconText("happy", "Everything this pet needs is in the tank.");

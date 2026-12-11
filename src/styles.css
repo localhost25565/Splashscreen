@@ -667,6 +667,9 @@ input[type="range"]:disabled { opacity: 0.4; }
 .pet-more .sci { margin-bottom: 4px; }
 .pet-more p { margin: 4px 0; color: var(--ink); line-height: 1.4; }
 .pet-more .needs { color: var(--muted); }
+.pet-more p.temp-need { display: flex; align-items: center; gap: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pet-more p.temp-need .ic { width: 16px; height: 16px; flex: none; }
+.pet-more p.temp-need.bad { color: #c2253c; font-weight: 700; }
 .pet-more .hintline { color: #c2253c; font-weight: 600; }
 .pet-more-actions { display: flex; gap: 8px; margin-top: 10px; }
 .pet-more-actions .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 8px; border-radius: 12px; }
@@ -950,8 +953,18 @@ html.reduce-motion #wallHint { transition: none; }
 .mp-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mp-note { margin: 6px 2px 10px; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
 .mp-note.warn { color: #b35a00; }
-.mp-search { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 9px 12px; border: 2px solid #cfe0e4; border-radius: 12px; font: inherit; font-size: 15px; }
-.mp-search:focus { outline: none; border-color: #22b3c4; }
+.mp-add { display: flex; gap: 8px; margin: 0 0 6px; }
+.mp-add input { flex: 1; min-width: 0; box-sizing: border-box; padding: 10px 12px; border: 2px solid #cfe0e4; border-radius: 12px; font: inherit; font-size: 16px; }
+.mp-add input:focus { outline: none; border-color: #22b3c4; }
+.mp-add .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 12px; }
+.mp-add-msg { margin: 4px 2px 8px; font-size: 13.5px; font-weight: 700; color: #1f9d63; }
+.mp-add-msg.bad { color: #c2253c; }
+.mp-row .mp-addback { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; font-size: 13.5px; }
+.mp-friend { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; }
+.mp-friend.ghost { color: #c2253c; }
+#playersTabs .tab .badge { position: static; display: inline-grid; margin-left: 2px; min-width: 18px; height: 18px; font-size: 11px; }
+/* numbers that change while you watch keep the same width, so the text around them doesn't jump */
+.badge, #tt, .sc-price, .sc-buy, .buy, .shop-room b, .shop-card .need, .tank-card small { font-variant-numeric: tabular-nums; }
 .mp-rows { display: flex; flex-direction: column; gap: 8px; }
 .mp-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: #f3f8f9; text-align: left; width: 100%; }
 .mp-row:active { background: #e6f0f2; }

@@ -13,7 +13,7 @@ move and show mood) and the [art style](../README.md#art-style).
 index.html               app shell + HUD markup
 server.ts                static server for ./dist (bun run preview)
 server/                  multiplayer server (bun run server): index.ts (API routes, auth, rate limits, CORS) ·
-                         db.ts (Postgres tables: players with their tank copies, offers). See multiplayer.md
+                         db.ts (Postgres tables: players with their tank copies, friends, offers). See multiplayer.md
 Dockerfile, render.yaml  the multiplayer server (API only) as a Render Blueprint (web service + Postgres)
 netlify.toml             Netlify build and cache settings
 scripts/build.ts         production build + PWA manifest, icons and service worker
@@ -101,7 +101,7 @@ src/
   ui/swipeTabs.ts        tab row with a sliding highlight + swipe between pages (Supplies, Tank)
   ui/joystick.ts         3D controls (joystick, buttons, keyboard, drag-look)
   ui/thumbs.ts           shop thumbnails rendered from the real models
-  ui/players.ts          multiplayer UI: first-start name prompt, Players sheet (offers, players, their tanks), visit bar, pet pickers
+  ui/players.ts          multiplayer UI: first-start name prompt, Friends sheet (add friend, friends, offers, their tanks), visit bar, pet pickers
   ui/photo.ts            your own picture for the sideboard frame: shrinks it to a small JPEG, and its popup
   ui/noZoom.ts           blocks double-tap / pinch zoom on phones
   store/petStore.ts      Pet Store: 3D shop tanks on shelves, swipe between them, tap a fish, Buy / Back

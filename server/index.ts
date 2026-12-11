@@ -19,6 +19,8 @@ const MAX_TANKS = 10;
 const MAX_PET_BYTES = 4_000;
 /** open (unanswered) offers one player may have out at once */
 const MAX_OPEN_OFFERS = 10;
+/** most friends one player can have */
+const MAX_FRIENDS = 200;
 /** a player counts as online when the game checked in this recently */
 const ONLINE_MS = 3 * 60_000;
 
@@ -39,7 +41,7 @@ function cors(req: Request): Record<string, string> {
   if (!allow) return {};
   return {
     "Access-Control-Allow-Origin": allow,
-    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -204,17 +206,47 @@ route("PUT", "/api/me/tanks", async (req) => {
   return { ok: true };
 });
 
-/** everyone who has uploaded tanks, most recently seen first */
-route("GET", "/api/players", async (req) => {
-  limit(req, "list", 60, 60_000);
-  const q = new URL(req.url).searchParams.get("q")?.trim().toLowerCase().slice(0, 16) ?? "";
-  const rows: PlayerRow[] = q
-    ? await sql`select id, name, tank_count, pet_count, updated_at, last_seen from players where updated_at is not null and name_key like ${q.replace(/[\\%_]/g, "\\$&") + "%"} order by last_seen desc limit 200`
-    : await sql`select id, name, tank_count, pet_count, updated_at, last_seen from players where updated_at is not null order by last_seen desc limit 200`;
-  const now = Date.now();
-  return {
-    players: rows.map((p) => ({ id: p.id, name: p.name, tanks: p.tank_count, pets: p.pet_count, lastSeen: p.last_seen, online: now - new Date(p.last_seen).getTime() < ONLINE_MS })),
-  };
+const playerOut = (p: Pick<PlayerRow, "id" | "name" | "tank_count" | "pet_count" | "last_seen">) => ({
+  id: p.id,
+  name: p.name,
+  tanks: p.tank_count,
+  pets: p.pet_count,
+  lastSeen: p.last_seen,
+  online: Date.now() - new Date(p.last_seen).getTime() < ONLINE_MS,
+});
+
+/** your friends (most recently seen first), and the players who added you that you haven't added back */
+route("GET", "/api/friends", async (req) => {
+  const me = await auth(req);
+  const friends: PlayerRow[] = await sql`
+    select p.id, p.name, p.tank_count, p.pet_count, p.last_seen from friends f join players p on p.id = f.friend_id
+    where f.player_id = ${me.id} order by p.last_seen desc limit ${MAX_FRIENDS}`;
+  const addedYou: PlayerRow[] = await sql`
+    select p.id, p.name, p.tank_count, p.pet_count, p.last_seen from friends f join players p on p.id = f.player_id
+    where f.friend_id = ${me.id} and not exists (select 1 from friends g where g.player_id = ${me.id} and g.friend_id = f.player_id)
+    order by f.created_at desc limit 50`;
+  return { friends: friends.map(playerOut), addedYou: addedYou.map(playerOut) };
+});
+
+/** add a friend by their exact player name (any capitals) */
+route("POST", "/api/friends", async (req) => {
+  limit(req, "friend", 30, 60_000); // (names can't be fished for quickly)
+  const me = await auth(req);
+  const name = cleanName((await body(req)).name);
+  const [p]: PlayerRow[] = await sql`select id, name, tank_count, pet_count, last_seen from players where name_key = ${name.toLowerCase()}`;
+  if (!p) throw new HttpError(404, `Nobody is called "${name}"`);
+  if (p.id === me.id) throw new HttpError(400, "That's you!");
+  const [{ n }] = await sql`select count(*)::int as n from friends where player_id = ${me.id}`;
+  if (n >= MAX_FRIENDS) throw new HttpError(429, `You already have ${MAX_FRIENDS} friends`);
+  await sql`insert into friends (player_id, friend_id) values (${me.id}, ${p.id}) on conflict do nothing`;
+  return { friend: playerOut(p) };
+});
+
+route("DELETE", "/api/friends/:id", async (req, { id }) => {
+  const me = await auth(req);
+  if (!UUID.test(id)) throw new HttpError(404, "No such player");
+  await sql`delete from friends where player_id = ${me.id} and friend_id = ${id}`;
+  return { ok: true };
 });
 
 /** one player's tanks, to visit */
@@ -236,7 +268,10 @@ route("GET", "/api/offers", async (req) => {
     join players f on f.id = o.from_id join players t on t.id = o.to_id
     where (o.from_id = ${me.id} and not o.from_settled) or (o.to_id = ${me.id} and not o.to_settled)
     order by o.created_at desc limit 100`;
-  return { offers: rows.map((o) => offerOut(o, me.id)) };
+  // (for the badge) players who added you that you haven't added back
+  const [{ n }] = await sql`select count(*)::int as n from friends f where f.friend_id = ${me.id}
+                            and not exists (select 1 from friends g where g.player_id = ${me.id} and g.friend_id = f.player_id)`;
+  return { offers: rows.map((o) => offerOut(o, me.id)), addedYou: n };
 });
 
 /** send a gift, or propose a trade for one of their pets. The id is made by the game so a retry can't send twice. */

@@ -34,6 +34,7 @@ import { initSound, sound } from "./audio";
 import { ScreenRipple } from "./scene/screenRipple";
 import { prefs } from "./prefs";
 import { Multiplayer, type MpHost, type PetRef, type VisitedPlayer } from "./net/multiplayer";
+import { API_BASE } from "./net/api";
 import { PlayersUi } from "./ui/players";
 
 // ------------------------------------------------------------------ state & world
@@ -591,6 +592,8 @@ const panels = new Panels({
     return { spectrum: env.lightSpectrum, excess: env.lightExcess(state.time, plants), wants: env.lightPower * 2.5, plants };
   },
   toast: (msg) => hud.toast(msg),
+  // (mp is made further down; these only run once the game is going)
+  sync: API_BASE ? { run: () => mp.syncNow(), last: () => mp.lastSync, name: () => mp.name } : null,
   exportSave() {
     save();
     return exportSave();

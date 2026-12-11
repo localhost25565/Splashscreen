@@ -127,10 +127,14 @@ export class Multiplayer {
   /** a name that couldn't be registered later on (taken meanwhile): the Players sheet asks for another */
   nameIssue: string | null = null;
   offers: Offer[] = [];
+  /** players who added you as a friend that you haven't added back (from the last check-in) */
+  addedYou = 0;
   /** something the HUD or the Players sheet shows has changed */
   onChange = () => {};
   private timer = 0;
   private running = false;
+  /** when your tanks and offers last reached the server (0 = not yet this session) */
+  lastSync = 0;
   private lastUpload = 0;
   private lastUploaded = "";
 
@@ -204,6 +208,7 @@ export class Multiplayer {
       if (this.profile) {
         await this.refreshOffers();
         if (Date.now() - this.lastUpload > UPLOAD_MS) await this.upload();
+        this.lastSync = Date.now();
       }
     } catch (e) {
       this.failed(e);
@@ -281,6 +286,32 @@ export class Multiplayer {
     this.onChange();
   }
 
+  /** Settings → Sync now: send your tanks right away and fetch the latest offers (null = done, else why not) */
+  async syncNow(): Promise<string | null> {
+    if (!API_BASE) return "Online play isn't set up in this copy of the game";
+    if (!navigator.onLine) return "You're offline";
+    if (!this.profile && !this.pendingName) return "Pick a player name first (tap the Friends button)";
+    while (this.running) await new Promise((r) => setTimeout(r, 200)); // let a regular check-in finish first
+    this.running = true;
+    try {
+      await api("GET", "/health", { timeout: 60_000 });
+      this.setOnline(true);
+      if (!this.profile && this.pendingName) await this.registerPending();
+      if (!this.profile) return this.nameIssue ?? "Couldn't sign you in";
+      await this.refreshOffers();
+      this.lastUploaded = ""; // send a fresh copy even if nothing changed
+      await this.upload();
+      this.lastSync = Date.now();
+      this.onChange();
+      return null;
+    } catch (e) {
+      this.failed(e);
+      return e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Sync failed";
+    } finally {
+      this.running = false;
+    }
+  }
+
   /** upload your tanks if they changed since the last upload */
   async upload() {
     if (!this.profile) return;
@@ -302,10 +333,32 @@ export class Multiplayer {
     }
   }
 
-  async players(): Promise<PlayerInfo[]> {
-    const r = await this.call(() => api<{ players: PlayerInfo[] }>("GET", "/players", { timeout: 60_000 }));
+  // ---- friends ---------------------------------------------------------------------------------------------------
+  /** your friends list (kept on the server), and the players who added you that you haven't added back */
+  async friends(): Promise<{ friends: PlayerInfo[]; addedYou: PlayerInfo[] }> {
+    if (!this.profile) return { friends: [], addedYou: [] };
+    const token = this.profile.token;
+    const r = await this.call(() => api<{ friends: PlayerInfo[]; addedYou: PlayerInfo[] }>("GET", "/friends", { token, timeout: 60_000 }));
     this.setOnline(true);
-    return r.players.filter((p) => p.id !== this.profile?.id);
+    if (this.addedYou !== r.addedYou.length) {
+      this.addedYou = r.addedYou.length;
+      this.onChange();
+    }
+    return r;
+  }
+
+  /** add a friend by their player name (throws ApiError: 404 = nobody by that name) */
+  async addFriend(name: string): Promise<PlayerInfo> {
+    if (!this.profile) throw new ApiError(401, "Pick a player name first");
+    const token = this.profile.token;
+    const r = await this.call(() => api<{ friend: PlayerInfo }>("POST", "/friends", { body: { name }, token }));
+    return r.friend;
+  }
+
+  async removeFriend(id: string) {
+    if (!this.profile) return;
+    const token = this.profile.token;
+    await this.call(() => api("DELETE", "/friends/" + encodeURIComponent(id), { token }));
   }
 
   /** one player's tanks, cleaned like a save */
@@ -319,8 +372,9 @@ export class Multiplayer {
   async refreshOffers() {
     if (!this.profile) return;
     const token = this.profile.token;
-    const r = await this.call(() => api<{ offers: Offer[] }>("GET", "/offers", { token }));
+    const r = await this.call(() => api<{ offers: Offer[]; addedYou?: number }>("GET", "/offers", { token }));
     this.offers = r.offers;
+    this.addedYou = r.addedYou ?? 0;
     this.rescueLost();
     await this.applyAll();
     this.onChange();

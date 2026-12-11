@@ -32,7 +32,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(method: "GET" | "POST" | "PUT", path: string, opts: { body?: unknown; token?: string; timeout?: number } = {}): Promise<T> {
+export async function api<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, opts: { body?: unknown; token?: string; timeout?: number } = {}): Promise<T> {
   if (!API_BASE) throw new ApiError(0, "No multiplayer server set up");
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), opts.timeout ?? 15_000);

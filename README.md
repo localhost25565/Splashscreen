@@ -58,8 +58,8 @@ controlled in 3D. Full details are in [the wiki](wiki/pets.md).
 
 ## Multiplayer
 
-At the first start you pick a player name. While the game can reach its server, the **Players** button (beside My
-Tanks) lists everyone else with their tanks and pets: visit a tank to look around it and swim with its pets in 3D,
+At the first start you pick a player name. While the game can reach its server, the **Friends** button (beside My
+Tanks) lets you add friends by their player name and lists them with their tanks and pets: visit a tank to look around it and swim with its pets in 3D,
 send a pet as a **gift**, or offer one of yours in a **trade** for one of theirs. The game still plays offline; your
 save stays on your device and a copy of your tanks is uploaded every few minutes. The server (`server/`, Bun +
 Postgres) runs on Render from `render.yaml`. Details, the API and hosting steps: [wiki](wiki/multiplayer.md).
@@ -103,7 +103,7 @@ src/
   models/         procedural fish (designs and rigs), shrimp and snails, plants, decor and gear
   store/          the Pet Store and its random stock
   net/            multiplayer: server calls, check-ins, gifts and trades
-  ui/             HUD, panels, SVG icons, 3D controls, thumbnails, loader, Players sheet
+  ui/             HUD, panels, SVG icons, 3D controls, thumbnails, loader, Friends sheet
 ```
 
 The full file-by-file layout and how to add a species or shop item are in the [wiki](wiki/code-layout.md).

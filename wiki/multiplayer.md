@@ -3,31 +3,40 @@
 [← Wiki index](README.md)
 
 The game is still a local game first: your save stays on your device and everything works offline. When the
-multiplayer server can be reached, you can also look at other players' tanks and send each other pets.
+multiplayer server can be reached, you can also add friends, look at their tanks and send each other pets.
 
 ## Playing
 
 - **Your player name.** At the very first start the game asks for a name (3 to 16 letters, numbers, spaces, dots,
-  dashes or underscores; no two players share one). **Later** plays on without one; the Players sheet asks again.
+  dashes or underscores; no two players share one). **Later** plays on without one; the Friends sheet asks again.
   Without a connection the name is kept and you're signed up as soon as the server answers. Rename yourself from the
-  Players sheet.
-- **The Players button** (two people, beside My Tanks) shows while the game can reach the server. Its red badge
-  counts gifts and trades waiting for your answer. It opens the **Players** sheet: you, the offers for you, the
-  offers you sent that are still waiting, and every other player with their number of tanks and pets and whether
-  they're online (the game checked in within the last 3 minutes).
-- **Visiting.** Tap a player to see their tanks, then a tank to visit it. A visit shows their tank exactly as they
+  Friends sheet. Your player name is also how friends find you, so tell them what it is.
+- **The Friends button** (two people, beside My Tanks) shows while the game can reach the server. Its red badge
+  counts gifts and trades waiting for your answer plus players who added you. It opens the **Friends** sheet, with
+  two tabs:
+  - **Friends**: you, an **Add friend** box (type a friend's exact player name; capitals don't matter), the players
+    who **added you** that you haven't added back (**Add back**), and your friends with their number of tanks and
+    pets and whether they're online (the game checked in within the last 3 minutes). Up to 200 friends.
+  - **Offers**: the gifts and trades for you, and the ones you sent that are still waiting. The sheet opens on
+    this tab when an offer is waiting.
+- **Friends are one-way**, like following: adding someone puts them on your list and shows you on their "Added you"
+  list until they add you back. Only friends' tanks can be visited; there is no list of everyone. **Remove from
+  friends** is at the bottom of a friend's page.
+- **Sync now** (Settings → Online) sends your tanks and fetches your offers straight away, instead of waiting for
+  the next check-in, and shows when the last sync was.
+- **Visiting.** Tap a friend to see their tanks, then a tank to visit it. A visit shows their tank exactly as they
   last left it (pets, plants, decor, gear, water, light, background and substrate), in its own size. Only two things
   work there: **looking around** (drag, pinch or wheel) and **swimming as one of their pets** in 3D (tap it). The
   arrows at the top go through their other tanks, **✕** (or `Esc`) brings you home.
   Nothing in their tank changes while you visit: their pets don't get hungry, nothing is eaten or dug up, and
   no money is earned. Your own tank waits for you like a paused game (no time away is counted for it).
-- **Gifts.** **Give a pet** (on a visit, or on a player's page) lets you pick one of your living pets from any of
+- **Gifts.** **Give a pet** (on a visit, or on a friend's page) lets you pick one of your living pets from any of
   your tanks. It leaves your tank at once and waits "at the pet post office" until they answer. If they say yes it
   moves into their tank; if they say no, don't answer within 7 days, or you **Take back** the gift, it swims back
   into one of your tanks.
 - **Trades.** On a visit, **Their pets** lists the pets in that tank; **Trade** on one of them lets you offer one of
   yours for it. Your pet waits at the post office as with a gift. If they accept, the two pets swap tanks.
-- **Answering.** In the Players sheet, **Accept** / **Trade** or **No thanks**. A gift needs a free spot in one of
+- **Answering.** In the Offers tab, **Accept** / **Trade** or **No thanks**. A gift needs a free spot in one of
   your tanks; a trade needs the pet they asked for to still be in your tanks.
 - A pet that arrives goes into the tank on screen if it has room, else into the first of your tanks that does
   (else into the tank on screen anyway). It keeps its name, look and stats.
@@ -39,7 +48,7 @@ multiplayer server can be reached, you can also look at other players' tanks and
 | --- | --- |
 | Server: names, tank copies, offers | `server/index.ts` (routes), `server/db.ts` (Postgres tables) |
 | Game side: sign-up, check-ins, uploads, offers | `src/net/multiplayer.ts`, `src/net/api.ts` |
-| UI: name prompt, Players sheet, visit bar, pet pickers | `src/ui/players.ts` |
+| UI: name prompt, Friends sheet (friends and offers tabs), visit bar, pet pickers | `src/ui/players.ts` |
 | Visits (showing their tank, going home) and moving pets in and out of your tanks | `src/main.ts` (multiplayer section) |
 
 - **Identity.** Signing up returns an id and a secret token, kept in `localStorage` (`splashscreen.player`, separate
@@ -72,9 +81,11 @@ All JSON. Calls marked 🔑 need `Authorization: Bearer <token>`.
 | POST | `/api/register` | `{ name }` → `{ id, name, token }` (409 if the name is taken) |
 | GET / PUT 🔑 | `/api/me` | who you are / `{ name }` to rename |
 | PUT 🔑 | `/api/me/tanks` | `{ tanks: TankSave[] }`, up to 10 tanks and 600 kB |
-| GET | `/api/players` | everyone who has shared tanks, last seen first (`?q=` name prefix) |
+| GET 🔑 | `/api/friends` | `{ friends, addedYou }`: your friends, and players who added you that you haven't added back |
+| POST 🔑 | `/api/friends` | `{ name }` → the friend (404 if nobody has that name) |
+| DELETE 🔑 | `/api/friends/:id` | remove a friend |
 | GET | `/api/players/:id` | one player's tanks |
-| GET 🔑 | `/api/offers` | your open offers and finished ones your game hasn't settled |
+| GET 🔑 | `/api/offers` | your open offers and finished ones your game hasn't settled, plus `addedYou` (how many added you) |
 | POST 🔑 | `/api/offers` | `{ id, to, kind: "gift" \| "trade", pet, wantId? }` |
 | POST 🔑 | `/api/offers/:id/accept` | recipient; a trade sends `{ pet }`, the pet they asked for |
 | POST 🔑 | `/api/offers/:id/decline` · `/cancel` · `/settle` | recipient says no · sender takes it back · your game applied the outcome |
@@ -90,7 +101,7 @@ it has no npm packages and its Docker image holds just `server/`.
    `https://splashscreen-5tu0.onrender.com/api/health` answers `{"ok":true,…}`.
 2. Netlify needs nothing: `netlify.toml` sets `MP_SERVER_URL` = `https://splashscreen-5tu0.onrender.com`, and the
    build bakes that address into the game. If the server ever moves to another address, change it there and redeploy. Without `MP_SERVER_URL` the game plays offline only: no name prompt
-   and no Players button.
+   and no Friends button.
 3. Optionally set `ALLOWED_ORIGINS` on the Render service to your Netlify address (e.g. `https://your-site.netlify.app`;
    comma-separated for several) instead of `*`, so only your game's pages can call the API from a browser.
 

@@ -41,6 +41,15 @@ export async function migrate() {
       created_at    timestamptz not null default now(),
       decided_at    timestamptz
     )`;
+  // a friends list per player: one-way (you add them); someone who added you shows up under "Added you"
+  await sql`
+    create table if not exists friends (
+      player_id   uuid not null references players(id) on delete cascade,
+      friend_id   uuid not null references players(id) on delete cascade,
+      created_at  timestamptz not null default now(),
+      primary key (player_id, friend_id)
+    )`;
+  await sql`create index if not exists friends_friend on friends (friend_id)`;
   await sql`create index if not exists offers_from on offers (from_id) where not from_settled`;
   await sql`create index if not exists offers_to on offers (to_id) where not to_settled`;
 }

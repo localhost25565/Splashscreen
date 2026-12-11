@@ -1,5 +1,5 @@
-// Multiplayer UI: the name prompt, the Players sheet (offers, everyone's tanks), the visit HUD and pet pickers.
-// The networking and the gift / trade steps live in net/multiplayer.ts; visiting a tank is done by main.ts.
+// Multiplayer UI: the name prompt, the Friends sheet (friends list with an "add friend" box, and offers), the visit
+// HUD and pet pickers. The networking and the gift / trade steps live in net/multiplayer.ts; visits are done by main.ts.
 import type { WebGLRenderer } from "three";
 import { SPECIES, TANK_SIZES, type SpeciesId } from "../config";
 import type { FishSave, TankSave } from "../save";
@@ -9,6 +9,7 @@ import { $ } from "./hud";
 import { icon, iconText, type IconName } from "./icons";
 import { fishThumb, itemThumb } from "./thumbs";
 import type { Panels } from "./panels";
+import { SwipeTabs } from "./swipeTabs";
 import { sound } from "../audio";
 
 export interface PlayersHost {
@@ -19,7 +20,7 @@ export interface PlayersHost {
   visiting(): { player: VisitedPlayer; tank: number } | null;
   visit(player: VisitedPlayer, tank: number): void;
   leaveVisit(): void;
-  /** the Players button may be used now (not shopping, swimming or switching tanks) */
+  /** the Friends button may be used now (not shopping, swimming or switching tanks) */
   canOpen(): boolean;
   toast(msg: string, ic?: IconName): void;
 }
@@ -32,6 +33,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text?: stri
   if (text !== undefined) e.textContent = text;
   return e;
 };
+const CHEV = `<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5.5l-6.5 6.5 6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function seenText(iso: string, online: boolean) {
   if (online) return "Online";
@@ -40,18 +42,29 @@ function seenText(iso: string, online: boolean) {
   if (min < 60 * 24) return `Seen ${Math.floor(min / 60)} h ago`;
   return `Seen ${Math.floor(min / 1440)} d ago`;
 }
+const badgeText = (n: number) => (n > 9 ? "9+" : String(n));
 
-type View = { kind: "list" } | { kind: "player"; id: string; name: string } | { kind: "visitPets" };
+/** the two tabs of the sheet, or a friend's page (their tanks), or the pets of the tank you're visiting */
+type View = { kind: "tabs" } | { kind: "player"; id: string; name: string } | { kind: "visitPets" };
+const FRIENDS = 0, OFFERS = 1;
 
 export class PlayersUi {
-  private view: View = { kind: "list" };
-  private list: PlayerInfo[] | null = null;
+  private view: View = { kind: "tabs" };
+  private tabs: SwipeTabs;
+  private friends: PlayerInfo[] | null = null;
+  private addedYou: PlayerInfo[] = [];
   private listError: string | null = null;
-  private filter = "";
-  private player: VisitedPlayer | null = null;
   private loading = false;
+  private player: VisitedPlayer | null = null;
+  /** the add-friend box: what's typed, and the answer to the last try */
+  private addValue = "";
+  private addMsg: { text: string; bad: boolean } | null = null;
+  private adding = false;
 
   constructor(private mp: Multiplayer, private panels: Panels, private host: PlayersHost) {
+    this.tabs = new SwipeTabs($("playersTabs"), $("playersBody"), [["Friends", "players"], ["Offers", "gift"]], () => this.render());
+    // a count on each tab: players who added you, and offers waiting for your answer
+    $("playersTabs").querySelectorAll(".tab").forEach((t, i) => t.insertAdjacentHTML("beforeend", `<span class="badge hidden" id="${i ? "offersBadge" : "friendsBadge"}"></span>`));
     $("btnPlayers").addEventListener("click", () => {
       if (!this.host.canOpen()) return;
       sound.unlock();
@@ -80,38 +93,51 @@ export class PlayersUi {
     this.refreshButton();
   }
 
-  /** the Players button shows while the server can be reached; its badge counts offers waiting for your answer */
+  /** the Friends button shows while the server can be reached; its badge counts offers for you and new friend adds */
   refreshButton() {
     $("btnPlayers").classList.toggle("hidden", !this.mp.online);
-    const n = this.mp.incoming.length;
-    const badge = $("playersBadge");
-    badge.textContent = n > 9 ? "9+" : String(n);
-    badge.classList.toggle("hidden", !n);
-    if (this.panels.isShown("playersPanel") && this.view.kind === "list") this.render();
+    const offers = this.mp.incoming.length, adds = this.mp.addedYou;
+    const set = (id: string, n: number) => {
+      const b = $(id);
+      b.textContent = badgeText(n);
+      b.classList.toggle("hidden", !n);
+    };
+    set("playersBadge", offers + adds);
+    set("offersBadge", offers);
+    set("friendsBadge", adds);
+    // redraw the open tab, unless you're typing in it
+    const typing = document.activeElement instanceof HTMLInputElement && $("playersBody").contains(document.activeElement);
+    if (this.panels.isShown("playersPanel") && this.view.kind === "tabs" && !typing) {
+      if (adds !== this.addedYou.length) void this.loadFriends();
+      else this.render();
+    }
   }
 
   open() {
-    this.view = { kind: "list" };
+    this.view = { kind: "tabs" };
+    this.tabs.index = this.mp.incoming.length ? OFFERS : FRIENDS;
+    this.addMsg = null;
     this.panels.openSheet("playersPanel");
-    if (!this.mp.profile && !this.mp.pendingName) {
-      this.render();
-      return this.askName(false);
-    }
-    void this.loadList();
+    this.render();
+    if (!this.mp.profile && !this.mp.pendingName) return this.askName(false);
+    void this.loadFriends();
     void this.mp.refreshOffers().catch(() => {});
   }
 
-  private async loadList() {
+  private async loadFriends() {
+    if (!this.mp.profile) return this.render();
     this.loading = true;
     this.listError = null;
-    this.render();
+    if (this.view.kind === "tabs") this.render();
     try {
-      this.list = await this.mp.players();
+      const r = await this.mp.friends();
+      this.friends = r.friends;
+      this.addedYou = r.addedYou;
     } catch (e) {
       this.listError = e instanceof ApiError ? e.message : "Can't reach the server";
     }
     this.loading = false;
-    if (this.view.kind === "list") this.render();
+    if (this.view.kind === "tabs" || this.view.kind === "player") this.render();
   }
 
   private async openPlayer(p: { id: string; name: string }) {
@@ -153,21 +179,26 @@ export class PlayersUi {
   render() {
     const body = $("playersBody");
     body.innerHTML = "";
+    const page = el("div", "mp-page"); // (the swipe tabs slide the body's first child)
+    body.appendChild(page);
     const head = $("playersTitle");
-    if (this.view.kind === "list") {
-      head.textContent = "Players";
-      this.renderList(body);
+    $("playersTabs").classList.toggle("hidden", this.view.kind !== "tabs");
+    if (this.view.kind === "tabs") {
+      head.textContent = "Friends";
+      this.tabs.sync();
+      if (this.tabs.index === FRIENDS) this.renderFriends(page);
+      else this.renderOffers(page);
     } else if (this.view.kind === "player") {
       head.textContent = this.view.name;
-      this.renderPlayer(body);
+      this.renderPlayer(page);
     } else {
       const v = this.host.visiting();
       head.textContent = v ? `${v.player.name}'s pets` : "Pets";
-      this.renderVisitPets(body);
+      this.renderVisitPets(page);
     }
   }
 
-  private renderList(body: HTMLElement) {
+  private renderFriends(page: HTMLElement) {
     // ---- you
     const me = el("div", "mp-me");
     const name = this.mp.name;
@@ -178,70 +209,155 @@ export class PlayersUi {
     edit.innerHTML = name ? iconText("pencil", "Rename") : iconText("pencil", "Pick a name");
     edit.addEventListener("click", () => this.askName(false));
     me.appendChild(edit);
-    body.appendChild(me);
-    if (this.mp.nameIssue) body.appendChild(el("p", "mp-note warn", this.mp.nameIssue));
-    else if (!this.mp.profile && this.mp.pendingName) body.appendChild(el("p", "mp-note", "Signing you in… you can visit tanks in the meantime."));
-
-    // ---- offers: waiting for you, then waiting for others
-    const incoming = this.mp.incoming;
-    const outgoing = this.mp.offers.filter((o) => o.mine === "from" && o.status === "pending");
-    if (incoming.length) {
-      body.appendChild(el("h3", "mp-h", incoming.length === 1 ? "An offer for you" : `${incoming.length} offers for you`));
-      for (const o of incoming) body.appendChild(this.offerCard(o));
+    page.appendChild(me);
+    if (this.mp.nameIssue) page.appendChild(el("p", "mp-note warn", this.mp.nameIssue));
+    if (!this.mp.profile) {
+      page.appendChild(el("p", "mp-note", this.mp.pendingName ? "Signing you in… friends show up here once you're connected." : "Pick a player name to add friends. Your friends add you with it too."));
+      return;
     }
-    if (outgoing.length) {
-      body.appendChild(el("h3", "mp-h", "Waiting for an answer"));
-      for (const o of outgoing) body.appendChild(this.offerCard(o));
+    page.appendChild(el("p", "mp-note", "Tell your friends your player name so they can add you."));
+
+    // ---- add a friend by their player name
+    const form = el("form", "mp-add");
+    const input = el("input") as HTMLInputElement;
+    input.type = "text";
+    input.maxLength = 16;
+    input.placeholder = "Friend's player name";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("autocapitalize", "off");
+    input.value = this.addValue;
+    input.addEventListener("keydown", (e) => e.stopPropagation()); // typing must not trigger game shortcuts
+    input.addEventListener("input", () => (this.addValue = input.value));
+    const add = el("button", "btn primary");
+    add.type = "submit";
+    add.innerHTML = iconText("players", this.adding ? "Adding…" : "Add friend");
+    add.disabled = this.adding;
+    form.append(input, add);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      void this.addFriend(input.value);
+    });
+    page.appendChild(form);
+    if (this.addMsg) page.appendChild(el("p", "mp-add-msg" + (this.addMsg.bad ? " bad" : ""), this.addMsg.text));
+
+    // ---- players who added you (and you haven't added back)
+    if (this.addedYou.length) {
+      page.appendChild(el("h3", "mp-h", "Added you"));
+      const rows = el("div", "mp-rows");
+      for (const p of this.addedYou) {
+        const back = el("button", "btn primary mp-addback");
+        back.innerHTML = iconText("players", "Add back");
+        back.addEventListener("click", (e) => {
+          e.stopPropagation();
+          void this.addFriend(p.name);
+        });
+        rows.appendChild(this.playerRow(p, back));
+      }
+      page.appendChild(rows);
     }
 
-    // ---- everyone else
+    // ---- your friends
     const h = el("div", "mp-list-head");
-    h.innerHTML = `<h3 class="mp-h">Players</h3>`;
+    h.appendChild(el("h3", "mp-h", this.friends?.length ? `Friends (${this.friends.length})` : "Friends"));
     const refresh = el("button", "btn ghost");
     refresh.innerHTML = iconText("rotateCw", "Refresh");
     refresh.addEventListener("click", () => {
       sound.click();
-      void this.loadList();
+      void this.loadFriends();
       void this.mp.refreshOffers().catch(() => {});
     });
     h.appendChild(refresh);
-    body.appendChild(h);
-    if (this.list && this.list.length > 6) {
-      const search = el("input", "mp-search") as HTMLInputElement;
-      search.type = "search";
-      search.placeholder = "Find a player";
-      search.value = this.filter;
-      search.addEventListener("keydown", (e) => e.stopPropagation());
-      search.addEventListener("input", () => {
-        this.filter = search.value;
-        this.fillRows(rows);
-      });
-      body.appendChild(search);
-    }
+    page.appendChild(h);
     const rows = el("div", "mp-rows");
-    body.appendChild(rows);
-    this.fillRows(rows);
+    page.appendChild(rows);
+    if (this.loading && !this.friends) return void rows.appendChild(el("p", "mp-note", "Waking up the server… this can take up to a minute the first time."));
+    if (this.listError) return void rows.appendChild(el("p", "mp-note warn", this.listError));
+    if (!this.friends?.length) return void rows.appendChild(el("p", "mp-note", "No friends yet. Ask a friend for their player name and add it above."));
+    for (const p of this.friends) rows.appendChild(this.playerRow(p));
   }
 
-  private fillRows(rows: HTMLElement) {
-    rows.innerHTML = "";
-    if (this.loading && !this.list) return void rows.appendChild(el("p", "mp-note", "Waking up the server… this can take up to a minute the first time."));
-    if (this.listError) return void rows.appendChild(el("p", "mp-note warn", this.listError));
-    const f = this.filter.trim().toLowerCase();
-    const list = (this.list ?? []).filter((p) => !f || p.name.toLowerCase().includes(f));
-    if (!list.length) return void rows.appendChild(el("p", "mp-note", f ? "Nobody by that name." : "No other players yet. Tell a friend!"));
-    for (const p of list) {
-      const b = el("button", "mp-row");
-      b.innerHTML = `<span class="mp-avatar"></span><span class="mp-row-main"><b></b><small></small></span><span class="mp-seen"></span>`;
-      b.querySelector(".mp-avatar")!.textContent = p.name.slice(0, 1).toUpperCase();
-      b.querySelector("b")!.textContent = p.name;
-      b.querySelector("small")!.textContent = `${p.tanks} ${p.tanks === 1 ? "tank" : "tanks"} · ${p.pets} ${p.pets === 1 ? "pet" : "pets"}`;
-      const seen = b.querySelector<HTMLElement>(".mp-seen")!;
-      seen.textContent = seenText(p.lastSeen, p.online);
-      seen.classList.toggle("on", p.online);
-      b.addEventListener("click", () => void this.openPlayer(p));
-      rows.appendChild(b);
+  private renderOffers(page: HTMLElement) {
+    const incoming = this.mp.incoming;
+    const outgoing = this.mp.offers.filter((o) => o.mine === "from" && o.status === "pending");
+    if (incoming.length) {
+      page.appendChild(el("h3", "mp-h", incoming.length === 1 ? "An offer for you" : `${incoming.length} offers for you`));
+      for (const o of incoming) page.appendChild(this.offerCard(o));
     }
+    if (outgoing.length) {
+      page.appendChild(el("h3", "mp-h", "Waiting for an answer"));
+      for (const o of outgoing) page.appendChild(this.offerCard(o));
+    }
+    if (!incoming.length && !outgoing.length) page.appendChild(el("p", "mp-note", "No offers right now. Visit a friend's tank to give them a pet or offer a trade."));
+  }
+
+  /** one player: their initial, name, tanks and pets, and whether they're online (tap to see their tanks) */
+  private playerRow(p: PlayerInfo, extra?: HTMLElement) {
+    const b = el("div", "mp-row");
+    b.setAttribute("role", "button");
+    b.tabIndex = 0;
+    b.innerHTML = `<span class="mp-avatar"></span><span class="mp-row-main"><b></b><small></small></span><span class="mp-seen"></span>`;
+    b.querySelector(".mp-avatar")!.textContent = p.name.slice(0, 1).toUpperCase();
+    b.querySelector("b")!.textContent = p.name;
+    b.querySelector("small")!.textContent = `${p.tanks} ${p.tanks === 1 ? "tank" : "tanks"} · ${p.pets} ${p.pets === 1 ? "pet" : "pets"}`;
+    const seen = b.querySelector<HTMLElement>(".mp-seen")!;
+    seen.textContent = seenText(p.lastSeen, p.online);
+    seen.classList.toggle("on", p.online);
+    if (extra) b.appendChild(extra);
+    b.addEventListener("click", () => void this.openPlayer(p));
+    b.addEventListener("keydown", (e) => {
+      if (e.target === b && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        void this.openPlayer(p);
+      }
+    });
+    return b;
+  }
+
+  private async addFriend(raw: string) {
+    if (this.adding) return;
+    const name = raw.replace(/\s+/g, " ").trim();
+    const bad = name ? nameProblem(name) : "Type your friend's player name";
+    if (bad) {
+      this.addMsg = { text: bad, bad: true };
+      return this.render();
+    }
+    sound.click();
+    this.adding = true;
+    this.render();
+    try {
+      const p = await this.mp.addFriend(name);
+      this.addMsg = { text: `${p.name} is your friend now! Tap them to see their tanks.`, bad: false };
+      this.addValue = "";
+      this.friends = [p, ...(this.friends ?? []).filter((f) => f.id !== p.id)];
+      this.addedYou = this.addedYou.filter((f) => f.id !== p.id);
+      this.mp.addedYou = this.addedYou.length;
+      sound.welcome();
+    } catch (e) {
+      this.addMsg = { text: e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Something went wrong", bad: true };
+    }
+    this.adding = false;
+    this.refreshButton();
+    if (this.view.kind === "tabs" || this.view.kind === "player") this.render();
+  }
+
+  private removeFriend(p: { id: string; name: string }) {
+    popup({
+      title: `Remove ${p.name}?`,
+      text: `${p.name} leaves your friends list. You can add them again any time with their player name.`,
+      ok: "Remove",
+      onOk: async () => {
+        try {
+          await this.mp.removeFriend(p.id);
+        } catch (e) {
+          return e instanceof ApiError ? (e.status === 0 ? "Can't reach the server right now" : e.message) : "Something went wrong";
+        }
+        this.friends = (this.friends ?? []).filter((f) => f.id !== p.id);
+        this.view = { kind: "tabs" };
+        this.render();
+        return null;
+      },
+    });
   }
 
   private petImg(p: { species: string; variant?: string; seed?: number }) {
@@ -297,11 +413,11 @@ export class PlayersUi {
 
   private renderPlayer(body: HTMLElement) {
     const back = el("button", "btn ghost mp-back");
-    back.innerHTML = `<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5.5l-6.5 6.5 6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    back.append("All players");
+    back.innerHTML = CHEV;
+    back.append("Friends");
     back.addEventListener("click", () => {
       sound.click();
-      this.view = { kind: "list" };
+      this.view = { kind: "tabs" };
       this.render();
     });
     body.appendChild(back);
@@ -309,7 +425,10 @@ export class PlayersUi {
     if (!p) return void body.appendChild(el("p", "mp-note" + (this.listError ? " warn" : ""), this.listError ?? "Loading their tanks…"));
     const seen = el("p", "mp-note", seenText(p.lastSeen, p.online));
     body.appendChild(seen);
-    if (!p.tanks.length) return void body.appendChild(el("p", "mp-note", `${p.name} hasn't shared a tank yet.`));
+    if (!p.tanks.length) {
+      body.appendChild(el("p", "mp-note", `${p.name} hasn't shared a tank yet.`));
+      return this.friendButton(body, p);
+    }
     p.tanks.forEach((t, i) => body.appendChild(this.tankCard(p, t, i)));
     if (this.mp.profile) {
       const g = el("button", "btn big mp-gift");
@@ -317,6 +436,17 @@ export class PlayersUi {
       g.addEventListener("click", () => this.gift(p));
       body.appendChild(g);
     }
+    this.friendButton(body, p);
+  }
+
+  /** at the bottom of a player's page: remove them from your friends, or add them (someone who added you) */
+  private friendButton(body: HTMLElement, p: { id: string; name: string }) {
+    if (!this.mp.profile) return;
+    const isFriend = !!this.friends?.some((f) => f.id === p.id);
+    const b = el("button", "btn big mp-friend " + (isFriend ? "ghost" : "primary"));
+    b.innerHTML = iconText(isFriend ? "close" : "players", isFriend ? `Remove ${p.name} from friends` : `Add ${p.name} as a friend`);
+    b.addEventListener("click", () => (isFriend ? this.removeFriend(p) : void this.addFriend(p.name)));
+    body.appendChild(b);
   }
 
   private tankCard(p: VisitedPlayer, t: TankSave, i: number) {
@@ -472,7 +602,7 @@ export class PlayersUi {
           this.host.toast(`Hi ${this.mp.name}! You'll show up for other players once the game can reach the server.`, "wave");
         }
         if (this.panels.isShown("playersPanel")) {
-          if (this.view.kind === "list" && !this.list) void this.loadList();
+          if (this.view.kind === "tabs" && !this.friends) void this.loadFriends();
           this.render();
         }
         return null;
