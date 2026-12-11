@@ -94,7 +94,11 @@ it has no npm packages and its Docker image holds just `server/`.
 3. Optionally set `ALLOWED_ORIGINS` on the Render service to your Netlify address (e.g. `https://your-site.netlify.app`;
    comma-separated for several) instead of `*`, so only your game's pages can call the API from a browser.
 
-The GitHub Pages workflow reads the same `MP_SERVER_URL` as a repository variable, if you deploy there too.
+GitHub Pages needs nothing either: `.github/workflows/deploy.yml` builds with the same address (a repository variable
+`MP_SERVER_URL` replaces it). Both copies of the game share one server, so players on Netlify and on GitHub Pages
+see each other. They are separate sites, though: each keeps its own save and player name in the browser, so playing
+on both makes two players. If you set `ALLOWED_ORIGINS` on Render, list both, e.g.
+`https://your-site.netlify.app,https://you.github.io`.
 
 Render's free plan puts the service to sleep after 15 minutes without visitors; the first call then takes up to a
 minute while it wakes, and the game waits for it. Free Render Postgres databases expire after a while (see Render's
