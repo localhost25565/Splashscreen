@@ -27,7 +27,7 @@ export interface Room {
   /** show the player's own picture (a data URL) in the frame, or the fish drawing again */
   setPhoto(url: string | undefined): void;
   /** hide each piece of furniture that stands between the camera and the tank (free flight: only one the camera is inside) */
-  cutaway(cam: Vector3, freeFly: boolean): void;
+  cutaway(cam: Vector3, freeFly: boolean, wide?: boolean): void;
   /**
    * Follow the clock: the sky, sun, moon and clouds outside the window, and the room's own lights. `hour` 0..24,
    * `night` 0 (day) .. 1 (night), `lights` 0 (off) .. 1 (on) for the ceiling lamp and the screens, `time` the play
@@ -418,8 +418,22 @@ export function createRoom(): Room {
   // ... and so does one right in front of the camera, even beside the tank: swung round, the narrow camera can end up
   // next to the chair, the wardrobe or the shelf, which then fill the edge of the screen as a dark slab
   const inFront = (cam: Vector3, b: Box3) => b.distanceToPoint(cam) < 0.3 * cam.distanceTo(tankPts[0]);
-  const cutaway = (cam: Vector3, freeFly: boolean) => {
-    for (const p of props) p.obj.visible = !p.boxes.some((b) => b.containsPoint(cam) || (!freeFly && (blocks(cam, b) || inFront(cam, b))));
+  // In the 3D views (`wide`) a piece nearer than the tank and anywhere in the view toward it steps out too, not only one
+  // right on the line to the tank: the chair back, say, filling the side of the screen as the view swings round
+  const _dir = new Vector3(), _toTank = new Vector3(), _ctr = new Vector3();
+  const inView = (cam: Vector3, b: Box3) => {
+    _toTank.subVectors(tankPts[0], cam);
+    const dist = _toTank.length();
+    _toTank.divideScalar(dist);
+    b.getCenter(_ctr);
+    const r = b.getSize(_dir).length() / 2;
+    _dir.subVectors(_ctr, cam);
+    const dc = _dir.length();
+    if (dc < r || dc - r > dist * 0.9) return dc < r;
+    return Math.acos(MathUtils.clamp(_dir.dot(_toTank) / dc, -1, 1)) - Math.asin(Math.min(1, r / dc)) < 0.5;
+  };
+  const cutaway = (cam: Vector3, freeFly: boolean, wide = false) => {
+    for (const p of props) p.obj.visible = !p.boxes.some((b) => b.containsPoint(cam) || (!freeFly && (blocks(cam, b) || inFront(cam, b) || (wide && inView(cam, b)))));
   };
 
   // ------------------------------------------------------------------ faces nobody can see

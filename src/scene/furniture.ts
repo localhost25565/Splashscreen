@@ -153,6 +153,39 @@ export function pottedPlant(x: number, y: number, z: number, s: number, leaves =
   return out;
 }
 
+// ------------------------------------------------------------------ penguin plush
+
+/**
+ * A medium (about 33 cm) penguin soft toy in a knitted beanie, sitting on the floor of its own frame (y = 0) facing +z: a
+ * chubby black body and head with a white face and belly, round eyes, pink cheeks, a flat yellow beak and feet, stubby
+ * arms and a little cross stitched on its tummy. Smooth soft ellipsoids all overlapping, so nothing floats.
+ */
+export function penguin(hat = 0xd8352f): BufferGeometry[] {
+  const BLACK = 0x23262c, WHITE = 0xf6f3ee, YELLOW = 0xf2c230;
+  const blob = (c: V3, r: V3, hex: number, rot: V3 = [0, 0, 0]) =>
+    paint(new SphereGeometry(1, 20, 14).scale(...r).rotateX(rot[0]).rotateY(rot[1]).rotateZ(rot[2]).translate(...c), (_x, py, _z, o) => o.setHex(hex).offsetHSL(0, 0, (py - c[1]) / (r[1] * 2 + 1e-3) * 0.08), true);
+  const out: BufferGeometry[] = [
+    blob([0, 1.0, 0], [1.0, 1.05, 0.88], BLACK), // body
+    blob([0, 0.98, 0.5], [0.66, 0.8, 0.45], WHITE), // belly
+    blob([0, 2.15, 0.05], [1.12, 0.92, 1.0], BLACK), // head
+    blob([0, 2.05, 0.4], [0.86, 0.72, 0.62], WHITE), // face
+    blob([-0.4, 2.2, 0.9], [0.1, 0.125, 0.06], 0x14151a), // eyes
+    blob([0.4, 2.2, 0.9], [0.1, 0.125, 0.06], 0x14151a),
+    blob([-0.62, 1.93, 0.78], [0.19, 0.12, 0.06], 0xf2a3a3), // cheeks
+    blob([0.62, 1.93, 0.78], [0.19, 0.12, 0.06], 0xf2a3a3),
+    blob([0, 1.99, 1.0], [0.27, 0.13, 0.21], YELLOW), // beak
+    blob([-0.46, 0.08, 0.62], [0.4, 0.1, 0.52], YELLOW), // feet
+    blob([0.46, 0.08, 0.62], [0.4, 0.1, 0.52], YELLOW),
+    blob([-1.02, 1.2, 0.1], [0.24, 0.55, 0.32], BLACK, [0, 0, 0.38]), // arms
+    blob([1.02, 1.2, 0.1], [0.24, 0.55, 0.32], BLACK, [0, 0, -0.38]),
+    blob([0, 2.62, -0.02], [1.14, 0.62, 1.04], hat), // the beanie: a dome and a ribbed band
+    blob([0, 2.42, 0.0], [1.17, 0.2, 1.07], hat).translate(0, 0, 0),
+  ];
+  // the little x stitched on its tummy
+  for (const a of [Math.PI / 4, -Math.PI / 4]) out.push(paint(new BoxGeometry(0.3, 0.04, 0.03).rotateZ(a).translate(0, 0.98, 0.93), col(0x5a3a2a)));
+  return out;
+}
+
 // ------------------------------------------------------------------ bed
 
 /**
@@ -184,8 +217,14 @@ export function bed(): Part[] {
   const soft: BufferGeometry[] = [];
   // propped up against the headboard, side by side, as slept on: the left one slumped lower and turned a little, the right
   // one standing straighter, the two overlapping at the middle (each leans back from the mattress, its top on the headboard)
-  soft.push(pillow(4.8, 1.5, 3.4).applyMatrix4(place(-2.55, yT + 1.55, -hz + 2.4, 0.2, -0.7)));
-  soft.push(pillow(4.8, 1.5, 3.4).applyMatrix4(place(2.4, yT + 1.75, -hz + 1.95, -0.08, -1.05)));
+  // (tilting by +rx lifts the -z end, the top, back against the headboard and turns the face up and out: each sits with its
+  // lower edge on the mattress and its top edge on the headboard, so none floats)
+  const lean = (x: number, tilt: number, yaw: number) => {
+    const d = 3.4, headFace = -hz + 0.7;
+    return pillow(4.8, 1.5, d).applyMatrix4(place(x, yT + (d / 2) * Math.sin(tilt) - 0.02, headFace + (d / 2) * Math.cos(tilt) + 0.12, yaw, tilt));
+  };
+  soft.push(lean(-2.55, 0.7, 0.2), lean(2.4, 1.05, -0.08));
+  soft.push(...penguin().map((g) => g.applyMatrix4(place(0.9, yT + 0.45, 6.6, 0.12, -0.05))));
 
   // the duvet: one sheet draped over the mattress, its hem hanging over the open side and the foot (on the wall side it
   // stops just past the rounded edge: nobody sees down there)
@@ -379,7 +418,12 @@ export function desk(): Part[] {
   ];
   xf(phone, place(px, y0, pz, pa));
   // the screens' light on the desk top round them
-  const pool = [lightPool(10, 6.2, -1.2, -0.8).translate(-1.2, y0 + 0.02, 0.3)];
+  // (each screen throws its own pool forward from its face, brightest right under the screen and fading toward the chair: the
+  // monitor's turned toward the chair, the laptop's faces front. A pool under the middle read as light from below.)
+  const pool = [
+    lightPool(7.5, 5.6, 0, -0.6).rotateY(0.7).translate(-4.8 + 1.3, y0 + 0.02, -1.15 + 1.65), // monitor
+    lightPool(6.2, 4.4, 0, -0.5).translate(0, y0 + 0.02, -1.45 + 1.5), // laptop
+  ];
   return [{ lit: body }, { lit: mon, glow: monGlow }, { lit: [...keys, ...phone] }, { lit: lap, glow: lidGlow, pool }];
 }
 

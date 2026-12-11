@@ -99,7 +99,7 @@ export interface Stage {
   roomFrontZ: number;
   roomBounds: Room["bounds"];
   /** hide the furniture standing between the camera and the tank (free flight: only a piece the camera is inside) */
-  roomCutaway(cam: Vector3, freeFly: boolean): void;
+  roomCutaway(cam: Vector3, freeFly: boolean, wide?: boolean): void;
   /** opaque side panels of the tank, hidden in POV so the room shows through the glass */
   sidePanels: Object3D[];
   /** the tank size changed (setTankSize): rebuild the room and tank around it, in place, and refit the camera.
@@ -528,7 +528,7 @@ void main() {
     overhead: [t.room.overhead],
     roomFrontZ: t.room.frontZ,
     roomBounds: t.room.bounds,
-    roomCutaway: (cam, freeFly) => t.room.cutaway(cam, freeFly),
+    roomCutaway: (cam, freeFly, wide) => t.room.cutaway(cam, freeFly, wide),
     sidePanels: t.sidePanels,
     floorHeight,
     setBackground(id) {
