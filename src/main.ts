@@ -25,6 +25,7 @@ import { backgroundById, substrateById } from "./scene/look";
 import { Panels, confirmPopup, type DebugHost } from "./ui/panels";
 import { cropPopup, isPhoto, loadPhoto, photoPopup } from "./ui/photo";
 import { bubbleBoot, bubbleOpen, bubbleWipe } from "./ui/bubbleWipe";
+import { initUpdates } from "./update";
 import { Noclip } from "./controls/noclip";
 import { PovControls } from "./ui/joystick";
 import { preventZoom } from "./ui/noZoom";
@@ -2043,6 +2044,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) save();
 });
 window.addEventListener("pagehide", save);
+initUpdates(save); // new builds switch on at start-up or when the app is backgrounded, never mid-play
 
 // ------------------------------------------------------------------ HUD refresh
 let hudTimer = 0;

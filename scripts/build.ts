@@ -80,10 +80,6 @@ html = html.replace(
   "</head>",
   `<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png"><link rel="apple-touch-icon" href="./icons/icon-180.png"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"></head>`,
 );
-html = html.replace(
-  "</body>",
-  `<script>if("serviceWorker"in navigator&&isSecureContext)addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){})})</script></body>`,
-);
 await Bun.write(htmlPath, html);
 
 const files = (await list(OUT)).sort();
@@ -99,8 +95,11 @@ await Bun.write(
 const CACHE = "splashscreen-${version}";
 const FILES = ${JSON.stringify(precache)};
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
+  // (a new build waits here: the game switches to it at a quiet moment, see src/update.ts. A first install has nothing to wait for.)
+  if (!self.registration.active) self.skipWaiting();
 });
+self.addEventListener("message", (e) => { if (e.data === "activate") self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
