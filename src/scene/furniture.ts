@@ -171,7 +171,7 @@ export function bed(): Part[] {
 
   // pillows: puffy in the middle, thin at the edges; propped against the headboard
   const pillow = (w: number, h: number, d: number) => {
-    const g = new SphereGeometry(1, 16, 10);
+    const g = new SphereGeometry(1, 28, 18);
     const p = g.getAttribute("position") as BufferAttribute;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
