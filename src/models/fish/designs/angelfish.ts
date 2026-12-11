@@ -60,6 +60,8 @@ function finShade(look: AngelLook, c0: number, c1: number, zOf: (t: number) => n
   const shade: FinShade = (y, z, u, _ang, out: Color) => {
     const t = z - zOf(0); // z(t) = -0.5 + t
     out.setHex(c0).lerp(tmpColor.setHex(c1), Math.pow(u, 0.8));
+    // fine fin rays fanning out from the root
+    out.multiplyScalar(0.96 + 0.04 * Math.sin(_ang * 30));
     if (bars) {
       const fade = 1 - sm(u, 0.6, 0.97);
       out.lerp(tmpColor.setHex(BAR), Math.min(1, barAt(look, t) * 1.1) * fade * 0.95);
@@ -106,17 +108,18 @@ export function angelDesign(variant?: string): FishDesign {
         [[0.03, tz - 0.01], [0.1, -0.52], [0.18, -0.6], [0.17, -0.67], [0.08, -0.69], [0.0, -0.67], [-0.08, -0.69], [-0.17, -0.67], [-0.18, -0.6], [-0.1, -0.52], [-0.03, tz - 0.01]],
         f0, f1, finShade(look, f0, f1, z, false),
       );
-      // dorsal: the forehead line runs straight up into a tall sail that sweeps back to a point
+      // dorsal: the forehead line runs straight up into a long sail whose tip sweeps back past the tail root,
+      // with a hollow trailing edge
       const dr: P2 = [top(0.5) - 0.06, z(0.5)];
       const dorsal = place(
-        fin(dr, [[top(0.8) - 0.01, z(0.8)], [top(0.66) + 0.14, z(0.62)], [top(0.5) + 0.34, z(0.42)], [top(0.34) + 0.58, z(0.2)], [top(0.28) + 0.32, z(0.17)], [top(0.2) + 0.1, z(0.15)], [top(0.14) - 0.02, z(0.16)]], f0, f1, 40, 0.85, finShade(look, f0, f1, z, !!look.finBars)),
+        fin(dr, [[top(0.8) - 0.01, z(0.8)], [top(0.68) + 0.12, z(0.62)], [top(0.52) + 0.3, z(0.4)], [top(0.36) + 0.46, z(0.15)], [top(0.3) + 0.5, z(-0.08)], [top(0.27) + 0.3, z(0.0)], [top(0.22) + 0.12, z(0.1)], [top(0.15) - 0.02, z(0.15)]], f0, f1, 44, 0.85, finShade(look, f0, f1, z, !!look.finBars)),
         dr,
         DX,
       );
-      // anal: the same sail under the belly, and a little longer toward the chin
+      // anal: the same sweep under the belly, starting nearer the chin
       const ar: P2 = [bot(0.5) + 0.06, z(0.5)];
       const anal = place(
-        fin(ar, [[bot(0.74) + 0.01, z(0.74)], [bot(0.62) - 0.12, z(0.6)], [bot(0.48) - 0.32, z(0.42)], [bot(0.34) - 0.54, z(0.21)], [bot(0.28) - 0.3, z(0.17)], [bot(0.2) - 0.08, z(0.15)], [bot(0.14) + 0.02, z(0.16)]], f0, f1, 40, 0.85, finShade(look, f0, f1, z, !!look.finBars)),
+        fin(ar, [[bot(0.76) + 0.01, z(0.76)], [bot(0.64) - 0.1, z(0.62)], [bot(0.5) - 0.28, z(0.4)], [bot(0.36) - 0.44, z(0.15)], [bot(0.3) - 0.48, z(-0.08)], [bot(0.27) - 0.28, z(0.0)], [bot(0.22) - 0.1, z(0.1)], [bot(0.15) + 0.02, z(0.15)]], f0, f1, 44, 0.85, finShade(look, f0, f1, z, !!look.finBars)),
         ar,
         -DX,
       );
