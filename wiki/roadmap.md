@@ -52,7 +52,7 @@ own project.
   the escaping snails.
 - **Goals and achievements:** for example "tank clean for 10 minutes", "5 happy fish", "first baby fish", with
   allowance bonuses or decor as rewards.
-- **Random events:** a power cut makes the heater drop; a fish gets spooked by tapping on the glass.
+- **Random events:** a power cut makes the heater drop.
 - **Screenshot mode:** a clean, UI-free camera with a photo button.
 - **A fish journal:** each fish gets stats, a birthday and a favourite food, plus a memorial list for fish that have died.
 - **A first-time tutorial,** since death makes the game less forgiving.

@@ -334,6 +334,19 @@ function earn(cents: number, why: string | null, at: Vector3 | null, sx = 0, sy 
   if (why) hud.toast(why, ic);
 }
 
+/** A pet ate an algae spot by itself: a little pocket money, saved up and shown as a quiet +$ (no coin sound or
+ *  buzz, since grazing goes on all the time) above the pet that finished the batch. */
+let grazeAcc = 0;
+function earnGrazed(at: Vector3) {
+  grazeAcc += PAY.grazed;
+  if (grazeAcc < 5) return;
+  const cents = Math.round(grazeAcc);
+  grazeAcc = 0;
+  state.cents += cents;
+  state.stats.earned += cents;
+  hud.floatAt(`+$${fmtMoney(cents)}`, at, camera);
+}
+
 // hidden debug panel actions (see Panels.openDebug)
 const debugHost: DebugHost = {
   addMoney(cents) { state.cents += cents; save(); },
@@ -686,6 +699,7 @@ const world: PetWorld = {
   graze(p, r) {
     if (!cleaning.eatAlgae(p, r)) return false;
     state.env.cleanliness = Math.min(100, state.env.cleanliness + cleaning.cleanPerAlgae);
+    earnGrazed(p);
     return true;
   },
   night: false,
@@ -696,6 +710,7 @@ const world: PetWorld = {
     // a happy little crunch: a few bubbles, and the glass is a touch cleaner
     bubbles.emit(p.x, p.y, p.z, 0.03, 0.02, 0.4);
     state.env.cleanliness = Math.min(100, state.env.cleanliness + cleaning.cleanPerAlgae);
+    earnGrazed(p);
     return true;
   },
   bubblerSpot(out) {

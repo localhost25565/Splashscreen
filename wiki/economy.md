@@ -11,6 +11,7 @@ Money is shown beside the ring in the top-left. Ways to earn:
 | Feeding a **hungry** fish (per flake piece eaten) | $0.05 |
 | Feeding a hungry fish a pellet | $0.20 (a pellet costs $0.25) |
 | Scrubbing an algae spot | $0.02–$0.08 (about $0.05 for an average spot; bigger spots pay more) |
+| A pet eating an algae spot by itself (fish nibbling, snails and shrimp grazing the glass) | $0.01 (paid quietly as a +$0.05 above the pet every fifth spot, without the coin sound) |
 | Vacuuming a poop | about $0.06–$0.17 (about $0.10 average; bigger fish leave bigger poop that pays more) |
 | Scrubbing up an empty snail shell | $0.20 |
 | Skimming duckweed | $0.08 per full raft's worth skimmed off (paid in small steps as you brush) |
@@ -19,6 +20,9 @@ Money is shown beside the ring in the top-left. Ways to earn:
 Poop size follows the fish's size (species size times its own 0.85–1.15× variation), so a big goldfish leaves a
 big poop and a tetra a tiny one. Uneaten rotted food leaves small poop. Bigger poop and bigger algae spots also give
 back more cleanliness when scrubbed.
+
+Algae your pets eat pays far less than scrubbing it yourself, and it can't be farmed: new algae only grows as the
+tank gets dirtier, and every spot eaten makes it a little cleaner.
 
 The check-in score combines cleanliness, oxygen, temperature comfort, fish happiness and hunger. Below roughly 45%
 the parent says the tank "needs some love" and pays nothing. Overcrowding cuts the payout. Only living fish count
