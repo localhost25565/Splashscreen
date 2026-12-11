@@ -156,33 +156,44 @@ export function pottedPlant(x: number, y: number, z: number, s: number, leaves =
 // ------------------------------------------------------------------ penguin plush
 
 /**
- * A medium (about 33 cm) penguin soft toy in a knitted beanie, sitting on the floor of its own frame (y = 0) facing +z: a
- * chubby black body and head with a white face and belly, round eyes, pink cheeks, a flat yellow beak and feet, stubby
- * arms and a little cross stitched on its tummy. Smooth soft ellipsoids all overlapping, so nothing floats.
+ * A medium (about 35 cm) penguin soft toy in a pale blue fleece hooded jacket, standing on y = 0 and facing +z: a fluffy
+ * round body with a blue zip and two pockets, big round flipper arms, a white fur-trimmed hood with a pompom, a white face
+ * with a grey-blue forehead, black bead eyes, an orange beak and orange webbed feet. Soft ellipsoids that overlap, with a faint
+ * speckle in the colour for the fleece, so nothing floats.
  */
-export function penguin(hat = 0xd8352f): BufferGeometry[] {
-  const BLACK = 0x23262c, WHITE = 0xf6f3ee, YELLOW = 0xf2c230;
-  const blob = (c: V3, r: V3, hex: number, rot: V3 = [0, 0, 0]) =>
-    paint(new SphereGeometry(1, 20, 14).scale(...r).rotateX(rot[0]).rotateY(rot[1]).rotateZ(rot[2]).translate(...c), (_x, py, _z, o) => o.setHex(hex).offsetHSL(0, 0, (py - c[1]) / (r[1] * 2 + 1e-3) * 0.08), true);
+export function penguin(): BufferGeometry[] {
+  const BLUE = 0xb4cdee, PALE = 0xd3e3f5, WHITE = 0xf8f9fc, ZIP = 0x2276d2, ORANGE = 0xf4a621;
+  const blob = (c: V3, r: V3, hex: number, rot: V3 = [0, 0, 0], fluff = 0.035) =>
+    paint(new SphereGeometry(1, 22, 16).scale(...r).rotateX(rot[0]).rotateY(rot[1]).rotateZ(rot[2]).translate(...c), (x, py, z, o) => {
+      o.setHex(hex).offsetHSL(0, 0, (py - c[1]) / (r[1] * 2 + 1e-3) * 0.07 + (hash(x * 31 + py * 17 + z * 53) - 0.5) * fluff * 2);
+    }, true);
   const out: BufferGeometry[] = [
-    blob([0, 1.0, 0], [1.0, 1.05, 0.88], BLACK), // body
-    blob([0, 0.98, 0.5], [0.66, 0.8, 0.45], WHITE), // belly
-    blob([0, 2.15, 0.05], [1.12, 0.92, 1.0], BLACK), // head
-    blob([0, 2.05, 0.4], [0.86, 0.72, 0.62], WHITE), // face
-    blob([-0.4, 2.2, 0.9], [0.1, 0.125, 0.06], 0x14151a), // eyes
-    blob([0.4, 2.2, 0.9], [0.1, 0.125, 0.06], 0x14151a),
-    blob([-0.62, 1.93, 0.78], [0.19, 0.12, 0.06], 0xf2a3a3), // cheeks
-    blob([0.62, 1.93, 0.78], [0.19, 0.12, 0.06], 0xf2a3a3),
-    blob([0, 1.99, 1.0], [0.27, 0.13, 0.21], YELLOW), // beak
-    blob([-0.46, 0.08, 0.62], [0.4, 0.1, 0.52], YELLOW), // feet
-    blob([0.46, 0.08, 0.62], [0.4, 0.1, 0.52], YELLOW),
-    blob([-1.02, 1.2, 0.1], [0.24, 0.55, 0.32], BLACK, [0, 0, 0.38]), // arms
-    blob([1.02, 1.2, 0.1], [0.24, 0.55, 0.32], BLACK, [0, 0, -0.38]),
-    blob([0, 2.62, -0.02], [1.14, 0.62, 1.04], hat), // the beanie: a dome and a ribbed band
-    blob([0, 2.42, 0.0], [1.17, 0.2, 1.07], hat).translate(0, 0, 0),
+    blob([0, 1.05, 0], [1.08, 1.1, 0.92], PALE), // body (the jacket)
+    blob([0, 2.4, -0.28], [1.14, 0.98, 0.88], BLUE), // hood (set back, so the face looks out of it)
+    blob([0, 3.02, -0.34], [0.66, 0.58, 0.6], BLUE), // its soft peak
+    blob([0, 3.52, -0.36], [0.3, 0.28, 0.3], WHITE, [0, 0, 0], 0.05), // the pompom
+    blob([0, 2.2, 0.28], [1.02, 0.9, 0.6], WHITE, [0, 0, 0], 0.05), // the white fur trim round the face
+    blob([0, 2.15, 0.55], [0.8, 0.67, 0.56], WHITE), // the face
+    blob([0, 2.68, 0.88], [0.38, 0.19, 0.1], 0xaab7cb), // grey-blue forehead
+    blob([-0.43, 2.27, 1.0], [0.075, 0.1, 0.05], 0x141519), // bead eyes
+    blob([0.43, 2.27, 1.0], [0.075, 0.1, 0.05], 0x141519),
+    blob([0, 2.02, 1.1], [0.3, 0.14, 0.22], ORANGE, [0.1, 0, 0]), // beak
+    blob([-1.17, 1.2, 0.04], [0.4, 0.62, 0.44], BLUE, [0, 0, 0.22], 0.05), // flipper arms
+    blob([1.17, 1.2, 0.04], [0.4, 0.62, 0.44], BLUE, [0, 0, -0.22], 0.05),
+    blob([-0.58, 0.08, 0.68], [0.44, 0.1, 0.5], ORANGE, [0, 0.25, 0]), // webbed feet, toes spread
+    blob([0.58, 0.08, 0.68], [0.44, 0.1, 0.5], ORANGE, [0, -0.25, 0]),
   ];
-  // the little x stitched on its tummy
-  for (const a of [Math.PI / 4, -Math.PI / 4]) out.push(paint(new BoxGeometry(0.3, 0.04, 0.03).rotateZ(a).translate(0, 0.98, 0.93), col(0x5a3a2a)));
+  for (const sx of [-1, 1]) {
+    for (const t of [-0.4, 0, 0.4]) out.push(blob([sx * (0.58 + t * 0.55), 0.07, 1.12 - Math.abs(t) * 0.12], [0.15, 0.08, 0.22], ORANGE, [0, sx * 0.25 + t * 0.4, 0]));
+    // a blue patch pocket on each side of the zip
+    out.push(blob([sx * 0.62, 0.7, 0.7], [0.2, 0.11, 0.05], ZIP, [0.4, 0, sx * -0.15], 0.02));
+  }
+  // the zip down the front: a row of little beads following the belly's curve, with a pull at the top
+  for (let i = 0; i <= 15; i++) {
+    const y = 0.2 + i * 0.115, k = (y - 1.05) / 1.1;
+    out.push(blob([0, y, 0.92 * Math.sqrt(Math.max(0.02, 1 - k * k)) + 0.02], [0.05, 0.075, 0.035], ZIP, [0, 0, 0], 0.01));
+  }
+  out.push(blob([0, 1.98, 0.68], [0.07, 0.12, 0.04], 0x1b5fae, [0, 0, 0], 0.01)); // the zip pull
   return out;
 }
 
@@ -224,7 +235,7 @@ export function bed(): Part[] {
     return pillow(4.8, 1.5, d).applyMatrix4(place(x, yT + (d / 2) * Math.sin(tilt) - 0.02, headFace + (d / 2) * Math.cos(tilt) + 0.12, yaw, tilt));
   };
   soft.push(lean(-2.55, 0.7, 0.2), lean(2.4, 1.05, -0.08));
-  soft.push(...penguin().map((g) => g.applyMatrix4(place(0.9, yT + 0.45, 6.6, 0.12, -0.05))));
+  soft.push(...penguin().map((g) => g.applyMatrix4(place(4.1, yT + 0.45, 5.2, -0.8, -0.04)))); // by the wall (+x side), turned toward the tank
 
   // the duvet: one sheet draped over the mattress, its hem hanging over the open side and the foot (on the wall side it
   // stops just past the rounded edge: nobody sees down there)
