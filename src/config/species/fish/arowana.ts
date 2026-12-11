@@ -5,7 +5,7 @@ export const arowana: SpeciesDef = {
   id: "arowana",
   kind: "fish",
   scientific: "Osteoglossum bicirrhosum",
-  name: "Silver Arowana",
+  name: "Arowana",
   price: 3500,
   blurb: "A long, silver surface cruiser with big scales and chin barbels.",
   facts: ["Upturned mouth for snatching things at the surface", "Two barbels on the chin feel for prey", "Big, mirror-like scales"],
@@ -24,7 +24,12 @@ export const arowana: SpeciesDef = {
   section: "rare",
   lore: "A big, shy predator that patrols just under the surface, watching for insects and small fish. Anything that fits in its mouth is food, and it can leap clear of the water, so a lid helps.",
   needs: "Plenty of room, warm water (24–30 °C) and no small fish for tank mates. It likes a lid over the tank.",
-  variants: [{ id: "silver", name: "Silver" }],
+  variants: [
+    { id: "silver", name: "Silver", weight: 5 },
+    { id: "green", name: "Green", extra: 1000, weight: 2 },
+    { id: "golden", name: "Golden", extra: 2500, weight: 2 },
+    { id: "red", name: "Super Red", extra: 4000, weight: 1 },
+  ],
   stock: [1, 2],
   habitat({ crowd }) {
     let need = 1, note: string | null = null;

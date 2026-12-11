@@ -24,7 +24,14 @@ export const angel: SpeciesDef = {
   section: "rare",
   lore: "A calm, stately cichlid that glides slowly between tall plants. Peaceful with its own size, but tiny fish such as tetras fit in its mouth.",
   needs: "Warm water (24–29 °C), some tall plants to glide between, and no tiny fish for tank mates.",
-  variants: [{ id: "silver", name: "Silver" }],
+  variants: [
+    { id: "silver", name: "Silver", weight: 5 },
+    { id: "zebra", name: "Zebra", extra: 200, weight: 3 },
+    { id: "gold", name: "Gold", extra: 300, weight: 3 },
+    { id: "blue", name: "Blue", extra: 500, weight: 2 },
+    { id: "koi", name: "Koi", extra: 800, weight: 1 },
+    { id: "marble", name: "Marble", extra: 400, weight: 2 },
+  ],
   stock: [1, 3],
   habitat({ plants, crowd }) {
     let need = 1, note: string | null = null;

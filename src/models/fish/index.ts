@@ -12,8 +12,8 @@ import { bodyGeometry, eye, fin, pectoral, sample, type FinKit, type FinShade, t
 import { buildCritter } from "../critters";
 import { guppy, guppyDesign } from "./designs/guppy";
 import { silverDollar } from "./designs/silverDollar";
-import { angelfish } from "./designs/angelfish";
-import { arowana } from "./designs/arowana";
+import { angelDesign } from "./designs/angelfish";
+import { arowanaDesign } from "./designs/arowana";
 import { buildDwarfFrog } from "./rigs/dwarfFrog";
 import { buildAxolotl } from "./rigs/axolotl";
 import { buildMuskTurtle } from "./rigs/muskTurtle";
@@ -34,8 +34,6 @@ export const FISH_DESIGNS: Partial<Record<SpeciesId, FishDesign>> = {
   kuhli: kuhliLoach,
   silver: silverDollar,
   barb: tigerBarb,
-  angel: angelfish,
-  arowana,
 };
 
 /** species with a hand-built rig instead of a FishDesign (own parts and animation; see dwarfFrog.ts) */
@@ -260,6 +258,8 @@ export function designFor(species: SpeciesId, variant?: string, seed?: number): 
   if (species === "betta") return bettaDesign(variant, seed);
   if (species === "guppy") return guppyDesign(variant, seed);
   if (species === "glofish") return glofishDesign(variant);
+  if (species === "angel") return angelDesign(variant);
+  if (species === "arowana") return arowanaDesign(variant);
   return FISH_DESIGNS[species]!;
 }
 
