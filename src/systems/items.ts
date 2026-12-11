@@ -71,8 +71,9 @@ const _up = new Vector3(0, 1, 0);
 const _n = new Vector3();
 const _tilt = new Quaternion();
 
-/** where the Basking Platform hangs: on the back glass */
-const GLASS_Z = () => -TANK.d / 2 + 0.06;
+/** the Basking Platform hangs on the left (-1) or right (+1) end glass; this is where its origin sits */
+const GLASS_X = (side: number) => side * (TANK.w / 2 - 0.05);
+const glassSide = (x: number) => (x >= 0 ? 1 : -1);
 
 export class ItemSystem {
   readonly group = new Group();
@@ -108,14 +109,14 @@ export class ItemSystem {
   }
 
   private addMesh(it: ItemSave) {
-    if (it.id === "basking") { it.rot = 0; it.z = GLASS_Z(); } // hangs on the back glass, facing out
+    if (it.id === "basking") { const side = glassSide(it.x); it.x = GLASS_X(side); it.rot = side > 0 ? Math.PI : 0; } // hangs on an end glass, facing in
     const m = meshFor(it.id);
     m.position.set(it.x, this.baseY(it), it.z);
     m.rotation.order = "YXZ";
     m.rotation.y = it.rot;
     m.userData.uid = it.uid;
     m.userData.floating = !!catalogById(it.id).floating || it.id === "basking"; // both ride at the water line
-    m.userData.glass = it.id === "basking"; // hangs on the back glass: it only slides sideways
+    m.userData.glass = it.id === "basking"; // hangs on an end glass: it only slides along it
     this.poseUproot(it, m);
     this.applySize(it, m);
     castShadows(m);
@@ -275,12 +276,13 @@ export class ItemSystem {
     }
     if (!best) return false;
     const L = baskingLayout();
-    const at = (v: Vector3, lx: number, y: number, lz = L.deckD / 2) => v.set(best!.x + lx, TANK.h + y, best!.z + lz);
-    at(out, L.deckW / 2, L.deckTop);
+    const cs = Math.cos(best.rot), sn = Math.sin(best.rot); // out from the glass: +x on the left glass, -x on the right
+    const at = (v: Vector3, lx: number, y: number) => v.set(best!.x + lx * cs, TANK.h + y, best!.z - lx * sn);
+    at(out, L.deckL * 0.55, L.deckTop);
     if (path) {
       const pts: [number, number][] = [[L.footX, L.footY]];
-      for (let k = 1; k <= 3; k++) pts.push([-L.rampRun * (1 - k / 4), L.deckTop - L.rampDrop * (1 - k / 4)]); // up the ramp
-      pts.push([0.3, L.deckTop]);
+      for (let k = 1; k <= 3; k++) pts.push([L.deckL + L.rampRun * (1 - k / 4), L.deckTop - L.rampDrop * (1 - k / 4)]); // up the ramp
+      pts.push([L.deckL - 0.3, L.deckTop]);
       pts.forEach(([lx, y], i) => at((path[i] ??= new Vector3()), lx, y));
       path.length = pts.length;
     }
@@ -439,7 +441,7 @@ export class ItemSystem {
     const c = catalogById(id);
     const spot = this.freeSpot(c.radius ?? 0.4);
     const it: ItemSave = { uid: this.s.nextId++, id, x: +spot.x.toFixed(2), z: +spot.z.toFixed(2), rot: +(Math.random() * 6.28).toFixed(2) };
-    if (id === "basking") { it.rot = 0; it.z = GLASS_Z(); }
+    if (id === "basking") { const side = Math.random() < 0.5 ? -1 : 1; it.x = GLASS_X(side); it.rot = side > 0 ? Math.PI : 0; it.z = +((Math.random() - 0.5) * (TANK.d - 1.8)).toFixed(2); }
     this.s.items.push(it);
     this.addMesh(it);
     this.refreshObstacles();
@@ -514,13 +516,23 @@ export class ItemSystem {
     if (!this.ray.ray.intersectPlane(this.plane, this.hit)) return;
     const e = d.ext;
     const pad = 0.04;
+    if (d.mesh.userData.glass) {
+      // the platform stays on an end glass: dragging to the other half of the tank moves it over to the other glass
+      const side = glassSide(this.hit.x);
+      d.it.x = GLASS_X(side);
+      const rot = side > 0 ? Math.PI : 0;
+      (d.it as ItemSave).rot = rot;
+      d.mesh.rotation.y = rot;
+      d.it.z = MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 + 0.6, TANK.d / 2 - 0.6);
+      d.mesh.position.set(d.it.x, TANK.h, d.it.z);
+      return;
+    }
     d.it.x = MathUtils.clamp(this.hit.x + d.offX, -TANK.w / 2 - e.x0 + pad, TANK.w / 2 - e.x1 - pad);
     if (d.gear && !d.gear.free) {
       // filter, heater, chiller and feeder stay on the back glass / rim: they only slide sideways
       d.mesh.position.x = d.it.x;
       return;
     }
-    if (d.mesh.userData.glass) { d.mesh.position.x = d.it.x; return; } // the platform is stuck to the back glass: it only slides sideways
     // dragging up pushes the item toward the back, down brings it forward
     d.it.z = MathUtils.clamp(d.startZ + (screenY - d.startY) * 0.012, -TANK.d / 2 - e.z0 + pad, TANK.d / 2 - e.z1 - pad);
     if (d.gear) d.mesh.position.set(d.it.x, floorHeight(d.it.x, d.it.z) - 0.04, d.it.z); // the bubbler stone
@@ -539,7 +551,7 @@ export class ItemSystem {
   /** Turn a placed item by whole 45° steps (+1 = clockwise seen from above), snapping to the 8 compass directions. */
   rotate(it: ItemSave, steps: number) {
     const m = this.meshes.get(it.uid);
-    if (!m || it.id === "basking") return; // it can't turn: it hangs on the glass
+    if (!m || it.id === "basking") return; // it can't turn: it hangs on an end glass
     const n = ((Math.round(it.rot / ROT_STEP) - steps) % ROT_STEPS + ROT_STEPS) % ROT_STEPS;
     it.rot = +(n * ROT_STEP).toFixed(4);
     m.rotation.y = it.rot;
