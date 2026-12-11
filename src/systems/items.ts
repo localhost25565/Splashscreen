@@ -281,7 +281,7 @@ export class ItemSystem {
     at(out, L.deckL * 0.55, L.deckTop);
     if (path) {
       const pts: [number, number][] = [[L.footX, L.footY]];
-      for (let k = 1; k <= 3; k++) pts.push([L.deckL + L.rampRun * (1 - k / 4), L.deckTop - L.rampDrop * (1 - k / 4)]); // up the ramp
+      for (let k = 1; k <= 3; k++) pts.push([L.deckL + L.rampRun * (1 - k / 4), L.deckTop + L.curve(1 - k / 4)]); // up the ramp
       pts.push([L.deckL - 0.3, L.deckTop]);
       pts.forEach(([lx, y], i) => at((path[i] ??= new Vector3()), lx, y));
       path.length = pts.length;
