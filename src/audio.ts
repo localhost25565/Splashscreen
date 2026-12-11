@@ -433,26 +433,21 @@ class AudioEngine {
     this.tone(200, 0.4, { vol: 0.12, slideTo: 500 });
   }
   /**
-   * wallpaper mode begins: a soft plunge and a swell of water, ripple rings spreading out, then a run of bubbles rising in
-   * pitch (a pentatonic climb, so the burble is musical) and two bright bubbles at the top
+   * wallpaper mode begins: a soft plunge and a swell of water, ripple rings spreading out, then two bright bubbles at the top
    */
   wallEnter() {
     if (!this.ok("wall", 600)) return;
     this.wash(0.85, 400, 3800, 0.3); // the water swelling and splashing
     this.tone(120, 0.5, { vol: 0.24, slideTo: 62 }); // the soft thump of it
     [330, 440, 587].forEach((f, i) => this.ring(f, 0.1 + i * 0.16, 0.12, 1.2)); // rings spreading
-    const climb = [523, 587, 659, 784, 880, 1047, 1175, 1319]; // C major pentatonic, going up
-    climb.forEach((f, i) => this.bloop(f * (0.97 + Math.random() * 0.06), 0.28 + i * 0.075 + Math.random() * 0.025, 0.1 + i * 0.008, 0.07 + Math.random() * 0.03));
     this.bloop(1568, 0.95, 0.12, 0.1);
     this.bloop(2093, 1.05, 0.09, 0.08);
   }
-  /** wallpaper mode ends: bubbles step back down, the water drains with a glug and rings settle with one last big bubble */
+  /** wallpaper mode ends: the water drains with a glug and rings settle with one last big bubble */
   wallExit() {
     if (!this.ok("wall", 600)) return;
-    const down = [1319, 1047, 880, 784, 659, 523];
-    down.forEach((f, i) => this.bloop(f * (0.97 + Math.random() * 0.06), i * 0.07 + Math.random() * 0.02, 0.1, 0.07 + Math.random() * 0.03));
-    this.wash(0.7, 3200, 280, 0.26, 0.2); // draining away
-    this.tone(260, 0.35, { vol: 0.14, slideTo: 110, delay: 0.25 }); // the glug
+    this.wash(0.7, 3200, 280, 0.26, 0.0); // draining away
+    this.tone(260, 0.35, { vol: 0.14, slideTo: 110, delay: 0.05 }); // the glug
     this.ring(392, 0.35, 0.1, 1.1);
     this.ring(262, 0.5, 0.1, 1.2);
     this.bloop(330, 0.62, 0.17, 0.13); // one last big, low bubble

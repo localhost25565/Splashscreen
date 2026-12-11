@@ -8,6 +8,7 @@ import { BETTA_BANDS, BETTA_PATTERNS, BETTA_TAILS, bettaVariant, colorsFor, pars
 import { GUPPY_COLORS, GUPPY_PATTERNS, GUPPY_TAILS, guppyVariant, parseGuppy, type GuppyLook } from "./fish/guppy";
 import { CRAYFISH_COLORS, CRAYFISH_PATTERNS } from "./crabs/crayfish";
 import { pickWeighted } from "./util";
+export { mixedTank, stressFrom } from "./interactions";
 
 import { betta } from "./fish/betta";
 import { guppy } from "./fish/guppy";

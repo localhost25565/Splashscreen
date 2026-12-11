@@ -27,7 +27,6 @@ export const tetra: SpeciesDef = {
     let need = 1, note: string | null = null;
     if (count.tetra < 2) { need = 0.3; note = "Lonely! Neon tetras need a school of 3 or more"; }
     else if (count.tetra < 3) { need = 0.65; note = "Wants more tetra friends (3 or more)"; }
-    if (count.betta > 0) { need -= 0.2; note ??= "Nervous: a betta nips at it"; }
     return { need, note };
   },
 };

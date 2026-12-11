@@ -1,6 +1,6 @@
 // Splashscreen: pet fish tank game. Bootstrap + main loop.
 import { Color, MathUtils, MeshBasicMaterial, Plane, Raycaster, Vector2, Vector3 } from "three";
-import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed, TANK_SIZES, tankAtLeast, TANK_UPGRADES, MAX_TANKS, extraTankPrice } from "./config";
+import { FISH_NAMES, HUNGER_PACE, MAX_FISH, LIGHT_MOON, LIGHT_WHITE, MAX_ITEMS, PAY, SPECIES, TANK, catalogById, type FoodType, type SpeciesId, GLOFISH_COLORS, mixedTank, normalizeVariant, petTitle, randomSeed, randomVariant, sizeFromSeed, TANK_SIZES, tankAtLeast, TANK_UPGRADES, MAX_TANKS, extraTankPrice } from "./config";
 import { Critter, createPet, type Pet, type PetWorld } from "./entities/pets";
 import { CameraRig, BOOST } from "./controls/player";
 import { BEAM, castShadows, createStage, floorHeight, MURK_BROWN, MURK_GREEN, WATER_BROWN, WATER_CLEAN, WATER_DIRTY } from "./scene/stage";
@@ -910,8 +910,9 @@ function removeCorpse(f: Pet) {
 /** What each species needs from the tank (plants, friends, space, no bullies) → f.need 0..1 and a note for the info card. */
 function speciesNeeds(f: Pet, count: Record<SpeciesId, number>, crowd: number) {
   const r = f.def.habitat?.({ count, plants: plantStats.count, crowd, cleanliness: state.env.cleanliness }) ?? { need: 1, note: null };
-  f.need = Math.max(0.2, r.need);
-  f.note = f.need < 0.95 ? r.note : null;
+  const mix = mixedTank(f.def, count); // bullies and hunters in the same tank (config/species/interactions.ts)
+  f.need = Math.max(0.2, r.need - mix.penalty);
+  f.note = f.need < 0.95 ? (mix.note && mix.penalty >= 1 - r.need ? mix.note : r.note ?? mix.note) : null; // whichever problem is the bigger one
 }
 
 const poopAt = new Vector3();
@@ -1035,7 +1036,7 @@ function tryPredation() {
     if (hunter.hunger > 85 && Math.random() < 0.6) continue; // full up
     if (Math.random() > pr.chance) continue;
     const prey = fish.filter((v) => {
-      if (v === hunter || v.dead || v.def.predator) return false;
+      if (v === hunter || v.dead || (v.def.predator && v.def.kind === "shrimp")) return false; // (crabs and crayfish stay out of each other's way)
       const d = v.def;
       if (d.kind === "snail") return !!pr.snails;
       if (d.kind === "shrimp") return pr.shrimp === "any" || (pr.shrimp === "small" && (v.grow < 1 || d.size <= 0.3)) || (pr.shrimp === "baby" && v.grow < 1);
@@ -1059,7 +1060,7 @@ function tryPredation() {
       if (victim.def.kind === "snail") dropShell(victim);
       else victim.dispose();
       hunter.hunger = Math.min(100, hunter.hunger + 30);
-      hud.toast(`🦀 ${who} caught ${victim.name} the ${victim.def.name.toLowerCase()}!`, "sick");
+      hud.toast(`${hunter.def.kind === "shrimp" ? "🦀" : "🐟"} ${who} caught ${victim.name} the ${victim.def.name.toLowerCase()}!`, "sick");
     }
     save();
   }

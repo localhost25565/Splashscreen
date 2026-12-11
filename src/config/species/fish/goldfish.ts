@@ -18,14 +18,14 @@ export const goldfish: SpeciesDef = {
   tempMax: 24,
   depth: [0.15, 0.7],
   schooling: false,
-  lore: "Messy bottom-feeder: pecks the gravel, leaves extra waste and sometimes digs up plants.",
+  predator: { chance: 0.1, shrimp: "small", fish: "fry" }, // eats anything that fits in its mouth
+  lore: "Messy bottom-feeder: pecks the gravel, leaves extra waste and sometimes digs up plants. Will snap up small shrimp and fish fry.",
   needs: "Lots of room (an uncrowded tank) and cool water.",
   variants: [{ id: "classic", name: "Orange Fantail" }],
   stock: [1, 3],
   messy: 1.4,
-  habitat({ count, crowd }) {
+  habitat({ crowd }) {
     let need = 1, note: string | null = null;
-    if (count.betta > 0) { need -= 0.2; note = "Nervous: a betta nips at it"; }
     if (crowd > 0.85) { need = Math.max(0.3, 1 - (crowd - 0.85) * 1.2); note = "Wants more room: the tank is crowded"; }
     return { need, note };
   },

@@ -4,7 +4,7 @@
 // Species with habits of their own (territory, darting, digging…) extend this class in species/ and override the
 // protected hooks: speciesLife, cool, interrupt, stroke, sleepsAtNight, pickWander, pose and finAmp.
 import { MathUtils, Vector3 } from "three";
-import { TANK, type SpeciesId } from "../../config";
+import { TANK, stressFrom, type SpeciesId } from "../../config";
 import { Pet } from "./pet";
 import { inRoom, type Obstacle, type PetWorld } from "./world";
 
@@ -39,6 +39,9 @@ export class Fish extends Pet {
   protected chaseCool = 4 + Math.random() * 10;
   private chaseHostile = false;
   private chaseBit = false;
+  /** what a hostile chase's bite costs: health and happiness (a betta's hurts most) */
+  private biteHp = 7;
+  private biteMood = 12;
   /** seconds left bolting from an attack, and an all-out swimming speed for this frame (0 = normal) */
   private boltT = 0;
   private boltSpeed = 0;
@@ -228,7 +231,7 @@ export class Fish extends Pet {
       }
     }
     // 0b. species-specific life: territory, gulping air, pecking, darting…
-    if (!sleepy && !this.sick && (this.chase(w, dt) || this.speciesLife(w, dt))) return;
+    if (!sleepy && !this.sick && (this.chase(w, dt) || this.speciesLife(w, dt) || this.nip(w, dt))) return;
 
     // 1. curiosity: for a moment, loosely trail the player's fish
     if (!pl || pl === this || pl.dead || this.sick) this.curiousT = 0;
@@ -393,14 +396,41 @@ export class Fish extends Pet {
   }
 
   /** Start chasing `t`: a hostile chase ends in a nip, a playful one is just tag. */
-  protected startChase(t: Pet, hostile: boolean) {
+  protected startChase(t: Pet, hostile: boolean, hp = 7, mood = 12) {
     this.chaseTarget = t;
+    this.biteHp = hp;
+    this.biteMood = mood;
     this.chaseHostile = hostile;
     this.chaseBit = false;
     this.chaseT = 3 + Math.random() * 2.5;
     this.chaseCool = 14 + Math.random() * 12;
     // the other one makes a run for it (a little slower in a game of tag)
     if (t instanceof Fish) t.bolt(this.pos, this.chaseT, hostile ? 2.7 : 2);
+  }
+
+  /**
+   * A fin nipper (tiger barbs) picks on a fish it stresses (see config/species/interactions.ts) that swims close: it chases it
+   * and bites once. A gang of fewer than five is twice as quick to start trouble. True when it set off after someone.
+   */
+  private nip(w: PetWorld, dt: number): boolean {
+    const n = this.def.nips;
+    if (!n || this.chaseCool > 0) return false;
+    let own = 0;
+    for (const o of w.fish) if (o.def.id === this.def.id && !o.dead) own++;
+    if (Math.random() > dt * n.rate * (own < 5 ? 2 : 1)) return false;
+    const mine = { [this.def.id]: own } as Record<SpeciesId, number>;
+    let victim: Pet | null = null, bd = 2.6 * 2.6;
+    for (const o of w.fish) {
+      if (o === this || o.dead || o.def.kind !== "fish" || o.def.id === this.def.id) continue;
+      const d2 = o.pos.distanceToSquared(this.pos);
+      if (d2 < bd && stressFrom(this.def.id, o.def, mine) > 0.2) { bd = d2; victim = o; }
+    }
+    if (!victim) {
+      this.chaseCool = 4 + Math.random() * 4; // nobody worth the trouble: look again in a few seconds
+      return false;
+    }
+    this.startChase(victim, true, n.dmg, n.mood);
+    return true;
   }
 
   /** An ongoing chase (hostile bettas, playful guppies). True while it is chasing. */
@@ -419,8 +449,8 @@ export class Fish extends Pet {
       // the bite: the victim bolts, and any schooling fish nearby scatter too
       if (t instanceof Fish) t.bolt(this.pos, 1.8);
       // ...fin damage and stress, like a real betta (once per chase; it keeps after them a moment)
-      t.health = Math.max(0, t.health - 7);
-      t.happiness = Math.max(0, t.happiness - 12);
+      t.health = Math.max(0, t.health - this.biteHp);
+      t.happiness = Math.max(0, t.happiness - this.biteMood);
       for (const o of w.fish) if (o !== this && o !== t && o.def.schooling && o.pos.distanceToSquared(t.pos) < 1.8 * 1.8) o.scare(this.pos, 1.6);
       w.puff(this.pos.x, this.pos.y, this.pos.z);
       this.chaseBit = true;

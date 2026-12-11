@@ -56,7 +56,6 @@ own project.
 - **Screenshot mode:** a clean, UI-free camera with a photo button.
 - **A fish journal:** each fish gets stats, a birthday and a favourite food, plus a memorial list for fish that have died.
 - **A first-time tutorial,** since death makes the game less forgiving.
-- **Mixed-tank rules:** more interactions between species (for example, which fish bully which).
 - **Supplies on the store shelves:** show Supplies as another shelf on the Pet Store wall, below the tank shelves,
   instead of a separate Supplies button. Cheapest version: keep the 2D shop grid and make the shelf a tappable sign or
   crate that opens it. Full version: 3D jars, medicine, plants and gear on the shelf with stock cards. That takes

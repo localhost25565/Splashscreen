@@ -26,7 +26,8 @@ export const axolotl: SpeciesDef = {
   tempMax: 21,
   depth: [0.0, 0.3],
   schooling: false,
-  lore: "A gentle, slow salamander that keeps its feathery gills for life. It strolls the bottom, glides, and gulps air now and then.",
+  predator: { chance: 0.12, shrimp: "small", fish: "fry" }, // gulps down small shrimp and fry
+  lore: "A gentle, slow salamander that keeps its feathery gills for life. It strolls the bottom, glides, and gulps air now and then. Eats small shrimp and fry.",
   needs: "Cool water (14-21°C: a chiller helps), treat pellets only, and no fin-nipping tank mates.",
   variants: AXOLOTL_COLORS.map((c) => ({ id: c.id, name: c.name, weight: c.weight, extra: c.id === "copper" ? 1500 : c.id === "golden" || c.id === "melanoid" ? 500 : 0 })),
   stock: [1, 1],
@@ -36,10 +37,8 @@ export const axolotl: SpeciesDef = {
   /** only about 1 delivery in 4 brings one */
   rare: 0.25,
   messy: 1.3,
-  habitat({ count, plants }) {
+  habitat({ plants }) {
     let need = 1, note: string | null = null;
-    if (count.barb > 0) { need -= 0.4; note = "Stressed: tiger barbs nip its gills"; }
-    if (count.betta > 0) { need -= 0.2; note ??= "Stressed: a betta nips at it"; }
     if (plants < 1) { need -= 0.15; note ??= "Likes plants to hide in"; }
     return { need, note };
   },

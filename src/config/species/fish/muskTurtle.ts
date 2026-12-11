@@ -19,16 +19,16 @@ export const muskTurtle: SpeciesDef = {
   tempMax: 28,
   depth: [0.0, 0.25],
   schooling: false,
+  predator: { chance: 0.1, snails: true, shrimp: "small", fish: "fry" }, // a snail and shrimp eater
   lore: "A shy, curious little turtle (the stinkpot) that plods along the gravel and rests wedged in plants. It rarely leaves the water: a haul-out spot or a branch near the surface is nice for resting and UV, but many go months without fully coming out.",
-  needs: "Mostly water, with a small haul-out spot or branch near the surface (optional), plants to hide in, and no nippy tank mates.",
+  needs: "Mostly water (no small shrimp, snails or fry as tank mates: it eats them), with a small haul-out spot or branch near the surface (optional), plants to hide in, and no nippy tank mates.",
   variants: [{ id: "common", name: "Common" }],
   stock: [1, 2],
   section: "amphibians",
   rare: 0.4,
   messy: 1.5,
-  habitat({ count, plants }) {
+  habitat({ plants }) {
     let need = 1, note: string | null = null;
-    if (count.barb > 0) { need -= 0.3; note = "Stressed: tiger barbs nip at it"; }
     if (plants < 1) { need -= 0.2; note ??= "Likes plants and cover to hide in"; }
     return { need, note };
   },

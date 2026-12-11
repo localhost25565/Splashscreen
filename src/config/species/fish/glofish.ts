@@ -38,8 +38,6 @@ export const glofish: SpeciesDef = {
     let need = 1, note: string | null = null;
     if (n < 2) { need = 0.3; note = "Lonely! GloFish need a school of 3 or more"; }
     else if (n < 3) { need = 0.65; note = "Wants more GloFish friends (3 or more)"; }
-    if (count.betta > 0) { need -= 0.2; note ??= "Nervous: a betta nips at it"; }
-    if (count.barb > 0) { need -= 0.15; note ??= "Nervous: tiger barbs nip its fins"; }
     return { need, note };
   },
 };

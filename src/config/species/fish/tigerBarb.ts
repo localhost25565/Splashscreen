@@ -18,6 +18,7 @@ export const barb: SpeciesDef = {
   tempMax: 27,
   depth: [0.2, 0.75],
   schooling: true,
+  nips: { rate: 0.12, dmg: 3, mood: 9 },
   lore: "Energetic shoaler that darts about in a stripy gang. Kept alone or in a small group it nips the fins of slower fish.",
   needs: "A school of 5 or more tiger barbs. Keep them away from long-finned, slow fish.",
   variants: [{ id: "classic", name: "Striped" }],
@@ -27,7 +28,6 @@ export const barb: SpeciesDef = {
     let need = 1, note: string | null = null;
     if (count.barb < 3) { need = 0.35; note = "Lonely and nippy! Tiger barbs need a school of 5 or more"; }
     else if (count.barb < 5) { need = 0.7; note = "Wants more barb friends (5 or more)"; }
-    if (count.betta > 0) { need -= 0.15; note ??= "Edgy: a betta shares the tank"; }
     return { need, note };
   },
 };

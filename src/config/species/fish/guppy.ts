@@ -120,10 +120,9 @@ export const guppy: SpeciesDef = {
   look: guppyLook,
   stock: [2, 5],
   finBeat: 8,
-  habitat({ plants, count }) {
+  habitat({ plants }) {
     let need = 1, note: string | null = null;
     if (plants < 1) { need -= 0.3; note = "Wants plants for cover"; }
-    if (count.betta > 0) { need -= 0.35; note = "Nervous: a betta keeps chasing it"; }
     return { need, note };
   },
 };

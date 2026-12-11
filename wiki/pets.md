@@ -155,6 +155,15 @@ the pom pom crab waves its pom-poms high and often, the panther crab and the cra
   takes growing fry and baby or tiny shrimp; the **panther crab** takes snails (leaving their empty shell), any shrimp and slow or
   bottom-dwelling fish; the **dwarf crayfish** only grabs baby shrimp and *nips* slow long-finned fish (−15 health, −20 happiness, never fatal).
   A catch fills the hunter's hunger by 30 and shows a toast. Other crabs and crayfish are never prey, and the panther crab is a rare store delivery (70% chance).
+- **Mixed-tank rules:** which species bully or hunt which lives in one table, `config/species/interactions.ts`. Every pet's
+  stress comes from it (`mixedTank`, applied for all species in `speciesNeeds` in `main.ts`), so the info card says why a
+  pet is unhappy. The rules: a **betta** stresses every other fish (guppies most) and small shrimp; **tiger barbs** stress
+  slow and long-finned fish (axolotl, turtle, betta, guppy, goldfish, dwarf frog most; a gang under five is nastier); **goldfish,
+  axolotl and musk turtle** make small shrimp nervous, and the turtle small snails; the **panther crab**, **pom pom crab** and
+  **crayfish** worry the prey they hunt. Beyond stress, two behaviours are real: tiger barbs **nip** (`nips` on the species: now
+  and then one chases a fish it stresses and bites once, −3 health, −9 happiness), and the betta, goldfish, axolotl and musk
+  turtle have `predator` data too (betta: baby shrimp; goldfish and axolotl: small shrimp and fry; turtle: snails, small shrimp
+  and fry), run by the same `tryPredation` as the crabs. Crabs and crayfish still never eat each other.
 - **Controlling them (3D cam):** only the big ones: bamboo shrimp, vampire shrimp, mystery snail and panther crab. Tapping a tiny pet
   shows a message instead. Walk with the joystick and turn with the view. Shrimp swim when you push forward while
   looking up, or boost with a tail flick; snails can't dash (the dash button is hidden). Controlling a pet on the glass drops it to the gravel.

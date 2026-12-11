@@ -213,8 +213,9 @@ export const betta: SpeciesDef = {
   tempMax: 29,
   depth: [0.45, 0.95],
   schooling: false,
-  lore: "Territorial loner. Flares and chases other bettas (and long-finned guppies), and swims up to gulp air.",
-  needs: "Plants to hide in, and no other betta.",
+  predator: { chance: 0.06, shrimp: "baby" }, // a betta takes the odd baby shrimp (small ones are what it chases)
+  lore: "Territorial loner. Flares and chases other bettas (and long-finned guppies), and swims up to gulp air. Nips tank mates and may take a baby shrimp.",
+  needs: "Plants to hide in, no other betta, and no small shrimp or nervous fish for tank mates.",
   variants: [{ id: "halfmoon-solid-red", name: "Red Halfmoon" }],
   look: bettaLook,
   stock: [2, 4],

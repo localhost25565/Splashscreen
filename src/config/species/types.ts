@@ -132,6 +132,14 @@ export interface SpeciesDef {
     /** fish: "fry" eats growing ones, "slow" eats slow or bottom-dwelling ones, "nip" only hurts slow long-finned ones */
     fish?: "fry" | "slow" | "nip";
   };
+  /** a fin nipper: now and then it picks a fish it stresses (see interactions.ts) and chases it, biting once */
+  nips?: {
+    /** chance per second, while calm and off cooldown, that it picks a victim in reach (a gang under 5 is nastier) */
+    rate: number;
+    /** health and happiness a bite costs (a betta's costs 7 and 12) */
+    dmg: number;
+    mood: number;
+  };
   /** how readily it follows the player's fish out of curiosity (fish only; default 1) */
   curiosity?: number;
   /** extra lines for the store card (default: the blurb) */
