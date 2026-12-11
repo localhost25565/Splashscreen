@@ -24,9 +24,10 @@ Each fish has **hunger**, **happiness** and **health**.
 | Axolotl | *Ambystoma mexicanum* | $35 | 14–21 °C | 1.4 |
 | Silver Dollar | *Metynnis argenteus* | $9 | 22–28 °C | 1.2 |
 | African Dwarf Frog | *Hymenochirus boettgeri* | $8 | 22–28 °C | 0.4 |
+| Musk Turtle | *Sternotherus species* | $18 | 20–28 °C | 1.1 |
 
 **Sizes** are sensible rather than true to life (real goldfish and silver dollars would crowd these tanks). The betta
-(`size` 0.9) is the yardstick: axolotl 1.5, goldfish 1.55, silver dollar 1.5 and kuhli loach 1.45 are the long ones; tiger
+(`size` 0.9) is the yardstick: axolotl 1.5, goldfish 1.55, silver dollar 1.5 and kuhli loach 1.45 are the long ones; the musk turtle is 1.0; tiger
 barb 0.8, GloFish 0.75, guppy 0.62, dwarf frog 0.63 and neon tetra 0.6 are the small ones. Shrimp run from 0.27 (crystal) to 0.72 (vampire),
 crabs and crayfish from 0.2 (pom pom) to 0.42 (panther), and snails from 0.2 (pond) to 0.4 (mystery). Each pet also varies 0.85–1.15× from its seed. The sizes are the `size` values in `SPECIES`.
 

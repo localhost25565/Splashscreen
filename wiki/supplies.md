@@ -83,11 +83,10 @@ Money, food, medicine, conditioner, stats, the Pet Store's stock and the day/nig
 **The My Tanks button** under the clock is a round fishbowl icon (no text; its screen-reader label names the tank you're looking at).
 It opens the **My Tanks** list (a
 bottom drawer on phones, a side sheet on desktop) with a card for every tank: its size, pets and plants & decor against
-the size's limits, and when you last visited it. Press the **switch button** (two arrows) to go to a tank, or the pencil to **rename** any tank
-(up to 16 characters; new tanks are called Tank 2, Tank 3, …). The bubble screen covers the switch, because the scene is
-built for one tank size when the page loads (the same restart as a size upgrade). The bubbles carry straight across
-the restart, so it plays as one loading screen. The button can't be used inside the Pet
-Store or the fish cam.
+the size's limits, and when you last visited it. Tap a tank's card to go to it, or its pencil to **rename** it
+(up to 16 characters; new tanks are called Tank 2, Tank 3, …). The bubble screen covers the switch while the scene is
+rebuilt for that tank (no page reload; in wallpaper mode a ripple covers it instead). The button can't be used inside
+the Pet Store or the fish cam.
 
 **Only the tank you're looking at runs.** The others wait on the shelf and count **time away** from when you left them,
 exactly as if the game had been closed (see [Saving and time away](saving.md)): capped at an hour, and no pet dies.

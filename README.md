@@ -49,7 +49,7 @@ generated in code like everything else.
 
 ## Shrimp & snails
 
-Besides fish, the Pet Store sells freshwater shrimp (Cherry, Amano, Bamboo, Vampire, Ghost) and snails (Nerite,
+Besides fish, the Pet Store sells freshwater shrimp (Cherry, Amano, Bamboo, Vampire, Ghost, Crystal Red) and snails (Nerite,
 Mystery, Ramshorn, Malaysian Trumpet, Assassin, Bladder & Pond), plus the Pom Pom Crab, Panther Crab and Dwarf Crayfish, which hunt now and then. They crawl on the gravel and the glass, clean algae,
 breed (or get hunted by assassin snails), and the big ones (bamboo and vampire shrimp, mystery snail, panther crab) can be
 controlled in 3D. Full details are in [the wiki](wiki/pets.md).
@@ -65,6 +65,7 @@ Desktop Chrome / Edge: the install icon in the address bar.
 
 `.github/workflows/deploy.yml` builds with Bun and publishes `dist/` to GitHub Pages on every push to `main`.
 One-time setup: **Settings → Pages → Source: GitHub Actions**.
+`netlify.toml` is there to host the same build on Netlify.
 
 ## Project layout
 

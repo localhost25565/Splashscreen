@@ -36,11 +36,9 @@ On iPhone (iOS 18+) each buzz instead clicks a hidden switch-style checkbox, whi
 screen, the scene changes behind them, then they pop one by one to reveal it. It's the first thing you see (`bubbleBoot.ts` is built
 separately and inlined into the page, so it's up before the game has downloaded; on the dev server, which has no inlined
 script, `main.ts` puts it up first thing) and plays again for the Pet Store doors, tank upgrades and switching
-tanks (in wallpaper mode a tank switch uses the ripple instead). **Across a restart it is one loading screen:** before reloading, `bubbleHandoff` stores the bubbles' layout seed
-and a JPEG of the last frame in `sessionStorage`; the new page's head script shows that picture on its very first paint,
-then `bubbleBoot` rebuilds the same bubbles from the seed (their drift and bob run on the wall clock, so they carry on in
-step) and drops the picture. Until the game has drawn its first frame the page background is the loading screen's deep
-teal; the room's brown (`html.booted`) only comes in after. With Settings → Reduce motion on it's a plain fade.
+tanks (in wallpaper mode a tank switch uses the ripple instead). Upgrades and switches rebuild the scene in place, without
+reloading the page. Until the game has drawn its first frame the page background is the loading screen's deep teal; the
+room's brown (`html.booted`) only comes in after. With Settings → Reduce motion on it's a plain fade.
 
 ---
 
@@ -76,3 +74,7 @@ teal; the room's brown (`html.booted`) only comes in after. With Settings → Re
 
 `.github/workflows/deploy.yml` builds with Bun and publishes `dist/` on every push to `main`. One-time setup:
 **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+### Hosting (Netlify)
+
+`netlify.toml` builds the same `dist/` with Bun, and stops the CDN caching `sw.js` so updates still roll out.

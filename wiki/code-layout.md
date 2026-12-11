@@ -12,16 +12,17 @@ move and show mood) and the [art style](../README.md#art-style).
 ```
 index.html               app shell + HUD markup
 server.ts                static server for ./dist (bun run preview)
+netlify.toml             Netlify build and cache settings
 scripts/build.ts         production build + PWA manifest, icons and service worker
 scripts/icon.ts          procedural app icon → PNG
 src/
   main.ts                bootstrap, main loop, tools/input, economy, check-ins, predation (crabs), saving, switching tanks and moving pets
   audio.ts               music and sound effects, generated in code; recovers when the phone pauses audio (calls, lock screen, other apps)
   config/                game data, split by topic; `import … from "./config"` gets all of it (index.ts re-exports)
-    tank.ts              tank sizes and the water volume (the active tank's size, read once at load)
+    tank.ts              tank sizes and the water volume (the active tank's size; setTankSize changes it in place)
     species/             types.ts (SpeciesDef, LookCodec, HabitatContext) · index.ts (the SPECIES registry + look helpers, incl. lookParts / withLookPart for the debug spawner) · util.ts
       fish/              betta.ts (+ betta designer tables) · guppy.ts (+ guppy designer tables) · tetra.ts · glofish.ts (+ six glow colours) ·
-                         tigerBarb.ts · goldfish.ts · kuhli.ts · silverDollar.ts · axolotl.ts (+ colours) · dwarfFrog.ts (+ colour × pattern looks)
+                         tigerBarb.ts · goldfish.ts · kuhli.ts · silverDollar.ts · axolotl.ts (+ colours) · dwarfFrog.ts (+ colour × pattern looks) · muskTurtle.ts
       shrimp/            cherry · amano · bamboo · vampire · ghost · crystal
       snails/            nerite · mystery · ramshorn · trumpet · assassin · pond
       crabs/             pompom · panther · crayfish (kind "shrimp", with `predator` data)
@@ -41,6 +42,7 @@ src/
   scene/look.ts          tank backgrounds and substrate colours (the Backdrops and Substrates sections of the shop's Decor tab)
   scene/fx.ts            light shafts (tinted by the Tank Light's colour), motes and other High-quality effects
   scene/materials.ts     shared materials, plant sway + caustic shader patches
+  scene/screenRipple.ts  the full-screen ripple for wallpaper mode (a post pass, only while it plays)
   models/geo.ts          vertex-colour painting & merge helpers
   models/fish/           index.ts (assembly, registries) · kit.ts (incl. the `glow` / `shine` design options) · swimMaterial.ts (fish shader: swim wave, rim light, glow, shimmer; `fishFx`)
     designs/             one FishDesign per species: betta.ts (+ bettaTails.ts, bettaPatterns.ts), guppy.ts (+ guppyTails.ts, guppyPatterns.ts), neonTetra.ts,
@@ -50,7 +52,7 @@ src/
                          index.ts (assembly + leg / feeler / claw / pincer / tail animation)
   models/plants/         ribbonGrass.ts · fernStem.ts · swordPlant.ts · javaMoss.ts · anubias.ts · duckweed.ts (+ kit.ts)
   models/decor/          pebbleRocks.ts · stoneArch.ts · castle.ts · driftwood.ts · treasureChest.ts ·
-                         shipwreck.ts · clayPot.ts · sunkenStatue.ts · pirateShip.ts · pineappleHouse.ts (+ kit.ts)
+                         shipwreck.ts · clayPot.ts · sunkenStatue.ts · pirateShip.ts · pineappleHouse.ts · blackSeiryu.ts (+ kit.ts)
   models/gear/           bubbler.ts · heater.ts · chiller.ts · filter.ts · light.ts (Lv 1–3 looks) · feeder.ts · lid.ts (+ kit.ts, tankKit.ts)
   models/items.ts        registry: catalog id → plant / decor / gear model
   models/particles.ts    tiny shared shapes for bubbles, food, algae, waste
@@ -61,8 +63,9 @@ src/
     fish.ts              Fish: swim AI (wander, food, school, beg, gasp, curiosity, idle play, chases, night rest)
     critter.ts           Critter: crawl on gravel and glass, graze algae, hop-swim, tuck in at night, player control
     shrimp.ts · snail.ts what differs between shrimp and snails (remains, dash, withdrawing into the shell)
-    species/             Betta · Guppy · Tetra (also GloFish) · SilverDollar · Goldfish · DwarfFrog · Axolotl: each species' own habits
+    species/             Betta · Guppy · Tetra (also GloFish) · SilverDollar · Goldfish · DwarfFrog · Axolotl · MuskTurtle: each species' own habits
   controls/player.ts     2D↔3D camera rig + player swim controller + dash (costs hunger; none for snails)
+  controls/noclip.ts     debug free-fly camera, switched on from the hidden Debug panel
   systems/environment.ts water simulation
   systems/daynight.ts    6-minute day / 6-minute night cycle, night tint, in-game clock, parents' visit schedule
   systems/particles.ts   food + bubble instanced pools (food is saved)
@@ -71,7 +74,7 @@ src/
   systems/ripples.ts     surface ripples: food landing, gulps, bubble pops (instanced shader wave packets that ride the surface and bounce off the glass)
   systems/shells.ts      empty shells left by snails that died: sink, save, scrub for coins
   systems/items.ts       placing plants/decor/gear, obstacles, drag-to-move (decor and gear), uprooting
-  ui/bubbleWipe.ts       bubble loading screen (start, Pet Store doors, tank upgrade)
+  ui/bubbleWipe.ts       bubble loading screen (start, Pet Store doors, tank upgrades and switching)
   ui/bubbleBoot.ts       inlined boot script that puts the bubble screen up before the game loads
   ui/hud.ts              gauges (shown in the Tank panel), gauge warnings, money, notification banners (tap or flick up to dismiss), floating +$
   ui/icons.ts            SVG icon set, soft duotone (all UI icons; no emoji)
