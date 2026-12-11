@@ -1,6 +1,6 @@
 // Basking Platform: a turtle ramp that hangs on the left or right end glass from suction cups, like the ones sold for
 // pet turtles. A long flat turf deck juts out from the glass just under the water line (a turtle on it is about half
-// out of the water) and a shorter turf ramp slopes steeply down from its far end into the water. Under the turf is a dark
+// out of the water) and a shorter turf ramp slopes gently down from its far end into the water. Under the turf is a dark
 // backing and a pale acrylic plate, with a clear bracket against the glass.
 // The model's origin is on the glass at the water line: +x runs out into the tank, z along the glass. The right-hand
 // glass turns it half a turn. Its height follows the tank only through the ramp's depth.
@@ -12,11 +12,11 @@ import { lerpHex, merge, paint, solid } from "../geo";
 export const DECK_DROP = 0.17;
 const DECK_L = 1.8; // how far the deck juts out from the glass
 const DECK_W = 1.0; // along the glass
-const SLOPE = (58 * Math.PI) / 180;
+const SLOPE = (40 * Math.PI) / 180;
 
 /** the layout for the current tank (model coordinates: x out from the glass, y up from the water line, z along the glass) */
 export function baskingLayout() {
-  const rd = Math.min(0.85, TANK.h * 0.2); // how far the ramp's foot is below the deck
+  const rd = Math.min(0.65, TANK.h * 0.16); // how far the ramp's foot is below the deck
   const rl = rd / Math.tan(SLOPE); // how far it reaches out (always shorter than the deck)
   return { deckTop: -DECK_DROP, deckL: DECK_L, deckW: DECK_W, rampDrop: rd, rampRun: rl, footX: DECK_L + rl + 0.15, footY: -DECK_DROP - rd };
 }
