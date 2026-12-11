@@ -77,7 +77,8 @@ Desktop Chrome / Edge: the install icon in the address bar.
 One-time setup: **Settings → Pages → Source: GitHub Actions**.
 `netlify.toml` is there to host the same build on Netlify.
 The multiplayer server (API only) deploys to Render as a Blueprint (`render.yaml`: a Docker web service plus a Postgres
-database). Point the Netlify build at it with the environment variable `MP_SERVER_URL` (see [wiki](wiki/multiplayer.md#hosting-the-server-on-render)).
+database), at `https://splashscreen-server.onrender.com`; `netlify.toml` points the Netlify build there with
+`MP_SERVER_URL` (see [wiki](wiki/multiplayer.md#hosting-the-server-on-render)).
 
 ## Project layout
 

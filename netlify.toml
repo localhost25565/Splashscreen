@@ -1,9 +1,12 @@
 # Netlify: builds with Bun and serves ./dist (the same output GitHub Pages uses).
-# Multiplayer: set MP_SERVER_URL (the Render server, e.g. https://splashscreen.onrender.com) under
-# Site configuration → Environment variables; without it the build plays offline only.
 [build]
   command = "npm install -g bun && bun install --frozen-lockfile && bun run build"
   publish = "dist"
+
+# Multiplayer: the Render server (render.yaml, service "splashscreen-server"). The build bakes this address into the
+# game; without it the game plays offline only. (This file's value wins over one set in Netlify's UI.)
+[build.environment]
+  MP_SERVER_URL = "https://splashscreen-server.onrender.com"
 
 # The service worker must never be cached by the CDN, or updates won't roll out.
 [[headers]]

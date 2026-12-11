@@ -2,7 +2,8 @@
 # Render dashboard → New → Blueprint → pick this repository. See wiki/multiplayer.md.
 services:
   - type: web
-    name: splashscreen
+    # the service's name is its address: https://splashscreen-server.onrender.com (netlify.toml points the game there)
+    name: splashscreen-server
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
