@@ -286,6 +286,6 @@ Six colours (`GLOFISH_COLORS` in `config/species/fish/glofish.ts`): Starfire Red
 Two optional effects on a `FishDesign` (`models/fish/kit.ts`), done in the fish fragment shader (`models/fish/swimMaterial.ts`). Both read `fishFx`, a pair of shared uniforms that `main.ts` updates every frame: how brightly the Tank Light shines (0 to 1, after duckweed shade) and the clock.
 
 - **`glow`** (GloFish, 1): the body colour lights itself. A little shows all the time and much more under the Tank Light, with a slow pulse along the body.
-- **`shine`** (silver dollar 1, neon tetra 0.55): drifting, mirror-like glints and brighter edges that sweep along the flank. They show **only under the Tank Light** (no light, no shimmer).
+- **`shine`** (silver dollar 1, silver arowana 0.8, other arowanas 0.55, neon tetra 0.55, silver and zebra angelfish 0.5, other angelfish 0.2): drifting, mirror-like glints and brighter edges that sweep along the flank. They show **only under the Tank Light** (no light, no shimmer).
 
 **GloFish glow in the dark.** The night tint is a multiply layer over the whole 3D view, so a fish can't get brighter than it allows from inside the scene. Instead `systems/glowHalos.ts` (`GlowHalos`) puts a soft radial halo of the fish's own colour on each living GloFish, in DOM elements above the tint with `mix-blend-mode: screen` (`.glow-halo` in `styles.css`). Their strength is the night amount times how little the Tank Light is shining, so they fade away when the light comes on (the shader glow takes over) and by day. They are hidden in the Pet Store.
