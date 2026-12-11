@@ -239,14 +239,15 @@ class AudioEngine {
     o.stop(t + dur + 0.05);
   }
 
-  private hiss(dur: number, freq: number, vol: number, delay = 0) {
+  private hiss(dur: number, freq: number, vol: number, delay = 0, sweepTo?: number) {
     const ctx = this.ctx!;
     const t = ctx.currentTime + delay;
     const s = ctx.createBufferSource();
     s.buffer = this.noise;
     const f = ctx.createBiquadFilter();
     f.type = "bandpass";
-    f.frequency.value = freq;
+    f.frequency.setValueAtTime(freq, t);
+    if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
     f.Q.value = 1.2;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, t);
@@ -364,6 +365,23 @@ class AudioEngine {
     if (!this.ok("whoosh", 300)) return;
     this.hiss(0.5, 700, 0.3);
     this.tone(200, 0.4, { vol: 0.12, slideTo: 500 });
+  }
+  /** wallpaper mode begins: a swell of water rises with the ripple, then a soft chord blooms and a few bubbles drift up */
+  wallEnter() {
+    if (!this.ok("wall", 600)) return;
+    this.hiss(0.9, 300, 0.3, 0, 2400); // water rising
+    this.tone(150, 0.9, { vol: 0.2, slideTo: 300 });
+    [392, 587, 784, 988].forEach((f, i) => this.tone(f, 1.3 - i * 0.1, { type: "sine", vol: 0.17, delay: 0.38 + i * 0.09 })); // G major bloom
+    this.tone(1568, 0.7, { type: "triangle", vol: 0.06, delay: 0.75 });
+    for (let i = 0; i < 3; i++) this.tone(700 + Math.random() * 400, 0.1, { vol: 0.1, slideTo: 1500, delay: 0.6 + i * 0.13 + Math.random() * 0.05 });
+  }
+  /** wallpaper mode ends: the water draws back down, a chime steps down and settles, and a single bubble pops */
+  wallExit() {
+    if (!this.ok("wall", 600)) return;
+    this.hiss(0.7, 2200, 0.24, 0, 260); // water draining away
+    this.tone(320, 0.6, { vol: 0.18, slideTo: 140 });
+    [988, 784, 587].forEach((f, i) => this.tone(f, 0.55 + i * 0.12, { type: "sine", vol: 0.16, delay: i * 0.1 }));
+    this.tone(1175, 0.06, { vol: 0.12, slideTo: 1800, delay: 0.5 });
   }
   /** a new fish comes home */
   welcome() {

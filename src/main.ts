@@ -1846,7 +1846,7 @@ function enterWallpaper(x?: number, y?: number) {
   rig.zoomReset();
   document.documentElement.classList.add("wallpaper");
   playWallRipple(x, y, true);
-  sound.whoosh();
+  sound.wallEnter();
   haptics.buzz("tap");
   wallFsPending = true;
   if (x === undefined) requestWallFullscreen(); // from a key press, which already counts as a gesture
@@ -1869,7 +1869,7 @@ function exitWallpaper(x?: number, y?: number) {
   document.documentElement.classList.remove("wallpaper");
   setTool(wallPrevTool);
   playWallRipple(x, y, false);
-  sound.whoosh();
+  sound.wallExit();
   haptics.buzz("tap");
   if (wallOwnsFs && fsElement()) {
     const d = document as FsDoc;
