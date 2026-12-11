@@ -39,7 +39,7 @@ bun run server       # multiplayer server (needs DATABASE_URL; see wiki/multipla
 - Keyboard: `1`–`3` tools (press again to switch off), `S` shop, `Tab` the Tank panel, `Esc` closes panels or resumes a paused game.
 - Wallpaper mode: with the Look tool, hold the tank away from any fish. A ripple rolls across the screen, the HUD hides, the camera locks to the front view and the page goes full screen; you can still scrub. Hold again (or `Esc`) to leave. Swipe the bottom of the screen or press `A`/`D` for your other tanks, tap to knock on the glass, and the screen stays awake. Pets that need you (escaped, sick, hungry, dead) or bad water pulse as markers at the top centre: tap one to go fix it. iPhone Safari can't go full screen, so there it only hides the HUD (the installed app is full screen already).
 - 3D fish cam: joystick on mobile (on the right with the left-handed option), `WASD` / arrows on desktop, `Space` to dash (hungry fish can't), `Esc` to exit. The HUD fades in during the swoop, thin fins fade softly edge-on, and the open-front tank looks out into the bedroom.
-- Hold the picture frame beside the tank to put your own picture in it (shrunk on your device and kept in your save).
+- Hold the picture frame beside the tank to put your own picture in it (shrunk on your device and kept in your save; friends who visit your tank see it too).
 - The tank stands on its stand under the window of a small bedroom, with a desk (monitor, keyboard, mouse and laptop) and chair to one side, a messy red bed, a bookshelf, a wardrobe and the door.
 
 ## Fish

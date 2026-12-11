@@ -2133,6 +2133,8 @@ const mpHost: MpHost = {
     save(); // packs the tank on screen (or, on a visit, your waiting game) into the tank list
     return own().tanks.filter((t) => !t.hidden); // hidden tanks never leave the device
   },
+  photo: () => own().photo, // shown in your frame to friends who visit
+
   findPet: (ref) => ownPets().find(({ pet }) => matches(pet, ref))?.pet ?? null,
   takePet(ref) {
     const g = own();
@@ -2204,6 +2206,7 @@ function visitTank(player: VisitedPlayer, i: number) {
     Object.assign(state, { tank: c.tank, fish: c.fish, items: c.items, gear: c.gear, gearPos: c.gearPos, gearV: c.gearV, env: c.env, escaped: [], savedAt: Date.now() });
     state.look = { ...c.look, owned: state.look.owned };
     $("app").classList.add("visiting");
+    stage.setPhoto(player.photo); // their picture in the frame (or the fish drawing)
     rebuildActiveTank();
     playersUi.showVisit(visit);
   }).finally(() => (upgrading = false));
@@ -2223,6 +2226,7 @@ function leaveVisit() {
     Object.assign(state, home, { time, savedAt: Date.now() });
     $("app").classList.remove("visiting");
     playersUi.showVisit(null);
+    stage.setPhoto(state.photo); // your own picture back in the frame
     rebuildActiveTank();
     setTool("look");
     mp.kick(500); // offers that arrived during the visit

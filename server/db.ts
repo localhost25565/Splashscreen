@@ -52,6 +52,8 @@ export async function migrate() {
   await sql`create index if not exists friends_friend on friends (friend_id)`;
   // sales came later: a price on the offer, and "sale" as a kind (older databases had a gift/trade-only check)
   await sql`alter table offers add column if not exists price int`;
+  // the player's own picture for the frame beside their tank, shown to visitors (a small WebP or JPEG data URL)
+  await sql`alter table players add column if not exists photo text`;
   await sql`
     do $$ begin
       if not exists (select 1 from pg_constraint where conname = 'offers_kind_check' and pg_get_constraintdef(oid) like '%sale%') then
@@ -68,6 +70,8 @@ export interface PlayerRow {
   id: string;
   name: string;
   tanks: unknown;
+  /** the picture in the frame beside their tank (a small WebP or JPEG data URL), or null for the fish drawing */
+  photo: string | null;
   tank_count: number;
   pet_count: number;
   updated_at: Date | null;

@@ -1,5 +1,6 @@
 // The player's own picture in the sideboard frame: hold its window, pick a photo, crop it, and it is shrunk here on the device
-// to a small WebP (or JPEG) data URL that lives in the save file (so it goes along with backups too). Nothing is uploaded anywhere.
+// to a small WebP (or JPEG) data URL that lives in the save file (so it goes along with backups too). With a player name,
+// it is uploaded along with the tanks so friends who visit see it in the frame (net/multiplayer.ts).
 
 /** the window's shape, and the size the cropped picture is saved at */
 const W = 150, H = 250;
@@ -127,7 +128,7 @@ export function photoPopup(hasPhoto: boolean, onPick: (file: File) => void, onRe
   if (document.getElementById("confirmPopup")) return;
   const wrap = document.createElement("div");
   wrap.id = "confirmPopup";
-  wrap.innerHTML = `<div class="pill"><h2>Picture frame</h2><p>Put your own picture in the frame. It's shrunk on this device and kept with your saved game.</p><input type="file" accept="image/*" hidden><div class="choices"><button class="btn choice choose">Choose a picture</button>${hasPhoto ? '<button class="btn choice remove">Bring back the fish drawing</button>' : ""}</div><div class="actions"><button class="btn cancel">Cancel</button></div></div>`;
+  wrap.innerHTML = `<div class="pill"><h2>Picture frame</h2><p>Put your own picture in the frame. It's shrunk on this device and kept with your saved game. Friends who visit your tank will see it too.</p><input type="file" accept="image/*" hidden><div class="choices"><button class="btn choice choose">Choose a picture</button>${hasPhoto ? '<button class="btn choice remove">Bring back the fish drawing</button>' : ""}</div><div class="actions"><button class="btn cancel">Cancel</button></div></div>`;
   const close = () => wrap.remove();
   const input = wrap.querySelector("input")!;
   wrap.querySelector(".choose")!.addEventListener("click", () => input.click());

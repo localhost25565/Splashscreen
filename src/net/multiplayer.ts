@@ -1,7 +1,8 @@
 // Multiplayer: a player name, a copy of your tanks on the server for others to visit, and gifts / trades of pets.
 //
 // The game stays local-first: the save in localStorage is the truth for your own pets. The server only keeps
-//  - a snapshot of your tanks, uploaded every few minutes (others can look at it, never change it), and
+//  - a snapshot of your tanks and the picture in your frame, uploaded every few minutes (friends can look at it,
+//    never change it), and
 //  - offers: a gift (your pet → them), a sale (your pet → them, their money → you) or a trade (your pet ↔ one of
 //    theirs), which both games poll every minute. Money stays in each save: the buyer's game pays, the seller's is paid.
 //
@@ -17,6 +18,7 @@ import { api, ApiError, API_BASE } from "./api";
 import { cleanFish, visitTank, type FishSave, type TankSave } from "../save";
 import { petTitle, SPECIES, type SpeciesId } from "../config";
 import type { IconName } from "../ui/icons";
+import { isPhoto } from "../ui/photo";
 
 const money = (cents: number) => (cents / 100).toFixed(2);
 
@@ -54,6 +56,8 @@ export interface VisitedPlayer {
   id: string;
   name: string;
   tanks: TankSave[];
+  /** the picture in their frame (none = the fish drawing) */
+  photo?: string;
   online: boolean;
   lastSeen: string;
 }
@@ -81,6 +85,8 @@ export interface MpHost {
   busy(): boolean;
   /** a fresh copy of all your tanks, to upload */
   tanks(): TankSave[];
+  /** the picture in your frame, to upload with them (none = the fish drawing) */
+  photo(): string | undefined;
   /** your living pet that matches, in any of your tanks */
   findPet(ref: PetRef): FishSave | null;
   /** take that pet out of your tanks (it's leaving); returns it, or null if it isn't there */
@@ -336,10 +342,11 @@ export class Multiplayer {
   private async uploadNow() {
     if (!this.profile) return;
     const tanks = this.host.tanks();
-    const json = JSON.stringify(tanks);
+    const photo = this.host.photo() ?? null;
+    const json = JSON.stringify({ tanks, photo });
     this.lastUpload = Date.now();
     if (json === this.lastUploaded) return;
-    await api("PUT", "/me/tanks", { body: { tanks }, token: this.profile.token, timeout: 30_000 });
+    await api("PUT", "/me/tanks", { body: { tanks, photo }, token: this.profile.token, timeout: 30_000 });
     this.lastUploaded = json;
   }
 
@@ -382,9 +389,9 @@ export class Multiplayer {
   async player(id: string): Promise<VisitedPlayer> {
     if (!this.profile) throw new ApiError(401, "Pick a player name first");
     const token = this.profile.token;
-    const r = await this.call(() => api<{ id: string; name: string; tanks: unknown; online: boolean; lastSeen: string }>("GET", "/players/" + encodeURIComponent(id), { token, timeout: 60_000 }));
+    const r = await this.call(() => api<{ id: string; name: string; tanks: unknown; photo?: unknown; online: boolean; lastSeen: string }>("GET", "/players/" + encodeURIComponent(id), { token, timeout: 60_000 }));
     const tanks = (Array.isArray(r.tanks) ? r.tanks : []).map((t, i) => visitTank(t, i)).filter((t): t is TankSave => !!t);
-    return { id: r.id, name: r.name, tanks, online: r.online, lastSeen: r.lastSeen };
+    return { id: r.id, name: r.name, tanks, photo: isPhoto(r.photo) ? r.photo : undefined, online: r.online, lastSeen: r.lastSeen };
   }
 
   // ---- offers ---------------------------------------------------------------------------------------------------

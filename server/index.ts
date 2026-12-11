@@ -17,6 +17,9 @@ const ORIGINS = (process.env.ALLOWED_ORIGINS ?? "*").split(",").map((s) => s.tri
 const MAX_TANKS_BYTES = 600_000;
 const MAX_TANKS = 10;
 const MAX_PET_BYTES = 4_000;
+/** the frame's picture: a small WebP or JPEG data URL, as the game makes it (src/ui/photo.ts) */
+const MAX_PHOTO_CHARS = 40_000;
+const PHOTO_URL = /^data:image\/(jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 /** open (unanswered) offers one player may have out at once */
 const MAX_OPEN_OFFERS = 10;
 /** highest price a pet can be sold for, in cents ($9,999.99) */
@@ -199,15 +202,20 @@ route("PUT", "/api/me", async (req) => {
   return { id: me.id, name };
 });
 
-/** the game uploads a copy of all its tanks every few minutes */
+/** the game uploads a copy of all its tanks every few minutes, with the picture in its frame (null = none) */
 route("PUT", "/api/me/tanks", async (req) => {
   limit(req, "tanks", 30, 60_000);
   const me = await auth(req);
-  const b = await body(req, MAX_TANKS_BYTES);
+  const b = await body(req, MAX_TANKS_BYTES + MAX_PHOTO_CHARS);
   if (!Array.isArray(b.tanks) || b.tanks.length > MAX_TANKS || !b.tanks.every(isObj)) throw new HttpError(400, "Bad tanks");
   const tanks = b.tanks as Record<string, any>[];
   const pets = tanks.reduce((n, t) => n + (Array.isArray(t.fish) ? t.fish.filter((f: any) => isObj(f) && !f.dead).length : 0), 0);
-  await sql`update players set tanks = ${JSON.stringify(tanks)}::text::jsonb, tank_count = ${tanks.length}, pet_count = ${pets}, updated_at = now() where id = ${me.id}`;
+  if (JSON.stringify(tanks).length > MAX_TANKS_BYTES) throw new HttpError(413, "Too much data");
+  // (games from before the picture was shared leave it out: it stays as it was)
+  if ("photo" in b && b.photo !== null && !(typeof b.photo === "string" && b.photo.length <= MAX_PHOTO_CHARS && PHOTO_URL.test(b.photo))) throw new HttpError(400, "Bad picture");
+  const hasPhoto = "photo" in b, photo: string | null = hasPhoto ? b.photo : null;
+  await sql`update players set tanks = ${JSON.stringify(tanks)}::text::jsonb, tank_count = ${tanks.length}, pet_count = ${pets},
+    photo = case when ${hasPhoto} then ${photo} else photo end, updated_at = now() where id = ${me.id}`;
   return { ok: true };
 });
 
@@ -256,16 +264,16 @@ route("DELETE", "/api/friends/:id", async (req, { id }) => {
   return { ok: true };
 });
 
-/** one player's tanks, to visit: only for their friends, and for players they added (to see who added you) */
+/** one player's tanks and frame picture, to visit: only for their friends, and for players they added (to see who added you) */
 route("GET", "/api/players/:id", async (req, { id }) => {
   limit(req, "visit", 60, 60_000);
   const me = await auth(req);
   if (!UUID.test(id)) throw new HttpError(404, "No such player");
   const [link] = await sql`select 1 from friends where (player_id = ${me.id} and friend_id = ${id}) or (player_id = ${id} and friend_id = ${me.id}) limit 1`;
   if (!link) throw new HttpError(404, "Add them as a friend to see their tanks");
-  const [p]: PlayerRow[] = await sql`select id, name, tanks, tank_count, pet_count, updated_at, last_seen from players where id = ${id}`;
+  const [p]: PlayerRow[] = await sql`select id, name, tanks, photo, tank_count, pet_count, updated_at, last_seen from players where id = ${id}`;
   if (!p) throw new HttpError(404, "No such player");
-  return { id: p.id, name: p.name, tanks: p.tanks, lastSeen: p.last_seen, updatedAt: p.updated_at, online: Date.now() - new Date(p.last_seen).getTime() < ONLINE_MS };
+  return { id: p.id, name: p.name, tanks: p.tanks, photo: p.photo, lastSeen: p.last_seen, updatedAt: p.updated_at, online: Date.now() - new Date(p.last_seen).getTime() < ONLINE_MS };
 });
 
 /** your open offers and the ones whose outcome your game hasn't picked up yet (polled every minute; also the heartbeat) */
