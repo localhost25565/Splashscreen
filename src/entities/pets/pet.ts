@@ -215,6 +215,10 @@ export abstract class Pet {
   protected get glassGap() {
     return 0.4;
   }
+  /** how far above the water line the pet may rise (a turtle or frog hauled out onto a Basking Platform's deck) */
+  protected get surfaceReach() {
+    return 0;
+  }
   /** scale of the fin wave (a frog's legs barely ripple) */
   protected get finAmp() {
     return 1;
@@ -234,7 +238,7 @@ export abstract class Pet {
     const floor = w.floorAt(p.x, p.z) + this.model.down;
     // ease off the floor and surface: cancel the dive, then push back harder the deeper in we are,
     // so seeking and avoiding never cancel out into a stuck, shaking fish
-    const lo = floor + 0.3, hi = TANK.h - this.model.up - 0.15;
+    const lo = floor + 0.3, hi = TANK.h + this.surfaceReach - this.model.up - 0.15;
     if (p.y < lo) desired.y = Math.max(desired.y, 0) + speed * Math.min(1.5, (lo - p.y) / 0.3);
     if (p.y > hi) desired.y = Math.min(desired.y, 0) - speed * Math.min(1.5, (p.y - hi) / 0.3);
     for (const o of w.obstacles) {
@@ -343,7 +347,7 @@ export abstract class Pet {
     // banking rolls the fins sideways-up, and the fin ripple lifts tips a little
     const tilt = Math.abs(_tmp.y) * this.model.radius + Math.abs(this.bank) * this.model.radius * 0.45;
     const floor = (w ? w.floorAt(p.x, p.z) : TANK.sand) + Math.max(0.2, this.model.down * 0.85 + tilt * 0.5, tilt * 0.9);
-    const top = TANK.h - Math.max(0.15, this.model.up * 1.05 + tilt * 0.7 + 0.05, tilt + 0.05);
+    const top = TANK.h + this.surfaceReach - Math.max(0.15, this.model.up * 1.05 + tilt * 0.7 + 0.05, tilt + 0.05);
     p.y = MathUtils.clamp(p.y, Math.min(floor, top), top);
   }
 

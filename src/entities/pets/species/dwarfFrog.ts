@@ -50,6 +50,11 @@ export class DwarfFrog extends Fish {
     this.surfaceT = 0;
   }
 
+  /** on the ramp or the deck the body rises above the water line */
+  protected override get surfaceReach() {
+    return this.basking && this.bStep >= 1 ? 0.6 : 0;
+  }
+
   override think(w: PetWorld) {
     this.w = w;
     if (this.basking) this.hauloutStep(w);
