@@ -2800,7 +2800,7 @@ function frame() {
     const sensed = feederSensorCool <= 0 && env.feederSensorActive() && fish.some((f) => f.begging && !f.dead);
     if (timed || sensed) {
       const type = env.feederFood;
-      const n = Math.min(env.feederAmount, state.food[type]);
+      const n = Math.min(env.feederPinches(fish.filter((f) => f.def.kind === "fish" && !f.dead).length), state.food[type]);
       if (n > 0) {
         state.food[type] -= n;
         updateFoodChips();

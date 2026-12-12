@@ -56,8 +56,8 @@ sizes say Upgrade from the start, since they grow the tank you already have. The
 | | Medium Tank | $60 | 30 pets, 16 plants and decor, 1× capacity. Needs the Small Tank |
 | | Large Tank | $150 | Biggest tank: 40 pets, 24 plants and decor, 1.8× capacity. Needs the Medium Tank |
 | | Extra Tank (last in Gear) | $10 | A whole new **Tiny** tank with its own pets, gear and look (see [More tanks](#more-tanks)). The same price every time; shows *You have N of 4* |
-| | Auto Feeder Lv 1 | $15 | Sits on the rim (drag it sideways with the Move tool). Drops a pinch from your stock every 1–8 in-game hours (default 4, set in Tank → Equipment) and waits for morning rather than feeding at night. **Pick the food**: flakes or treat pellets |
-| | Auto Feeder Lv 2 | $20 | Adds **portion control**: choose 1–5 pinches per feeding (needs Lv 1) |
+| | Auto Feeder Lv 1 | $15 | Sits on the rim (drag it sideways with the Move tool). Drops pinches from your stock (one per 3 fish, up to 10) every 1–8 in-game hours (default 4, set in Tank → Equipment) and waits for morning rather than feeding at night. **Pick the food**: flakes or treat pellets |
+| | Auto Feeder Lv 2 | $20 | Adds **portion control**: choose 1–8 pinches per feeding instead of Auto (needs Lv 1) |
 | | Auto Feeder Lv 3 | $30 | Adds a **hunger sensor**: when a fish begs at the top of the tank (see below) it dispenses straight away, day or night, then rests 45 seconds so the food can be eaten. Switch it on or off in Tank → Equipment (needs Lv 2) |
 | | Filter Lv 1 | $4 | Cleaner water, more capacity (you start without one) |
 | | Filter Lv 2 | $10 | Cleaner water, more capacity (needs Lv 1) |

@@ -68,9 +68,14 @@ export class Environment {
   get feederFood(): "flake" | "pellet" {
     return this.e.feederFood === "pellet" ? "pellet" : "flake";
   }
-  /** pinches per feeding: 1 until Lv 2 */
+  /** pinches per feeding: 0 = auto (scales with the number of fish; always before Lv 2), else 1..8 */
   get feederAmount() {
-    return this.feederTier >= 2 ? Math.min(5, Math.max(1, Math.round(this.e.feederAmount ?? 1))) : 1;
+    const a = this.e.feederAmount;
+    return this.feederTier >= 2 && a ? Math.min(8, Math.max(1, Math.round(a))) : 0;
+  }
+  /** pinches one feeding drops for `fish` fish */
+  feederPinches(fish: number) {
+    return this.feederAmount || Math.min(10, Math.max(1, Math.ceil(fish / 3)));
   }
   /** Lv 3 hunger sensor is built and switched on */
   feederSensorActive() {

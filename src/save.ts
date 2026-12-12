@@ -94,7 +94,7 @@ export interface GameState {
     feederOn?: boolean;
     /** auto feeder food (Lv 1+; older saves: flake) */
     feederFood?: "flake" | "pellet";
-    /** pinches per feeding, 1..5 (Lv 2+; default 1) */
+    /** pinches per feeding, 1..8, or 0/unset = auto by fish count (Lv 2+) */
     feederAmount?: number;
     /** hunger sensor switch (Lv 3; default on) */
     feederSensor?: boolean;
